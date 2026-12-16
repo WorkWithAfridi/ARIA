@@ -62,6 +62,8 @@ ThemeData stillwaveTheme(Brightness brightness) {
       listTileTheme: ListTileThemeData(
           iconColor: secondary,
           visualDensity: const VisualDensity(horizontal: -1, vertical: -1),
+          dense: true,
+          minTileHeight: 56,
           minVerticalPadding: 4,
           horizontalTitleGap: 12,
           textColor: fg,

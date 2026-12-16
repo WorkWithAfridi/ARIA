@@ -134,6 +134,58 @@ void main() {
         'Lunar');
     expect(session.search.state.query, 'Lunar');
     await tester.pumpWidget(const SizedBox());
+    await tester.pumpWidget(MaterialApp(
+        debugShowCheckedModeBanner: false, home: Shell(state: session)));
+    await tester.pumpAndSettle();
+    expect(tester.widget<TextField>(find.byType(TextField)).controller!.text,
+        'Lunar');
+    await tester.pumpWidget(const SizedBox());
     await session.close();
+  });
+
+  testWidgets('queue clear, add, move and remove rebuild immediately',
+      (tester) async {
+    final session = MusicSession(persist: false);
+    await tester.pumpWidget(MaterialApp(
+        debugShowCheckedModeBanner: false,
+        theme: stillwaveTheme(Brightness.light),
+        home: QueuePage(s: session)));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Clear'));
+    await tester.pumpAndSettle();
+    expect(find.text('You are all caught up'), findsOneWidget);
+    session.addToQueue(songs[2]);
+    session.addToQueue(songs[1]);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Queue actions for Afterimage'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Move up'));
+    await tester.pumpAndSettle();
+    expect(tester.getTopLeft(find.text('Afterimage')).dy,
+        lessThan(tester.getTopLeft(find.text('Lunar Field')).dy));
+    await tester.tap(find.byTooltip('Queue actions for Afterimage'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Remove'));
+    await tester.pumpAndSettle();
+    expect(find.text('Afterimage'), findsNothing);
+    await tester.pumpWidget(const SizedBox());
+    await session.close();
+  });
+
+  test('legacy playlists receive stable identities without losing contents',
+      () async {
+    final library = LibraryCubit();
+    library.restore({
+      'playlists': ['Old mix'],
+      'tracks': {
+        'Old mix': ['glass', 'after']
+      }
+    });
+    final id = library.state.playlistIds['Old mix'];
+    expect(id, isNotNull);
+    library.renamePlaylist('Old mix', 'Renamed mix');
+    expect(library.state.playlistIds['Renamed mix'], id);
+    expect(library.state.playlistTracks['Renamed mix'], ['glass', 'after']);
+    await library.close();
   });
 }

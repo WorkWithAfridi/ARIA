@@ -103,7 +103,20 @@ class NowPlaying extends StatelessWidget {
                                       openScreen(context, QueuePage(s: s)),
                                   icon: const Icon(Icons.queue_music),
                                   label: const Text('Queue'))
-                            ])
+                            ]),
+                        if ((wide || box.maxHeight > 720) &&
+                            s.queue.any((song) => song.id != s.current.id)) ...[
+                          const SizedBox(height: 12),
+                          SectionHeading(
+                              title: 'Up next',
+                              action: 'View queue',
+                              onAction: () =>
+                                  openScreen(context, QueuePage(s: s))),
+                          ...s.queue
+                              .where((song) => song.id != s.current.id)
+                              .take(wide ? 3 : 2)
+                              .map((song) => TrackRow(song: song, s: s)),
+                        ]
                       ]
                     ]);
                 return SingleChildScrollView(

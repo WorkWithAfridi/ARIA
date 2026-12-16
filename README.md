@@ -1,26 +1,32 @@
 # Stillwave
 
-A Flutter music player UI using local mock data and the supplied Monochrome Glass designs.
+A compact Flutter music player prototype with local mock music, Bloc/Cubits, and the Monochrome Glass design system.
 
 ## Run
 
     flutter pub get
-    flutter run -d chrome
+    flutter run
 
-For web with fully local renderer resources:
+For a connected Android phone:
+
+    flutter devices
+    flutter run -d <device-id>
+
+For a web release with local renderer resources:
 
     flutter build web --no-web-resources-cdn
-    python -m http.server 8124 --directory build/web
 
-Use a Flutter SDK compatible with the resolved dependencies. Native runners are included for Android, iOS, Windows, macOS and Linux; building each requires its platform toolchain.
+Playback and downloads are local simulations. No account, API key, backend, or streaming connection is required. Artwork and Inter are bundled locally; exported design screens are not included.
 
-## Local experience
+## App structure
 
-The app includes onboarding, Home/discovery, categorized search and history, albums/artists, liked songs, playlist editing, the expanded player, a reorderable queue, equalizer and presets, audio devices, downloads/offline library and settings. Playback and downloads are simulated. No credentials, account, backend or streaming API is needed.
+Each feature owns an immutable Cubit state under `lib/state/`: playback, library, downloads, preferences, equalizer, search, navigation, and intro. Playlist forms have a small validation Cubit. `MusicSession` coordinates the features and preference storage. `SessionScope` provides the Cubits; `SessionView` uses explicit BlocBuilder/BlocSelector subscriptions so progress ticks stay local to transport widgets.
 
-Preferences, likes, playlist contents, search history, completed downloads and EQ settings persist using shared_preferences. Artwork is cropped from the supplied artwork export. Inter and its license are bundled in assets/fonts.
+The UI includes a three-step animated introduction, Home/discovery, categorized search/history, albums/artists, favorites, playlist editing, a player and queue, EQ/presets, mock devices, downloads/offline library, and settings. The intro is skippable and replayable from Settings.
 
-Keyboard transport: Ctrl+Space toggles playback; Ctrl+Left/Right selects the previous/next track. Controls support Tab/directional focus and activation. Phones use bottom navigation; wider layouts use a rail, adaptive grids and columns. Foldable display features constrain content to a safe screen segment.
+The compact layout uses 16 px page padding, smaller artwork strips, denser rows, adaptive grids, and two-column Home/Settings/player layouts on wider screens. Route, tab, artwork, icon, and entrance animations respect reduced-motion preferences. Tab changes preserve each page's controllers and scroll state.
+
+See [architecture notes](docs/ARCHITECTURE.md) for state ownership, persistence, and future API integration.
 
 ## Verify
 
@@ -28,12 +34,8 @@ Keyboard transport: Ctrl+Space toggles playback; Ctrl+Left/Right selects the pre
     flutter analyze
     flutter test
 
-To regenerate the phone visual-review captures:
+Regenerate phone and desktop review captures under `build/ui-review/`:
 
     flutter test test/screen_audit_test.dart --dart-define=CAPTURE_UI=true
 
-See UI_CHECKLIST.md for the complete PNG inventory, verification scope and platform limitations.
-
-## Future API integration
-
-Implement MusicRepository in lib/models.dart for remote catalog/search access. Replace MusicSession's mock transport methods in lib/state/session.dart with a real playback adapter, keeping shared UI subscriptions on immutable Cubit states. The supplied workspace contained no existing YouTube Music or audio services to preserve.
+Keyboard transport: Ctrl+Space for play/pause; Ctrl+Left/Right for previous/next. Controls support Tab/directional focus and Select activation. Native runners are present for Android, iOS, Windows, macOS and Linux; their native toolchains are required to build them.

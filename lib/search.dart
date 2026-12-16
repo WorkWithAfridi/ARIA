@@ -8,7 +8,13 @@ class SearchPage extends StatefulWidget {
 }
 
 class _SearchPageState extends State<SearchPage> {
-  final ctrl = TextEditingController();
+  late final TextEditingController ctrl;
+  @override
+  void initState() {
+    super.initState();
+    ctrl = TextEditingController(text: widget.s.search.state.query);
+  }
+
   String get category => widget.s.search.state.category;
   @override
   void dispose() {

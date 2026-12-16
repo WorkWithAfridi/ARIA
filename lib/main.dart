@@ -7,9 +7,17 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 part 'models.dart';
-part 'state/states.dart';
-part 'state/cubits.dart';
+part 'state/playback_cubit.dart';
+part 'state/library_cubit.dart';
+part 'state/downloads_cubit.dart';
+part 'state/preferences_cubit.dart';
+part 'state/equalizer_cubit.dart';
+part 'state/search_cubit.dart';
+part 'state/navigation_cubit.dart';
+part 'state/intro_cubit.dart';
+part 'state/playlist_form_cubit.dart';
 part 'state/session.dart';
+part 'state/session_scope.dart';
 part 'widgets.dart';
 part 'search.dart';
 part 'library.dart';
@@ -142,6 +150,7 @@ class HomePage extends StatelessWidget {
         return Page(
             title: 'Home',
             child: LayoutBuilder(builder: (context, box) {
+              final wide = box.maxWidth >= 820;
               final listening = Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -152,7 +161,12 @@ class HomePage extends StatelessWidget {
                     if (recent.isEmpty)
                       const Text('Your listening story starts with a song.')
                     else
-                      AlbumStrip(s: s, tracks: recent)
+                      AlbumStrip(s: s, tracks: recent),
+                    if (wide) ...[
+                      const SizedBox(height: 16),
+                      const SectionTitle('Discover albums'),
+                      AlbumStrip(s: s, tracks: cards)
+                    ]
                   ]);
               final favoritesPanel = Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -205,7 +219,7 @@ class HomePage extends StatelessWidget {
                               onPressed: () => s.setOffline(false),
                               child: const Text('Browse music')))
                     else ...[
-                      if (box.maxWidth >= 820)
+                      if (wide)
                         Row(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
@@ -218,9 +232,11 @@ class HomePage extends StatelessWidget {
                         const SizedBox(height: 16),
                         favoritesPanel
                       ],
-                      const SizedBox(height: 16),
-                      const SectionTitle('Discover albums'),
-                      AlbumStrip(s: s, tracks: cards)
+                      if (!wide) ...[
+                        const SizedBox(height: 16),
+                        const SectionTitle('Discover albums'),
+                        AlbumStrip(s: s, tracks: cards)
+                      ]
                     ]
                   ]);
             }));

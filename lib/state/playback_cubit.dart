@@ -1,0 +1,202 @@
+part of '../main.dart';
+
+@immutable
+class PlaybackState {
+  final Song current;
+  final bool playing;
+  final bool shuffle;
+  final bool repeat;
+  final bool error;
+  final int position;
+  final String device;
+  final List<Song> queue;
+  final List<String> recentlyPlayed;
+  PlaybackState(
+      {Song? current,
+      bool? playing,
+      bool? shuffle,
+      bool? repeat,
+      bool? error,
+      int? position,
+      String? device,
+      List<Song>? queue,
+      List<String>? recentlyPlayed})
+      : current = current ?? songs.first,
+        playing = playing ?? false,
+        shuffle = shuffle ?? false,
+        repeat = repeat ?? false,
+        error = error ?? false,
+        position = position ?? 42,
+        device = device ?? 'This device',
+        queue = List.unmodifiable(queue ?? songs),
+        recentlyPlayed =
+            List.unmodifiable(recentlyPlayed ?? const ['after', 'lunar']);
+  PlaybackState copyWith(
+          {Song? current,
+          bool? playing,
+          bool? shuffle,
+          bool? repeat,
+          bool? error,
+          int? position,
+          String? device,
+          List<Song>? queue,
+          List<String>? recentlyPlayed}) =>
+      PlaybackState(
+          current: current ?? this.current,
+          playing: playing ?? this.playing,
+          shuffle: shuffle ?? this.shuffle,
+          repeat: repeat ?? this.repeat,
+          error: error ?? this.error,
+          position: position ?? this.position,
+          device: device ?? this.device,
+          queue: queue ?? this.queue,
+          recentlyPlayed: recentlyPlayed ?? this.recentlyPlayed);
+}
+
+class PlaybackCubit extends Cubit<PlaybackState> {
+  PlaybackCubit({bool Function(Song)? canPlay})
+      : _canPlay = canPlay ?? ((_) => true),
+        super(PlaybackState()) {
+    _timer = Timer.periodic(const Duration(seconds: 1), (_) => tick());
+  }
+  final bool Function(Song) _canPlay;
+  Timer? _timer;
+  void tick() {
+    if (!state.playing || state.error) return;
+    final nextPosition = state.position + 1;
+    if (nextPosition < state.current.duration) {
+      emit(state.copyWith(position: nextPosition));
+      return;
+    }
+    if (state.repeat) {
+      emit(state.copyWith(position: 0));
+    } else if (!state.shuffle &&
+        state.queue.isNotEmpty &&
+        state.queue.last.id == state.current.id) {
+      emit(state.copyWith(position: state.current.duration, playing: false));
+    } else {
+      next();
+    }
+  }
+
+  void play(Song song) {
+    final allowed = _canPlay(song);
+    emit(state.copyWith(
+        current: song,
+        position: 0,
+        playing: allowed,
+        error: !allowed,
+        queue:
+            state.queue.contains(song) ? state.queue : [...state.queue, song],
+        recentlyPlayed: allowed
+            ? [song.id, ...state.recentlyPlayed.where((id) => id != song.id)]
+                .take(12)
+                .toList()
+            : state.recentlyPlayed));
+  }
+
+  void playCollection(List<Song> tracks, {bool shuffled = false}) {
+    if (tracks.isEmpty) return;
+    emit(state.copyWith(queue: tracks, shuffle: shuffled));
+    play(tracks[shuffled ? Random().nextInt(tracks.length) : 0]);
+  }
+
+  void toggle() {
+    if (state.error) {
+      play(state.current);
+      return;
+    }
+    final allowed = _canPlay(state.current);
+    emit(state.copyWith(
+        playing: allowed ? !state.playing : false, error: !allowed));
+  }
+
+  void next([int step = 1]) {
+    final choices = state.queue.where(_canPlay).toList();
+    if (choices.isEmpty) {
+      emit(state.copyWith(playing: false, position: 0));
+      return;
+    }
+    if (step < 0 && state.position > 3) {
+      seek(0);
+      return;
+    }
+    final index = choices.indexOf(state.current);
+    final shuffled = choices.where((s) => s.id != state.current.id).toList();
+    play(state.shuffle && step > 0 && shuffled.isNotEmpty
+        ? shuffled[Random().nextInt(shuffled.length)]
+        : choices[(index + step + choices.length) % choices.length]);
+  }
+
+  void seek(int position) =>
+      emit(state.copyWith(position: position.clamp(0, state.current.duration)));
+  void setShuffle(bool value) => emit(state.copyWith(shuffle: value));
+  void setRepeat(bool value) => emit(state.copyWith(repeat: value));
+  void selectDevice(String value) => emit(state.copyWith(device: value));
+  void fail() => emit(state.copyWith(error: true, playing: false));
+  void addToQueue(Song song, {bool next = false}) {
+    if (song.id == state.current.id && state.queue.contains(song)) return;
+    final queue = state.queue.where((x) => x.id != song.id).toList();
+    if (next) {
+      queue.insert(
+          (queue.indexOf(state.current) + 1).clamp(0, queue.length), song);
+    } else {
+      queue.add(song);
+    }
+    emit(state.copyWith(queue: queue));
+  }
+
+  void replaceQueue(List<Song> queue) => emit(state.copyWith(queue: queue));
+  void reorderQueue(int from, int to) {
+    final queue = [...state.queue];
+    if (to > from) to--;
+    queue.insert(to, queue.removeAt(from));
+    replaceQueue(queue);
+  }
+
+  void reorderUpcoming(int from, int to) {
+    final upcoming =
+        state.queue.where((x) => x.id != state.current.id).toList();
+    if (to > from) to--;
+    upcoming.insert(to, upcoming.removeAt(from));
+    replaceQueue([state.current, ...upcoming]);
+  }
+
+  void clearUpcoming() => replaceQueue([state.current]);
+  void moveInQueue(Song song, int delta) {
+    final queue = [...state.queue];
+    final at = queue.indexOf(song);
+    if (at < 0) return;
+    queue.removeAt(at);
+    queue.insert((at + delta).clamp(0, queue.length), song);
+    replaceQueue(queue);
+  }
+
+  void removeFromQueue(int index) {
+    final queue = [...state.queue];
+    final removed = queue.removeAt(index);
+    replaceQueue(queue);
+    if (removed.id == state.current.id && state.playing) {
+      if (queue.isEmpty) {
+        emit(state.copyWith(playing: false, position: 0));
+      } else {
+        play(queue[index.clamp(0, queue.length - 1)]);
+      }
+    }
+  }
+
+  void restore(Map<String, dynamic> data) => emit(state.copyWith(
+      shuffle: data['shuffle'] as bool?,
+      repeat: data['repeat'] as bool?,
+      device: data['device'] as String?,
+      recentlyPlayed: data['recentlyPlayed'] == null
+          ? null
+          : List<String>.from(data['recentlyPlayed'])
+              .where((id) => songs.any((s) => s.id == id))
+              .toList()));
+  @override
+  Future<void> close() {
+    _timer?.cancel();
+    return super.close();
+  }
+}

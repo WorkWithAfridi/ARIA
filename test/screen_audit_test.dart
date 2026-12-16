@@ -91,6 +91,8 @@ void main() {
           await tester.pumpAndSettle();
           expect(tester.takeException(), isNull,
               reason: '${page.key} at ${size.key}');
+          if (page.key == 'home')
+            expect(find.text('Discover albums'), findsOneWidget);
           if (const bool.fromEnvironment('CAPTURE_UI') &&
               (size.key == 'phone' || size.key == 'desktop')) {
             await captureUi(tester, key,
