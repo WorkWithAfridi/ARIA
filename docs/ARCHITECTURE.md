@@ -4,12 +4,13 @@
 
 | Cubit | Owns |
 | --- | --- |
-| PlaybackCubit | Current track, timer, progress, transport, queue, output device, recent playback |
+| PlaybackCubit | Current track, real engine progress or demo timer, transport, queue, recent playback |
 | LibraryCubit | Likes, playlists, stable playlist IDs, track membership |
 | DownloadsCubit | Completed downloads, progress, cancellable simulation timers |
 | PreferencesCubit | Theme, quality, offline mode, Wi-Fi download preference |
 | EqualizerCubit | Enabled state, selected preset, bands, saved Custom preset |
-| SearchCubit | Query, result category, search history |
+| SearchCubit | Debounced async query, loading/results/errors, result category, search history |
+| CatalogCubit | Discovered and persisted track metadata, Home loading/recovery |
 | NavigationCubit | Active primary tab |
 | IntroCubit | Intro loading/page/completion and replay |
 | PlaylistFormCubit | Create/rename validation feedback |
@@ -34,7 +35,9 @@ Each feature file keeps its state beside its Cubit. State collections are unmodi
 
 ## Data and future APIs
 
-`MusicRepository` and `MockMusicRepository` in `lib/models.dart` define the local catalog/search boundary. There were no existing API services in the supplied workspace. A real catalog adapter can replace the mock repository; a playback adapter can replace PlaybackCubit's simulated timer/transport while retaining its state contract. Keep service errors and updates flowing through the Cubits so presentation stays independent of the transport implementation.
+`MusicRepository` is asynchronous; `YoutubeMusicRepository` is the live implementation and `MockMusicRepository` keeps the offline design demo deterministic. `main()` selects live mode unless `STILLWAVE_DEMO=true`. `MusicSession.live()` composes the repository, streaming request coordinator and just_audio engine, while the existing feature Cubits continue owning UI state.
+
+Live player snapshots drive playback status, progress and duration. The mock timer never advances live playback. Search and playback requests guard against stale completion. Discovered remote metadata is retained for favorites/playlists; temporary signed audio URLs are resolved afresh and never persisted. See [streaming details](STREAMING.md) for the adapted client strategy and platform limits.
 
 Bundled covers and the font are app assets. The exported design directory and the obsolete reference inventory have been removed.
 

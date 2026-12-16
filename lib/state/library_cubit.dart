@@ -52,7 +52,11 @@ class LibraryState {
 }
 
 class LibraryCubit extends Cubit<LibraryState> {
-  LibraryCubit() : super(LibraryState());
+  LibraryCubit({bool seed = true})
+      : super(seed
+            ? LibraryState()
+            : LibraryState(
+                likes: {}, playlists: [], playlistTracks: {}, playlistIds: {}));
   void like(Song song) {
     final likes = {...state.likes};
     likes.contains(song.id) ? likes.remove(song.id) : likes.add(song.id);

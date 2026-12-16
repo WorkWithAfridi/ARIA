@@ -6,7 +6,11 @@ class LibraryPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) => SessionView(
       session: s,
-      aspects: const [SessionAspect.library, SessionAspect.downloads],
+      aspects: const [
+        SessionAspect.catalog,
+        SessionAspect.library,
+        SessionAspect.downloads
+      ],
       builder: (context) => Page(
           title: 'Library',
           child: ListView(padding: pagePadding, children: [
@@ -40,7 +44,7 @@ class LibraryPage extends StatelessWidget {
                           : CollectionPage(
                               s: s,
                               title: entry.key,
-                              items: songs,
+                              items: s.knownTracks,
                               kind: entry.key))),
             const SizedBox(height: 16),
             const SectionTitle('Your playlists'),
@@ -138,10 +142,10 @@ class _CollectionPageState extends State<CollectionPage> {
   String get kind =>
       widget.kind ?? (s.playlists.contains(title) ? 'Playlist' : title);
   List<Song> get tracks {
-    if (kind == 'Favorites')
-      return songs.where((x) => s.likes.contains(x.id)).toList();
+    if (kind == 'Favorites') return s.resolveIds(s.likes);
+    if (kind == 'Recently played') return s.recentTracks;
     if (kind == 'Downloads' || kind == 'Offline library')
-      return songs
+      return s.knownTracks
           .where((x) =>
               s.downloaded.contains(x.id) ||
               kind == 'Downloads' && s.downloading.containsKey(x.id))
@@ -201,7 +205,9 @@ class _CollectionPageState extends State<CollectionPage> {
             child: groups
                 ? _catalogGrid(context)
                 : ListView(padding: pagePadding, children: [
-                    if (!downloads && kind != 'Favorites')
+                    if (!downloads &&
+                        kind != 'Favorites' &&
+                        kind != 'Recently played')
                       CollectionHeader(
                           s: s, title: title, kind: kind, tracks: list),
                     if (downloads) ...[
@@ -221,12 +227,16 @@ class _CollectionPageState extends State<CollectionPage> {
                               ? 'No downloads yet'
                               : kind == 'Favorites'
                                   ? 'Your favorites live here'
-                                  : 'Make it your own',
+                                  : kind == 'Recently played'
+                                      ? 'Nothing played yet'
+                                      : 'Make it your own',
                           message: downloads
                               ? 'Download a song from its track menu to listen offline.'
                               : kind == 'Favorites'
                                   ? 'Tap the heart on a song to add it here.'
-                                  : 'Add songs to start building your playlist.',
+                                  : kind == 'Recently played'
+                                      ? 'Play a song and it will show up here.'
+                                      : 'Add songs to start building your playlist.',
                           icon: downloads
                               ? Icons.download_outlined
                               : Icons.library_music_outlined),
@@ -258,8 +268,8 @@ class _CollectionPageState extends State<CollectionPage> {
       });
   Widget _catalogGrid(BuildContext context) {
     final entries = kind == 'Artists'
-        ? artists.map((a) => a.tracks.first).toList()
-        : albums.map((a) => a.tracks.first).toList();
+        ? s.artistGroups.map((a) => a.tracks.first).toList()
+        : s.albumGroups.map((a) => a.tracks.first).toList();
     return LayoutBuilder(builder: (context, box) {
       final columns = box.maxWidth >= 1000
           ? 5
@@ -300,7 +310,7 @@ class _CollectionPageState extends State<CollectionPage> {
                     session: s,
                     builder: (c) => ListView(children: [
                           const ListTile(title: Text('Add tracks')),
-                          for (final x in songs)
+                          for (final x in s.knownTracks)
                             ListTile(
                                 leading: Art(song: x, size: 44),
                                 title: Text(x.title),

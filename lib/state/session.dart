@@ -3,12 +3,33 @@ part of '../main.dart';
 /// Coordinates feature Cubits and storage; it does not own mutable UI state.
 class MusicSession {
   MusicSession(
-      {this.persist = true, this.repository = const MockMusicRepository()}) {
+      {this.persist = true,
+      this.repository = const MockMusicRepository(),
+      AudioEngine? audioEngine}) {
+    catalog = CatalogCubit(repository);
+    search = SearchCubit(
+        repository: repository,
+        register: catalog.register,
+        canSearch: () => !offline);
+    library = LibraryCubit(seed: !repository.isOnline);
+    _engine = audioEngine;
+    if (audioEngine is JustAudioEngine) audioEngine.updateEqualizer(eq, bands);
+    _subscriptions.add(equalizer.stream.listen((state) {
+      if (_engine case final JustAudioEngine engine) {
+        engine.updateEqualizer(state.enabled, state.bands);
+      }
+    }));
     playback = PlaybackCubit(
+        streaming: audioEngine == null
+            ? null
+            : StreamingPlaybackController(
+                repository as PlaybackResolver, audioEngine),
+        initialQueue: repository.isOnline ? [] : null,
         canPlay: (song) =>
-            !preferences.state.offline ||
-            downloads.state.completed.contains(song.id));
-    ready = persist ? restore() : Future<void>.value();
+            (!repository.isOnline || song.isStream) &&
+            (!preferences.state.offline ||
+                downloads.state.completed.contains(song.id) && !song.isStream));
+    ready = _initialize();
     if (persist) {
       for (final stream in <Stream<Object?>>[
         playback.stream,
@@ -16,7 +37,8 @@ class MusicSession {
         downloads.stream,
         preferences.stream,
         equalizer.stream,
-        search.stream
+        search.stream,
+        catalog.stream
       ]) {
         _subscriptions.add(stream.listen((_) {
           if (_restoring || _closed) return;
@@ -32,11 +54,22 @@ class MusicSession {
   }
   final bool persist;
   final MusicRepository repository;
-  final library = LibraryCubit(),
-      downloads = DownloadsCubit(),
+  late final LibraryCubit library;
+  late final SearchCubit search;
+  late final CatalogCubit catalog;
+  AudioEngine? _engine;
+  factory MusicSession.live({bool persist = true}) => MusicSession(
+      persist: persist,
+      repository: YoutubeMusicRepository(),
+      audioEngine: JustAudioEngine());
+  Future<void> _initialize() async {
+    if (persist) await restore();
+    if (!_closed && !offline) unawaited(refreshHome());
+  }
+
+  final downloads = DownloadsCubit(),
       preferences = PreferencesCubit(),
       equalizer = EqualizerCubit(),
-      search = SearchCubit(),
       navigation = NavigationCubit(),
       intro = IntroCubit();
   late final PlaybackCubit playback;
@@ -51,11 +84,42 @@ class MusicSession {
   bool get shuffle => playback.state.shuffle;
   bool get repeat => playback.state.repeat;
   bool get playbackError => playback.state.error;
-  int get index => songs.indexOf(current);
+  int get index => queue.indexOf(current);
   int get position => playback.state.position;
+  int get duration => max(1,
+      playback.state.duration > 0 ? playback.state.duration : current.duration);
+  bool get busy => playback.state.busy;
+  bool get hasCurrent => !repository.isOnline || queue.isNotEmpty;
+  bool get supportsEqualizer =>
+      !repository.isOnline ||
+      (_engine is JustAudioEngine &&
+          (_engine as JustAudioEngine).supportsEqualizer);
+  String get playbackMessage => playback.state.message;
+  List<Song> get knownTracks => catalog.state.tracks;
+  List<MusicAlbum> get albumGroups =>
+      {for (final song in knownTracks) song.albumId: song}
+          .values
+          .map((song) => MusicAlbum(
+              song.albumId,
+              song.album,
+              song.artist,
+              knownTracks
+                  .where((s) => s.albumId == song.albumId)
+                  .map((s) => s.id)
+                  .toList(),
+              source: knownTracks))
+          .toList();
+  List<MusicArtist> get artistGroups =>
+      {for (final song in knownTracks) song.artistId: song.artist}
+          .entries
+          .map((e) => MusicArtist(e.key, e.value, source: knownTracks))
+          .toList();
+  List<Song> resolveIds(Iterable<String> ids) =>
+      ids.map(catalog.lookup).whereType<Song>().toList();
   String get device => playback.state.device;
   List<Song> get queue => playback.state.queue;
   List<String> get recentlyPlayed => playback.state.recentlyPlayed;
+  Map<String, int> get playCounts => playback.state.playCounts;
   Set<String> get likes => library.state.likes;
   bool get liked => likes.contains(current.id);
   List<String> get playlists => library.state.playlists;
@@ -73,13 +137,128 @@ class MusicSession {
   List<double> get customBands => equalizer.state.customBands;
   List<String> get recent => search.state.history;
   int get tab => navigation.state;
-  List<Song> get availableTracks => repository.tracks
-      .where((s) => !offline || downloaded.contains(s.id))
+  List<Song> get availableTracks => knownTracks
+      .where((s) =>
+          (!repository.isOnline || s.isStream) &&
+          (!offline || downloaded.contains(s.id)))
       .toList();
-  void play(Song song) => playback.play(song);
-  void playCollection(List<Song> tracks, {bool shuffled = false}) =>
-      playback.playCollection(tracks, shuffled: shuffled);
+  List<Song> get recentTracks => resolveIds(recentlyPlayed)
+      .where((song) =>
+          (!repository.isOnline || song.isStream) &&
+          (!offline || downloaded.contains(song.id)))
+      .toList();
+  List<Song> get favoriteTracks => resolveIds(likes)
+      .where((song) =>
+          (!repository.isOnline || song.isStream) &&
+          (!offline || downloaded.contains(song.id)))
+      .toList()
+    ..sort((a, b) => (playCounts[b.id] ?? 0).compareTo(playCounts[a.id] ?? 0));
+  Song? get listeningAnchor {
+    final played = playCounts.entries.toList()
+      ..sort((a, b) => b.value.compareTo(a.value));
+    for (final entry in played) {
+      final song = catalog.lookup(entry.key);
+      if (song != null && (!repository.isOnline || song.isStream)) return song;
+    }
+    if (recentTracks.isNotEmpty) return recentTracks.first;
+    if (favoriteTracks.isNotEmpty) return favoriteTracks.first;
+    return null;
+  }
+
+  String get homeRecommendationTitle {
+    final anchor = listeningAnchor;
+    if (anchor != null) return 'Because you listened to ${anchor.artist}';
+    if (favoriteTracks.isNotEmpty) return 'From your favorites';
+    if (recent.isNotEmpty) return 'Based on your recent searches';
+    return 'Fresh discoveries';
+  }
+
+  String get homeRecommendationHint {
+    if (listeningAnchor case final anchor?) {
+      final count = playCounts[anchor.id] ?? 0;
+      return count > 1
+          ? 'Your repeat listens are shaping this mix.'
+          : 'More music with a familiar feel.';
+    }
+    if (favoriteTracks.isNotEmpty) return 'A little more of what you saved.';
+    if (recent.isNotEmpty) return 'Inspired by ${recent.first}.';
+    return 'A new set to help you find your next favorite.';
+  }
+
+  String get homeDiscoveryQuery {
+    final anchor = listeningAnchor;
+    if (anchor != null) return '${anchor.artist} ${anchor.title} similar songs';
+    if (favoriteTracks.isNotEmpty) {
+      final favorite = favoriteTracks.first;
+      return '${favorite.artist} similar songs music';
+    }
+    if (recent.isNotEmpty) return '${recent.first} similar music';
+    return 'new music discoveries indie pop electronic';
+  }
+
+  List<Song> get homeRecommendations {
+    final candidates = availableTracks.toList();
+    final artistAffinity = <String, int>{};
+    for (final entry in playCounts.entries) {
+      final song = catalog.lookup(entry.key);
+      if (song != null) {
+        artistAffinity[song.artistId] =
+            (artistAffinity[song.artistId] ?? 0) + entry.value * 3;
+      }
+    }
+    for (final song in favoriteTracks) {
+      artistAffinity[song.artistId] = (artistAffinity[song.artistId] ?? 0) + 2;
+    }
+    final recentIds = recentlyPlayed.toSet();
+    final score = (Song song) =>
+        (playCounts[song.id] ?? 0) * 5 +
+        (artistAffinity[song.artistId] ?? 0) -
+        (recentIds.contains(song.id) ? 8 : 0);
+    candidates.sort((a, b) => score(b).compareTo(score(a)));
+    final unseen = candidates.where((song) => !recentIds.contains(song.id));
+    final ranked = unseen.isEmpty ? candidates : unseen;
+    final artistCounts = <String, int>{};
+    final diversified = <Song>[];
+    for (final song in ranked) {
+      if ((artistCounts[song.artistId] ?? 0) >= 2) continue;
+      diversified.add(song);
+      artistCounts[song.artistId] = (artistCounts[song.artistId] ?? 0) + 1;
+    }
+    return diversified;
+  }
+
+  List<Song> get quickPicks {
+    final seen = <String>{};
+    final artistCounts = <String, int>{};
+    final picks = <Song>[];
+    for (final song in [
+      ...recentTracks,
+      ...homeRecommendations,
+      ...favoriteTracks
+    ]) {
+      if (!seen.add(song.id) || (artistCounts[song.artistId] ?? 0) >= 2) {
+        continue;
+      }
+      picks.add(song);
+      artistCounts[song.artistId] = (artistCounts[song.artistId] ?? 0) + 1;
+      if (picks.length == 6) break;
+    }
+    return picks;
+  }
+
+  Future<void> refreshHome() => catalog.discover(query: homeDiscoveryQuery);
+  void play(Song song) {
+    catalog.register([song]);
+    playback.play(song);
+  }
+
+  void playCollection(List<Song> tracks, {bool shuffled = false}) {
+    catalog.register(tracks);
+    playback.playCollection(tracks, shuffled: shuffled);
+  }
+
   void playFromCollection(Song song, List<Song> tracks) {
+    catalog.register(tracks);
     playback.replaceQueue(tracks);
     playback.play(song);
   }
@@ -99,20 +278,42 @@ class MusicSession {
   void moveInQueue(Song song, int delta) => playback.moveInQueue(song, delta);
   void removeFromQueue(int index) => playback.removeFromQueue(index);
   void selectTab(int value) => navigation.select(value);
-  void like(Song song) => library.like(song);
+  void like(Song song) {
+    catalog.register([song]);
+    library.like(song);
+  }
+
   String? createPlaylist(String name) => library.createPlaylist(name);
   String? renamePlaylist(String old, String name) =>
       library.renamePlaylist(old, name);
   void deletePlaylist(String name) => library.deletePlaylist(name);
-  void addPlaylistTrack(String name, Song song) =>
-      library.addPlaylistTrack(name, song);
+  void addPlaylistTrack(String name, Song song) {
+    catalog.register([song]);
+    library.addPlaylistTrack(name, song);
+  }
+
   void removePlaylistTrack(String name, Song song) =>
       library.removePlaylistTrack(name, song);
-  List<Song> tracksForPlaylist(String name) => library.tracksForPlaylist(name);
-  void download(Song song) => downloads.toggle(song);
+  List<Song> tracksForPlaylist(String name) =>
+      resolveIds(playlistTracks[name] ?? []);
+  void download(Song song) {
+    if (!song.isStream) downloads.toggle(song);
+  }
+
   void setTheme(ThemeMode value) => preferences.setTheme(value);
-  void setOffline(bool value) => preferences.setOffline(value);
-  void setQuality(bool value) => preferences.setQuality(value);
+  void setOffline(bool value) {
+    preferences.setOffline(value);
+    if (value && repository.isOnline) playback.fail();
+    if (!value && repository.isOnline) unawaited(refreshHome());
+    search.query(search.state.query);
+  }
+
+  void setQuality(bool value) {
+    preferences.setQuality(value);
+    if (repository is YoutubeMusicRepository)
+      (repository as YoutubeMusicRepository).highQuality = value;
+  }
+
   void setWifiOnly(bool value) => preferences.setWifiOnly(value);
   void setEq(bool value) => equalizer.setEnabled(value);
   void selectPreset(String name) => equalizer.selectPreset(name);
@@ -123,6 +324,10 @@ class MusicSession {
   void clearHistory() => search.clearHistory();
   void removeRecent(String value) => search.removeRecent(value);
   Map<String, Object> get _payload => {
+        'catalog': knownTracks
+            .where((s) => s.isStream)
+            .map((s) => s.toJson())
+            .toList(),
         'likes': likes.toList(),
         'downloads': downloaded.toList(),
         'playlists': playlists,
@@ -130,6 +335,7 @@ class MusicSession {
         'playlistIds': playlistIds,
         'recent': recent,
         'recentlyPlayed': recentlyPlayed,
+        'playCounts': playCounts,
         'theme': theme.index,
         'bands': bands,
         'customBands': customBands,
@@ -159,10 +365,16 @@ class MusicSession {
       final raw = prefs.getString('stillwave');
       if (raw == null || _closed) return;
       final data = jsonDecode(raw) as Map<String, dynamic>;
+      catalog.register((data['catalog'] as List? ?? [])
+          .map((e) => Song.fromJson(Map<String, dynamic>.from(e as Map))));
       library.restore(data);
       downloads.restore(data);
       preferences.restore(data);
+      setQuality(quality);
       equalizer.restore(data);
+      if (_engine case final JustAudioEngine engine) {
+        engine.updateEqualizer(eq, bands);
+      }
       search.restore(data);
       playback.restore(data);
       _lastScheduled = jsonEncode(_payload);
@@ -177,19 +389,24 @@ class MusicSession {
     if (_closed) return;
     _closed = true;
     _saveTimer?.cancel();
-    final closing = Future.wait([
-      playback.close(),
-      library.close(),
-      downloads.close(),
-      preferences.close(),
-      equalizer.close(),
-      search.close(),
-      navigation.close(),
-      intro.close()
-    ]);
-    for (final subscription in _subscriptions) await subscription.cancel();
+    // Stop periodic callbacks synchronously before awaiting stream teardown.
+    playback.stopClock();
+    for (final subscription in _subscriptions) {
+      await subscription.cancel();
+    }
     if (persist) await save();
-    await closing;
+    await playback.close();
+    await library.close();
+    await downloads.close();
+    await preferences.close();
+    await equalizer.close();
+    await search.close();
+    await navigation.close();
+    await intro.close();
+    await catalog.close();
+    final engine = _engine;
+    if (engine != null) await engine.dispose();
+    repository.close();
   }
 
   void dispose() => unawaited(close());

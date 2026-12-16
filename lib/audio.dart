@@ -15,6 +15,11 @@ class EqualizerPage extends StatelessWidget {
               child: ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 560),
                   child: ListView(padding: pagePadding, children: [
+                    if (!s.supportsEqualizer)
+                      const Padding(
+                          padding: EdgeInsets.only(bottom: 12),
+                          child: Text(
+                              'Equalizer settings are saved for Android playback. This platform does not support live audio processing.')),
                     Surface(
                         child: SwitchListTile(
                             contentPadding: EdgeInsets.zero,
@@ -162,10 +167,17 @@ class DevicesPage extends StatelessWidget {
           transport: false,
           child: ListView(padding: pagePadding, children: [
             const SectionTitle('Available devices'),
+            if (s.repository.isOnline)
+              const Padding(
+                  padding: EdgeInsets.only(bottom: 12),
+                  child: Text(
+                      'Audio follows your system output. Connect headphones or choose a speaker in the system media controls.')),
             for (final d in [
               'This device',
-              'Bluetooth headphones',
-              'Living room speaker'
+              if (!s.repository.isOnline) ...[
+                'Bluetooth headphones',
+                'Living room speaker'
+              ]
             ])
               ListTile(
                   leading: Icon(d == 'This device'

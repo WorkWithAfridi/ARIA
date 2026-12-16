@@ -32,22 +32,22 @@ class _SearchPageState extends State<SearchPage> {
       session: widget.s,
       aspects: const [
         SessionAspect.search,
+        SessionAspect.catalog,
         SessionAspect.downloads,
         SessionAspect.preferences,
         SessionAspect.library
       ],
       builder: (context) {
         final s = widget.s, q = s.search.state.query.trim().toLowerCase();
-        final found = s.repository
-            .search(q)
+        final found = (q.isEmpty ? s.availableTracks : s.search.state.results)
             .where((x) => !s.offline || s.downloaded.contains(x.id))
             .toList();
-        final albumResults = albums
+        final albumResults = s.albumGroups
             .where((a) =>
                 '${a.title} ${a.artist}'.toLowerCase().contains(q) &&
                 (!s.offline || a.trackIds.any(s.downloaded.contains)))
             .toList();
-        final artistResults = artists
+        final artistResults = s.artistGroups
             .where((a) =>
                 a.name.toLowerCase().contains(q) &&
                 (!s.offline ||
@@ -68,7 +68,7 @@ class _SearchPageState extends State<SearchPage> {
               TextField(
                   controller: ctrl,
                   onChanged: s.search.query,
-                  onSubmitted: s.rememberSearch,
+                  onSubmitted: s.search.submit,
                   textInputAction: TextInputAction.search,
                   decoration: InputDecoration(
                       hintText: 'Songs, albums, artists',
@@ -133,23 +133,43 @@ class _SearchPageState extends State<SearchPage> {
                     spacing: 8,
                     runSpacing: 8,
                     children: [
-                      'Nora Vale',
-                      'Lunar Field',
-                      'Soft Geometry',
-                      'Blue Hours'
+                      if (s.repository.isOnline) ...[
+                        'Adele',
+                        'Daft Punk',
+                        'Ambient music',
+                        'Jazz'
+                      ] else ...[
+                        'Nora Vale',
+                        'Lunar Field',
+                        'Soft Geometry',
+                        'Blue Hours'
+                      ]
                     ]
                         .map((t) => ActionChip(
                             label: Text(t), onPressed: () => search(t)))
                         .toList()),
                 const SizedBox(height: 24)
               ],
-              if (q.isNotEmpty && empty)
+              if (s.search.state.loading)
+                const Padding(
+                    padding: EdgeInsets.all(20),
+                    child: Center(child: CircularProgressIndicator())),
+              if (s.search.state.error.isNotEmpty)
+                EmptyView(
+                    title: 'Search unavailable',
+                    message: s.search.state.error,
+                    action: TextButton(
+                        onPressed: s.search.retry, child: const Text('Retry'))),
+              if (q.isNotEmpty &&
+                  empty &&
+                  !s.search.state.loading &&
+                  s.search.state.error.isEmpty)
                 EmptyView(
                     title: 'No results',
                     message:
                         'Try another song, album, or artist${s.offline ? ' or turn off offline mode' : ''}.',
                     icon: Icons.search_off),
-              if (!empty) ...[
+              if (!empty && !s.search.state.loading) ...[
                 SectionTitle(q.isEmpty ? 'Browse $category' : category),
                 if (category == 'Songs')
                   ...found.map((x) => TrackRow(
@@ -157,7 +177,7 @@ class _SearchPageState extends State<SearchPage> {
                       s: s,
                       onPlay: () {
                         s.rememberSearch(ctrl.text);
-                        s.play(x);
+                        s.playFromCollection(x, found);
                       }))
                 else if (category == 'Albums')
                   ...albumResults.map((a) => ListTile(

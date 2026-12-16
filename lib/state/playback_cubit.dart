@@ -8,9 +8,13 @@ class PlaybackState {
   final bool repeat;
   final bool error;
   final int position;
+  final int duration;
+  final bool busy;
+  final String message;
   final String device;
   final List<Song> queue;
   final List<String> recentlyPlayed;
+  final Map<String, int> playCounts;
   PlaybackState(
       {Song? current,
       bool? playing,
@@ -18,19 +22,27 @@ class PlaybackState {
       bool? repeat,
       bool? error,
       int? position,
+      int? duration,
+      bool? busy,
+      String? message,
       String? device,
       List<Song>? queue,
-      List<String>? recentlyPlayed})
+      List<String>? recentlyPlayed,
+      Map<String, int>? playCounts})
       : current = current ?? songs.first,
         playing = playing ?? false,
         shuffle = shuffle ?? false,
         repeat = repeat ?? false,
         error = error ?? false,
         position = position ?? 42,
+        duration = duration ?? 0,
+        busy = busy ?? false,
+        message = message ?? '',
         device = device ?? 'This device',
         queue = List.unmodifiable(queue ?? songs),
         recentlyPlayed =
-            List.unmodifiable(recentlyPlayed ?? const ['after', 'lunar']);
+            List.unmodifiable(recentlyPlayed ?? const ['after', 'lunar']),
+        playCounts = Map.unmodifiable(playCounts ?? const {});
   PlaybackState copyWith(
           {Song? current,
           bool? playing,
@@ -38,9 +50,13 @@ class PlaybackState {
           bool? repeat,
           bool? error,
           int? position,
+          int? duration,
+          bool? busy,
+          String? message,
           String? device,
           List<Song>? queue,
-          List<String>? recentlyPlayed}) =>
+          List<String>? recentlyPlayed,
+          Map<String, int>? playCounts}) =>
       PlaybackState(
           current: current ?? this.current,
           playing: playing ?? this.playing,
@@ -48,21 +64,78 @@ class PlaybackState {
           repeat: repeat ?? this.repeat,
           error: error ?? this.error,
           position: position ?? this.position,
+          duration: duration ?? this.duration,
+          busy: busy ?? this.busy,
+          message: message ?? this.message,
           device: device ?? this.device,
           queue: queue ?? this.queue,
-          recentlyPlayed: recentlyPlayed ?? this.recentlyPlayed);
+          recentlyPlayed: recentlyPlayed ?? this.recentlyPlayed,
+          playCounts: playCounts ?? this.playCounts);
 }
 
 class PlaybackCubit extends Cubit<PlaybackState> {
-  PlaybackCubit({bool Function(Song)? canPlay})
+  PlaybackCubit(
+      {bool Function(Song)? canPlay,
+      StreamingPlaybackController? streaming,
+      List<Song>? initialQueue})
       : _canPlay = canPlay ?? ((_) => true),
-        super(PlaybackState()) {
+        _streaming = streaming,
+        super(PlaybackState(
+            queue: initialQueue,
+            position: streaming == null ? 42 : 0,
+            recentlyPlayed: streaming == null ? null : const [])) {
+    if (streaming != null) {
+      _streamSubscription = streaming.states.listen(_onStream);
+      return;
+    }
     _timer = Timer.periodic(const Duration(seconds: 1), (_) => tick());
   }
   final bool Function(Song) _canPlay;
+  final StreamingPlaybackController? _streaming;
+  StreamSubscription<StreamingPlaybackState>? _streamSubscription;
+  bool _handledEnd = false;
+  int _playGeneration = 0;
+  int _recordedGeneration = -1;
+  void _onStream(StreamingPlaybackState snapshot) {
+    if (isClosed ||
+        snapshot.track == null ||
+        snapshot.track!.id != state.current.id) return;
+    final status = snapshot.status;
+    emit(state.copyWith(
+        current: snapshot.track,
+        position: snapshot.position.inSeconds,
+        duration: snapshot.duration?.inSeconds ?? snapshot.track!.duration,
+        playing: status == PlaybackStatus.playing,
+        busy: status == PlaybackStatus.loading ||
+            status == PlaybackStatus.buffering,
+        error: status == PlaybackStatus.error,
+        message: snapshot.error ?? ''));
+    if (status == PlaybackStatus.playing &&
+        _recordedGeneration != _playGeneration) {
+      _recordedGeneration = _playGeneration;
+      final counts = {...state.playCounts};
+      counts[snapshot.track!.id] = (counts[snapshot.track!.id] ?? 0) + 1;
+      emit(state.copyWith(
+          recentlyPlayed: [
+            snapshot.track!.id,
+            ...state.recentlyPlayed.where((id) => id != snapshot.track!.id)
+          ].take(12).toList(),
+          playCounts: counts));
+    }
+    if (status == PlaybackStatus.ended && !_handledEnd) {
+      _handledEnd = true;
+      if (state.repeat) {
+        play(state.current);
+      } else if (state.shuffle && state.queue.length > 1 ||
+          state.queue.indexOf(state.current) < state.queue.length - 1) {
+        next();
+      }
+    }
+  }
+
   Timer? _timer;
   void tick() {
-    if (!state.playing || state.error) return;
+    if (_streaming != null || !state.playing || state.error) return;
     final nextPosition = state.position + 1;
     if (nextPosition < state.current.duration) {
       emit(state.copyWith(position: nextPosition));
@@ -80,19 +153,39 @@ class PlaybackCubit extends Cubit<PlaybackState> {
   }
 
   void play(Song song) {
+    _handledEnd = false;
+    _playGeneration++;
     final allowed = _canPlay(song);
+    final playCounts = {...state.playCounts};
+    if (allowed && _streaming == null) {
+      playCounts[song.id] = (playCounts[song.id] ?? 0) + 1;
+    }
     emit(state.copyWith(
         current: song,
         position: 0,
-        playing: allowed,
+        playing: allowed && _streaming == null,
         error: !allowed,
+        busy: allowed && _streaming != null,
+        duration: song.duration,
+        message: allowed
+            ? ''
+            : !song.isStream && _streaming != null
+                ? 'This preview track has no audio. Search for a song to stream.'
+                : 'This track is not available offline.',
         queue:
             state.queue.contains(song) ? state.queue : [...state.queue, song],
-        recentlyPlayed: allowed
+        recentlyPlayed: allowed && _streaming == null
             ? [song.id, ...state.recentlyPlayed.where((id) => id != song.id)]
                 .take(12)
                 .toList()
-            : state.recentlyPlayed));
+            : state.recentlyPlayed,
+        playCounts: playCounts));
+    if (_streaming != null) {
+      if (allowed)
+        unawaited(_streaming.play(song));
+      else
+        unawaited(_streaming.stop());
+    }
   }
 
   void playCollection(List<Song> tracks, {bool shuffled = false}) {
@@ -102,6 +195,14 @@ class PlaybackCubit extends Cubit<PlaybackState> {
   }
 
   void toggle() {
+    if (_streaming != null) {
+      if (state.error) {
+        play(state.current);
+      } else {
+        unawaited(_streaming.toggle());
+      }
+      return;
+    }
     if (state.error) {
       play(state.current);
       return;
@@ -128,12 +229,22 @@ class PlaybackCubit extends Cubit<PlaybackState> {
         : choices[(index + step + choices.length) % choices.length]);
   }
 
-  void seek(int position) =>
-      emit(state.copyWith(position: position.clamp(0, state.current.duration)));
+  void seek(int position) {
+    final target =
+        position.clamp(0, max(state.duration, state.current.duration)).toInt();
+    emit(state.copyWith(position: target));
+    if (_streaming != null)
+      unawaited(_streaming.seek(Duration(seconds: target)));
+  }
+
   void setShuffle(bool value) => emit(state.copyWith(shuffle: value));
   void setRepeat(bool value) => emit(state.copyWith(repeat: value));
   void selectDevice(String value) => emit(state.copyWith(device: value));
-  void fail() => emit(state.copyWith(error: true, playing: false));
+  void fail() {
+    if (_streaming != null) unawaited(_streaming.stop());
+    emit(state.copyWith(error: true, playing: false, busy: false));
+  }
+
   void addToQueue(Song song, {bool next = false}) {
     if (song.id == state.current.id && state.queue.contains(song)) return;
     final queue = state.queue.where((x) => x.id != song.id).toList();
@@ -176,8 +287,9 @@ class PlaybackCubit extends Cubit<PlaybackState> {
     final queue = [...state.queue];
     final removed = queue.removeAt(index);
     replaceQueue(queue);
-    if (removed.id == state.current.id && state.playing) {
+    if (removed.id == state.current.id && (state.playing || state.busy)) {
       if (queue.isEmpty) {
+        if (_streaming != null) unawaited(_streaming.stop());
         emit(state.copyWith(playing: false, position: 0));
       } else {
         play(queue[index.clamp(0, queue.length - 1)]);
@@ -191,12 +303,16 @@ class PlaybackCubit extends Cubit<PlaybackState> {
       device: data['device'] as String?,
       recentlyPlayed: data['recentlyPlayed'] == null
           ? null
-          : List<String>.from(data['recentlyPlayed'])
-              .where((id) => songs.any((s) => s.id == id))
-              .toList()));
+          : List<String>.from(data['recentlyPlayed']).toList(),
+      playCounts: data['playCounts'] == null
+          ? null
+          : Map<String, int>.from(data['playCounts'])));
+  void stopClock() => _timer?.cancel();
   @override
   Future<void> close() {
-    _timer?.cancel();
+    stopClock();
+    unawaited(_streamSubscription?.cancel());
+    _streaming?.dispose();
     return super.close();
   }
 }

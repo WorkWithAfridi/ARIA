@@ -54,7 +54,7 @@ void main() {
     expect(metadata, 0);
     expect(progress, 1);
     await tester.pumpWidget(const SizedBox());
-    await session.close();
+    session.dispose();
   });
   testWidgets(
       'intro moves forward and back, persists completion, and can replay',
@@ -89,7 +89,7 @@ void main() {
     expect(session.intro.state.complete, false);
     expect(session.intro.state.page, 0);
     await tester.pumpWidget(const SizedBox());
-    await session.close();
+    session.dispose();
   });
   testWidgets('intro skip and transitions respect reduced motion',
       (tester) async {
@@ -112,7 +112,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(session.intro.state.complete, true);
     await tester.pumpWidget(const SizedBox());
-    await session.close();
+    session.dispose();
   });
   testWidgets('tab switching preserves search query and controller',
       (tester) async {
@@ -140,7 +140,7 @@ void main() {
     expect(tester.widget<TextField>(find.byType(TextField)).controller!.text,
         'Lunar');
     await tester.pumpWidget(const SizedBox());
-    await session.close();
+    session.dispose();
   });
 
   testWidgets('queue clear, add, move and remove rebuild immediately',
@@ -169,7 +169,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Afterimage'), findsNothing);
     await tester.pumpWidget(const SizedBox());
-    await session.close();
+    session.dispose();
   });
 
   test('legacy playlists receive stable identities without losing contents',

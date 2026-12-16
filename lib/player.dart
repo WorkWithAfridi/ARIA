@@ -64,7 +64,9 @@ class NowPlaying extends StatelessWidget {
                             title: 'Playback failed',
                             message: s.offline
                                 ? 'This track is not downloaded. Choose a song from your offline library.'
-                                : 'This track could not be loaded. Choose another track or try again.',
+                                : s.playbackMessage.isNotEmpty
+                                    ? '${s.playbackMessage}. Try another track or retry.'
+                                    : 'This track could not be loaded. Choose another track or try again.',
                             icon: Icons.error_outline,
                             button: s.offline ? 'Offline library' : 'Retry',
                             onPressed: () {
@@ -81,6 +83,10 @@ class NowPlaying extends StatelessWidget {
                               }
                             })
                       ] else ...[
+                        if (s.busy)
+                          const Padding(
+                              padding: EdgeInsets.symmetric(vertical: 8),
+                              child: LinearProgressIndicator()),
                         PlaybackControls(s: s),
                         const SizedBox(height: 8),
                         Wrap(
@@ -155,14 +161,14 @@ class PlaybackControls extends StatelessWidget {
       builder: (context) => Column(mainAxisSize: MainAxisSize.min, children: [
             Slider(
                 semanticFormatterCallback: (v) =>
-                    '${fmt(v.round())} of ${fmt(s.current.duration)}',
-                value: s.position.toDouble(),
-                max: s.current.duration.toDouble(),
-                onChanged: (v) => s.seek(v.round())),
+                    '${fmt(v.round())} of ${fmt(s.duration)}',
+                value: s.position.clamp(0, s.duration).toDouble(),
+                max: s.duration.toDouble(),
+                onChanged: s.busy ? null : (v) => s.seek(v.round())),
             Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
               Text(fmt(s.position),
                   style: Theme.of(context).textTheme.bodySmall),
-              Text(fmt(s.current.duration),
+              Text(fmt(s.duration),
                   style: Theme.of(context).textTheme.bodySmall)
             ]),
             const SizedBox(height: 8),
@@ -182,8 +188,12 @@ class PlaybackControls extends StatelessWidget {
                   onPressed: () => s.next(-1),
                   icon: const Icon(Icons.skip_previous)),
               IconButton.filled(
-                  tooltip: s.playing ? 'Pause' : 'Play',
-                  onPressed: s.toggle,
+                  tooltip: s.busy
+                      ? 'Loading'
+                      : s.playing
+                          ? 'Pause'
+                          : 'Play',
+                  onPressed: s.busy ? null : s.toggle,
                   icon: TransportIcon(playing: s.playing),
                   iconSize: 36),
               IconButton(

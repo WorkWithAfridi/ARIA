@@ -46,6 +46,7 @@ void main() {
     await tester.tap(find.byType(TrackRow).first);
     await tester.pump();
     expect(s.current.id, 'after');
+    s.addToQueue(songs[2]);
     await tester.tap(find.byType(MiniPlayer));
     await tester.pumpAndSettle();
     expect(find.text('Now Playing'), findsOneWidget);

@@ -6,6 +6,10 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:youtube_explode_dart/youtube_explode_dart.dart' as yt;
+import 'package:just_audio/just_audio.dart' as ja;
+import 'package:just_audio_media_kit/just_audio_media_kit.dart';
+import 'package:flutter/foundation.dart';
 part 'models.dart';
 part 'state/playback_cubit.dart';
 part 'state/library_cubit.dart';
@@ -27,20 +31,39 @@ part 'audio.dart';
 part 'theme.dart';
 part 'motion.dart';
 part 'intro.dart';
+part 'streaming/contracts.dart';
+part 'streaming/just_audio_engine.dart';
+part 'streaming/controller.dart';
+part 'streaming/youtube_repository.dart';
+part 'state/catalog_cubit.dart';
 
-void main() => runApp(const StillwaveApp());
+void main() {
+  WidgetsFlutterBinding.ensureInitialized();
+  const demo = bool.fromEnvironment('STILLWAVE_DEMO');
+  if (!demo &&
+      !kIsWeb &&
+      (defaultTargetPlatform == TargetPlatform.linux ||
+          defaultTargetPlatform == TargetPlatform.windows)) {
+    JustAudioMediaKit.ensureInitialized(
+        linux: defaultTargetPlatform == TargetPlatform.linux,
+        windows: defaultTargetPlatform == TargetPlatform.windows);
+  }
+  runApp(StillwaveApp(session: demo ? MusicSession() : MusicSession.live()));
+}
+
 const lime = Color(0xFFC4F000),
     ink = Color(0xFF171717),
     paper = Color(0xFFFAFAF8);
 
 class StillwaveApp extends StatefulWidget {
-  const StillwaveApp({super.key});
+  const StillwaveApp({super.key, this.session});
+  final MusicSession? session;
   @override
   State<StillwaveApp> createState() => _StillwaveAppState();
 }
 
 class _StillwaveAppState extends State<StillwaveApp> {
-  final state = MusicSession();
+  late final state = widget.session ?? MusicSession();
   @override
   void dispose() {
     state.dispose();
@@ -119,13 +142,27 @@ class Art extends StatelessWidget {
   final Song song;
   final double size;
   @override
-  Widget build(BuildContext context) => ClipRRect(
-      borderRadius: BorderRadius.circular(8),
-      child: Image.asset('assets/artwork/${song.artworkId}.png',
-          width: size,
-          height: size,
-          fit: BoxFit.cover,
-          semanticLabel: '${song.album} artwork'));
+  Widget build(BuildContext context) {
+    final image = song.artworkUrl != null
+        ? Image.network(song.artworkUrl!,
+            width: size,
+            height: size,
+            fit: BoxFit.cover,
+            filterQuality: FilterQuality.medium,
+            semanticLabel: '${song.album} artwork',
+            errorBuilder: (_, __, ___) => SizedBox(
+                width: size,
+                height: size,
+                child: const ColoredBox(
+                    color: Color(0xFF24373B),
+                    child: Icon(Icons.music_note, color: Colors.white))))
+        : Image.asset('assets/artwork/${song.artworkId}.png',
+            width: size,
+            height: size,
+            fit: BoxFit.cover,
+            semanticLabel: '${song.album} artwork');
+    return ClipRRect(borderRadius: BorderRadius.circular(8), child: image);
+  }
 }
 
 class HomePage extends StatelessWidget {
@@ -135,68 +172,53 @@ class HomePage extends StatelessWidget {
   Widget build(BuildContext context) => SessionView(
       session: s,
       aspects: const [
+        SessionAspect.catalog,
         SessionAspect.track,
         SessionAspect.library,
         SessionAspect.downloads,
-        SessionAspect.preferences
+        SessionAspect.preferences,
+        SessionAspect.search
       ],
       builder: (context) {
         final cards = s.availableTracks;
-        final favorites = cards.where((x) => s.likes.contains(x.id)).toList();
-        final recent = s.recentlyPlayed
-            .where((id) => cards.any((s) => s.id == id))
-            .map((id) => cards.firstWhere((s) => s.id == id))
+        final favorites = s.favoriteTracks;
+        final recent = s.recentTracks;
+        final picks = s.quickPicks;
+        final recommendationIds = picks.map((song) => song.id).toSet();
+        final recommendations = s.homeRecommendations
+            .where((song) => !recommendationIds.contains(song.id))
+            .take(6)
             .toList();
         return Page(
             title: 'Home',
+            action: IconButton(
+                tooltip: 'Refresh recommendations',
+                onPressed: s.catalog.state.loading ? null : s.refreshHome,
+                icon: const Icon(Icons.refresh)),
             child: LayoutBuilder(builder: (context, box) {
-              final wide = box.maxWidth >= 820;
-              final listening = Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const SectionTitle('Continue listening'),
-                    ContinueCard(s: s),
-                    const SizedBox(height: 16),
-                    const SectionTitle('Recently played'),
-                    if (recent.isEmpty)
-                      const Text('Your listening story starts with a song.')
-                    else
-                      AlbumStrip(s: s, tracks: recent),
-                    if (wide) ...[
-                      const SizedBox(height: 16),
-                      const SectionTitle('Discover albums'),
-                      AlbumStrip(s: s, tracks: cards)
-                    ]
-                  ]);
-              final favoritesPanel = Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    SectionHeading(
-                        title: 'Favorites',
-                        action: 'See all',
-                        onAction: () => openScreen(
-                            context,
-                            CollectionPage(
-                                s: s,
-                                title: 'Favorites',
-                                items: const [],
-                                kind: 'Favorites'))),
-                    if (favorites.isEmpty)
-                      const Text('Like a song to keep it close.'),
-                    ...favorites
-                        .take(4)
-                        .map((song) => TrackRow(song: song, s: s)),
-                    const SizedBox(height: 16),
-                    const SectionTitle('Recommended tracks'),
-                    ...cards
-                        .where((song) => !s.likes.contains(song.id))
-                        .take(4)
-                        .map((song) => TrackRow(song: song, s: s))
-                  ]);
+              final wide = box.maxWidth >= 900;
+              final columns = box.maxWidth >= 760
+                  ? min(4, max(2, (box.maxWidth / 210).floor()))
+                  : 2;
               return ListView(
                   key: const PageStorageKey('home-scroll'),
+                  physics: const AlwaysScrollableScrollPhysics(),
                   padding: pagePadding,
                   children: [
+                    if (s.catalog.state.loading)
+                      const Padding(
+                          padding: EdgeInsets.only(bottom: 10),
+                          child: LinearProgressIndicator(minHeight: 2)),
+                    if (s.catalog.state.error.isNotEmpty)
+                      Surface(
+                          child: Row(children: [
+                        const Icon(Icons.cloud_off_outlined, size: 20),
+                        const SizedBox(width: 10),
+                        Expanded(child: Text(s.catalog.state.error)),
+                        TextButton(
+                            onPressed: s.refreshHome,
+                            child: const Text('Retry'))
+                      ])),
                     if (s.offline) ...[
                       Surface(
                           child: Row(children: [
@@ -219,27 +241,153 @@ class HomePage extends StatelessWidget {
                               onPressed: () => s.setOffline(false),
                               child: const Text('Browse music')))
                     else ...[
-                      if (wide)
-                        Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Expanded(child: listening),
-                              const SizedBox(width: 24),
-                              Expanded(child: favoritesPanel)
-                            ])
-                      else ...[
-                        listening,
-                        const SizedBox(height: 16),
-                        favoritesPanel
+                      if (s.hasCurrent) ...[
+                        const SectionTitle('Pick up where you left off'),
+                        ContinueCard(s: s),
+                        const SizedBox(height: 14)
                       ],
-                      if (!wide) ...[
-                        const SizedBox(height: 16),
-                        const SectionTitle('Discover albums'),
-                        AlbumStrip(s: s, tracks: cards)
+                      if (picks.isNotEmpty) ...[
+                        SectionHeading(
+                            title: 'Quick picks',
+                            action: 'Play all',
+                            onAction: () => s.playCollection(picks)),
+                        QuickPickGrid(s: s, tracks: picks, columns: columns),
+                        const SizedBox(height: 12)
+                      ] else if (cards.isEmpty && !s.catalog.state.loading) ...[
+                        EmptyView(
+                            title: 'Nothing to play yet',
+                            message: s.offline
+                                ? 'Your offline library is empty. Go online to discover music.'
+                                : 'Refresh to find something new, or search for a song.',
+                            icon: s.offline ? Icons.wifi_off : Icons.music_note,
+                            action: s.offline
+                                ? TextButton(
+                                    onPressed: () => s.setOffline(false),
+                                    child: const Text('Go online'))
+                                : TextButton(
+                                    onPressed: s.refreshHome,
+                                    child: const Text('Find music'))),
+                      ],
+                      if (recent.isNotEmpty) ...[
+                        SectionHeading(
+                            title: 'Recently played',
+                            action: 'See all',
+                            onAction: () => openScreen(
+                                context,
+                                CollectionPage(
+                                    s: s,
+                                    title: 'Recently played',
+                                    items: recent,
+                                    kind: 'Recently played'))),
+                        AlbumStrip(s: s, tracks: recent),
+                        const SizedBox(height: 8)
+                      ],
+                      if (recommendations.isNotEmpty) ...[
+                        SectionTitle(s.homeRecommendationTitle),
+                        Padding(
+                            padding: const EdgeInsets.only(bottom: 4),
+                            child: Text(s.homeRecommendationHint,
+                                style: Theme.of(context).textTheme.bodySmall)),
+                        if (wide)
+                          Wrap(
+                              spacing: 20,
+                              runSpacing: 0,
+                              children: recommendations
+                                  .take(6)
+                                  .map((song) => SizedBox(
+                                      width: (box.maxWidth - 52) / 2,
+                                      child: TrackRow(song: song, s: s)))
+                                  .toList())
+                        else
+                          ...recommendations
+                              .take(4)
+                              .map((song) => TrackRow(song: song, s: s)),
+                        const SizedBox(height: 12)
+                      ],
+                      if (favorites.isNotEmpty) ...[
+                        SectionHeading(
+                            title: 'In your rotation',
+                            action: 'See all',
+                            onAction: () => openScreen(
+                                context,
+                                CollectionPage(
+                                    s: s,
+                                    title: 'Liked Songs',
+                                    items: const [],
+                                    kind: 'Favorites'))),
+                        if (wide)
+                          AlbumStrip(s: s, tracks: favorites.take(8).toList())
+                        else
+                          ...favorites
+                              .take(3)
+                              .map((song) => TrackRow(song: song, s: s)),
+                        const SizedBox(height: 12)
+                      ],
+                      if (cards.isNotEmpty && s.listeningAnchor == null) ...[
+                        const SectionTitle('Explore new music'),
+                        AlbumStrip(s: s, tracks: cards.take(10).toList())
                       ]
                     ]
                   ]);
             }));
+      });
+}
+
+class QuickPickGrid extends StatelessWidget {
+  const QuickPickGrid(
+      {super.key,
+      required this.s,
+      required this.tracks,
+      required this.columns});
+  final MusicSession s;
+  final List<Song> tracks;
+  final int columns;
+
+  @override
+  Widget build(BuildContext context) => GridView.builder(
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      itemCount: tracks.length,
+      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+          crossAxisCount: columns,
+          mainAxisSpacing: 8,
+          crossAxisSpacing: 8,
+          mainAxisExtent: 64),
+      itemBuilder: (context, index) {
+        final song = tracks[index];
+        return Material(
+            color: Theme.of(context).colorScheme.surfaceContainerHighest,
+            borderRadius: BorderRadius.circular(12),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+                onTap: () => s.playFromCollection(song, tracks),
+                child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                    child: Row(children: [
+                      Art(song: song, size: 44),
+                      const SizedBox(width: 9),
+                      Expanded(
+                          child: Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                            Text(song.title,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: Theme.of(context)
+                                    .textTheme
+                                    .bodyMedium
+                                    ?.copyWith(fontWeight: FontWeight.w600)),
+                            Text(song.artist,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: Theme.of(context).textTheme.bodySmall)
+                          ])),
+                      const SizedBox(width: 4),
+                      Icon(Icons.play_arrow_rounded,
+                          size: 20,
+                          color: Theme.of(context).colorScheme.onSurfaceVariant)
+                    ]))));
       });
 }
 

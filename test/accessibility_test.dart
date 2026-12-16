@@ -30,6 +30,7 @@ void main() {
     await tester.pump();
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox());
+    s.dispose();
   });
   for (final size in [const Size(320, 568), const Size(1200, 800)])
     testWidgets('large text layout $size', (tester) async {

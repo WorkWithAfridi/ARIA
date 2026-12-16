@@ -13,11 +13,13 @@ class SessionScope extends StatelessWidget {
         BlocProvider.value(value: session.equalizer),
         BlocProvider.value(value: session.search),
         BlocProvider.value(value: session.navigation),
-        BlocProvider.value(value: session.intro)
+        BlocProvider.value(value: session.intro),
+        BlocProvider.value(value: session.catalog)
       ], child: child);
 }
 
 enum SessionAspect {
+  catalog,
   track,
   progress,
   library,
@@ -35,6 +37,7 @@ class SessionView extends StatelessWidget {
       required this.session,
       required this.builder,
       this.aspects = const [
+        SessionAspect.catalog,
         SessionAspect.track,
         SessionAspect.library,
         SessionAspect.downloads,
@@ -49,9 +52,26 @@ class SessionView extends StatelessWidget {
     if (depth == aspects.length) return builder(context);
     final s = session;
     switch (aspects[depth]) {
+      case SessionAspect.catalog:
+        return BlocBuilder<CatalogCubit, CatalogState>(
+            bloc: s.catalog, builder: (c, _) => _build(c, depth + 1));
       case SessionAspect.track:
-        return BlocSelector<PlaybackCubit, PlaybackState,
-                (Song, bool, bool, bool, bool, String, String, String)>(
+        return BlocSelector<
+                PlaybackCubit,
+                PlaybackState,
+                (
+                  Song,
+                  bool,
+                  bool,
+                  bool,
+                  bool,
+                  String,
+                  String,
+                  String,
+                  bool,
+                  String,
+                  String
+                )>(
             bloc: s.playback,
             selector: (p) => (
                   p.current,
@@ -61,7 +81,12 @@ class SessionView extends StatelessWidget {
                   p.error,
                   p.device,
                   p.recentlyPlayed.join('|'),
-                  p.queue.map((song) => song.id).join('|')
+                  p.queue.map((song) => song.id).join('|'),
+                  p.busy,
+                  p.message,
+                  p.playCounts.entries
+                      .map((e) => '${e.key}:${e.value}')
+                      .join('|')
                 ),
             builder: (c, _) => _build(c, depth + 1));
       case SessionAspect.progress:

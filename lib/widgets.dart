@@ -25,14 +25,14 @@ void openAlbum(BuildContext context, MusicSession s, Song song) => openScreen(
     CollectionPage(
         s: s,
         title: song.album,
-        items: songs.where((x) => x.albumId == song.albumId).toList(),
+        items: s.knownTracks.where((x) => x.albumId == song.albumId).toList(),
         kind: 'Album'));
 void openArtist(BuildContext context, MusicSession s, Song song) => openScreen(
     context,
     CollectionPage(
         s: s,
         title: song.artist,
-        items: songs.where((x) => x.artistId == song.artistId).toList(),
+        items: s.knownTracks.where((x) => x.artistId == song.artistId).toList(),
         kind: 'Artist'));
 
 class Brand extends StatelessWidget {
@@ -313,7 +313,23 @@ void showTrackActions(BuildContext context, MusicSession s, Song song) {
                                     showPlaylistPicker(context, s, song);
                                     break;
                                   default:
-                                    s.download(song);
+                                    if (song.isStream) {
+                                      showDialog<void>(
+                                          context: context,
+                                          builder: (c) => AlertDialog(
+                                                  title: const Text(
+                                                      'Streaming only'),
+                                                  content: const Text(
+                                                      'Offline downloads are not available for streamed tracks yet.'),
+                                                  actions: [
+                                                    TextButton(
+                                                        onPressed: () =>
+                                                            Navigator.pop(c),
+                                                        child: const Text('OK'))
+                                                  ]));
+                                    } else {
+                                      s.download(song);
+                                    }
                                 }
                               })
                       ])))));
@@ -417,9 +433,7 @@ class ArtworkCard extends StatelessWidget {
                         aspectRatio: 1,
                         child: ClipRRect(
                             borderRadius: BorderRadius.circular(8),
-                            child: Image.asset(
-                                'assets/artwork/${song.artworkId}.png',
-                                fit: BoxFit.cover))),
+                            child: Art(song: song, size: double.infinity))),
                     const SizedBox(height: 6),
                     Text(artist ? song.artist : song.album,
                         maxLines: 1,
@@ -442,56 +456,69 @@ class MiniPlayer extends StatelessWidget {
   @override
   Widget build(BuildContext context) => SessionView(
       session: s,
-      aspects: const [SessionAspect.progress],
-      builder: (context) => Material(
-          color: Theme.of(context).colorScheme.surfaceContainerHighest,
-          shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(16),
-              side: BorderSide(color: Theme.of(context).dividerColor)),
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-              onTap: onTap,
-              child: Column(mainAxisSize: MainAxisSize.min, children: [
-                Padding(
-                    padding: const EdgeInsets.fromLTRB(8, 4, 4, 3),
-                    child: Row(children: [
-                      MotionSwitcher(
-                          child: Art(
-                              key: ValueKey(s.current.id),
-                              song: s.current,
-                              size: 40)),
-                      const SizedBox(width: 10),
-                      Expanded(
-                          child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                            Text(s.current.title,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(fontSize: 15)),
-                            Text(
-                                s.playbackError
-                                    ? 'Playback failed'
-                                    : s.current.artist,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis)
-                          ])),
-                      IconButton(
-                          tooltip: s.playing ? 'Pause' : 'Play',
-                          onPressed: s.toggle,
-                          icon: TransportIcon(playing: s.playing)),
-                      if (MediaQuery.sizeOf(context).width > 600)
-                        IconButton(
-                            tooltip: 'Next track',
-                            onPressed: () => s.next(),
-                            icon: const Icon(Icons.skip_next))
-                    ])),
-                Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 8),
-                    child: LinearProgressIndicator(
-                        value: s.position / s.current.duration,
-                        minHeight: 3,
-                        color: lime,
-                        backgroundColor: Theme.of(context).dividerColor))
-              ]))));
+      aspects: const [SessionAspect.track],
+      builder: (context) => !s.hasCurrent
+          ? const SizedBox.shrink()
+          : SessionView(
+              session: s,
+              aspects: const [SessionAspect.progress],
+              builder: (context) => Material(
+                  color: Theme.of(context).colorScheme.surfaceContainerHighest,
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(16),
+                      side: BorderSide(color: Theme.of(context).dividerColor)),
+                  clipBehavior: Clip.antiAlias,
+                  child: InkWell(
+                      onTap: onTap,
+                      child: Column(mainAxisSize: MainAxisSize.min, children: [
+                        Padding(
+                            padding: const EdgeInsets.fromLTRB(8, 4, 4, 3),
+                            child: Row(children: [
+                              MotionSwitcher(
+                                  child: Art(
+                                      key: ValueKey(s.current.id),
+                                      song: s.current,
+                                      size: 40)),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                  child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                    Text(s.current.title,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(fontSize: 15)),
+                                    Text(
+                                        s.playbackError
+                                            ? 'Playback failed'
+                                            : s.current.artist,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis)
+                                  ])),
+                              IconButton(
+                                  tooltip: s.busy
+                                      ? 'Loading'
+                                      : s.playing
+                                          ? 'Pause'
+                                          : 'Play',
+                                  onPressed: s.busy ? null : s.toggle,
+                                  icon: TransportIcon(playing: s.playing)),
+                              if (MediaQuery.sizeOf(context).width > 600)
+                                IconButton(
+                                    tooltip: 'Next track',
+                                    onPressed: () => s.next(),
+                                    icon: const Icon(Icons.skip_next))
+                            ])),
+                        Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 8),
+                            child: LinearProgressIndicator(
+                                value: s.busy
+                                    ? null
+                                    : (s.position / s.duration).clamp(0, 1),
+                                minHeight: 3,
+                                color: lime,
+                                backgroundColor:
+                                    Theme.of(context).dividerColor))
+                      ])))));
 }
