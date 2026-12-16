@@ -20,12 +20,14 @@ final yt.YoutubeApiClient visionOsClient = yt.YoutubeApiClient({
   }
 }, 'https://www.youtube.com/youtubei/v1/player?prettyPrint=false');
 
-class YoutubeMusicRepository implements MusicRepository, PlaybackResolver {
+class YoutubeMusicRepository
+    implements MusicRepository, PlaybackResolver, HomeDiscoveryRepository {
   YoutubeMusicRepository({bool? allowWebm})
       : allowWebm = allowWebm ??
             (defaultTargetPlatform != TargetPlatform.iOS &&
                 defaultTargetPlatform != TargetPlatform.macOS);
   final yt.YoutubeExplode _youtube = yt.YoutubeExplode();
+  final YoutubeMusicDiscovery _discovery = YoutubeMusicDiscovery();
   final bool allowWebm;
   bool highQuality = true;
   final Map<String, Song> _cache = {};
@@ -51,6 +53,64 @@ class YoutubeMusicRepository implements MusicRepository, PlaybackResolver {
         .toList();
     for (final song in result) _cache[song.id] = song;
     return result;
+  }
+
+  @override
+  Future<List<DiscoverySection>> homeSections({String query = ''}) async {
+    // Public browse shelves need no API key or account cookie. InnerTube is
+    // undocumented, so search shelves provide graceful content fallback.
+    final browseResults = await Future.wait([
+      _discovery
+          .fetchBrowseSections('FEmusic_home')
+          .catchError((_) => <DiscoverySection>[]),
+      _discovery
+          .fetchBrowseSections('FEmusic_charts')
+          .catchError((_) => <DiscoverySection>[]),
+      _discovery
+          .fetchBrowseSections('FEmusic_explore')
+          .catchError((_) => <DiscoverySection>[]),
+    ]);
+    final sections = <DiscoverySection>[];
+    final seenSections = <String>{};
+    final seenTracks = <String>{};
+    for (final section in browseResults.expand((items) => items)) {
+      final tracks =
+          section.tracks.where((track) => seenTracks.add(track.id)).toList();
+      if (tracks.isNotEmpty && seenSections.add(section.title.toLowerCase())) {
+        sections.add(DiscoverySection(section.id, section.title, tracks));
+      }
+    }
+
+    final fallbackQueries = <(String, String)>[
+      ('Trending in Bangladesh', 'trending music Bangladesh official songs'),
+      ('New music', 'new music releases official audio'),
+      ('Popular songs', 'popular songs Bangladesh music'),
+    ];
+    if (sections.length < 3) {
+      final needed = fallbackQueries
+          .where((entry) => !sections.any((section) =>
+              section.title.toLowerCase() == entry.$1.toLowerCase()))
+          .take(3 - sections.length)
+          .toList();
+      final results = await Future.wait(needed.map((entry) => search(entry.$2)
+          .timeout(const Duration(seconds: 25))
+          .then((tracks) => (entry, tracks))));
+      for (final result in results) {
+        final fresh =
+            result.$2.where((track) => seenTracks.add(track.id)).toList();
+        if (fresh.isNotEmpty) {
+          sections.add(
+              DiscoverySection('search:${result.$1.$1}', result.$1.$1, fresh));
+        }
+      }
+    }
+    if (sections.isEmpty && query.trim().isNotEmpty) {
+      final results = await search(query).timeout(const Duration(seconds: 25));
+      if (results.isNotEmpty) {
+        sections.add(DiscoverySection('search:for-you', 'For you', results));
+      }
+    }
+    return sections;
   }
 
   @override
@@ -90,5 +150,8 @@ class YoutubeMusicRepository implements MusicRepository, PlaybackResolver {
   }
 
   @override
-  void close() => _youtube.close();
+  void close() {
+    _youtube.close();
+    _discovery.close();
+  }
 }

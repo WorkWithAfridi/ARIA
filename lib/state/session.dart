@@ -96,6 +96,7 @@ class MusicSession {
           (_engine as JustAudioEngine).supportsEqualizer);
   String get playbackMessage => playback.state.message;
   List<Song> get knownTracks => catalog.state.tracks;
+  List<DiscoverySection> get homeSections => catalog.state.sections;
   List<MusicAlbum> get albumGroups =>
       {for (final song in knownTracks) song.albumId: song}
           .values

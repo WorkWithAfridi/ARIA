@@ -10,6 +10,7 @@ import 'package:youtube_explode_dart/youtube_explode_dart.dart' as yt;
 import 'package:just_audio/just_audio.dart' as ja;
 import 'package:just_audio_media_kit/just_audio_media_kit.dart';
 import 'package:flutter/foundation.dart';
+import 'package:http/http.dart' as http;
 part 'models.dart';
 part 'state/playback_cubit.dart';
 part 'state/library_cubit.dart';
@@ -36,6 +37,7 @@ part 'streaming/just_audio_engine.dart';
 part 'streaming/controller.dart';
 part 'streaming/youtube_repository.dart';
 part 'state/catalog_cubit.dart';
+part 'streaming/youtube_discovery.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -268,6 +270,16 @@ class HomePage extends StatelessWidget {
                                     onPressed: s.refreshHome,
                                     child: const Text('Find music'))),
                       ],
+                      for (final section in s.homeSections)
+                        if (section.tracks.isNotEmpty) ...[
+                          SectionHeading(
+                              title: section.title,
+                              action: 'Play all',
+                              onAction: () => s.playCollection(section.tracks)),
+                          AlbumStrip(
+                              s: s, tracks: section.tracks.take(12).toList()),
+                          const SizedBox(height: 10)
+                        ],
                       if (recent.isNotEmpty) ...[
                         SectionHeading(
                             title: 'Recently played',

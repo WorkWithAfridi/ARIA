@@ -91,6 +91,17 @@ abstract class MusicRepository {
   void close();
 }
 
+class DiscoverySection {
+  DiscoverySection(this.id, this.title, Iterable<Song> tracks)
+      : tracks = List.unmodifiable(tracks);
+  final String id, title;
+  final List<Song> tracks;
+}
+
+abstract interface class HomeDiscoveryRepository {
+  Future<List<DiscoverySection>> homeSections({String query = ''});
+}
+
 class MockMusicRepository implements MusicRepository {
   const MockMusicRepository();
   @override

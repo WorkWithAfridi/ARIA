@@ -4,11 +4,14 @@ part of '../main.dart';
 class CatalogState {
   CatalogState(
       {List<Song> tracks = const [],
+      List<DiscoverySection> sections = const [],
       this.loading = false,
       this.error = '',
       this.query = ''})
-      : tracks = List.unmodifiable(tracks);
+      : tracks = List.unmodifiable(tracks),
+        sections = List.unmodifiable(sections);
   final List<Song> tracks;
+  final List<DiscoverySection> sections;
   final bool loading;
   final String error;
   final String query;
@@ -24,6 +27,7 @@ class CatalogCubit extends Cubit<CatalogState> {
     for (final song in tracks) all[song.id] = song;
     emit(CatalogState(
         tracks: all.values.toList(),
+        sections: state.sections,
         loading: state.loading,
         error: state.error,
         query: state.query));
@@ -45,21 +49,33 @@ class CatalogCubit extends Cubit<CatalogState> {
     final cleanedQuery = query.trim().isEmpty
         ? 'new music discoveries official audio'
         : query.trim();
-    emit(
-        CatalogState(tracks: state.tracks, loading: true, query: cleanedQuery));
+    emit(CatalogState(
+        tracks: state.tracks,
+        sections: state.sections,
+        loading: true,
+        query: cleanedQuery));
     try {
-      final result = repository.isOnline
-          ? await repository
-              .search(cleanedQuery)
-              .timeout(const Duration(seconds: 25))
-          : repository.tracks;
+      final sections = repository is HomeDiscoveryRepository
+          ? await (repository as HomeDiscoveryRepository)
+              .homeSections(query: cleanedQuery)
+              .timeout(const Duration(seconds: 35))
+          : <DiscoverySection>[];
+      final result = sections.isNotEmpty
+          ? sections.expand((section) => section.tracks).toList()
+          : repository.isOnline
+              ? await repository
+                  .search(cleanedQuery)
+                  .timeout(const Duration(seconds: 25))
+              : repository.tracks;
       if (isClosed || generation != _generation) return;
       register(result);
-      emit(CatalogState(tracks: state.tracks, query: cleanedQuery));
+      emit(CatalogState(
+          tracks: state.tracks, sections: sections, query: cleanedQuery));
     } catch (_) {
       if (!isClosed && generation == _generation)
         emit(CatalogState(
             tracks: state.tracks,
+            sections: state.sections,
             query: cleanedQuery,
             error:
                 'Could not load music. Check your connection and try again.'));
