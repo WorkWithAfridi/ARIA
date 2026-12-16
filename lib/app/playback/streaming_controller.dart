@@ -76,6 +76,11 @@ class StreamingPlaybackController {
       await engine.play(sources, generation: generation);
     } catch (error) {
       if (_closed || generation != _generation) return;
+      if (!_retried && _track != null) {
+        _retried = true;
+        unawaited(play(_track!, refreshing: true));
+        return;
+      }
       _fail(sanitizeError(error));
     }
   }

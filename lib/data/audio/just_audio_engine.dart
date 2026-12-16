@@ -14,6 +14,10 @@ class JustAudioEngine implements AudioEngine {
   late final ja.AudioPlayer _player;
   final ja.AndroidEqualizer _equalizer = ja.AndroidEqualizer();
   bool _loaded = false, _eqEnabled = false;
+  bool _recoveringSource = false;
+  bool _activeRequest = false;
+  List<AudioSourceCandidate> _sources = const [];
+  int _sourceIndex = -1;
   List<double> _bands = const [0, 0, 0, 0, 0];
   int _eqGeneration = 0;
   bool get supportsEqualizer =>
@@ -80,7 +84,10 @@ class JustAudioEngine implements AudioEngine {
   }
 
   void _onState(ja.PlayerState state) {
+    if (_recoveringSource && state.processingState == ja.ProcessingState.idle)
+      return;
     if (state.processingState == ja.ProcessingState.completed) {
+      _activeRequest = false;
       _status = PlaybackStatus.ended;
     } else if (state.processingState == ja.ProcessingState.loading ||
         state.processingState == ja.ProcessingState.buffering) {
@@ -105,9 +112,65 @@ class JustAudioEngine implements AudioEngine {
 
   void _onPlayerError(ja.PlayerException error) {
     if (error is ja.PlayerInterruptedException) return;
-    _error = 'Player error ${error.code}';
-    _status = PlaybackStatus.error;
-    _emit();
+    if (_closed || !_activeRequest || _sources.isEmpty) return;
+    unawaited(_tryNextSource(error, _operation, _generation));
+  }
+
+  Future<void> _tryNextSource(
+      Object cause, int operation, int generation) async {
+    if (_closed ||
+        !_activeRequest ||
+        _recoveringSource ||
+        operation != _operation) return;
+    _recoveringSource = true;
+    final resumePosition = _position;
+    var lastError = cause;
+    try {
+      for (var index = _sourceIndex + 1; index < _sources.length; index++) {
+        if (_closed || operation != _operation || generation != _generation) {
+          return;
+        }
+        _sourceIndex = index;
+        _status = PlaybackStatus.buffering;
+        _error = null;
+        _emit();
+        try {
+          await _player.stop();
+          if (_closed || operation != _operation || generation != _generation)
+            return;
+          await _player
+              .setUrl(_sources[index].uri.toString(), preload: true)
+              .timeout(const Duration(seconds: 10));
+          if (_closed || operation != _operation || generation != _generation)
+            return;
+          if (resumePosition > Duration.zero) {
+            await _player.seek(resumePosition);
+          }
+          _loaded = true;
+          unawaited(_applyEqualizer());
+          _status = PlaybackStatus.buffering;
+          _position = resumePosition;
+          _duration = _player.duration;
+          _emit();
+          unawaited(_player.play().catchError((Object error) {
+            if (!_closed && error is! ja.PlayerInterruptedException) {
+              unawaited(_tryNextSource(error, operation, generation));
+            }
+          }));
+          return;
+        } catch (error) {
+          lastError = error;
+        }
+      }
+      if (_closed || operation != _operation || generation != _generation)
+        return;
+      _error = sanitizeError(lastError);
+      _activeRequest = false;
+      _status = PlaybackStatus.error;
+      _emit();
+    } finally {
+      _recoveringSource = false;
+    }
   }
 
   @override
@@ -117,21 +180,29 @@ class JustAudioEngine implements AudioEngine {
   }) async {
     final operation = ++_operation;
     _generation = generation;
+    _activeRequest = false;
+    _recoveringSource = false;
+    _sources = List.of(sources);
+    _sourceIndex = -1;
     _error = null;
     _position = Duration.zero;
     _duration = null;
     // Stop the previous track first so no two sources can overlap.
     await _player.stop();
     if (_closed || operation != _operation || generation != _generation) return;
+    _activeRequest = true;
     _status = PlaybackStatus.buffering;
     _emit();
 
     Object? lastError;
-    for (final source in sources) {
+    for (var index = 0; index < _sources.length; index++) {
       if (_closed || operation != _operation || generation != _generation)
         return;
+      _sourceIndex = index;
       try {
-        await _player.setUrl(source.uri.toString(), preload: true);
+        await _player
+            .setUrl(_sources[index].uri.toString(), preload: true)
+            .timeout(const Duration(seconds: 10));
         _loaded = true;
         unawaited(_applyEqualizer());
         if (_closed || operation != _operation || generation != _generation)
@@ -140,8 +211,11 @@ class JustAudioEngine implements AudioEngine {
         // delivered on errorStream, which is subscribed above.
         unawaited(
           _player.play().catchError((Object e) {
-            if (generation == _generation && !_closed) {
-              if (e is ja.PlayerException) _onPlayerError(e);
+            if (generation == _generation &&
+                operation == _operation &&
+                !_closed &&
+                e is! ja.PlayerInterruptedException) {
+              unawaited(_tryNextSource(e, operation, generation));
             }
           }),
         );
@@ -152,6 +226,7 @@ class JustAudioEngine implements AudioEngine {
     }
     if (_closed || operation != _operation || generation != _generation) return;
     _error = sanitizeError(lastError ?? StateError('No playable source.'));
+    _activeRequest = false;
     _status = PlaybackStatus.error;
     _emit();
     throw lastError ?? StateError('No playable audio source.');
@@ -159,15 +234,19 @@ class JustAudioEngine implements AudioEngine {
 
   @override
   Future<void> pause() async {
+    _activeRequest = false;
     await _player.pause();
   }
 
   @override
   Future<void> resume() async {
+    _activeRequest = true;
     // play() completes only on pause/stop/end, so it must not be awaited here.
     unawaited(
       _player.play().catchError((Object e) {
-        if (!_closed && e is ja.PlayerException) _onPlayerError(e);
+        if (!_closed && e is! ja.PlayerInterruptedException) {
+          unawaited(_tryNextSource(e, _operation, _generation));
+        }
       }),
     );
   }
@@ -175,6 +254,9 @@ class JustAudioEngine implements AudioEngine {
   @override
   Future<void> stop() async {
     ++_operation;
+    _activeRequest = false;
+    _sources = const [];
+    _sourceIndex = -1;
     await _player.stop();
     _position = Duration.zero;
     _duration = null;

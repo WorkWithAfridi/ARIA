@@ -102,7 +102,9 @@ List<AudioSourceCandidate> selectAudioSources(
       return byRank != 0 ? byRank : b.bitrate.compareTo(a.bitrate);
     });
 
-  return usable.map((s) {
+  // Keep recovery bounded while retaining multiple AAC rates and a compatible
+  // Opus fallback where the platform supports it.
+  return usable.take(4).map((s) {
     final extension = _isMp4(s.container) ? '.m4a' : '.webm';
     return AudioSourceCandidate(
       uri: s.uri.replace(fragment: extension),
