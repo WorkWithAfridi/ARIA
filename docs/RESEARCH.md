@@ -56,7 +56,7 @@ The official API details are in [videos.list](https://developers.google.com/yout
 5. **Use a budgeted query fallback.** If a shelf call fails, use cached data first, then seed searches (regional trends, newly released music, genre terms, favorite-artist related queries); deduplicate and rank by official statistics if available, otherwise by result ordering + local affinity. Never imply a search result rank equals a chart rank.
 6. **Keep fetches bounded.** Catalog home doesn't issue requests on rebuilds. It loads at session start or explicit refresh, caps playlist expansion, applies timeouts, and ignores stale generations. Persistent TTL caching, request collapse, and backoff remain future improvements.
 
-The current implementation uses the richer YTM-style home/charts feed behind a separate `YoutubeMusicDiscovery` adapter and keeps local Quick Picks. This is a technical feasibility path, not a claim that the unofficial browse API is authorized or stable. The official regional popular-video API remains an optional alternative if an API key is acceptable.
+The current implementation uses the richer YTM-style home/charts feed behind a separate `YoutubeMusicDiscovery` adapter, adds a taste-based “Made for you” search shelf once plays/likes establish artist affinity, and keeps local Quick Picks. The artist profile uses locally persisted plays, favorites, and recent plays; it refreshes the remote shelf after the leading profile changes. This is a technical feasibility path, not a claim that the unofficial browse API is authorized or stable. The official regional popular-video API remains an optional alternative if an API key is acceptable.
 
 ### Existing Stillwave implementation
 

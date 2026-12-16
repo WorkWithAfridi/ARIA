@@ -29,6 +29,8 @@ class MusicSession {
             (!repository.isOnline || song.isStream) &&
             (!preferences.state.offline ||
                 downloads.state.completed.contains(song.id) && !song.isStream));
+    _subscriptions.add(playback.stream.listen((_) => _onTasteChanged()));
+    _subscriptions.add(library.stream.listen((_) => _onTasteChanged()));
     ready = _initialize();
     if (persist) {
       for (final stream in <Stream<Object?>>[
@@ -64,7 +66,23 @@ class MusicSession {
       audioEngine: JustAudioEngine());
   Future<void> _initialize() async {
     if (persist) await restore();
+    _tasteSignature = _tasteKey;
+    _tasteReady = true;
     if (!_closed && !offline) unawaited(refreshHome());
+  }
+
+  String get _tasteKey => '${hasListeningTaste}:${topTasteArtists.join('|')}';
+
+  void _onTasteChanged() {
+    if (_closed || !_tasteReady) return;
+    final next = _tasteKey;
+    if (next == _tasteSignature) return;
+    _tasteSignature = next;
+    if (!hasListeningTaste || offline) return;
+    _tasteRefreshTimer?.cancel();
+    _tasteRefreshTimer = Timer(const Duration(seconds: 3), () {
+      if (!_closed && !offline) unawaited(refreshHome());
+    });
   }
 
   final downloads = DownloadsViewModel(),
@@ -76,7 +94,9 @@ class MusicSession {
   late final Future<void> ready;
   final List<StreamSubscription<Object?>> _subscriptions = [];
   Timer? _saveTimer;
-  bool _closed = false, _restoring = false;
+  bool _closed = false, _restoring = false, _tasteReady = false;
+  String _tasteSignature = '';
+  Timer? _tasteRefreshTimer;
   String? _lastScheduled;
   Future<void> _writes = Future<void>.value();
   Song get current => playback.state.current;
@@ -154,6 +174,47 @@ class MusicSession {
           (!offline || downloaded.contains(song.id)))
       .toList()
     ..sort((a, b) => (playCounts[b.id] ?? 0).compareTo(playCounts[a.id] ?? 0));
+  bool get hasListeningTaste =>
+      likes.isNotEmpty ||
+      playCounts.values.fold<int>(0, (sum, count) => sum + count) >= 2;
+
+  Map<String, int> get artistTasteScores {
+    final scores = <String, int>{};
+    for (final entry in playCounts.entries) {
+      final song = catalog.lookup(entry.key);
+      if (song != null) {
+        scores[song.artistId] =
+            (scores[song.artistId] ?? 0) + min(entry.value, 20) * 3;
+      }
+    }
+    for (var i = 0; i < recentlyPlayed.length; i++) {
+      final song = catalog.lookup(recentlyPlayed[i]);
+      if (song != null) {
+        scores[song.artistId] = (scores[song.artistId] ?? 0) + max(1, 8 - i);
+      }
+    }
+    for (final id in likes) {
+      final song = catalog.lookup(id);
+      if (song != null)
+        scores[song.artistId] = (scores[song.artistId] ?? 0) + 6;
+    }
+    return scores;
+  }
+
+  List<String> get topTasteArtists {
+    final artistsById = {
+      for (final song in knownTracks) song.artistId: song.artist,
+      for (final song in songs) song.artistId: song.artist,
+    };
+    final ranked = artistTasteScores.entries.toList()
+      ..sort((a, b) => b.value.compareTo(a.value));
+    return ranked
+        .map((entry) => artistsById[entry.key])
+        .whereType<String>()
+        .take(3)
+        .toList();
+  }
+
   Song? get listeningAnchor {
     final played = playCounts.entries.toList()
       ..sort((a, b) => b.value.compareTo(a.value));
@@ -175,6 +236,9 @@ class MusicSession {
   }
 
   String get homeRecommendationHint {
+    if (hasListeningTaste) {
+      return 'Your plays and likes are shaping these picks.';
+    }
     if (listeningAnchor case final anchor?) {
       final count = playCounts[anchor.id] ?? 0;
       return count > 1
@@ -188,6 +252,12 @@ class MusicSession {
 
   String get homeDiscoveryQuery {
     final anchor = listeningAnchor;
+    if (hasListeningTaste && anchor != null) {
+      return '${anchor.artist} ${anchor.title} similar songs';
+    }
+    if (hasListeningTaste && topTasteArtists.isNotEmpty) {
+      return '${topTasteArtists.take(2).join(' ')} similar songs';
+    }
     if (anchor != null) return '${anchor.artist} ${anchor.title} similar songs';
     if (favoriteTracks.isNotEmpty) {
       final favorite = favoriteTracks.first;
@@ -199,22 +269,13 @@ class MusicSession {
 
   List<Song> get homeRecommendations {
     final candidates = availableTracks.toList();
-    final artistAffinity = <String, int>{};
-    for (final entry in playCounts.entries) {
-      final song = catalog.lookup(entry.key);
-      if (song != null) {
-        artistAffinity[song.artistId] =
-            (artistAffinity[song.artistId] ?? 0) + entry.value * 3;
-      }
-    }
-    for (final song in favoriteTracks) {
-      artistAffinity[song.artistId] = (artistAffinity[song.artistId] ?? 0) + 2;
-    }
+    final artistAffinity = artistTasteScores;
     final recentIds = recentlyPlayed.toSet();
     final score = (Song song) =>
-        (playCounts[song.id] ?? 0) * 5 +
-        (artistAffinity[song.artistId] ?? 0) -
-        (recentIds.contains(song.id) ? 8 : 0);
+        (playCounts[song.id] ?? 0) * 4 +
+        (artistAffinity[song.artistId] ?? 0) * 2 +
+        (likes.contains(song.id) ? 8 : 0) -
+        (recentIds.contains(song.id) ? 12 : 0);
     candidates.sort((a, b) => score(b).compareTo(score(a)));
     final unseen = candidates.where((song) => !recentIds.contains(song.id));
     final ranked = unseen.isEmpty ? candidates : unseen;
@@ -247,7 +308,8 @@ class MusicSession {
     return picks;
   }
 
-  Future<void> refreshHome() => catalog.discover(query: homeDiscoveryQuery);
+  Future<void> refreshHome() => catalog.discover(
+      query: homeDiscoveryQuery, personalized: hasListeningTaste);
   void play(Song song) {
     catalog.register([song]);
     playback.play(song);
@@ -279,6 +341,11 @@ class MusicSession {
   void moveInQueue(Song song, int delta) => playback.moveInQueue(song, delta);
   void removeFromQueue(int index) => playback.removeFromQueue(index);
   void selectTab(int value) => navigation.select(value);
+  void exploreSearch(String query) {
+    unawaited(search.submit(query));
+    navigation.select(1);
+  }
+
   void like(Song song) {
     catalog.register([song]);
     library.like(song);
@@ -390,6 +457,7 @@ class MusicSession {
     if (_closed) return;
     _closed = true;
     _saveTimer?.cancel();
+    _tasteRefreshTimer?.cancel();
     // Stop periodic callbacks synchronously before awaiting stream teardown.
     playback.stopClock();
     for (final subscription in _subscriptions) {

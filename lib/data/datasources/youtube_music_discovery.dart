@@ -11,6 +11,8 @@ class YoutubeMusicDiscovery {
   final http.Client _client;
   static const _endpoint =
       'https://music.youtube.com/youtubei/v1/browse?prettyPrint=false';
+  static const _searchEndpoint =
+      'https://music.youtube.com/youtubei/v1/search?prettyPrint=false';
   static const _clientVersion = '1.20250414.01.00';
   static const _headers = {
     'Content-Type': 'application/json',
@@ -45,6 +47,59 @@ class YoutubeMusicDiscovery {
       throw const FormatException('Unexpected browse response');
     }
     return decoded;
+  }
+
+  Future<Map<String, dynamic>> _search(String query) async {
+    final response = await _client
+        .post(Uri.parse(_searchEndpoint),
+            headers: _headers,
+            body: jsonEncode({
+              'query': query,
+              'context': {
+                'client': {
+                  'clientName': 'WEB_REMIX',
+                  'clientVersion': _clientVersion,
+                  'hl': 'en',
+                  'gl': 'BD',
+                  'platform': 'DESKTOP',
+                },
+                'user': {'lockedSafetyMode': false},
+                'request': {'useSsl': true},
+              },
+            }))
+        .timeout(const Duration(seconds: 12));
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw StateError('Search returned ${response.statusCode}');
+    }
+    final decoded = jsonDecode(response.body);
+    if (decoded is! Map<String, dynamic>) {
+      throw const FormatException('Unexpected search response');
+    }
+    return decoded;
+  }
+
+  Future<List<Song>> searchTracks(String query) async {
+    final data = await _search(query.trim());
+    final found = <Song>[];
+    _collectTrackRows(data, found);
+    final seen = <String>{};
+    return found.where((song) => seen.add(song.id)).take(30).toList();
+  }
+
+  void _collectTrackRows(Object? node, List<Song> output) {
+    if (node is List) {
+      for (final value in node) {
+        _collectTrackRows(value, output);
+      }
+    } else if (node is Map) {
+      if (node.containsKey('musicResponsiveListItemRenderer')) {
+        final song = _trackFromRenderer(node);
+        if (song != null) output.add(song);
+      }
+      for (final value in node.values) {
+        _collectTrackRows(value, output);
+      }
+    }
   }
 
   Future<List<DiscoverySection>> fetchBrowseSections(String browseId) async {

@@ -39,6 +39,12 @@ class _SearchPageState extends State<SearchPage> {
       ],
       builder: (context) {
         final s = widget.s, q = s.search.state.query.trim().toLowerCase();
+        if (ctrl.text != s.search.state.query) {
+          ctrl.value = TextEditingValue(
+              text: s.search.state.query,
+              selection:
+                  TextSelection.collapsed(offset: s.search.state.query.length));
+        }
         final found = (q.isEmpty ? s.availableTracks : s.search.state.results)
             .where((x) => !s.offline || s.downloaded.contains(x.id))
             .toList();

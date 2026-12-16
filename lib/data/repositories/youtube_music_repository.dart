@@ -31,12 +31,24 @@ class YoutubeMusicRepository
   final bool allowWebm;
   bool highQuality = true;
   final Map<String, Song> _cache = {};
+  int _resolutionRound = 0;
   @override
   bool get isOnline => true;
   @override
   List<Song> get tracks => List.unmodifiable(_cache.values);
   @override
   Future<List<Song>> search(String query) async {
+    try {
+      final musicResults = await _discovery.searchTracks(query);
+      if (musicResults.isNotEmpty) {
+        for (final song in musicResults) {
+          _cache[song.id] = song;
+        }
+        return musicResults;
+      }
+    } catch (_) {
+      // Preserve the current extractor as a fallback if InnerTube search fails.
+    }
     final result = (await _youtube.search.search(query))
         .whereType<yt.Video>()
         .take(30)
@@ -56,10 +68,11 @@ class YoutubeMusicRepository
   }
 
   @override
-  Future<List<DiscoverySection>> homeSections({String query = ''}) async {
+  Future<List<DiscoverySection>> homeSections(
+      {String query = '', bool personalized = false}) async {
     // Public browse shelves need no API key or account cookie. InnerTube is
-    // undocumented, so search shelves provide graceful content fallback.
-    final browseResults = await Future.wait([
+    // undocumented, so a taste-based search provides an adaptive shelf.
+    final browseFuture = Future.wait([
       _discovery
           .fetchBrowseSections('FEmusic_home')
           .catchError((_) => <DiscoverySection>[]),
@@ -70,10 +83,24 @@ class YoutubeMusicRepository
           .fetchBrowseSections('FEmusic_explore')
           .catchError((_) => <DiscoverySection>[]),
     ]);
+    final personalFuture = personalized && query.trim().isNotEmpty
+        ? search(query)
+            .timeout(const Duration(seconds: 25))
+            .catchError((_) => <Song>[])
+        : Future<List<Song>>.value(const []);
+    final browseResults = await browseFuture;
+    final personalTracks = await personalFuture;
     final sections = <DiscoverySection>[];
     final seenSections = <String>{};
     final seenTracks = <String>{};
+    if (personalTracks.isNotEmpty) {
+      sections.add(
+          DiscoverySection('personalized', 'Made for you', personalTracks));
+      seenSections.add('made for you');
+      seenTracks.addAll(personalTracks.map((track) => track.id));
+    }
     for (final section in browseResults.expand((items) => items)) {
+      if (sections.length >= 6) break;
       final tracks =
           section.tracks.where((track) => seenTracks.add(track.id)).toList();
       if (tracks.isNotEmpty && seenSections.add(section.title.toLowerCase())) {
@@ -86,11 +113,11 @@ class YoutubeMusicRepository
       ('New music', 'new music releases official audio'),
       ('Popular songs', 'popular songs Bangladesh music'),
     ];
-    if (sections.length < 3) {
+    if (sections.length < 5) {
       final needed = fallbackQueries
           .where((entry) => !sections.any((section) =>
               section.title.toLowerCase() == entry.$1.toLowerCase()))
-          .take(3 - sections.length)
+          .take(5 - sections.length)
           .toList();
       final results = await Future.wait(needed.map((entry) => search(entry.$2)
           .timeout(const Duration(seconds: 25))
@@ -119,13 +146,18 @@ class YoutubeMusicRepository
     if (id == null)
       throw StateError('Search for this track to play it online.');
     Object? lastError;
-    for (final client in <yt.YoutubeApiClient>[
+    final clients = <yt.YoutubeApiClient>[
       visionOsClient,
-      yt.YoutubeApiClient.androidSdkless
-    ]) {
+      yt.YoutubeApiClient.androidMusic,
+      yt.YoutubeApiClient.androidSdkless,
+      yt.YoutubeApiClient.ios,
+    ];
+    final start = _resolutionRound++ % clients.length;
+    for (var offset = 0; offset < clients.length; offset++) {
+      final client = clients[(start + offset) % clients.length];
       try {
-        final manifest =
-            await _youtube.videos.streams.getManifest(id, ytClients: [client]);
+        final manifest = await _youtube.videos.streams.getManifest(id,
+            ytClients: [client]).timeout(const Duration(seconds: 8));
         final sources = selectAudioSources(
             manifest.audioOnly.map((s) => AudioSourceCandidate(
                 uri: s.url,

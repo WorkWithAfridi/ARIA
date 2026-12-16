@@ -15,5 +15,6 @@ class DiscoverySection {
 }
 
 abstract interface class HomeDiscoveryRepository {
-  Future<List<DiscoverySection>> homeSections({String query = ''});
+  Future<List<DiscoverySection>> homeSections(
+      {String query = '', bool personalized = false});
 }

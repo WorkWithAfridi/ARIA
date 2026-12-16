@@ -44,7 +44,8 @@ class CatalogViewModel extends Cubit<CatalogState> {
   }
 
   Future<void> discover(
-      {String query = 'new music discoveries official audio'}) async {
+      {String query = 'new music discoveries official audio',
+      bool personalized = false}) async {
     final generation = ++_generation;
     final cleanedQuery = query.trim().isEmpty
         ? 'new music discoveries official audio'
@@ -57,7 +58,7 @@ class CatalogViewModel extends Cubit<CatalogState> {
     try {
       final sections = repository is HomeDiscoveryRepository
           ? await (repository as HomeDiscoveryRepository)
-              .homeSections(query: cleanedQuery)
+              .homeSections(query: cleanedQuery, personalized: personalized)
               .timeout(const Duration(seconds: 35))
           : <DiscoverySection>[];
       final result = sections.isNotEmpty
