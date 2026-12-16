@@ -6,14 +6,14 @@
 
 - `MusicRepository`: asynchronous catalog search and metadata access.
 - `YoutubeMusicRepository`: YouTube search, stable `yt:<video-id>` IDs, thumbnail metadata, and playback source resolution.
-- `CatalogCubit`: discovered/cached track metadata and Home loading/retry state.
-- `SearchCubit`: debounced search, loading/error/results, history and stale-response guards.
+- `CatalogViewModel`: discovered/cached track metadata, Home shelves, loading/retry state.
+- `SearchViewModel`: debounced search, loading/error/results, history and stale-response guards.
 - `PlaybackResolver`: transient audio-only stream candidates, resolved at play time.
 - `StreamingPlaybackController`: stop-before-resolve, request generations, bounded resolution, one refresh after player failure and sanitized errors.
 - `AudioEngine` / `JustAudioEngine`: native play/pause/seek and player event translation.
-- `PlaybackCubit`: the app's shared transport/queue state, backed by real engine snapshots in live mode and a timer only in demo mode.
+- `PlaybackViewModel`: the app's shared transport/queue state, backed by real engine snapshots in live mode and a timer only in demo mode.
 
-The UI and existing library Cubits remain shared. Local metadata persistence makes live favorites and playlists usable across restarts. Temporary signed stream URLs are never stored in preferences or intentionally logged. A fresh live library starts empty; existing saved preferences and library entries remain available. Old fictional preview tracks display a playback explanation instead of pretending to stream.
+The UI and feature ViewModels remain shared. Local metadata persistence makes live favorites and playlists usable across restarts. Temporary signed stream URLs are never stored in preferences or intentionally logged. A fresh live library starts empty; existing saved preferences and library entries remain available. Old fictional preview tracks display a playback explanation instead of pretending to stream.
 
 ## Adapted client strategy
 
@@ -21,7 +21,7 @@ The implementation follows `E:\Developer\YTM Player`: explicitly request the Vis
 
 Only compatible, nonempty audio URLs are used. AAC/MP4 is preferred, with Opus/WebM fallback on supported targets; Apple platforms exclude WebM. High quality orders each compatible format by descending bitrate; standard reverses bitrate preference. Signed query strings stay intact, with only a format fragment hint added. A new play request invalidates older resolution work and stops previous playback. Source failures refresh once, then expose retry in the player.
 
-The reference project is unchanged. Its source resolution behavior was adapted behind Stillwave's Cubits, rather than replacing the UI with the reference app.
+The reference project is unchanged. Its source resolution behavior was adapted behind Stillwave's provider and playback boundaries.
 
 ## Platforms and limitations
 
@@ -31,4 +31,4 @@ This integration is foreground streaming, matching the reference service. It doe
 
 Browser extraction/playback may be blocked by CORS and autoplay policies. Use Android for real streaming verification; demo mode remains fully offline across UI targets.
 
-Future provider adapters should implement MusicRepository and PlaybackResolver, and can reuse AudioEngine. Background playback and durable audio download storage should be separate transport/storage additions, preserving Cubit state ownership.
+Future provider adapters should implement MusicRepository and PlaybackResolver, and can reuse AudioEngine. Background playback and durable audio download storage should be separate transport/storage additions, preserving ViewModel state ownership.

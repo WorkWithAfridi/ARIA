@@ -1,0 +1,118 @@
+part of '../../app/app.dart';
+
+class SessionScope extends StatelessWidget {
+  const SessionScope({super.key, required this.session, required this.child});
+  final MusicSession session;
+  final Widget child;
+  @override
+  Widget build(BuildContext context) => MultiBlocProvider(providers: [
+        BlocProvider.value(value: session.playback),
+        BlocProvider.value(value: session.library),
+        BlocProvider.value(value: session.downloads),
+        BlocProvider.value(value: session.preferences),
+        BlocProvider.value(value: session.equalizer),
+        BlocProvider.value(value: session.search),
+        BlocProvider.value(value: session.navigation),
+        BlocProvider.value(value: session.intro),
+        BlocProvider.value(value: session.catalog)
+      ], child: child);
+}
+
+enum SessionAspect {
+  catalog,
+  track,
+  progress,
+  library,
+  downloads,
+  preferences,
+  equalizer,
+  search,
+  navigation
+}
+
+/// Explicit subscriptions keep progress ticks local to transport widgets.
+class SessionView extends StatelessWidget {
+  const SessionView(
+      {super.key,
+      required this.session,
+      required this.builder,
+      this.aspects = const [
+        SessionAspect.catalog,
+        SessionAspect.track,
+        SessionAspect.library,
+        SessionAspect.downloads,
+        SessionAspect.preferences,
+        SessionAspect.equalizer,
+        SessionAspect.search
+      ]});
+  final MusicSession session;
+  final WidgetBuilder builder;
+  final List<SessionAspect> aspects;
+  Widget _build(BuildContext context, int depth) {
+    if (depth == aspects.length) return builder(context);
+    final s = session;
+    switch (aspects[depth]) {
+      case SessionAspect.catalog:
+        return BlocBuilder<CatalogViewModel, CatalogState>(
+            bloc: s.catalog, builder: (c, _) => _build(c, depth + 1));
+      case SessionAspect.track:
+        return BlocSelector<
+                PlaybackViewModel,
+                PlaybackState,
+                (
+                  Song,
+                  bool,
+                  bool,
+                  bool,
+                  bool,
+                  String,
+                  String,
+                  String,
+                  bool,
+                  String,
+                  String
+                )>(
+            bloc: s.playback,
+            selector: (p) => (
+                  p.current,
+                  p.playing,
+                  p.shuffle,
+                  p.repeat,
+                  p.error,
+                  p.device,
+                  p.recentlyPlayed.join('|'),
+                  p.queue.map((song) => song.id).join('|'),
+                  p.busy,
+                  p.message,
+                  p.playCounts.entries
+                      .map((e) => '${e.key}:${e.value}')
+                      .join('|')
+                ),
+            builder: (c, _) => _build(c, depth + 1));
+      case SessionAspect.progress:
+        return BlocBuilder<PlaybackViewModel, PlaybackState>(
+            bloc: s.playback, builder: (c, _) => _build(c, depth + 1));
+      case SessionAspect.library:
+        return BlocBuilder<LibraryViewModel, LibraryState>(
+            bloc: s.library, builder: (c, _) => _build(c, depth + 1));
+      case SessionAspect.downloads:
+        return BlocBuilder<DownloadsViewModel, DownloadsState>(
+            bloc: s.downloads, builder: (c, _) => _build(c, depth + 1));
+      case SessionAspect.preferences:
+        return BlocBuilder<PreferencesViewModel, PreferencesState>(
+            bloc: s.preferences, builder: (c, _) => _build(c, depth + 1));
+      case SessionAspect.equalizer:
+        return BlocBuilder<EqualizerViewModel, EqualizerState>(
+            bloc: s.equalizer, builder: (c, _) => _build(c, depth + 1));
+      case SessionAspect.search:
+        return BlocBuilder<SearchViewModel, SearchState>(
+            bloc: s.search, builder: (c, _) => _build(c, depth + 1));
+      case SessionAspect.navigation:
+        return BlocBuilder<NavigationViewModel, int>(
+            bloc: s.navigation, builder: (c, _) => _build(c, depth + 1));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => _build(context, 0);
+}

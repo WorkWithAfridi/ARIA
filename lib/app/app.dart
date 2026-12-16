@@ -1,0 +1,143 @@
+// ignore_for_file: deprecated_member_use
+import 'dart:async';
+import 'dart:math';
+import 'dart:convert';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:youtube_explode_dart/youtube_explode_dart.dart' as yt;
+import 'package:just_audio/just_audio.dart' as ja;
+import 'package:just_audio_media_kit/just_audio_media_kit.dart';
+import 'package:flutter/foundation.dart';
+import 'package:http/http.dart' as http;
+part '../domain/entities/music_entities.dart';
+part '../domain/repositories/music_repository.dart';
+part '../presentation/viewmodels/playback_view_model.dart';
+part '../presentation/viewmodels/library_view_model.dart';
+part '../presentation/viewmodels/downloads_view_model.dart';
+part '../presentation/viewmodels/preferences_view_model.dart';
+part '../presentation/viewmodels/equalizer_view_model.dart';
+part '../presentation/viewmodels/search_view_model.dart';
+part '../presentation/viewmodels/navigation_view_model.dart';
+part '../presentation/viewmodels/intro_view_model.dart';
+part '../presentation/viewmodels/playlist_form_view_model.dart';
+part 'session/music_session.dart';
+part '../presentation/widgets/session_scope.dart';
+part '../presentation/widgets/common_widgets.dart';
+part '../presentation/views/search/search_view.dart';
+part '../presentation/views/library/library_view.dart';
+part '../presentation/views/settings/settings_view.dart';
+part '../presentation/views/player/player_view.dart';
+part '../presentation/views/audio/audio_view.dart';
+part '../core/theme/app_theme.dart';
+part '../core/motion/app_motion.dart';
+part '../presentation/views/intro/intro_view.dart';
+part '../domain/playback/audio_contracts.dart';
+part '../data/audio/just_audio_engine.dart';
+part 'playback/streaming_controller.dart';
+part '../data/repositories/youtube_music_repository.dart';
+part '../data/repositories/mock_music_repository.dart';
+part '../presentation/viewmodels/catalog_view_model.dart';
+part '../data/datasources/youtube_music_discovery.dart';
+part '../presentation/views/home/home_view.dart';
+
+void main() {
+  WidgetsFlutterBinding.ensureInitialized();
+  const demo = bool.fromEnvironment('STILLWAVE_DEMO');
+  if (!demo &&
+      !kIsWeb &&
+      (defaultTargetPlatform == TargetPlatform.linux ||
+          defaultTargetPlatform == TargetPlatform.windows)) {
+    JustAudioMediaKit.ensureInitialized(
+        linux: defaultTargetPlatform == TargetPlatform.linux,
+        windows: defaultTargetPlatform == TargetPlatform.windows);
+  }
+  runApp(StillwaveApp(session: demo ? MusicSession() : MusicSession.live()));
+}
+
+const lime = Color(0xFFC4F000),
+    ink = Color(0xFF171717),
+    paper = Color(0xFFFAFAF8);
+
+class StillwaveApp extends StatefulWidget {
+  const StillwaveApp({super.key, this.session});
+  final MusicSession? session;
+  @override
+  State<StillwaveApp> createState() => _StillwaveAppState();
+}
+
+class _StillwaveAppState extends State<StillwaveApp> {
+  late final state = widget.session ?? MusicSession();
+  @override
+  void dispose() {
+    state.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => SessionScope(
+      session: state,
+      child: BlocSelector<PreferencesViewModel, PreferencesState, ThemeMode>(
+          bloc: state.preferences,
+          selector: (p) => p.theme,
+          builder: (context, theme) => MaterialApp(
+              debugShowCheckedModeBanner: false,
+              title: 'Stillwave',
+              themeMode: theme,
+              theme: stillwaveTheme(Brightness.light),
+              darkTheme: stillwaveTheme(Brightness.dark),
+              themeAnimationDuration: WidgetsBinding.instance.platformDispatcher
+                      .accessibilityFeatures.disableAnimations
+                  ? Duration.zero
+                  : const Duration(milliseconds: 220),
+              builder: (context, child) => CallbackShortcuts(
+                      bindings: {
+                        const SingleActivator(LogicalKeyboardKey.space,
+                            control: true): state.toggle,
+                        const SingleActivator(LogicalKeyboardKey.arrowRight,
+                            control: true): () => state.next(),
+                        const SingleActivator(LogicalKeyboardKey.arrowLeft,
+                            control: true): () => state.next(-1)
+                      },
+                      child: Shortcuts(
+                          shortcuts: const {
+                            SingleActivator(LogicalKeyboardKey.select):
+                                ActivateIntent()
+                          },
+                          child: FocusTraversalGroup(
+                              child: DisplayFeatureSubScreen(child: child!)))),
+              home: EntryPage(s: state))));
+}
+
+class Shell extends StatelessWidget {
+  const Shell({super.key, required this.state});
+  final MusicSession state;
+  @override
+  Widget build(BuildContext context) => SessionView(
+      session: state,
+      aspects: const [SessionAspect.navigation],
+      builder: (context) {
+        final wide = MediaQuery.sizeOf(context).width >= 760;
+        return Scaffold(
+            body: SafeArea(
+                child: Row(children: [
+          if (wide) AppNavigation(s: state, rail: true),
+          Expanded(
+              child: Column(children: [
+            Expanded(
+                child: AnimatedTabStack(index: state.tab, children: [
+              HomePage(s: state),
+              SearchPage(s: state),
+              LibraryPage(s: state),
+              SettingsPage(s: state)
+            ])),
+            Padding(
+                padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+                child: MiniPlayer(
+                    s: state, onTap: () => openPlayer(context, state))),
+            if (!wide) AppNavigation(s: state)
+          ]))
+        ])));
+      });
+}

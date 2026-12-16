@@ -2,6 +2,8 @@
 
 A compact Flutter music player with Bloc/Cubits and the Monochrome Glass design system. The default native app searches YouTube and plays resolved audio streams using the working client strategy adapted from the local YTM Player project.
 
+Source code is organized into app, core, domain, data, and presentation layers. Presentation Cubits are named ViewModels; see [architecture](docs/ARCHITECTURE.md) for the layer map and migration notes.
+
 ## Run
 
     flutter pub get

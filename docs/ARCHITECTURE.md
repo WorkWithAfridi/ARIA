@@ -1,46 +1,74 @@
 # Architecture
 
+Stillwave is organized in Clean Architecture layers with MVVM-style presentation state. `lib/main.dart` is the public Flutter entry point; `lib/app/app.dart` composes the application and wires the layers.
+
+## Layer map
+
+| Layer | Location | Responsibility |
+| --- | --- | --- |
+| App | `lib/app/` | Composition root, `MusicSession` coordination and playback request lifecycle |
+| Core | `lib/core/` | Shared visual theme and motion behavior |
+| Domain | `lib/domain/` | Music entities, repository contracts, and audio engine/resolver contracts |
+| Data | `lib/data/` | YouTube Music browse/search adapter, mock repository, and just_audio engine adapter |
+| Presentation | `lib/presentation/` | Feature ViewModels, screens, and reusable widgets |
+
+```mermaid
+flowchart LR
+  UI[Views] --> VM[Feature ViewModels]
+  VM --> APP[MusicSession / playback coordinator]
+  APP --> PORTS[Domain contracts]
+  DATA[Data adapters] --> PORTS
+  ROOT[App composition root] --> UI
+  ROOT --> VM
+  ROOT --> APP
+  ROOT --> DATA
+```
+
+`presentation/views` are UI-only page and widget trees. `presentation/viewmodels` owns screen state and user actions through Cubits. The old `*Cubit` type names remain as aliases for source compatibility; new code should use the `*ViewModel` names. `SessionScope` provides the feature ViewModels to views, and views use selectors for targeted rebuilds.
+
+The current migration keeps these files in one Dart library assembled by `app/app.dart` so existing cross-file private helpers and public imports continue to work. The folder and responsibility boundaries are in place, while compiler-enforced per-layer imports are a follow-up isolation step.
+
 ## State ownership
 
-| Cubit | Owns |
+| ViewModel | Owns |
 | --- | --- |
-| PlaybackCubit | Current track, real engine progress or demo timer, transport, queue, recent playback |
-| LibraryCubit | Likes, playlists, stable playlist IDs, track membership |
-| DownloadsCubit | Completed downloads, progress, cancellable simulation timers |
-| PreferencesCubit | Theme, quality, offline mode, Wi-Fi download preference |
-| EqualizerCubit | Enabled state, selected preset, bands, saved Custom preset |
-| SearchCubit | Debounced async query, loading/results/errors, result category, search history |
-| CatalogCubit | Discovered and persisted track metadata, Home loading/recovery |
-| NavigationCubit | Active primary tab |
-| IntroCubit | Intro loading/page/completion and replay |
-| PlaylistFormCubit | Create/rename validation feedback |
+| PlaybackViewModel | Current track, engine progress or demo timer, transport, queue, recent playback |
+| LibraryViewModel | Likes, playlists, stable playlist IDs, track membership |
+| DownloadsViewModel | Completed downloads, progress, cancellable simulation timers |
+| PreferencesViewModel | Theme, quality, offline mode, Wi-Fi download preference |
+| EqualizerViewModel | Enabled state, selected preset, bands, saved Custom preset |
+| SearchViewModel | Debounced query, loading/results/errors, result category, search history |
+| CatalogViewModel | Discovered metadata, Home shelves, loading and recovery |
+| NavigationViewModel | Active primary tab |
+| IntroViewModel | Intro loading/page/completion and replay |
+| PlaylistFormViewModel | Create/rename validation feedback |
 
-Each feature file keeps its state beside its Cubit. State collections are unmodifiable, including nested playlist lists. Actions create new snapshots; the UI cannot mutate feature state directly.
+State collections are unmodifiable, including nested playlist lists. Actions create new snapshots; the UI cannot mutate feature state directly.
 
-`MusicSession` is a coordinator, not another state notifier. It exposes the features, coordinates playback availability with offline/download preferences, and persists a combined snapshot. `SessionScope` owns the Bloc provider wiring; the session explicitly closes its Cubits and timers. The app's theme subscribes only to theme selection. Primary navigation subscribes only to the navigation Cubit. Progress widgets subscribe to playback progress; track metadata selectors exclude timer-only changes.
+`MusicSession` is an application coordinator, not another state notifier. It exposes ViewModels, coordinates playback availability with offline/download preferences, and persists a combined snapshot. It closes ViewModels, timers, repository, and engine. Theme and navigation subscribe only to their own ViewModels; progress widgets subscribe to playback progress; track metadata selectors exclude timer-only changes.
+
+## Discovery and playback data flow
+
+`MusicRepository` and `HomeDiscoveryRepository` are domain contracts. `YoutubeMusicRepository` implements catalog search, source resolution, and home discovery. The no-key home discovery adapter calls YouTube Music's undocumented public InnerTube browse endpoints for home, charts, and Explore. It follows a bounded number of playlist/album cards to their track rows, then fills sparse shelves with parallel search queries. The feed stays separate from search state and metadata is registered in `CatalogViewModel` for favorites and playlists. Browse endpoint responses can change, so the app falls back to searches.
+
+`PlaybackResolver` resolves temporary audio candidates at play time. `StreamingPlaybackController` coordinates generations, stale requests, retry, and user-facing errors. `JustAudioEngine` adapts the platform player to `AudioEngine`. The existing UI and library ViewModels remain provider-neutral. Temporary signed stream URLs are not persisted.
+
+`main()` selects live mode unless `STILLWAVE_DEMO=true`. Live mode composes `YoutubeMusicRepository` with `JustAudioEngine`; the demo uses `MockMusicRepository` and a simulated playback timer.
 
 ## Persistence
 
-`shared_preferences` retains the `stillwave` JSON key so existing likes, playlists, downloads, history, EQ and settings survive the migration. Writes are debounced and serialized. Position, in-progress download percentages, and transient navigation/query state are not written on every tick. Intro completion uses `intro_version`, with the old welcome flag retained for compatibility. Corrupted stored data cannot block startup.
+`shared_preferences` retains the `stillwave` JSON key so existing likes, playlists, downloads, history, EQ, and settings survive the migration. Writes are debounced and serialized. Position, in-progress download percentages, and transient navigation/query state are not written on every tick. Intro completion uses `intro_version`, with the old welcome flag retained for compatibility. Corrupted stored data cannot block startup.
 
 ## UI and motion
 
 - Monochrome ink/paper surfaces, Inter typography, lime progress and selection accents.
-- Compact padding and spacing with accessible controls and large-text adaptation.
-- Artwork grids scale from two columns to denser desktop grids.
-- Home and Settings use two columns where space permits; wide players show the existing upcoming queue.
+- Compact spacing with accessible controls and large-text adaptation.
+- Artwork grids scale from phone layouts to denser desktop grids.
+- Home and Settings use two columns where space permits; wide players show the upcoming queue.
 - Tab transitions retain the IndexedStack and page state.
 - Shared entrance, route, artwork and transport-icon transitions use short curves; reduced-motion settings remove these transitions.
 - The intro uses three illustrated pages with Next, Back, Skip, page navigation and a replay entry in Settings.
 
-## Data and future APIs
-
-`MusicRepository` is asynchronous; `YoutubeMusicRepository` is the live implementation and `MockMusicRepository` keeps the offline design demo deterministic. `main()` selects live mode unless `STILLWAVE_DEMO=true`. `MusicSession.live()` composes the repository, streaming request coordinator and just_audio engine, while the existing feature Cubits continue owning UI state.
-
-Live player snapshots drive playback status, progress and duration. The mock timer never advances live playback. Search and playback requests guard against stale completion. Discovered remote metadata is retained for favorites/playlists; temporary signed audio URLs are resolved afresh and never persisted. See [streaming details](STREAMING.md) for the adapted client strategy and platform limits.
-
-Bundled covers and the font are app assets. The exported design directory and the obsolete reference inventory have been removed.
-
 ## Verification scope
 
-Tests cover playback and queue behavior, library and playlist editing, download completion/cancellation, legacy persistence, search and navigation, immutable snapshots, selective rebuilds, intro completion/replay, reduced motion, and keyboard/focus behavior. The screen matrix includes small phone, phone, foldable-size, tablet, desktop and TV-size viewports in both themes, plus large-text checks. Native hardware validation is separate from these layout tests.
+Tests cover playback and queue behavior, library and playlist editing, download completion/cancellation, legacy persistence, search and navigation, immutable snapshots, selective rebuilds, intro completion/replay, reduced motion, and keyboard/focus behavior. The screen matrix includes phone, foldable, tablet, desktop and TV-size viewports in both themes, plus large-text checks. Native hardware validation is separate from layout tests.

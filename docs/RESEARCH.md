@@ -31,7 +31,7 @@ This means an ad-free custom audio player cannot be made compliant merely by put
 
 ## Home, charts, trending, and discovery data
 
-Playback already working in the current build is a separate concern from populating home shelves. Today `CatalogCubit.discover()` makes one query through `MusicRepository.search()`. In live mode, `YoutubeMusicRepository.search()` searches YouTube videos, takes up to 30 results, and registers them as one flat catalog. `MusicSession.refreshHome()` chooses one query from listening history/favorites/search history. `HomePage` then derives Quick Picks and recommendations locally from that catalog. So the current Home is query-driven discovery plus local ranking, not a feed of YouTube Music home sections or charts.
+Playback already working in the current build is a separate concern from populating home shelves. The initial Home implementation made one query through `MusicRepository.search()`. The current implementation also calls no-key YouTube Music browse feeds for Home, charts, and Explore; follows a bounded number of playlist cards to track rows; and fills sparse results with search shelves. `CatalogViewModel` stores sections and track metadata while `HomePage` keeps local Quick Picks and recommendations.
 
 ### Data sources by shelf
 
@@ -49,14 +49,14 @@ The official API details are in [videos.list](https://developers.google.com/yout
 
 ### Practical implementation path for the current app
 
-1. **Separate feed data from the flat catalog.** Add `HomeFeedState`/`HomeSection` containing section ID/title, item refs, loading/error and refresh timestamp. Keep `CatalogCubit` for durable metadata lookup and have the feed register items there. Add `fetchHomeFeed(region, history)` to a discovery interface; don't overload `search()` with home behavior.
-2. **Build shelves in parallel and cache them.** Use a bounded batch: `Popular in Bangladesh` (official `videos.list` category 10), `New official videos`, `Fresh tracks`, `Because you listened to <artist>`, and `Moods & genres`. Either query official data endpoints for supported shelves or call the unofficial YTM browse adapter if accepting its fragility. Fetch perhaps 20–30 per shelf, deduplicate by video ID, persist only metadata/IDs and cache feed for a short TTL (for example, 15–60 minutes). Provide pull-to-refresh and stale-while-revalidate.
+1. **Separate feed data from the flat catalog.** Implemented with `DiscoverySection` and `HomeDiscoveryRepository`; `CatalogViewModel` keeps the feed sections and metadata lookup.
+2. **Build shelves in parallel.** Home, charts, and Explore browse requests run concurrently. Sparse results fall back to bounded searches and results are deduplicated by video ID. A durable TTL cache and stale-while-revalidate behavior remain future improvements.
 3. **Use a region setting.** Default to device/app locale (`BD` based on current app environment only if that is the product target); let the user change country. Pass `regionCode` for official charts and country code to YTM charts. Set language `hl` independently. Global charts can be a separate shelf.
 4. **Add a typed item mapper.** YTM home returns songs, videos, albums, artists, and playlists, not just `Song`. Add a tagged discovery item/ref model. For track-only shelves, map video items to `Song`; for playlist shelves, preserve playlist ID/title/artwork/count and fetch contents only when opened. Make click actions type-aware.
 5. **Use a budgeted query fallback.** If a shelf call fails, use cached data first, then seed searches (regional trends, newly released music, genre terms, favorite-artist related queries); deduplicate and rank by official statistics if available, otherwise by result ordering + local affinity. Never imply a search result rank equals a chart rank.
-6. **Keep fetches bounded.** Catalog home shouldn't issue a search on each rebuild or every second. Use explicit refresh, session start, and a cache TTL; collapse concurrent requests, cap shelves/results, add timeouts/backoff, and ignore stale generations just like `CatalogCubit` does.
+6. **Keep fetches bounded.** Catalog home doesn't issue requests on rebuilds. It loads at session start or explicit refresh, caps playlist expansion, applies timeouts, and ignores stale generations. Persistent TTL caching, request collapse, and backoff remain future improvements.
 
-The least-invasive first iteration is to add an official category-10 regional popular shelf and 3–4 curated search shelves, while retaining local Quick Picks. The richer YTM-style home/charts feed can then be added behind a separate `YoutubeMusicDiscoveryRepository` implemented with the same reverse-engineered browse stack as the existing playback integration. This is a technical feasibility path, not a claim that the unofficial browse API is authorized or stable.
+The current implementation uses the richer YTM-style home/charts feed behind a separate `YoutubeMusicDiscovery` adapter and keeps local Quick Picks. This is a technical feasibility path, not a claim that the unofficial browse API is authorized or stable. The official regional popular-video API remains an optional alternative if an API key is acceptable.
 
 ### Existing Stillwave implementation
 
