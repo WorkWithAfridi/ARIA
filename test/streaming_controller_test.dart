@@ -38,6 +38,16 @@ class _CountingResolver implements PlaybackResolver {
   }
 }
 
+class _UnavailableResolver implements PlaybackResolver {
+  int calls = 0;
+
+  @override
+  Future<List<AudioSourceCandidate>> resolve(Song track) async {
+    calls++;
+    throw StateError('No audio returned.');
+  }
+}
+
 class _FakeEngine implements AudioEngine {
   final _snapshots = StreamController<PlaybackSnapshot>.broadcast();
   final stops = <int>[];
@@ -149,6 +159,22 @@ void main() {
     expect(controller.current.error, isNull);
     controller.dispose();
     await engine.dispose();
+  });
+
+  test('an exhausted resolver reports failure without repeating resolution',
+      () async {
+    final resolver = _UnavailableResolver();
+    final engine = _FakeEngine();
+    final controller = StreamingPlaybackController(resolver, engine);
+    addTearDown(engine.dispose);
+    addTearDown(controller.dispose);
+
+    await controller.play(_trackA);
+    await _flush();
+
+    expect(resolver.calls, 1);
+    expect(engine.playCalls, 0);
+    expect(controller.current.status, PlaybackStatus.error);
   });
 
   test('persistent player failure ends in a clear error state', () async {

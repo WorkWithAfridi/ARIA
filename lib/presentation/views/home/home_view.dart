@@ -162,7 +162,7 @@ class HomePage extends StatelessWidget {
                                   action: 'Play all',
                                   onAction: () =>
                                       s.playCollection(section.tracks)),
-                              AlbumStrip(
+                              HomeTrackStrip(
                                   s: s,
                                   tracks: section.tracks.take(12).toList()),
                               const SizedBox(height: 10)
@@ -178,7 +178,7 @@ class HomePage extends StatelessWidget {
                                         title: 'Recently played',
                                         items: recent,
                                         kind: 'Recently played'))),
-                            AlbumStrip(s: s, tracks: recent),
+                            HomeTrackStrip(s: s, tracks: recent),
                             const SizedBox(height: 8)
                           ],
                           if (favorites.isNotEmpty) ...[
@@ -193,7 +193,7 @@ class HomePage extends StatelessWidget {
                                         items: const [],
                                         kind: 'Favorites'))),
                             if (wide)
-                              AlbumStrip(
+                              HomeTrackStrip(
                                   s: s, tracks: favorites.take(8).toList())
                             else
                               ...favorites
@@ -204,7 +204,8 @@ class HomePage extends StatelessWidget {
                           if (cards.isNotEmpty &&
                               s.listeningAnchor == null) ...[
                             const SectionTitle('Explore new music'),
-                            AlbumStrip(s: s, tracks: cards.take(10).toList())
+                            HomeTrackStrip(
+                                s: s, tracks: cards.take(10).toList())
                           ]
                         ]
                       ]));
@@ -270,8 +271,8 @@ class QuickPickGrid extends StatelessWidget {
       });
 }
 
-class AlbumStrip extends StatelessWidget {
-  const AlbumStrip({super.key, required this.s, required this.tracks});
+class HomeTrackStrip extends StatelessWidget {
+  const HomeTrackStrip({super.key, required this.s, required this.tracks});
   final MusicSession s;
   final List<Song> tracks;
   @override
@@ -286,8 +287,9 @@ class AlbumStrip extends StatelessWidget {
               width: 120,
               child: ArtworkCard(
                   song: tracks[index],
+                  title: tracks[index].title,
                   order: index,
-                  onTap: () => openAlbum(context, s, tracks[index])))));
+                  onTap: () => s.playFromCollection(tracks[index], tracks)))));
 }
 
 class SectionHeading extends StatelessWidget {

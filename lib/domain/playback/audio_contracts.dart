@@ -40,6 +40,12 @@ abstract interface class PlaybackResolver {
   Future<List<AudioSourceCandidate>> resolve(Song track);
 }
 
+abstract interface class RefreshablePlaybackResolver
+    implements PlaybackResolver {
+  Future<List<AudioSourceCandidate>> resolveFresh(
+      Song track, List<AudioSourceCandidate> failedSources);
+}
+
 abstract interface class AudioEngine {
   Stream<PlaybackSnapshot> get snapshots;
 
@@ -57,6 +63,14 @@ abstract interface class AudioEngine {
 
   Future<void> seek(Duration position);
   Future<void> dispose();
+}
+
+abstract interface class PositionedAudioEngine implements AudioEngine {
+  Future<void> playAt(
+    List<AudioSourceCandidate> sources, {
+    required int generation,
+    required Duration position,
+  });
 }
 
 bool _isAac(String codec) {
@@ -90,6 +104,7 @@ int _rank(AudioSourceCandidate s) {
 List<AudioSourceCandidate> selectAudioSources(
   Iterable<AudioSourceCandidate> candidates, {
   bool allowWebm = true,
+  bool highQuality = true,
 }) {
   final usable = candidates.where((s) {
     if (s.uri.host.isEmpty) return false;
@@ -99,12 +114,13 @@ List<AudioSourceCandidate> selectAudioSources(
   }).toList()
     ..sort((a, b) {
       final byRank = _rank(a).compareTo(_rank(b));
-      return byRank != 0 ? byRank : b.bitrate.compareTo(a.bitrate);
+      if (byRank != 0) return byRank;
+      return highQuality
+          ? b.bitrate.compareTo(a.bitrate)
+          : a.bitrate.compareTo(b.bitrate);
     });
 
-  // Keep recovery bounded while retaining multiple AAC rates and a compatible
-  // Opus fallback where the platform supports it.
-  return usable.take(4).map((s) {
+  return usable.map((s) {
     final extension = _isMp4(s.container) ? '.m4a' : '.webm';
     return AudioSourceCandidate(
       uri: s.uri.replace(fragment: extension),
@@ -118,6 +134,8 @@ List<AudioSourceCandidate> selectAudioSources(
 /// Turns any error into a short, log-safe reason. URLs, cookies and tokens
 /// are never included.
 String sanitizeError(Object error) {
+  if (error is TimeoutException) return 'Playback timed out';
+  if (error is _PlaybackUnavailable) return error.message;
   if (error is ArgumentError) {
     return 'Invalid argument (${error.name ?? 'value'})';
   }
@@ -132,4 +150,10 @@ String sanitizeError(Object error) {
     return '${error.runtimeType} code ${match.group(1)}';
   }
   return error.runtimeType.toString();
+}
+
+class _PlaybackUnavailable implements Exception {
+  const _PlaybackUnavailable(this.message);
+
+  final String message;
 }

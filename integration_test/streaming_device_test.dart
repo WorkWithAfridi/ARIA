@@ -7,6 +7,116 @@ import 'package:stillwave/main.dart';
 // native target and a network connection. Never logs temporary stream URLs.
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
+  testWidgets('Skrillex search plays the credited Mind collaboration',
+      (tester) async {
+    final session = MusicSession.live(persist: false);
+    try {
+      await tester.pumpWidget(SessionScope(
+          session: session,
+          child: MaterialApp(
+              theme: stillwaveTheme(Brightness.dark),
+              home: Shell(state: session))));
+      session.selectTab(1);
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.enterText(find.byType(TextField), 'Skrillex');
+      await tester.testTextInput.receiveAction(TextInputAction.search);
+      final searchDeadline = DateTime.now().add(const Duration(seconds: 25));
+      while (session.search.state.loading &&
+          DateTime.now().isBefore(searchDeadline)) {
+        await tester.pump(const Duration(milliseconds: 200));
+      }
+      final track = session.search.state.results
+          .firstWhere((song) => song.title.contains('Mind'));
+      await tester.pump();
+      await tester.ensureVisible(find.text(track.title));
+      await tester.tap(find.text(track.title));
+
+      final playDeadline = DateTime.now().add(const Duration(seconds: 30));
+      while (DateTime.now().isBefore(playDeadline)) {
+        await tester.pump(const Duration(milliseconds: 200));
+        if (session.playbackError) fail(session.playbackMessage);
+        if (session.current.id == track.id &&
+            session.playing &&
+            session.position >= 2) return;
+      }
+      fail('The Mind collaboration did not start playing.');
+    } finally {
+      await tester.pumpWidget(const SizedBox.shrink());
+      await session.close();
+    }
+  });
+
+  testWidgets('a tapped Home card streams and seeks on Android',
+      (tester) async {
+    const track = Song(
+        'yt:dQw4w9WgXcQ',
+        'Never Gonna Give You Up',
+        'Rick Astley',
+        'Whenever You Need Somebody',
+        Colors.black,
+        Icons.music_note,
+        212,
+        coverId: 'after',
+        videoId: 'dQw4w9WgXcQ');
+    final session = MusicSession.live(persist: false);
+    Future<void> waitForPosition(int position) async {
+      final deadline = DateTime.now().add(const Duration(seconds: 28));
+      while (DateTime.now().isBefore(deadline)) {
+        await tester.pump(const Duration(milliseconds: 200));
+        if (session.playbackError) fail(session.playbackMessage);
+        if (session.playing && session.position >= position) return;
+      }
+      fail('The native player did not advance to $position seconds.');
+    }
+
+    try {
+      await tester.pumpWidget(SessionScope(
+          session: session,
+          child: MaterialApp(
+              home: Scaffold(
+                  body: HomeTrackStrip(tracks: const [track], s: session)))));
+      await tester.tap(find.text(track.title));
+      await waitForPosition(2);
+      expect(session.current.id, track.id);
+      expect(session.queue.map((song) => song.id), [track.id]);
+      session.seek(70);
+      await waitForPosition(71);
+      expect(tester.takeException(), isNull);
+    } finally {
+      await tester.pumpWidget(const SizedBox.shrink());
+      await session.close();
+    }
+  });
+
+  testWidgets('the Within catalog entry streams when tapped on Android',
+      (tester) async {
+    const track = Song('yt:iNjGNNoUjkk', 'Within', 'Daft Punk',
+        'Random Access Memories', Colors.black, Icons.music_note, 228,
+        coverId: 'after', videoId: 'iNjGNNoUjkk');
+    final session = MusicSession.live(persist: false);
+    try {
+      await tester.pumpWidget(SessionScope(
+          session: session,
+          child: MaterialApp(
+              home: Scaffold(
+                  body: HomeTrackStrip(tracks: const [track], s: session)))));
+      await tester.tap(find.text(track.title));
+
+      final playDeadline = DateTime.now().add(const Duration(seconds: 26));
+      while (DateTime.now().isBefore(playDeadline)) {
+        await tester.pump(const Duration(milliseconds: 200));
+        if (session.playbackError) fail(session.playbackMessage);
+        if (session.current.id == track.id &&
+            session.playing &&
+            session.position >= 2) return;
+      }
+      fail('The Daft Punk result did not start playing.');
+    } finally {
+      await tester.pumpWidget(const SizedBox.shrink());
+      await session.close();
+    }
+  });
+
   testWidgets('live search, playback, pause, seek and queue on Android',
       (tester) async {
     final session = MusicSession.live(persist: false);

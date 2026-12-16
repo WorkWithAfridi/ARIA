@@ -412,10 +412,12 @@ class ArtworkCard extends StatelessWidget {
       {super.key,
       required this.song,
       required this.onTap,
+      this.title,
       this.artist = false,
       this.order = 0});
   final Song song;
   final VoidCallback onTap;
+  final String? title;
   final bool artist;
   final int order;
   @override
@@ -435,7 +437,7 @@ class ArtworkCard extends StatelessWidget {
                             borderRadius: BorderRadius.circular(8),
                             child: Art(song: song, size: double.infinity))),
                     const SizedBox(height: 6),
-                    Text(artist ? song.artist : song.album,
+                    Text(title ?? (artist ? song.artist : song.album),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(fontSize: 15)),

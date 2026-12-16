@@ -1,10 +1,19 @@
 part of '../../app/app.dart';
 
 /// just_audio adapter. All provider details stay outside this class.
-class JustAudioEngine implements AudioEngine {
+class JustAudioEngine implements PositionedAudioEngine {
   JustAudioEngine() {
     _player = ja.AudioPlayer(
-        audioPipeline: ja.AudioPipeline(androidAudioEffects: [_equalizer]));
+      audioLoadConfiguration: const ja.AudioLoadConfiguration(
+        androidLoadControl: ja.AndroidLoadControl(
+          bufferForPlaybackDuration: Duration(milliseconds: 750),
+          bufferForPlaybackAfterRebufferDuration: Duration(seconds: 2),
+        ),
+      ),
+      audioPipeline: supportsEqualizer
+          ? ja.AudioPipeline(androidAudioEffects: [_equalizer])
+          : null,
+    );
     _stateSubscription = _player.playerStateStream.listen(_onState);
     _positionSubscription = _player.positionStream.listen(_onPosition);
     _durationSubscription = _player.durationStream.listen(_onDuration);
@@ -14,8 +23,9 @@ class JustAudioEngine implements AudioEngine {
   late final ja.AudioPlayer _player;
   final ja.AndroidEqualizer _equalizer = ja.AndroidEqualizer();
   bool _loaded = false, _eqEnabled = false;
-  bool _recoveringSource = false;
+  bool _loadingSource = false;
   bool _activeRequest = false;
+  Timer? _bufferingWatchdog;
   List<AudioSourceCandidate> _sources = const [];
   int _sourceIndex = -1;
   List<double> _bands = const [0, 0, 0, 0, 0];
@@ -83,186 +93,193 @@ class JustAudioEngine implements AudioEngine {
     );
   }
 
+  static const _sourceTimeout = Duration(seconds: 5);
+  static const _bufferingTimeout = Duration(seconds: 7);
+
   void _onState(ja.PlayerState state) {
-    if (_recoveringSource && state.processingState == ja.ProcessingState.idle)
-      return;
-    if (state.processingState == ja.ProcessingState.completed) {
-      _activeRequest = false;
-      _status = PlaybackStatus.ended;
-    } else if (state.processingState == ja.ProcessingState.loading ||
-        state.processingState == ja.ProcessingState.buffering) {
-      _status = PlaybackStatus.buffering;
-    } else if (state.processingState == ja.ProcessingState.idle) {
-      _status = PlaybackStatus.idle;
-    } else {
-      _status = state.playing ? PlaybackStatus.playing : PlaybackStatus.paused;
+    if (_loadingSource || _status == PlaybackStatus.error) return;
+    switch (state.processingState) {
+      case ja.ProcessingState.ready:
+        if (_activeRequest && !state.playing) {
+          _status = PlaybackStatus.buffering;
+          _watchBuffering();
+        } else {
+          _cancelWatchdog();
+          _status =
+              _activeRequest ? PlaybackStatus.playing : PlaybackStatus.paused;
+        }
+      case ja.ProcessingState.completed:
+        _cancelWatchdog();
+        _activeRequest = false;
+        _status = PlaybackStatus.ended;
+      case ja.ProcessingState.idle:
+        if (!_activeRequest) return;
+        _status = PlaybackStatus.buffering;
+        _watchBuffering();
+      case ja.ProcessingState.loading:
+      case ja.ProcessingState.buffering:
+        if (!_activeRequest) return;
+        _status = PlaybackStatus.buffering;
+        _watchBuffering();
     }
     _emit();
   }
 
+  void _cancelWatchdog() {
+    _bufferingWatchdog?.cancel();
+    _bufferingWatchdog = null;
+  }
+
+  void _watchBuffering() {
+    if (_bufferingWatchdog != null) return;
+    final operation = _operation;
+    final index = _sourceIndex;
+    _bufferingWatchdog = Timer(_bufferingTimeout, () {
+      _bufferingWatchdog = null;
+      _recover(TimeoutException('The player stopped receiving audio.'),
+          operation, index);
+    });
+  }
+
   void _onPosition(Duration position) {
+    if (_loadingSource || _status == PlaybackStatus.error) return;
     _position = position;
     _emit();
   }
 
   void _onDuration(Duration? duration) {
+    if (_loadingSource || _status == PlaybackStatus.error) return;
     _duration = duration;
     _emit();
   }
 
-  void _onPlayerError(ja.PlayerException error) {
-    if (error is ja.PlayerInterruptedException) return;
-    if (_closed || !_activeRequest || _sources.isEmpty) return;
-    unawaited(_tryNextSource(error, _operation, _generation));
+  void _onPlayerError(ja.PlayerException error) =>
+      _recover(error, _operation, _sourceIndex);
+
+  void _recover(Object error, int operation, int index) {
+    if (error is ja.PlayerInterruptedException ||
+        _closed ||
+        !_activeRequest ||
+        _loadingSource ||
+        operation != _operation ||
+        index != _sourceIndex) return;
+    unawaited(_loadNextSource(operation, _position, error));
   }
 
-  Future<void> _tryNextSource(
-      Object cause, int operation, int generation) async {
-    if (_closed ||
-        !_activeRequest ||
-        _recoveringSource ||
-        operation != _operation) return;
-    _recoveringSource = true;
-    final resumePosition = _position;
+  Future<void> _loadNextSource(
+      int operation, Duration position, Object cause) async {
+    _cancelWatchdog();
+    _loadingSource = true;
+    _status = PlaybackStatus.buffering;
+    _emit();
+
     var lastError = cause;
-    try {
-      for (var index = _sourceIndex + 1; index < _sources.length; index++) {
-        if (_closed || operation != _operation || generation != _generation) {
-          return;
-        }
-        _sourceIndex = index;
-        _status = PlaybackStatus.buffering;
-        _error = null;
+    while (!_closed && operation == _operation && _activeRequest) {
+      if (++_sourceIndex >= _sources.length) {
+        _loadingSource = false;
+        _activeRequest = false;
+        _error = sanitizeError(lastError);
+        _status = PlaybackStatus.error;
         _emit();
-        try {
-          await _player.stop();
-          if (_closed || operation != _operation || generation != _generation)
-            return;
-          await _player
-              .setUrl(_sources[index].uri.toString(), preload: true)
-              .timeout(const Duration(seconds: 10));
-          if (_closed || operation != _operation || generation != _generation)
-            return;
-          if (resumePosition > Duration.zero) {
-            await _player.seek(resumePosition);
-          }
-          _loaded = true;
-          unawaited(_applyEqualizer());
-          _status = PlaybackStatus.buffering;
-          _position = resumePosition;
-          _duration = _player.duration;
-          _emit();
-          unawaited(_player.play().catchError((Object error) {
-            if (!_closed && error is! ja.PlayerInterruptedException) {
-              unawaited(_tryNextSource(error, operation, generation));
-            }
-          }));
-          return;
-        } catch (error) {
-          lastError = error;
-        }
-      }
-      if (_closed || operation != _operation || generation != _generation)
         return;
-      _error = sanitizeError(lastError);
-      _activeRequest = false;
-      _status = PlaybackStatus.error;
-      _emit();
-    } finally {
-      _recoveringSource = false;
+      }
+
+      final source = _sources[_sourceIndex];
+      try {
+        await _player.stop().timeout(_sourceTimeout);
+        if (_closed || operation != _operation) return;
+        final duration = await _player
+            .setUrl(source.uri.toString(), initialPosition: position)
+            .timeout(_sourceTimeout);
+        if (_closed || operation != _operation) return;
+        _loaded = true;
+        _position = position;
+        _duration = duration ?? _player.duration;
+        _loadingSource = false;
+        unawaited(_applyEqualizer());
+        if (_activeRequest) {
+          _startPlayer();
+        } else {
+          _status = PlaybackStatus.paused;
+          _emit();
+        }
+        return;
+      } catch (error) {
+        if (kDebugMode && operation == _operation) {
+          debugPrint('Audio load failed (${source.container}): '
+              '${sanitizeError(error)}');
+        }
+        lastError = error;
+      }
     }
+    if (!_closed && operation == _operation) {
+      _loadingSource = false;
+      _status = PlaybackStatus.paused;
+      _emit();
+    }
+  }
+
+  void _startPlayer() {
+    final operation = _operation;
+    final index = _sourceIndex;
+    _watchBuffering();
+    unawaited(_player.play().catchError((Object error) {
+      _recover(error, operation, index);
+    }));
   }
 
   @override
   Future<void> play(
     List<AudioSourceCandidate> sources, {
     required int generation,
-  }) async {
+  }) =>
+      playAt(sources, generation: generation, position: Duration.zero);
+
+  @override
+  Future<void> playAt(
+    List<AudioSourceCandidate> sources, {
+    required int generation,
+    required Duration position,
+  }) {
     final operation = ++_operation;
     _generation = generation;
-    _activeRequest = false;
-    _recoveringSource = false;
+    _activeRequest = true;
     _sources = List.of(sources);
     _sourceIndex = -1;
     _error = null;
-    _position = Duration.zero;
+    _position = position;
     _duration = null;
-    // Stop the previous track first so no two sources can overlap.
-    await _player.stop();
-    if (_closed || operation != _operation || generation != _generation) return;
-    _activeRequest = true;
-    _status = PlaybackStatus.buffering;
-    _emit();
-
-    Object? lastError;
-    for (var index = 0; index < _sources.length; index++) {
-      if (_closed || operation != _operation || generation != _generation)
-        return;
-      _sourceIndex = index;
-      try {
-        await _player
-            .setUrl(_sources[index].uri.toString(), preload: true)
-            .timeout(const Duration(seconds: 10));
-        _loaded = true;
-        unawaited(_applyEqualizer());
-        if (_closed || operation != _operation || generation != _generation)
-          return;
-        // play() completes on pause/stop/end, not immediately; errors are
-        // delivered on errorStream, which is subscribed above.
-        unawaited(
-          _player.play().catchError((Object e) {
-            if (generation == _generation &&
-                operation == _operation &&
-                !_closed &&
-                e is! ja.PlayerInterruptedException) {
-              unawaited(_tryNextSource(e, operation, generation));
-            }
-          }),
-        );
-        return;
-      } catch (error) {
-        lastError = error;
-      }
-    }
-    if (_closed || operation != _operation || generation != _generation) return;
-    _error = sanitizeError(lastError ?? StateError('No playable source.'));
-    _activeRequest = false;
-    _status = PlaybackStatus.error;
-    _emit();
-    throw lastError ?? StateError('No playable audio source.');
+    return _loadNextSource(
+        operation, position, StateError('No playable audio source.'));
   }
 
   @override
   Future<void> pause() async {
     _activeRequest = false;
+    _cancelWatchdog();
     await _player.pause();
   }
 
   @override
   Future<void> resume() async {
     _activeRequest = true;
-    // play() completes only on pause/stop/end, so it must not be awaited here.
-    unawaited(
-      _player.play().catchError((Object e) {
-        if (!_closed && e is! ja.PlayerInterruptedException) {
-          unawaited(_tryNextSource(e, _operation, _generation));
-        }
-      }),
-    );
+    if (!_loadingSource) _startPlayer();
   }
 
   @override
   Future<void> stop() async {
     ++_operation;
     _activeRequest = false;
+    _loadingSource = false;
+    _cancelWatchdog();
     _sources = const [];
     _sourceIndex = -1;
-    await _player.stop();
     _position = Duration.zero;
     _duration = null;
     _error = null;
     _status = PlaybackStatus.idle;
     _emit();
+    await _player.stop().timeout(_sourceTimeout);
   }
 
   @override
@@ -271,6 +288,7 @@ class JustAudioEngine implements AudioEngine {
   @override
   Future<void> dispose() async {
     _closed = true;
+    _cancelWatchdog();
     await _stateSubscription?.cancel();
     await _positionSubscription?.cancel();
     await _durationSubscription?.cancel();

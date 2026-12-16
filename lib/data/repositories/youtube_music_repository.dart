@@ -21,7 +21,10 @@ final yt.YoutubeApiClient visionOsClient = yt.YoutubeApiClient({
 }, 'https://www.youtube.com/youtubei/v1/player?prettyPrint=false');
 
 class YoutubeMusicRepository
-    implements MusicRepository, PlaybackResolver, HomeDiscoveryRepository {
+    implements
+        MusicRepository,
+        RefreshablePlaybackResolver,
+        HomeDiscoveryRepository {
   YoutubeMusicRepository({bool? allowWebm})
       : allowWebm = allowWebm ??
             (defaultTargetPlatform != TargetPlatform.iOS &&
@@ -31,7 +34,7 @@ class YoutubeMusicRepository
   final bool allowWebm;
   bool highQuality = true;
   final Map<String, Song> _cache = {};
-  int _resolutionRound = 0;
+  final Map<String, String> _matchedUploads = {};
   @override
   bool get isOnline => true;
   @override
@@ -141,44 +144,214 @@ class YoutubeMusicRepository
   }
 
   @override
-  Future<List<AudioSourceCandidate>> resolve(Song song) async {
+  Future<List<AudioSourceCandidate>> resolve(Song song) =>
+      resolveFresh(song, const []);
+
+  @override
+  Future<List<AudioSourceCandidate>> resolveFresh(
+      Song song, List<AudioSourceCandidate> failedSources) async {
     final id = song.videoId;
-    if (id == null)
-      throw StateError('Search for this track to play it online.');
-    Object? lastError;
-    final clients = <yt.YoutubeApiClient>[
-      visionOsClient,
-      yt.YoutubeApiClient.androidMusic,
-      yt.YoutubeApiClient.androidSdkless,
-      yt.YoutubeApiClient.ios,
-    ];
-    final start = _resolutionRound++ % clients.length;
-    for (var offset = 0; offset < clients.length; offset++) {
-      final client = clients[(start + offset) % clients.length];
-      try {
-        final manifest = await _youtube.videos.streams.getManifest(id,
-            ytClients: [client]).timeout(const Duration(seconds: 8));
-        final sources = selectAudioSources(
-            manifest.audioOnly.map((s) => AudioSourceCandidate(
-                uri: s.url,
-                container: s.container.name,
-                codec: s.audioCodec,
-                bitrate: s.bitrate.bitsPerSecond)),
-            allowWebm: allowWebm);
-        if (sources.isNotEmpty) {
-          if (!highQuality)
-            sources.sort((a, b) {
-              final rank = _rank(a).compareTo(_rank(b));
-              return rank != 0 ? rank : a.bitrate.compareTo(b.bitrate);
-            });
-          return sources;
+    if (id == null) {
+      throw const _PlaybackUnavailable('This track has no YouTube source');
+    }
+    final failedUrls = failedSources.map((source) => source.uri).toSet();
+    final previousUpload = _matchedUploads[id];
+    if (previousUpload != null) {
+      final cached =
+          await _resolveVideo(previousUpload, failedUrls, watchPage: true);
+      if (cached.isNotEmpty) return cached;
+      _matchedUploads.remove(id);
+    }
+    final direct = await _resolveVideo(id, failedUrls);
+    if (direct.isNotEmpty) return direct;
+
+    final upload = await _findMatchingUpload(song);
+    if (upload != null && upload != previousUpload) {
+      final sources = await _resolveVideo(upload, failedUrls, watchPage: true);
+      if (sources.isNotEmpty) {
+        if (_matchedUploads.length >= 50) {
+          _matchedUploads.remove(_matchedUploads.keys.first);
         }
-        lastError = StateError('No compatible stream.');
-      } catch (error) {
-        lastError = error;
+        _matchedUploads[id] = upload;
+        return sources;
       }
     }
-    throw lastError ?? StateError('No compatible audio source.');
+    throw const _PlaybackUnavailable(
+        'YouTube did not provide a playable audio stream for this track');
+  }
+
+  Future<String?> _findMatchingUpload(Song song) async {
+    var recording = song;
+    try {
+      if (!_hasArtist(recording)) {
+        final matches = await _discovery
+            .searchTracks(song.title)
+            .timeout(const Duration(seconds: 3));
+        final metadata = matches
+            .where(
+                (track) => track.videoId == song.videoId && _hasArtist(track))
+            .firstOrNull;
+        if (metadata == null) return null;
+        recording = metadata;
+      }
+
+      final artist = _normalizedName(recording.artist);
+      final title = _normalizedName(recording.title);
+      if (artist.isEmpty || title.isEmpty) return null;
+      for (final query in [
+        '${recording.artist} ${recording.title} official audio',
+        '${recording.title} ${recording.artist} official',
+      ]) {
+        final related = await _youtube.search
+            .search(query)
+            .timeout(const Duration(seconds: 4));
+        for (final video in related.whereType<yt.Video>().take(20)) {
+          final id = video.id.value;
+          final author = _normalizedName(video.author.replaceFirst(
+              RegExp(r'\s*-\s*Topic$', caseSensitive: false), ''));
+          final videoTitle = _normalizedName(video.title);
+          final excluded = RegExp(
+                  r'\b(lyrics?|remix|live|bass boosted|8d audio|nightcore|sped up|slowed|karaoke|cover|reaction|mashup)\b')
+              .hasMatch(videoTitle);
+          final hasArtist =
+              author.contains(artist) || videoTitle.contains(artist);
+          final duration = video.duration?.inSeconds;
+          if (id != recording.videoId &&
+              !video.isLive &&
+              !excluded &&
+              hasArtist &&
+              videoTitle.contains(title) &&
+              duration != null &&
+              (recording.duration <= 0 ||
+                  (recording.duration - duration).abs() <= 10)) {
+            return id;
+          }
+        }
+      }
+    } catch (_) {
+      // Playback can still report the original source failure.
+    }
+    return null;
+  }
+
+  bool _hasArtist(Song song) =>
+      song.artist.trim().isNotEmpty &&
+      !const {'song', 'video', 'episode', 'youtube music'}
+          .contains(song.artist.trim().toLowerCase());
+
+  String _normalizedName(String value) => value
+      .toLowerCase()
+      .replaceAll(RegExp(r'[^\p{L}\p{N}]+', unicode: true), ' ')
+      .trim();
+
+  Future<List<AudioSourceCandidate>> _resolveVideo(
+      String id, Set<Uri> failedUrls,
+      {bool watchPage = true}) async {
+    final profiles = [
+      visionOsClient,
+      yt.YoutubeApiClient.androidVr,
+      yt.YoutubeApiClient.ios,
+      yt.YoutubeApiClient.androidSdkless,
+      yt.YoutubeApiClient.tv,
+    ];
+    final extractors = [for (final _ in profiles) yt.YoutubeExplode()];
+    final probe = http.Client();
+    final firstPlayable = Completer<List<AudioSourceCandidate>>();
+    try {
+      final checks = [
+        for (var i = 0; i < profiles.length; i++)
+          _resolveProfile(extractors[i], probe, id, profiles[i], failedUrls,
+                  watchPage: watchPage)
+              .then((sources) {
+            if (sources.isNotEmpty && !firstPlayable.isCompleted) {
+              firstPlayable.complete(sources);
+            }
+          }),
+      ];
+      await Future.any<void>([firstPlayable.future, Future.wait(checks)])
+          .timeout(const Duration(seconds: 8));
+      return firstPlayable.isCompleted ? await firstPlayable.future : const [];
+    } on TimeoutException {
+      return const [];
+    } finally {
+      probe.close();
+      for (final extractor in extractors) {
+        extractor.close();
+      }
+    }
+  }
+
+  Future<List<AudioSourceCandidate>> _resolveProfile(
+    yt.YoutubeExplode extractor,
+    http.Client probe,
+    String id,
+    yt.YoutubeApiClient profile,
+    Set<Uri> failedUrls, {
+    required bool watchPage,
+  }) async {
+    try {
+      final manifest = await extractor.videos.streams
+          .getManifest(id, ytClients: [profile], requireWatchPage: watchPage)
+          .timeout(const Duration(seconds: 6));
+      final sources = selectAudioSources(
+        manifest.audioOnly.where((stream) => stream.fragments.isEmpty).map(
+              (stream) => AudioSourceCandidate(
+                uri: stream.url,
+                container: stream.container.name,
+                codec: stream.audioCodec,
+                bitrate: stream.bitrate.bitsPerSecond,
+              ),
+            ),
+        allowWebm: allowWebm,
+        highQuality: highQuality,
+      ).where((source) => !failedUrls.contains(source.uri)).toList();
+      if (sources.isEmpty) return const [];
+
+      final primary = sources.first;
+      final fallback = sources.skip(1).firstWhere(
+          (source) => source.container != primary.container,
+          orElse: () => sources.last);
+      final candidates = [primary, if (fallback.uri != primary.uri) fallback];
+      final checked = await Future.wait(candidates.map((source) async {
+        return await _canReadAudio(probe, source.uri) ? source : null;
+      }));
+      return checked.whereType<AudioSourceCandidate>().toList();
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  Future<bool> _canReadAudio(http.Client client, Uri uri) async {
+    try {
+      // Read enough data to reject URLs that accept the request but stall
+      // before delivering a useful amount of media.
+      const probeBytes = 16384;
+      final request = http.Request('GET', uri.removeFragment())
+        ..headers['Range'] = 'bytes=0-${probeBytes - 1}';
+      final response =
+          await client.send(request).timeout(const Duration(seconds: 2));
+      if (response.statusCode != 206 && response.statusCode != 200) {
+        await response.stream.listen(null).cancel();
+        return false;
+      }
+      final type = response.headers['content-type'] ?? '';
+      if (!type.startsWith('audio/') && !type.startsWith('video/')) {
+        await response.stream.listen(null).cancel();
+        return false;
+      }
+      var received = 0;
+      await for (final chunk in response.stream.timeout(
+          const Duration(seconds: 1),
+          onTimeout: (sink) => sink.close())) {
+        received += chunk.length;
+        if (received >= min(probeBytes, response.contentLength ?? probeBytes)) {
+          return received > 0;
+        }
+      }
+      return false;
+    } catch (_) {
+      return false;
+    }
   }
 
   @override

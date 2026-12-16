@@ -222,7 +222,16 @@ class YoutubeMusicDiscovery {
     if (id == null || title.isEmpty) return null;
     final columns = item['flexColumns'];
     final artist = columns is List && columns.length > 1
-        ? _columnText(columns[1]).split('•').first.trim()
+        ? _columnText(columns[1])
+            .split('•')
+            .map((value) => value.trim())
+            .firstWhere(
+                (value) =>
+                    value.isNotEmpty &&
+                    !const {'song', 'video', 'episode'}
+                        .contains(value.toLowerCase()) &&
+                    !_durationPattern.hasMatch(value),
+                orElse: () => 'YouTube Music')
         : 'YouTube Music';
     final artwork = _findThumbnail(item);
     final duration = _duration(item);
@@ -294,6 +303,8 @@ class YoutubeMusicDiscovery {
     return null;
   }
 
+  static final _durationPattern = RegExp(r'^\d{1,2}:\d{2}(?::\d{2})?$');
+
   int _duration(Map item) {
     final durations = <String>[];
     void scan(Object? node) {
@@ -301,15 +312,16 @@ class YoutubeMusicDiscovery {
         for (final value in node) scan(value);
       } else if (node is Map) {
         final text = node['text'];
-        if (text is String &&
-            RegExp(r'^\d{1,2}:\d{2}(?::\d{2})?$').hasMatch(text)) {
-          durations.add(text);
+        if (text is String && _durationPattern.hasMatch(text.trim())) {
+          durations.add(text.trim());
         }
         for (final value in node.values) scan(value);
       }
     }
 
     scan(item['fixedColumns']);
+    final columns = item['flexColumns'];
+    if (durations.isEmpty && columns is List) scan(columns.skip(1).toList());
     if (durations.isEmpty) return 0;
     final parts = durations.first.split(':').map(int.tryParse).toList();
     if (parts.any((part) => part == null)) return 0;
