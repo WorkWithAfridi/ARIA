@@ -3,8 +3,21 @@ part of 'main.dart';
 const pagePadding = EdgeInsets.fromLTRB(16, 8, 16, 16);
 const contentWidth = 1120.0;
 
-void openScreen(BuildContext context, Widget screen) =>
-    Navigator.of(context).push(MaterialPageRoute(builder: (_) => screen));
+void openScreen(BuildContext context, Widget screen) => Navigator.of(context)
+    .push(PageRouteBuilder<void>(
+        pageBuilder: (_, __, ___) => screen,
+        transitionDuration: motionDuration(context, 240),
+        reverseTransitionDuration: motionDuration(context, 180),
+        transitionsBuilder: (context, animation, secondary, child) =>
+            FadeTransition(
+                opacity: CurvedAnimation(
+                    parent: animation, curve: Curves.easeOutCubic),
+                child: SlideTransition(
+                    position: Tween<Offset>(
+                            begin: const Offset(.025, .01), end: Offset.zero)
+                        .animate(CurvedAnimation(
+                            parent: animation, curve: Curves.easeOutCubic)),
+                    child: child))));
 void openPlayer(BuildContext context, MusicSession s) =>
     openScreen(context, NowPlaying(s: s));
 void openAlbum(BuildContext context, MusicSession s, Song song) => openScreen(
@@ -27,7 +40,7 @@ class Brand extends StatelessWidget {
   @override
   Widget build(BuildContext context) =>
       const Row(mainAxisSize: MainAxisSize.min, children: [
-        Icon(Icons.graphic_eq, size: 24),
+        WaveMark(),
         SizedBox(width: 8),
         Flexible(
             child: Text('Stillwave',
@@ -59,7 +72,7 @@ class Page extends StatelessWidget {
                           style: Theme.of(context).textTheme.headlineLarge)),
                   if (action != null) action!
                 ])),
-            Expanded(child: child)
+            Expanded(child: Entrance(child: child))
           ])));
 }
 
@@ -173,7 +186,7 @@ class DetailFrame extends StatelessWidget {
                                   const BoxConstraints(maxWidth: contentWidth),
                               child: section
                                   ? Page(title: title, child: child)
-                                  : child))),
+                                  : Entrance(child: child)))),
                   if (transport)
                     Padding(
                         padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
@@ -197,34 +210,47 @@ class TrackRow extends StatelessWidget {
       builder: (context) {
         final active = s.current.id == song.id && s.playing;
         final progress = s.downloading[song.id];
-        return ListTile(
-            minTileHeight: 56,
-            contentPadding: const EdgeInsets.symmetric(horizontal: 4),
-            minVerticalPadding: 4,
-            leading: Art(song: song, size: 40),
-            title: Text(song.title,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                    fontSize: 15,
-                    fontWeight: active ? FontWeight.w600 : FontWeight.w400)),
-            subtitle: progress != null
-                ? Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                        Text('Downloading ${(progress * 100).round()}%',
-                            style: const TextStyle(fontSize: 12)),
-                        LinearProgressIndicator(value: progress, color: lime)
-                      ])
-                : Text(song.artist,
+        return AnimatedContainer(
+            duration: motionDuration(context, 160),
+            decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(
+                    color: active
+                        ? Theme.of(context)
+                            .colorScheme
+                            .secondary
+                            .withValues(alpha: .35)
+                        : Colors.transparent)),
+            child: ListTile(
+                minTileHeight: 56,
+                contentPadding: const EdgeInsets.symmetric(horizontal: 4),
+                minVerticalPadding: 4,
+                leading: Art(song: song, size: 40),
+                title: Text(song.title,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 12)),
-            onTap: onPlay ?? () => s.play(song),
-            trailing: IconButton(
-                tooltip: 'Actions for ${song.title}',
-                icon: const Icon(Icons.more_horiz, size: 20),
-                onPressed: () => showTrackActions(context, s, song)));
+                    style: TextStyle(
+                        fontSize: 15,
+                        fontWeight:
+                            active ? FontWeight.w600 : FontWeight.w400)),
+                subtitle: progress != null
+                    ? Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                            Text('Downloading ${(progress * 100).round()}%',
+                                style: const TextStyle(fontSize: 12)),
+                            LinearProgressIndicator(
+                                value: progress, color: lime)
+                          ])
+                    : Text(song.artist,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontSize: 12)),
+                onTap: onPlay ?? () => s.play(song),
+                trailing: IconButton(
+                    tooltip: 'Actions for ${song.title}',
+                    icon: const Icon(Icons.more_horiz, size: 20),
+                    onPressed: () => showTrackActions(context, s, song))));
       });
 }
 
@@ -370,36 +396,43 @@ class ArtworkCard extends StatelessWidget {
       {super.key,
       required this.song,
       required this.onTap,
-      this.artist = false});
+      this.artist = false,
+      this.order = 0});
   final Song song;
   final VoidCallback onTap;
   final bool artist;
+  final int order;
   @override
-  Widget build(BuildContext context) => Material(
-      color: Colors.transparent,
-      child: InkWell(
-          borderRadius: BorderRadius.circular(8),
-          onTap: onTap,
-          child:
-              Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            AspectRatio(
-                aspectRatio: 1,
-                child: ClipRRect(
-                    borderRadius: BorderRadius.circular(8),
-                    child: Image.asset('assets/artwork/${song.artworkId}.png',
-                        fit: BoxFit.cover))),
-            const SizedBox(height: 6),
-            Text(artist ? song.artist : song.album,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 15)),
-            const SizedBox(height: 2),
-            Text(artist ? 'Artist' : song.artist,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    color: Theme.of(context).colorScheme.onSurfaceVariant))
-          ])));
+  Widget build(BuildContext context) => Entrance(
+      order: order,
+      child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+              borderRadius: BorderRadius.circular(8),
+              onTap: onTap,
+              child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    AspectRatio(
+                        aspectRatio: 1,
+                        child: ClipRRect(
+                            borderRadius: BorderRadius.circular(8),
+                            child: Image.asset(
+                                'assets/artwork/${song.artworkId}.png',
+                                fit: BoxFit.cover))),
+                    const SizedBox(height: 6),
+                    Text(artist ? song.artist : song.album,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontSize: 15)),
+                    const SizedBox(height: 2),
+                    Text(artist ? 'Artist' : song.artist,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                            color:
+                                Theme.of(context).colorScheme.onSurfaceVariant))
+                  ]))));
 }
 
 class MiniPlayer extends StatelessWidget {
@@ -422,7 +455,11 @@ class MiniPlayer extends StatelessWidget {
                 Padding(
                     padding: const EdgeInsets.fromLTRB(8, 4, 4, 3),
                     child: Row(children: [
-                      Art(song: s.current, size: 40),
+                      MotionSwitcher(
+                          child: Art(
+                              key: ValueKey(s.current.id),
+                              song: s.current,
+                              size: 40)),
                       const SizedBox(width: 10),
                       Expanded(
                           child: Column(
@@ -442,8 +479,7 @@ class MiniPlayer extends StatelessWidget {
                       IconButton(
                           tooltip: s.playing ? 'Pause' : 'Play',
                           onPressed: s.toggle,
-                          icon:
-                              Icon(s.playing ? Icons.pause : Icons.play_arrow)),
+                          icon: TransportIcon(playing: s.playing)),
                       if (MediaQuery.sizeOf(context).width > 600)
                         IconButton(
                             tooltip: 'Next track',

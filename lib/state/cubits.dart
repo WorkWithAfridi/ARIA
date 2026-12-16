@@ -379,7 +379,8 @@ class IntroCubit extends Cubit<IntroState> {
   IntroCubit() : super(IntroState());
   static const version = 2;
   Future<void> initialize(Future<void> ready) async {
-    await ready;
+    await Future.wait(
+        [ready, Future<void>.delayed(const Duration(milliseconds: 450))]);
     final prefs = await SharedPreferences.getInstance();
     if (!isClosed)
       emit(IntroState(

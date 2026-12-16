@@ -41,6 +41,8 @@ void main() {
         });
         final pages = <String, Widget>{
           'home': Shell(state: s),
+          'intro': IntroFlow(s: s),
+          'splash': const SplashPage(),
           'albums': CollectionPage(s: s, title: 'Albums', items: songs),
           'album': CollectionPage(
               s: s,
@@ -83,13 +85,16 @@ void main() {
         for (final page in pages.entries) {
           final key = GlobalKey();
           await tester.pumpWidget(MaterialApp(
+              debugShowCheckedModeBanner: false,
               theme: stillwaveTheme(dark ? Brightness.dark : Brightness.light),
               home: RepaintBoundary(key: key, child: page.value)));
           await tester.pumpAndSettle();
           expect(tester.takeException(), isNull,
               reason: '${page.key} at ${size.key}');
-          if (const bool.fromEnvironment('CAPTURE_UI') && size.key == 'phone') {
-            await captureUi(tester, key, page.key, dark);
+          if (const bool.fromEnvironment('CAPTURE_UI') &&
+              (size.key == 'phone' || size.key == 'desktop')) {
+            await captureUi(tester, key,
+                size.key == 'phone' ? page.key : 'desktop-${page.key}', dark);
           }
           await tester.pumpWidget(const SizedBox());
         }
@@ -97,25 +102,38 @@ void main() {
           s.selectTab(tab);
           final key = GlobalKey();
           await tester.pumpWidget(MaterialApp(
+              debugShowCheckedModeBanner: false,
               theme: stillwaveTheme(dark ? Brightness.dark : Brightness.light),
               home: RepaintBoundary(key: key, child: Shell(state: s))));
           await tester.pumpAndSettle();
           expect(tester.takeException(), isNull,
               reason: 'tab $tab at ${size.key}');
-          if (const bool.fromEnvironment('CAPTURE_UI') && size.key == 'phone')
+          if (const bool.fromEnvironment('CAPTURE_UI') &&
+              (size.key == 'phone' || size.key == 'desktop'))
             await captureUi(
-                tester, key, ['', 'search', 'library', 'settings'][tab], dark);
+                tester,
+                key,
+                '${size.key == 'phone' ? '' : 'desktop-'}${[
+                  '',
+                  'search',
+                  'library',
+                  'settings'
+                ][tab]}',
+                dark);
           await tester.pumpWidget(const SizedBox());
         }
         s.failPlayback();
         final errorKey = GlobalKey();
         await tester.pumpWidget(MaterialApp(
+            debugShowCheckedModeBanner: false,
             theme: stillwaveTheme(dark ? Brightness.dark : Brightness.light),
             home: RepaintBoundary(key: errorKey, child: NowPlaying(s: s))));
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
-        if (const bool.fromEnvironment('CAPTURE_UI') && size.key == 'phone')
-          await captureUi(tester, errorKey, 'playback-failed', dark);
+        if (const bool.fromEnvironment('CAPTURE_UI') &&
+            (size.key == 'phone' || size.key == 'desktop'))
+          await captureUi(tester, errorKey,
+              '${size.key == 'phone' ? '' : 'desktop-'}playback-failed', dark);
         await tester.pumpWidget(const SizedBox());
         s.dispose();
       });
@@ -128,6 +146,7 @@ void main() {
     await tester.pumpWidget(SessionView(
         session: s,
         builder: (_) => MaterialApp(
+            debugShowCheckedModeBanner: false,
             theme: stillwaveTheme(Brightness.light),
             darkTheme: stillwaveTheme(Brightness.dark),
             themeMode: s.theme,
@@ -190,7 +209,9 @@ void main() {
     await tester.pumpWidget(SessionView(
         session: s,
         builder: (_) => MaterialApp(
-            theme: stillwaveTheme(Brightness.light), home: Shell(state: s))));
+            debugShowCheckedModeBanner: false,
+            theme: stillwaveTheme(Brightness.light),
+            home: Shell(state: s))));
     await tester.tap(find.text('Search'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField), 'Glass Tides');
@@ -222,8 +243,15 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     final s = MusicSession(persist: false);
     await tester.pumpWidget(MaterialApp(
-        theme: stillwaveTheme(Brightness.light), home: EntryPage(s: s)));
+        debugShowCheckedModeBanner: false,
+        theme: stillwaveTheme(Brightness.light),
+        home: EntryPage(s: s)));
     await tester.pump(const Duration(milliseconds: 800));
+    await tester.pumpAndSettle();
+    expect(find.text('Find your quiet rhythm.'), findsOneWidget);
+    await tester.tap(find.text('Next'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Next'));
     await tester.pumpAndSettle();
     expect(find.text('Start listening'), findsOneWidget);
     await tester.tap(find.text('Start listening'));
@@ -245,6 +273,7 @@ void main() {
         child: SessionView(
             session: s,
             builder: (_) => MaterialApp(
+                debugShowCheckedModeBanner: false,
                 theme: stillwaveTheme(Brightness.light),
                 home: Shell(state: s)))));
     await tester.pumpAndSettle();

@@ -101,7 +101,18 @@ class SettingsPage extends StatelessWidget {
                           const SizedBox(width: 16),
                           Expanded(child: connection)
                         ])
-                  else ...[experience, const SizedBox(height: 16), connection]
+                  else ...[experience, const SizedBox(height: 16), connection],
+                  const SizedBox(height: 8),
+                  Align(
+                      alignment: Alignment.centerLeft,
+                      child: TextButton.icon(
+                          onPressed: () {
+                            s.intro.replay();
+                            Navigator.of(context).popUntil((r) => r.isFirst);
+                          },
+                          icon:
+                              const Icon(Icons.auto_awesome_outlined, size: 18),
+                          label: const Text('Replay introduction')))
                 ]);
           })));
 }
@@ -168,51 +179,6 @@ class PlaybackPreferences extends StatelessWidget {
           ])));
 }
 
-class EntryPage extends StatefulWidget {
-  const EntryPage({super.key, required this.s});
-  final MusicSession s;
-  @override
-  State<EntryPage> createState() => _EntryPageState();
-}
-
-class _EntryPageState extends State<EntryPage> {
-  @override
-  void initState() {
-    super.initState();
-    widget.s.intro.initialize(widget.s.ready);
-  }
-
-  @override
-  Widget build(BuildContext context) => BlocBuilder<IntroCubit, IntroState>(
-      bloc: widget.s.intro,
-      builder: (context, state) {
-        if (state.complete) return Shell(state: widget.s);
-        return Scaffold(
-            body: SafeArea(
-                child: Center(
-                    child: SingleChildScrollView(
-                        padding: const EdgeInsets.all(24),
-                        child:
-                            Column(mainAxisSize: MainAxisSize.min, children: [
-                          const Brand(),
-                          const SizedBox(height: 24),
-                          if (state.loading)
-                            const CircularProgressIndicator()
-                          else ...[
-                            Text('Find your quiet rhythm.',
-                                style: Theme.of(context).textTheme.titleLarge),
-                            const SizedBox(height: 16),
-                            const Text(
-                                'A little space for the music you love.'),
-                            const SizedBox(height: 24),
-                            FilledButton(
-                                onPressed: widget.s.intro.finish,
-                                child: const Text('Start listening'))
-                          ]
-                        ])))));
-      });
-}
-
 class StatusPage extends StatelessWidget {
   const StatusPage({super.key, required this.s});
   final MusicSession s;
@@ -252,4 +218,58 @@ class SystemStatePage extends StatelessWidget {
   @override
   Widget build(BuildContext context) => DetailFrame(
       s: s,
-      title: type == 'No internet' ? 'Syste
+      title: type == 'No internet' ? 'System status' : 'Audio processing',
+      transport: false,
+      child: ListView(padding: pagePadding, children: [
+        StatePanel(
+            title: type,
+            message: type == 'No internet'
+                ? 'Your saved library is still available. Connect to search and discover.'
+                : 'This device cannot apply audio processing. Your equalizer preferences are saved for a supported output.',
+            icon: type == 'No internet' ? Icons.wifi_off : Icons.tune,
+            button: type == 'No internet' ? 'Retry' : 'Back',
+            onPressed: () {
+              if (type == 'No internet') {
+                s.setOffline(false);
+              }
+              Navigator.pop(context);
+            }),
+        if (type == 'No internet')
+          TextButton(
+              onPressed: () => openScreen(
+                  context,
+                  CollectionPage(
+                      s: s,
+                      title: 'Offline library',
+                      items: const [],
+                      kind: 'Offline library')),
+              child: const Text('Open offline library'))
+      ]));
+}
+
+class StatePanel extends StatelessWidget {
+  const StatePanel(
+      {super.key,
+      required this.title,
+      required this.message,
+      required this.icon,
+      required this.button,
+      required this.onPressed});
+  final String title, message, button;
+  final IconData icon;
+  final VoidCallback onPressed;
+  @override
+  Widget build(BuildContext context) => Surface(
+      child: Padding(
+          padding: const EdgeInsets.all(8),
+          child:
+              Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Icon(icon, color: Theme.of(context).colorScheme.onSurfaceVariant),
+            const SizedBox(height: 20),
+            Text(title, style: Theme.of(context).textTheme.titleLarge),
+            const SizedBox(height: 8),
+            Text(message),
+            const SizedBox(height: 16),
+            FilledButton(onPressed: onPressed, child: Text(button))
+          ])));
+}

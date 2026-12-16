@@ -17,6 +17,8 @@ part 'settings.dart';
 part 'player.dart';
 part 'audio.dart';
 part 'theme.dart';
+part 'motion.dart';
+part 'intro.dart';
 
 void main() => runApp(const StillwaveApp());
 const lime = Color(0xFFC4F000),
@@ -49,6 +51,10 @@ class _StillwaveAppState extends State<StillwaveApp> {
               themeMode: theme,
               theme: stillwaveTheme(Brightness.light),
               darkTheme: stillwaveTheme(Brightness.dark),
+              themeAnimationDuration: WidgetsBinding.instance.platformDispatcher
+                      .accessibilityFeatures.disableAnimations
+                  ? Duration.zero
+                  : const Duration(milliseconds: 220),
               builder: (context, child) => CallbackShortcuts(
                       bindings: {
                         const SingleActivator(LogicalKeyboardKey.space,
@@ -84,7 +90,7 @@ class Shell extends StatelessWidget {
           Expanded(
               child: Column(children: [
             Expanded(
-                child: IndexedStack(index: state.tab, children: [
+                child: AnimatedTabStack(index: state.tab, children: [
               HomePage(s: state),
               SearchPage(s: state),
               LibraryPage(s: state),
@@ -278,6 +284,7 @@ class AlbumStrip extends StatelessWidget {
               width: 120,
               child: ArtworkCard(
                   song: tracks[index],
+                  order: index,
                   onTap: () => openAlbum(context, s, tracks[index])))));
 }
 

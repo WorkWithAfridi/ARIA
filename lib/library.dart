@@ -280,6 +280,7 @@ class _CollectionPageState extends State<CollectionPage> {
           itemCount: entries.length,
           itemBuilder: (context, i) => ArtworkCard(
               song: entries[i],
+              order: i,
               artist: kind == 'Artists',
               onTap: () => kind == 'Artists'
                   ? openArtist(context, s, entries[i])

@@ -31,7 +31,9 @@ void main() {
     final s = MusicSession(persist: false);
     s.selectTab(2);
     await tester.pumpWidget(SessionView(
-        session: s, builder: (_) => MaterialApp(home: Shell(state: s))));
+        session: s,
+        builder: (_) => MaterialApp(
+            debugShowCheckedModeBanner: false, home: Shell(state: s))));
     await tester.scrollUntilVisible(find.text('Create playlist'), 200);
     await tester.tap(find.text('Create playlist'));
     await tester.pumpAndSettle();
@@ -61,7 +63,9 @@ void main() {
     s.createPlaylist('Night drive');
     s.addPlaylistTrack('Night drive', songs[1]);
     await tester.pumpWidget(MaterialApp(
-        theme: stillwaveTheme(Brightness.light), home: PlaylistList(s: s)));
+        debugShowCheckedModeBanner: false,
+        theme: stillwaveTheme(Brightness.light),
+        home: PlaylistList(s: s)));
     await tester.tap(find.text('Night drive'));
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Edit playlist'));

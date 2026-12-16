@@ -26,14 +26,19 @@ class NowPlaying extends StatelessWidget {
               top: false,
               child: LayoutBuilder(builder: (context, box) {
                 final wide = box.maxWidth >= 900;
-                final art = Art(
-                    song: s.current,
-                    size: s.playbackError
-                        ? 112
-                        : wide
-                            ? min(320, box.maxHeight - 80)
-                            : min(min(box.maxWidth - 48, 280),
-                                max(120, box.maxHeight - 330)));
+                final art = AnimatedSize(
+                    duration: motionDuration(context),
+                    child: MotionSwitcher(
+                        duration: 240,
+                        child: Art(
+                            key: ValueKey(s.current.id),
+                            song: s.current,
+                            size: s.playbackError
+                                ? 112
+                                : wide
+                                    ? min(320, box.maxHeight - 80)
+                                    : min(min(box.maxWidth - 48, 280),
+                                        max(120, box.maxHeight - 330)))));
                 final controls = Column(
                     mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -47,9 +52,12 @@ class NowPlaying extends StatelessWidget {
                           trailing: IconButton(
                               tooltip: s.liked ? 'Unlike track' : 'Like track',
                               onPressed: () => s.like(s.current),
-                              icon: Icon(s.liked
-                                  ? Icons.favorite
-                                  : Icons.favorite_border))),
+                              icon: MotionSwitcher(
+                                  child: Icon(
+                                      s.liked
+                                          ? Icons.favorite
+                                          : Icons.favorite_border,
+                                      key: ValueKey(s.liked))))),
                       if (s.playbackError) ...[
                         const SizedBox(height: 20),
                         StatePanel(
@@ -163,7 +171,7 @@ class PlaybackControls extends StatelessWidget {
               IconButton.filled(
                   tooltip: s.playing ? 'Pause' : 'Play',
                   onPressed: s.toggle,
-                  icon: Icon(s.playing ? Icons.pause : Icons.play_arrow),
+                  icon: TransportIcon(playing: s.playing),
                   iconSize: 36),
               IconButton(
                   tooltip: 'Next',

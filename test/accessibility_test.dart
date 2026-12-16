@@ -50,6 +50,7 @@ void main() {
         EqualizerPage(s: s)
       ]) {
         await tester.pumpWidget(MaterialApp(
+            debugShowCheckedModeBanner: false,
             theme: stillwaveTheme(Brightness.light),
             builder: (context, child) => MediaQuery(
                 data: MediaQuery.of(context)

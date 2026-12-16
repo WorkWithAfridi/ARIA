@@ -36,7 +36,9 @@ void main() {
   testWidgets('search, player and queue navigation', (tester) async {
     final s = MusicSession(persist: false);
     await tester.pumpWidget(SessionView(
-        session: s, builder: (context) => MaterialApp(home: Shell(state: s))));
+        session: s,
+        builder: (context) => MaterialApp(
+            debugShowCheckedModeBanner: false, home: Shell(state: s))));
     await tester.tap(find.text('Search'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField), 'Afterimage');
@@ -67,10 +69,12 @@ void main() {
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
       final s = MusicSession(persist: false);
-      await tester.pumpWidget(MaterialApp(home: NowPlaying(s: s)));
+      await tester.pumpWidget(MaterialApp(
+          debugShowCheckedModeBanner: false, home: NowPlaying(s: s)));
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
-      await tester.pumpWidget(MaterialApp(home: EqualizerPage(s: s)));
+      await tester.pumpWidget(MaterialApp(
+          debugShowCheckedModeBanner: false, home: EqualizerPage(s: s)));
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox());
