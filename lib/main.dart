@@ -127,161 +127,178 @@ class HomePage extends StatelessWidget {
         SessionAspect.preferences
       ],
       builder: (context) {
-        final favorites =
-            s.availableTracks.where((x) => s.likes.contains(x.id)).toList();
+        final cards = s.availableTracks;
+        final favorites = cards.where((x) => s.likes.contains(x.id)).toList();
         final recent = s.recentlyPlayed
-            .map((id) => songs.firstWhere((x) => x.id == id))
-            .where((x) => !s.offline || s.downloaded.contains(x.id))
+            .where((id) => cards.any((s) => s.id == id))
+            .map((id) => cards.firstWhere((s) => s.id == id))
             .toList();
         return Page(
             title: 'Home',
             child: LayoutBuilder(builder: (context, box) {
-              final columns = box.maxWidth >= 850;
-              final cards = s.availableTracks;
-              final continuing = s.offline &&
-                      !s.downloaded.contains(s.current.id) &&
-                      cards.isNotEmpty
-                  ? cards.first
-                  : s.current;
-              final feature = Column(
+              final listening = Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     const SectionTitle('Continue listening'),
-                    Surface(
-                        child: LayoutBuilder(
-                            builder: (context, c) => Row(children: [
-                                  Art(
-                                      song: continuing,
-                                      size: min(112, c.maxWidth * .36)),
-                                  const SizedBox(width: 12),
-                                  Expanded(
-                                      child: Column(
-                                          crossAxisAlignment:
-                                              CrossAxisAlignment.start,
-                                          children: [
-                                        Text(continuing.title,
-                                            maxLines: 2,
-                                            overflow: TextOverflow.ellipsis,
-                                            style: const TextStyle(
-                                                fontSize: 20,
-                                                fontWeight: FontWeight.w700)),
-                                        const SizedBox(height: 6),
-                                        Text(continuing.artist),
-                                        const SizedBox(height: 8),
-                                        FilledButton(
-                                            onPressed: () {
-                                              if (continuing.id.isNotEmpty) {
-                                                if (continuing.id !=
-                                                    s.current.id) {
-                                                  s.play(continuing);
-                                                } else {
-                                                  s.toggle();
-                                                }
-                                                openPlayer(context, s);
-                                              }
-                                            },
-                                            child: Text(s.playing
-                                                ? 'Open player'
-                                                : 'Resume'))
-                                      ]))
-                                ]))),
-                    const SizedBox(height: 28),
+                    ContinueCard(s: s),
+                    const SizedBox(height: 16),
                     const SectionTitle('Recently played'),
                     if (recent.isEmpty)
                       const Text('Your listening story starts with a song.')
                     else
-                      SizedBox(
-                          height: 230 +
-                              max(
-                                      0,
-                                      MediaQuery.textScalerOf(context)
-                                                  .scale(16) /
-                                              16 -
-                                          1) *
-                                  72,
-                          child: ListView.separated(
-                              scrollDirection: Axis.horizontal,
-                              itemCount: recent.length,
-                              separatorBuilder: (_, __) =>
-                                  const SizedBox(width: 20),
-                              itemBuilder: (context, i) => SizedBox(
-                                  width: 158,
-                                  child: ArtworkCard(
-                                      song: recent[i],
-                                      onTap: () =>
-                                          openAlbum(context, s, recent[i])))))
+                      AlbumStrip(s: s, tracks: recent)
                   ]);
-              final recommendations = Column(
+              final favoritesPanel = Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const SectionTitle('Favorites'),
+                    SectionHeading(
+                        title: 'Favorites',
+                        action: 'See all',
+                        onAction: () => openScreen(
+                            context,
+                            CollectionPage(
+                                s: s,
+                                title: 'Favorites',
+                                items: const [],
+                                kind: 'Favorites'))),
                     if (favorites.isEmpty)
                       const Text('Like a song to keep it close.'),
-                    ...favorites.map((x) => TrackRow(song: x, s: s)),
-                    const SizedBox(height: 24),
+                    ...favorites
+                        .take(4)
+                        .map((song) => TrackRow(song: song, s: s)),
+                    const SizedBox(height: 16),
                     const SectionTitle('Recommended tracks'),
                     ...cards
-                        .where((x) => !s.likes.contains(x.id))
+                        .where((song) => !s.likes.contains(song.id))
                         .take(4)
-                        .map((x) => TrackRow(song: x, s: s))
+                        .map((song) => TrackRow(song: song, s: s))
                   ]);
-              return ListView(padding: pagePadding, children: [
-                if (s.offline) ...[
-                  Surface(
-                      child: Row(children: [
-                    const Icon(Icons.offline_pin_outlined),
-                    const SizedBox(width: 12),
-                    const Expanded(child: Text('Offline library')),
-                    TextButton(
-                        onPressed: () {
-                          s.setOffline(false);
-                        },
-                        child: const Text('Go online'))
-                  ])),
-                  const SizedBox(height: 24)
-                ],
-                if (s.offline && cards.isEmpty)
-                  EmptyView(
-                      title: 'No music saved yet',
-                      message:
-                          'Turn off offline mode and download a few favorites.',
-                      icon: Icons.wifi_off,
-                      action: FilledButton(
-                          onPressed: () {
-                            s.setOffline(false);
-                          },
-                          child: const Text('Browse music')))
-                else if (columns)
-                  Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Expanded(flex: 6, child: feature),
-                    const SizedBox(width: 40),
-                    Expanded(flex: 5, child: recommendations)
-                  ])
-                else ...[feature, const SizedBox(height: 24), recommendations],
-                const SizedBox(height: 28),
-                if (cards.isNotEmpty) ...[
-                  const SectionTitle('Discover albums'),
-                  SizedBox(
-                      height: 220 +
-                          max(
-                                  0,
-                                  MediaQuery.textScalerOf(context).scale(16) /
-                                          16 -
-                                      1) *
-                              72,
-                      child: ListView.separated(
-                          scrollDirection: Axis.horizontal,
-                          itemCount: cards.length,
-                          separatorBuilder: (_, __) =>
-                              const SizedBox(width: 20),
-                          itemBuilder: (context, i) => SizedBox(
-                              width: 144,
-                              child: ArtworkCard(
-                                  song: cards[i],
-                                  onTap: () =>
-                                      openAlbum(context, s, cards[i])))))
-                ]
-              ]);
+              return ListView(
+                  key: const PageStorageKey('home-scroll'),
+                  padding: pagePadding,
+                  children: [
+                    if (s.offline) ...[
+                      Surface(
+                          child: Row(children: [
+                        const Icon(Icons.offline_pin_outlined, size: 20),
+                        const SizedBox(width: 8),
+                        const Expanded(child: Text('Offline library')),
+                        TextButton(
+                            onPressed: () => s.setOffline(false),
+                            child: const Text('Go online'))
+                      ])),
+                      const SizedBox(height: 12)
+                    ],
+                    if (s.offline && cards.isEmpty)
+                      EmptyView(
+                          title: 'No music saved yet',
+                          message:
+                              'Turn off offline mode and download a few favorites.',
+                          icon: Icons.wifi_off,
+                          action: FilledButton(
+                              onPressed: () => s.setOffline(false),
+                              child: const Text('Browse music')))
+                    else ...[
+                      if (box.maxWidth >= 820)
+                        Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Expanded(child: listening),
+                              const SizedBox(width: 24),
+                              Expanded(child: favoritesPanel)
+                            ])
+                      else ...[
+                        listening,
+                        const SizedBox(height: 16),
+                        favoritesPanel
+                      ],
+                      const SizedBox(height: 16),
+                      const SectionTitle('Discover albums'),
+                      AlbumStrip(s: s, tracks: cards)
+                    ]
+                  ]);
             }));
       });
+}
+
+class ContinueCard extends StatelessWidget {
+  const ContinueCard({super.key, required this.s});
+  final MusicSession s;
+  @override
+  Widget build(BuildContext context) {
+    final available = s.availableTracks;
+    final song = s.offline &&
+            !s.downloaded.contains(s.current.id) &&
+            available.isNotEmpty
+        ? available.first
+        : s.current;
+    return Surface(
+        child: Row(children: [
+      Art(song: song, size: 76),
+      const SizedBox(width: 12),
+      Expanded(
+          child:
+              Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(song.title,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
+        const SizedBox(height: 4),
+        Text(song.artist, style: Theme.of(context).textTheme.bodySmall)
+      ])),
+      const SizedBox(width: 4),
+      IconButton.filled(
+          tooltip: s.playing ? 'Open player' : 'Resume',
+          onPressed: () {
+            if (song.id != s.current.id) {
+              s.play(song);
+            } else if (!s.playing) {
+              s.toggle();
+            }
+            openPlayer(context, s);
+          },
+          icon: Icon(s.playing ? Icons.graphic_eq : Icons.play_arrow))
+    ]));
+  }
+}
+
+class AlbumStrip extends StatelessWidget {
+  const AlbumStrip({super.key, required this.s, required this.tracks});
+  final MusicSession s;
+  final List<Song> tracks;
+  @override
+  Widget build(BuildContext context) => SizedBox(
+      height: 174 +
+          max(0, MediaQuery.textScalerOf(context).scale(14) / 14 - 1) * 64,
+      child: ListView.separated(
+          scrollDirection: Axis.horizontal,
+          itemCount: tracks.length,
+          separatorBuilder: (_, __) => const SizedBox(width: 12),
+          itemBuilder: (context, index) => SizedBox(
+              width: 120,
+              child: ArtworkCard(
+                  song: tracks[index],
+                  onTap: () => openAlbum(context, s, tracks[index])))));
+}
+
+class SectionHeading extends StatelessWidget {
+  const SectionHeading(
+      {super.key,
+      required this.title,
+      required this.action,
+      required this.onAction});
+  final String title, action;
+  final VoidCallback onAction;
+  @override
+  Widget build(BuildContext context) => Row(children: [
+        Expanded(
+            child: Text(title,
+                style: Theme.of(context)
+                    .textTheme
+                    .titleLarge
+                    ?.copyWith(fontSize: 18))),
+        TextButton(
+            onPressed: onAction,
+            child: Text(action, style: const TextStyle(fontSize: 12)))
+      ]);
 }

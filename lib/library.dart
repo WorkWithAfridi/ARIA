@@ -42,7 +42,7 @@ class LibraryPage extends StatelessWidget {
                               title: entry.key,
                               items: songs,
                               kind: entry.key))),
-            const SizedBox(height: 24),
+            const SizedBox(height: 16),
             const SectionTitle('Your playlists'),
             for (final p in s.playlists) PlaylistRow(s: s, name: p),
             TextButton.icon(
@@ -260,38 +260,31 @@ class _CollectionPageState extends State<CollectionPage> {
     final entries = kind == 'Artists'
         ? artists.map((a) => a.tracks.first).toList()
         : albums.map((a) => a.tracks.first).toList();
-    return LayoutBuilder(
-        builder: (context, box) => GridView.builder(
-            padding: pagePadding,
-            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: box.maxWidth >= 900
-                    ? 4
-                    : box.maxWidth >= 600
-                        ? 3
-                        : 2,
-                crossAxisSpacing: 20,
-                mainAxisSpacing: 24,
-                mainAxisExtent: (box.maxWidth -
-                            48 -
-                            20 *
-                                (box.maxWidth >= 900
-                                    ? 3
-                                    : box.maxWidth >= 600
-                                        ? 2
-                                        : 1)) /
-                        (box.maxWidth >= 900
-                            ? 4
-                            : box.maxWidth >= 600
-                                ? 3
-                                : 2) +
-                    max(68, MediaQuery.textScalerOf(context).scale(40) + 24)),
-            itemCount: entries.length,
-            itemBuilder: (context, i) => ArtworkCard(
-                song: entries[i],
-                artist: kind == 'Artists',
-                onTap: () => kind == 'Artists'
-                    ? openArtist(context, s, entries[i])
-                    : openAlbum(context, s, entries[i]))));
+    return LayoutBuilder(builder: (context, box) {
+      final columns = box.maxWidth >= 1000
+          ? 5
+          : box.maxWidth >= 720
+              ? 4
+              : box.maxWidth >= 520
+                  ? 3
+                  : 2;
+      final size = (box.maxWidth - 32 - (columns - 1) * 12) / columns;
+      return GridView.builder(
+          padding: pagePadding,
+          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: columns,
+              crossAxisSpacing: 12,
+              mainAxisSpacing: 16,
+              mainAxisExtent: size +
+                  max(54, MediaQuery.textScalerOf(context).scale(32) + 20)),
+          itemCount: entries.length,
+          itemBuilder: (context, i) => ArtworkCard(
+              song: entries[i],
+              artist: kind == 'Artists',
+              onTap: () => kind == 'Artists'
+                  ? openArtist(context, s, entries[i])
+                  : openAlbum(context, s, entries[i])));
+    });
   }
 
   void _addTracks(BuildContext context) {
@@ -340,11 +333,11 @@ class CollectionHeader extends StatelessWidget {
             builder: (context, box) =>
                 Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   if (tracks.isNotEmpty)
-                    Art(song: tracks.first, size: min(150, box.maxWidth * .44))
+                    Art(song: tracks.first, size: min(104, box.maxWidth * .35))
                   else
                     Container(
-                        width: 100,
-                        height: 100,
+                        width: 88,
+                        height: 88,
                         decoration: BoxDecoration(
                             color: Theme.of(context)
                                 .colorScheme
@@ -371,7 +364,7 @@ class CollectionHeader extends StatelessWidget {
                                     : tracks.first.artist)
                       ]))
                 ])),
-        const SizedBox(height: 20),
+        const SizedBox(height: 12),
         Wrap(spacing: 12, runSpacing: 8, children: [
           FilledButton(
               onPressed: tracks.isEmpty ? null : () => s.playCollection(tracks),
@@ -382,6 +375,6 @@ class CollectionHeader extends StatelessWidget {
                   : () => s.playCollection(tracks, shuffled: true),
               child: const Text('Shuffle'))
         ]),
-        const SizedBox(height: 28)
+        const SizedBox(height: 16)
       ]);
 }

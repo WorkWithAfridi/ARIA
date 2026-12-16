@@ -29,10 +29,10 @@ class NowPlaying extends StatelessWidget {
                 final art = Art(
                     song: s.current,
                     size: s.playbackError
-                        ? 160
+                        ? 112
                         : wide
-                            ? min(440, box.maxHeight - 100)
-                            : min(min(box.maxWidth - 48, 420),
+                            ? min(320, box.maxHeight - 80)
+                            : min(min(box.maxWidth - 48, 280),
                                 max(120, box.maxHeight - 330)));
                 final controls = Column(
                     mainAxisSize: MainAxisSize.min,
@@ -74,7 +74,7 @@ class NowPlaying extends StatelessWidget {
                             })
                       ] else ...[
                         PlaybackControls(s: s),
-                        const SizedBox(height: 16),
+                        const SizedBox(height: 8),
                         Wrap(
                             alignment: WrapAlignment.spaceBetween,
                             spacing: 8,
@@ -99,25 +99,25 @@ class NowPlaying extends StatelessWidget {
                       ]
                     ]);
                 return SingleChildScrollView(
-                    padding: const EdgeInsets.all(24),
+                    padding: const EdgeInsets.all(16),
                     child: Center(
                         child: ConstrainedBox(
-                            constraints: const BoxConstraints(maxWidth: 1080),
+                            constraints: const BoxConstraints(maxWidth: 980),
                             child: wide
                                 ? Row(
                                     crossAxisAlignment:
                                         CrossAxisAlignment.center,
                                     children: [
                                         Expanded(child: Center(child: art)),
-                                        const SizedBox(width: 48),
+                                        const SizedBox(width: 28),
                                         Expanded(child: controls)
                                       ])
                                 : ConstrainedBox(
                                     constraints:
-                                        const BoxConstraints(maxWidth: 468),
+                                        const BoxConstraints(maxWidth: 400),
                                     child: Column(children: [
                                       art,
-                                      const SizedBox(height: 24),
+                                      const SizedBox(height: 8),
                                       controls
                                     ])))));
               }))));
@@ -144,7 +144,7 @@ class PlaybackControls extends StatelessWidget {
               Text(fmt(s.current.duration),
                   style: Theme.of(context).textTheme.bodySmall)
             ]),
-            const SizedBox(height: 16),
+            const SizedBox(height: 8),
             Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
               IconButton(
                   tooltip: 'Shuffle',

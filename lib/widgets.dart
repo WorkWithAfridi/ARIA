@@ -1,6 +1,6 @@
 part of 'main.dart';
 
-const pagePadding = EdgeInsets.fromLTRB(24, 12, 24, 24);
+const pagePadding = EdgeInsets.fromLTRB(16, 8, 16, 16);
 const contentWidth = 1120.0;
 
 void openScreen(BuildContext context, Widget screen) =>
@@ -27,13 +27,13 @@ class Brand extends StatelessWidget {
   @override
   Widget build(BuildContext context) =>
       const Row(mainAxisSize: MainAxisSize.min, children: [
-        Icon(Icons.graphic_eq, size: 32),
+        Icon(Icons.graphic_eq, size: 24),
         SizedBox(width: 8),
         Flexible(
             child: Text('Stillwave',
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)))
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)))
       ]);
 }
 
@@ -50,9 +50,9 @@ class Page extends StatelessWidget {
           child:
               Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             const Padding(
-                padding: EdgeInsets.fromLTRB(24, 24, 24, 8), child: Brand()),
+                padding: EdgeInsets.fromLTRB(16, 12, 16, 4), child: Brand()),
             Padding(
-                padding: const EdgeInsets.fromLTRB(24, 16, 24, 20),
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
                 child: Row(children: [
                   Expanded(
                       child: Text(title,
@@ -68,8 +68,10 @@ class SectionTitle extends StatelessWidget {
   final String text;
   @override
   Widget build(BuildContext context) => Padding(
-      padding: const EdgeInsets.only(bottom: 12),
-      child: Text(text, style: Theme.of(context).textTheme.titleLarge));
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Text(text,
+          style:
+              Theme.of(context).textTheme.titleLarge?.copyWith(fontSize: 18)));
 }
 
 class EmptyView extends StatelessWidget {
@@ -127,7 +129,7 @@ class AppNavigation extends StatelessWidget {
               (i) => NavigationRailDestination(
                   icon: Icon(icons[i]), label: Text(labels[i]))))
       : NavigationBar(
-          height: 72,
+          height: 64,
           selectedIndex: s.tab,
           onDestinationSelected: (i) => select(context, i),
           destinations: List.generate(
@@ -189,31 +191,41 @@ class TrackRow extends StatelessWidget {
   final MusicSession s;
   final VoidCallback? onPlay;
   @override
-  Widget build(BuildContext context) {
-    final active = s.current.id == song.id && s.playing;
-    final progress = s.downloading[song.id];
-    return ListTile(
-        contentPadding: const EdgeInsets.symmetric(horizontal: 8),
-        minVerticalPadding: 8,
-        leading: Art(song: song, size: 48),
-        title: Text(song.title,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-                fontSize: 18,
-                fontWeight: active ? FontWeight.w600 : FontWeight.w400)),
-        subtitle: progress != null
-            ? Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('Downloading ${(progress * 100).round()}%'),
-                LinearProgressIndicator(value: progress, color: lime)
-              ])
-            : Text(song.artist, maxLines: 1, overflow: TextOverflow.ellipsis),
-        onTap: onPlay ?? () => s.play(song),
-        trailing: IconButton(
-            tooltip: 'Actions for ${song.title}',
-            icon: const Icon(Icons.more_horiz),
-            onPressed: () => showTrackActions(context, s, song)));
-  }
+  Widget build(BuildContext context) => SessionView(
+      session: s,
+      aspects: const [SessionAspect.track, SessionAspect.downloads],
+      builder: (context) {
+        final active = s.current.id == song.id && s.playing;
+        final progress = s.downloading[song.id];
+        return ListTile(
+            minTileHeight: 56,
+            contentPadding: const EdgeInsets.symmetric(horizontal: 4),
+            minVerticalPadding: 4,
+            leading: Art(song: song, size: 40),
+            title: Text(song.title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: active ? FontWeight.w600 : FontWeight.w400)),
+            subtitle: progress != null
+                ? Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                        Text('Downloading ${(progress * 100).round()}%',
+                            style: const TextStyle(fontSize: 12)),
+                        LinearProgressIndicator(value: progress, color: lime)
+                      ])
+                : Text(song.artist,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 12)),
+            onTap: onPlay ?? () => s.play(song),
+            trailing: IconButton(
+                tooltip: 'Actions for ${song.title}',
+                icon: const Icon(Icons.more_horiz, size: 20),
+                onPressed: () => showTrackActions(context, s, song)));
+      });
 }
 
 void showTrackActions(BuildContext context, MusicSession s, Song song) {
@@ -376,12 +388,12 @@ class ArtworkCard extends StatelessWidget {
                     borderRadius: BorderRadius.circular(8),
                     child: Image.asset('assets/artwork/${song.artworkId}.png',
                         fit: BoxFit.cover))),
-            const SizedBox(height: 8),
+            const SizedBox(height: 6),
             Text(artist ? song.artist : song.album,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 18)),
-            const SizedBox(height: 4),
+                style: const TextStyle(fontSize: 15)),
+            const SizedBox(height: 2),
             Text(artist ? 'Artist' : song.artist,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
@@ -408,9 +420,9 @@ class MiniPlayer extends StatelessWidget {
               onTap: onTap,
               child: Column(mainAxisSize: MainAxisSize.min, children: [
                 Padding(
-                    padding: const EdgeInsets.fromLTRB(8, 8, 8, 4),
+                    padding: const EdgeInsets.fromLTRB(8, 4, 4, 3),
                     child: Row(children: [
-                      Art(song: s.current, size: 48),
+                      Art(song: s.current, size: 40),
                       const SizedBox(width: 10),
                       Expanded(
                           child: Column(
@@ -419,7 +431,7 @@ class MiniPlayer extends StatelessWidget {
                             Text(s.current.title,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(fontSize: 18)),
+                                style: const TextStyle(fontSize: 15)),
                             Text(
                                 s.playbackError
                                     ? 'Playback failed'
@@ -442,7 +454,7 @@ class MiniPlayer extends StatelessWidget {
                     padding: const EdgeInsets.symmetric(horizontal: 8),
                     child: LinearProgressIndicator(
                         value: s.position / s.current.duration,
-                        minHeight: 4,
+                        minHeight: 3,
                         color: lime,
                         backgroundColor: Theme.of(context).dividerColor))
               ]))));

@@ -13,7 +13,7 @@ class EqualizerPage extends StatelessWidget {
           transport: false,
           child: Center(
               child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 640),
+                  constraints: const BoxConstraints(maxWidth: 560),
                   child: ListView(padding: pagePadding, children: [
                     Surface(
                         child: SwitchListTile(
@@ -32,11 +32,11 @@ class EqualizerPage extends StatelessWidget {
                             trailing: const Icon(Icons.keyboard_arrow_down),
                             onTap: () =>
                                 openScreen(context, PresetsPage(s: s)))),
-                    const SizedBox(height: 28),
+                    const SizedBox(height: 16),
                     const SectionTitle('Frequency bands'),
                     Surface(
                         child: SizedBox(
-                            height: 206 +
+                            height: 184 +
                                 max(
                                         0,
                                         MediaQuery.textScalerOf(context)
@@ -96,7 +96,7 @@ class EqualizerPage extends StatelessWidget {
                                                   .textTheme
                                                   .labelSmall)
                                         ])))))),
-                    const SizedBox(height: 24),
+                    const SizedBox(height: 16),
                     Wrap(spacing: 12, runSpacing: 12, children: [
                       FilledButton.tonal(
                           onPressed: () => s.selectPreset('Flat'),
@@ -121,7 +121,7 @@ class Surface extends StatelessWidget {
       color: Theme.of(context).colorScheme.surfaceContainerHighest,
       borderRadius: BorderRadius.circular(16),
       clipBehavior: Clip.antiAlias,
-      child: Padding(padding: const EdgeInsets.all(12), child: child));
+      child: Padding(padding: const EdgeInsets.all(8), child: child));
 }
 
 class PresetsPage extends StatelessWidget {

@@ -34,35 +34,39 @@ ThemeData stillwaveTheme(Brightness brightness) {
       focusColor: accent.withValues(alpha: .18),
       textTheme: TextTheme(
           headlineLarge: TextStyle(
-              fontSize: 36,
+              fontSize: 28,
               height: 1.15,
               fontWeight: FontWeight.w700,
               letterSpacing: -1,
               color: fg),
           titleLarge: TextStyle(
-              fontSize: 24,
+              fontSize: 20,
               height: 1.2,
               fontWeight: FontWeight.w700,
               color: fg),
-          bodyLarge: TextStyle(fontSize: 18, color: fg),
-          bodyMedium: TextStyle(fontSize: 16, height: 1.35, color: fg),
+          bodyLarge: TextStyle(fontSize: 16, color: fg),
+          bodyMedium: TextStyle(fontSize: 14, height: 1.35, color: fg),
           bodySmall: TextStyle(fontSize: 12, color: secondary)),
       appBarTheme: AppBarTheme(
           backgroundColor: surface,
           foregroundColor: fg,
           surfaceTintColor: Colors.transparent,
+          toolbarHeight: 52,
           centerTitle: false,
           elevation: 0,
           titleTextStyle: TextStyle(
               fontFamily: 'Inter',
-              fontSize: 20,
+              fontSize: 18,
               fontWeight: FontWeight.w600,
               color: fg)),
       listTileTheme: ListTileThemeData(
           iconColor: secondary,
+          visualDensity: const VisualDensity(horizontal: -1, vertical: -1),
+          minVerticalPadding: 4,
+          horizontalTitleGap: 12,
           textColor: fg,
           subtitleTextStyle:
-              TextStyle(fontFamily: 'Inter', fontSize: 14, color: secondary)),
+              TextStyle(fontFamily: 'Inter', fontSize: 13, color: secondary)),
       filledButtonTheme: FilledButtonThemeData(
           style: FilledButton.styleFrom(
               shape: radius,
@@ -85,7 +89,7 @@ ThemeData stillwaveTheme(Brightness brightness) {
       inputDecorationTheme: InputDecorationTheme(
           filled: true,
           fillColor: container,
-          contentPadding: const EdgeInsets.all(16),
+          contentPadding: const EdgeInsets.all(12),
           border: OutlineInputBorder(
               borderRadius: BorderRadius.circular(16),
               borderSide: BorderSide.none),
@@ -97,7 +101,7 @@ ThemeData stillwaveTheme(Brightness brightness) {
           indicatorColor: Colors.transparent,
           iconTheme: WidgetStateProperty.resolveWith((states) => IconThemeData(
               color: states.contains(WidgetState.selected) ? accent : secondary,
-              size: 26)),
+              size: 24)),
           labelTextStyle: WidgetStateProperty.resolveWith((states) => TextStyle(
               fontFamily: 'Inter',
               fontSize: 12,
