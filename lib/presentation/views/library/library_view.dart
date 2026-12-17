@@ -584,7 +584,7 @@ class CollectionHeader extends StatelessWidget {
             const SizedBox(height: 10),
             Text(subtitle, style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
           ],
-          if (tracks.isNotEmpty || !artist) ...[
+          if (kind != 'Mix' && (tracks.isNotEmpty || !artist)) ...[
             const SizedBox(height: 8),
             Text(summary, style: theme.textTheme.bodySmall),
           ],
