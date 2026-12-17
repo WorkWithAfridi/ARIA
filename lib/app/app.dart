@@ -1,62 +1,64 @@
 // ignore_for_file: deprecated_member_use
 import 'dart:async';
-import 'dart:math';
 import 'dart:convert';
+import 'dart:math';
 import 'dart:ui' as ui;
-import 'package:shared_preferences/shared_preferences.dart';
+
+import 'package:cached_network_image/cached_network_image.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:youtube_explode_dart/youtube_explode_dart.dart' as yt;
+import 'package:flutter_cache_manager/flutter_cache_manager.dart';
+import 'package:http/http.dart' as http;
 import 'package:just_audio/just_audio.dart' as ja;
 import 'package:just_audio_media_kit/just_audio_media_kit.dart';
-import 'package:media_kit/media_kit.dart' as mk;
-import 'package:flutter/foundation.dart';
-import 'package:http/http.dart' as http;
-import 'package:cached_network_image/cached_network_image.dart';
-import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 import 'package:material_color_utilities/quantize/quantizer_celebi.dart';
 import 'package:material_color_utilities/score/score.dart';
-part '../domain/entities/music_entities.dart';
-part '../domain/repositories/music_repository.dart';
-part '../presentation/viewmodels/playback_view_model.dart';
-part '../presentation/viewmodels/library_view_model.dart';
-part '../presentation/viewmodels/library_browse_view_model.dart';
-part '../presentation/viewmodels/generated_playlist_view_model.dart';
-part '../presentation/viewmodels/downloads_view_model.dart';
-part '../presentation/viewmodels/preferences_view_model.dart';
-part '../presentation/viewmodels/track_theme_view_model.dart';
-part '../presentation/viewmodels/equalizer_view_model.dart';
-part '../presentation/viewmodels/search_view_model.dart';
-part '../presentation/viewmodels/navigation_view_model.dart';
-part '../presentation/viewmodels/intro_view_model.dart';
-part '../presentation/viewmodels/playlist_form_view_model.dart';
-part 'session/music_session.dart';
-part 'session/home_feed.dart';
-part 'session/library_feed.dart';
-part '../presentation/widgets/session_scope.dart';
-part '../presentation/widgets/common_widgets.dart';
-part '../presentation/widgets/collection_preview_grid.dart';
-part '../presentation/views/search/search_view.dart';
-part '../presentation/views/library/library_view.dart';
-part '../presentation/views/settings/settings_view.dart';
-part '../presentation/views/player/player_view.dart';
-part '../presentation/views/audio/audio_view.dart';
-part '../core/theme/app_theme.dart';
+import 'package:media_kit/media_kit.dart' as mk;
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:youtube_explode_dart/youtube_explode_dart.dart' as yt;
+
 part '../core/motion/app_motion.dart';
-part '../presentation/views/intro/intro_view.dart';
-part '../domain/playback/audio_contracts.dart';
+part '../core/theme/app_theme.dart';
 part '../data/audio/just_audio_engine.dart';
 part '../data/audio/media_kit_audio_engine.dart';
 part '../data/audio/native_media3_audio_engine.dart';
-part 'playback/streaming_controller.dart';
-part '../data/repositories/youtube_music_repository.dart';
-part '../data/repositories/mock_music_repository.dart';
-part '../presentation/viewmodels/catalog_view_model.dart';
-part '../data/datasources/youtube_music_discovery.dart';
-part '../data/datasources/metrolist_platform.dart';
-part '../presentation/views/home/home_view.dart';
 part '../data/datasources/lyrics_repository.dart';
+part '../data/datasources/metrolist_platform.dart';
+part '../data/datasources/youtube_music_discovery.dart';
+part '../data/repositories/mock_music_repository.dart';
+part '../data/repositories/youtube_music_repository.dart';
+part '../domain/entities/music_entities.dart';
+part '../domain/playback/audio_contracts.dart';
+part '../domain/repositories/music_repository.dart';
+part '../presentation/viewmodels/catalog_view_model.dart';
+part '../presentation/viewmodels/downloads_view_model.dart';
+part '../presentation/viewmodels/equalizer_view_model.dart';
+part '../presentation/viewmodels/generated_playlist_view_model.dart';
+part '../presentation/viewmodels/intro_view_model.dart';
+part '../presentation/viewmodels/library_browse_view_model.dart';
+part '../presentation/viewmodels/library_view_model.dart';
+part '../presentation/viewmodels/navigation_view_model.dart';
+part '../presentation/viewmodels/playback_view_model.dart';
+part '../presentation/viewmodels/playlist_form_view_model.dart';
+part '../presentation/viewmodels/preferences_view_model.dart';
+part '../presentation/viewmodels/search_view_model.dart';
+part '../presentation/viewmodels/track_theme_view_model.dart';
+part '../presentation/views/audio/audio_view.dart';
+part '../presentation/views/home/home_view.dart';
+part '../presentation/views/intro/intro_view.dart';
+part '../presentation/views/library/library_view.dart';
+part '../presentation/views/player/player_view.dart';
+part '../presentation/views/search/search_view.dart';
+part '../presentation/views/settings/settings_view.dart';
+part '../presentation/widgets/collection_preview_grid.dart';
+part '../presentation/widgets/common_widgets.dart';
+part '../presentation/widgets/session_scope.dart';
+part 'playback/streaming_controller.dart';
+part 'session/home_feed.dart';
+part 'session/library_feed.dart';
+part 'session/music_session.dart';
 
 /// Artwork is fetched once and reused across screens and app launches.
 /// A bounded object count and expiry keep the cache from growing indefinitely.
@@ -66,8 +68,7 @@ final CacheManager artworkCacheManager = CacheManager(Config(
   maxNrOfCacheObjects: 180,
 ));
 
-ImageProvider<Object> artworkImageProvider(String url) =>
-    CachedNetworkImageProvider(url, cacheManager: artworkCacheManager);
+ImageProvider<Object> artworkImageProvider(String url) => CachedNetworkImageProvider(url, cacheManager: artworkCacheManager);
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -76,13 +77,8 @@ void main() {
     ..maximumSize = 180
     ..maximumSizeBytes = 48 << 20;
   const demo = bool.fromEnvironment('STILLWAVE_DEMO');
-  if (!demo &&
-      !kIsWeb &&
-      (defaultTargetPlatform == TargetPlatform.linux ||
-          defaultTargetPlatform == TargetPlatform.windows)) {
-    JustAudioMediaKit.ensureInitialized(
-        linux: defaultTargetPlatform == TargetPlatform.linux,
-        windows: defaultTargetPlatform == TargetPlatform.windows);
+  if (!demo && !kIsWeb && (defaultTargetPlatform == TargetPlatform.linux || defaultTargetPlatform == TargetPlatform.windows)) {
+    JustAudioMediaKit.ensureInitialized(linux: defaultTargetPlatform == TargetPlatform.linux, windows: defaultTargetPlatform == TargetPlatform.windows);
   }
   if (!demo && !kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
     mk.MediaKit.ensureInitialized();
@@ -101,8 +97,7 @@ class StillwaveApp extends StatefulWidget {
 
 class _StillwaveAppState extends State<StillwaveApp> {
   late final state = widget.session ?? MusicSession();
-  late final trackTheme =
-      TrackThemeViewModel(state.playback, state.preferences);
+  late final trackTheme = TrackThemeViewModel(state.playback, state.preferences);
   @override
   void dispose() {
     unawaited(trackTheme.close());
@@ -115,46 +110,28 @@ class _StillwaveAppState extends State<StillwaveApp> {
       session: state,
       child: BlocBuilder<PreferencesViewModel, PreferencesState>(
           bloc: state.preferences,
-          builder: (context, preferences) => BlocBuilder<TrackThemeViewModel,
-                  TrackThemeState>(
+          builder: (context, preferences) => BlocBuilder<TrackThemeViewModel, TrackThemeState>(
               bloc: trackTheme,
               builder: (context, palette) {
-                final seed = preferences.dynamicTheme
-                    ? palette.seedColor ?? defaultThemeSeedColor
-                    : defaultThemeSeedColor;
+                final seed = preferences.dynamicTheme ? palette.seedColor ?? defaultThemeSeedColor : defaultThemeSeedColor;
                 return MaterialApp(
                     debugShowCheckedModeBanner: false,
                     title: 'Stillwave',
                     themeMode: preferences.theme,
                     theme: stillwaveTheme(Brightness.light, seedColor: seed),
                     darkTheme: stillwaveTheme(Brightness.dark, seedColor: seed),
-                    themeAnimationDuration: WidgetsBinding
-                            .instance
-                            .platformDispatcher
-                            .accessibilityFeatures
-                            .disableAnimations
-                        ? Duration.zero
-                        : const Duration(milliseconds: 700),
+                    themeAnimationDuration:
+                        WidgetsBinding.instance.platformDispatcher.accessibilityFeatures.disableAnimations ? Duration.zero : const Duration(milliseconds: 700),
                     themeAnimationCurve: Curves.easeInOutCubicEmphasized,
                     builder: (context, child) => CallbackShortcuts(
                             bindings: {
-                              const SingleActivator(LogicalKeyboardKey.space,
-                                  control: true): state.toggle,
-                              const SingleActivator(
-                                  LogicalKeyboardKey.arrowRight,
-                                  control: true): () => state.next(),
-                              const SingleActivator(
-                                  LogicalKeyboardKey.arrowLeft,
-                                  control: true): () => state.next(-1)
+                              const SingleActivator(LogicalKeyboardKey.space, control: true): state.toggle,
+                              const SingleActivator(LogicalKeyboardKey.arrowRight, control: true): () => state.next(),
+                              const SingleActivator(LogicalKeyboardKey.arrowLeft, control: true): () => state.next(-1)
                             },
                             child: Shortcuts(
-                                shortcuts: const {
-                                  SingleActivator(LogicalKeyboardKey.select):
-                                      ActivateIntent()
-                                },
-                                child: FocusTraversalGroup(
-                                    child: DisplayFeatureSubScreen(
-                                        child: child!)))),
+                                shortcuts: const {SingleActivator(LogicalKeyboardKey.select): ActivateIntent()},
+                                child: FocusTraversalGroup(child: DisplayFeatureSubScreen(child: child!)))),
                     home: EntryPage(s: state));
               })));
 }
@@ -187,29 +164,41 @@ class Shell extends StatelessWidget {
                         child: Column(
                           children: [
                             Expanded(
-                                child: AnimatedTabStack(
-                              index: state.tab,
-                              children: [
-                                HomePage(s: state),
-                                SearchPage(s: state),
-                                LibraryPage(s: state),
-                                SettingsPage(s: state),
-                              ],
-                            )),
-                            if (state.hasCurrent)
-                              Padding(
-                                padding:
-                                    const EdgeInsets.fromLTRB(12, 0, 12, 8),
-                                child: MiniPlayer(
-                                  s: state,
-                                  onTap: () => openPlayer(context, state),
-                                ),
+                              child: AnimatedTabStack(
+                                index: state.tab,
+                                children: [
+                                  HomePage(s: state),
+                                  SearchPage(s: state),
+                                  LibraryPage(s: state),
+                                  SettingsPage(s: state),
+                                ],
                               ),
+                            ),
+                            // if (state.hasCurrent)
+                            //   Padding(
+                            //     padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+                            //     child: MiniPlayer(
+                            //       s: state,
+                            //       onTap: () => openPlayer(context, state),
+                            //     ),
+                            //   ),
                             if (!wide) AppNavigation(s: state),
                           ],
                         ),
                       ),
                     ],
+                  ),
+                ),
+                Positioned(
+                  bottom: kBottomNavigationBarHeight + 28,
+                  left: 0,
+                  right: 0,
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+                    child: MiniPlayer(
+                      s: state,
+                      onTap: () => openPlayer(context, state),
+                    ),
                   ),
                 ),
               ],

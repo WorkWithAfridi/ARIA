@@ -34,147 +34,101 @@ class _LibraryPageState extends State<LibraryPage> {
   @override
   Widget build(BuildContext context) => SessionView(
       session: s,
-      aspects: const [
-        SessionAspect.catalog,
-        SessionAspect.library,
-        SessionAspect.downloads,
-        SessionAspect.preferences,
-        SessionAspect.listening
-      ],
-      builder: (context) => BlocBuilder<LibraryBrowseViewModel,
-              LibraryBrowseState>(
+      aspects: const [SessionAspect.catalog, SessionAspect.library, SessionAspect.downloads, SessionAspect.preferences, SessionAspect.listening],
+      builder: (context) => BlocBuilder<LibraryBrowseViewModel, LibraryBrowseState>(
           bloc: _browse,
           builder: (context, state) {
             final feed = s.libraryFeed;
             final items = _browse.visible(feed.collections);
             return Page(
                 title: 'Library',
-                child: ListView(
-                    key: const PageStorageKey('library-scroll'),
-                    padding: pagePadding,
-                    children: [
-                      Text('Your favorites, collections and familiar sounds.',
-                          style: Theme.of(context)
-                              .textTheme
-                              .bodyMedium
-                              ?.copyWith(
-                                  color: Theme.of(context)
-                                      .colorScheme
-                                      .onSurfaceVariant)),
-                      const SizedBox(height: 8),
-                      Wrap(spacing: 12, runSpacing: 4, children: [
-                        TextButton.icon(
-                            onPressed: _createPlaylist,
-                            icon: const Icon(Icons.add),
-                            label: const Text('Create playlist')),
-                        TextButton.icon(
-                            onPressed: feed.liked.isEmpty
-                                ? null
-                                : () => s.playCollection(feed.liked,
-                                    shuffled: true),
-                            icon: const Icon(Icons.shuffle),
-                            label: const Text('Shuffle likes')),
-                      ]),
-                      const SizedBox(height: 12),
-                      TextField(
-                          controller: _search,
-                          onChanged: _browse.query,
-                          textInputAction: TextInputAction.search,
-                          decoration: InputDecoration(
-                              labelText: 'Search your library',
-                              prefixIcon: const Icon(Icons.search),
-                              suffixIcon: state.query.isEmpty
-                                  ? null
-                                  : IconButton(
-                                      tooltip: 'Clear library search',
-                                      onPressed: _clearSearch,
-                                      icon: const Icon(Icons.close)))),
-                      const SizedBox(height: 16),
-                      SingleChildScrollView(
-                          scrollDirection: Axis.horizontal,
-                          child: Row(children: [
-                            for (final filter in LibraryFilter.values)
-                              Padding(
-                                  padding: const EdgeInsets.only(right: 8),
-                                  child: ChoiceChip(
-                                      label: Text(switch (filter) {
-                                        LibraryFilter.all => 'All',
-                                        LibraryFilter.playlists => 'Playlists',
-                                        LibraryFilter.albums => 'Albums',
-                                        LibraryFilter.artists => 'Artists',
-                                      }),
-                                      selected: state.filter == filter,
-                                      onSelected: (_) =>
-                                          _browse.filter(filter))),
-                          ])),
-                      const SizedBox(height: 20),
-                      if (state.filter == LibraryFilter.all &&
-                          state.query.trim().isEmpty) ...[
-                        CollectionPreviewGrid(s: s, items: feed.shortcuts),
-                        const SizedBox(height: 20),
-                      ],
-                      Row(children: [
-                        Expanded(
-                            child: Text('Your collection',
-                                style: Theme.of(context).textTheme.titleLarge)),
-                        TextButton.icon(
-                            onPressed: _browse.toggleSort,
-                            icon: const Icon(Icons.sort_by_alpha, size: 18),
-                            label: Text(
-                                state.sortByTitle ? 'A–Z' : 'Library order')),
-                      ]),
-                      const SizedBox(height: 12),
-                      if (items.isNotEmpty)
-                        CollectionPreviewGrid(s: s, items: items)
-                      else
-                        EmptyView(
-                            title: state.query.trim().isNotEmpty
-                                ? 'No matches in your library'
-                                : state.filter == LibraryFilter.playlists
-                                    ? 'Your first playlist'
-                                    : state.filter == LibraryFilter.albums
-                                        ? 'Your albums will live here'
-                                        : state.filter == LibraryFilter.artists
-                                            ? 'Your artists will live here'
-                                            : 'Make this space yours',
-                            message: state.query.trim().isNotEmpty
-                                ? 'Try another title or artist.'
-                                : 'Listen to music, like your favorites or create a playlist to build your collection.',
-                            icon: Icons.library_music_outlined,
-                            action: state.query.trim().isNotEmpty
-                                ? TextButton(
-                                    onPressed: _clearSearch,
-                                    child: const Text('Clear search'))
-                                : TextButton(
-                                    onPressed: () => s.selectTab(1),
-                                    child: const Text('Find music'))),
-                      const SizedBox(height: 20),
-                      const Divider(height: 1),
-                      const SizedBox(height: 12),
-                      Wrap(spacing: 12, runSpacing: 8, children: [
-                        TextButton.icon(
-                            onPressed: () => openScreen(
-                                context,
-                                CollectionPage(
-                                    s: s,
-                                    title: 'Downloads',
-                                    items: const [],
-                                    kind: 'Downloads')),
-                            icon: const Icon(Icons.download_outlined),
-                            label: Text('Downloads · ${s.downloaded.length}')),
-                        TextButton.icon(
-                            onPressed: () => openScreen(
-                                context,
-                                CollectionPage(
-                                    s: s,
-                                    title: 'Offline library',
-                                    items: const [],
-                                    kind: 'Offline library')),
-                            icon: const Icon(Icons.offline_pin_outlined),
-                            label: const Text('Offline library')),
-                      ]),
-                      const SizedBox(height: 16),
-                    ]));
+                child: ListView(key: const PageStorageKey('library-scroll'), padding: pagePadding, children: [
+                  Text('Your favorites, collections and familiar sounds.',
+                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant)),
+                  const SizedBox(height: 8),
+                  Wrap(spacing: 12, runSpacing: 4, children: [
+                    TextButton.icon(onPressed: _createPlaylist, icon: const Icon(Icons.add), label: const Text('Create playlist')),
+                    TextButton.icon(
+                        onPressed: feed.liked.isEmpty ? null : () => s.playCollection(feed.liked, shuffled: true),
+                        icon: const Icon(Icons.shuffle),
+                        label: const Text('Shuffle likes')),
+                  ]),
+                  const SizedBox(height: 12),
+                  TextField(
+                      controller: _search,
+                      onChanged: _browse.query,
+                      textInputAction: TextInputAction.search,
+                      decoration: InputDecoration(
+                          labelText: 'Search your library',
+                          prefixIcon: const Icon(Icons.search),
+                          suffixIcon: state.query.isEmpty
+                              ? null
+                              : IconButton(tooltip: 'Clear library search', onPressed: _clearSearch, icon: const Icon(Icons.close)))),
+                  const SizedBox(height: 16),
+                  SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      child: Row(children: [
+                        for (final filter in LibraryFilter.values)
+                          Padding(
+                              padding: const EdgeInsets.only(right: 8),
+                              child: ChoiceChip(
+                                  label: Text(switch (filter) {
+                                    LibraryFilter.all => 'All',
+                                    LibraryFilter.playlists => 'Playlists',
+                                    LibraryFilter.albums => 'Albums',
+                                    LibraryFilter.artists => 'Artists',
+                                  }),
+                                  selected: state.filter == filter,
+                                  onSelected: (_) => _browse.filter(filter))),
+                      ])),
+                  const SizedBox(height: 20),
+                  if (state.filter == LibraryFilter.all && state.query.trim().isEmpty) ...[
+                    CollectionPreviewGrid(s: s, items: feed.shortcuts),
+                    const SizedBox(height: 20),
+                  ],
+                  Row(children: [
+                    Expanded(child: Text('Your collection', style: Theme.of(context).textTheme.titleLarge)),
+                    TextButton.icon(
+                        onPressed: _browse.toggleSort,
+                        icon: const Icon(Icons.sort_by_alpha, size: 18),
+                        label: Text(state.sortByTitle ? 'A–Z' : 'Library order')),
+                  ]),
+                  const SizedBox(height: 12),
+                  if (items.isNotEmpty)
+                    CollectionPreviewGrid(s: s, items: items)
+                  else
+                    EmptyView(
+                        title: state.query.trim().isNotEmpty
+                            ? 'No matches in your library'
+                            : state.filter == LibraryFilter.playlists
+                                ? 'Your first playlist'
+                                : state.filter == LibraryFilter.albums
+                                    ? 'Your albums will live here'
+                                    : state.filter == LibraryFilter.artists
+                                        ? 'Your artists will live here'
+                                        : 'Make this space yours',
+                        message: state.query.trim().isNotEmpty
+                            ? 'Try another title or artist.'
+                            : 'Listen to music, like your favorites or create a playlist to build your collection.',
+                        icon: Icons.library_music_outlined,
+                        action: state.query.trim().isNotEmpty
+                            ? TextButton(onPressed: _clearSearch, child: const Text('Clear search'))
+                            : TextButton(onPressed: () => s.selectTab(1), child: const Text('Find music'))),
+                  const SizedBox(height: 20),
+                  const Divider(height: 1),
+                  const SizedBox(height: 12),
+                  Wrap(spacing: 12, runSpacing: 8, children: [
+                    TextButton.icon(
+                        onPressed: () => openScreen(context, CollectionPage(s: s, title: 'Downloads', items: const [], kind: 'Downloads')),
+                        icon: const Icon(Icons.download_outlined),
+                        label: Text('Downloads · ${s.downloaded.length}')),
+                    TextButton.icon(
+                        onPressed: () => openScreen(context, CollectionPage(s: s, title: 'Offline library', items: const [], kind: 'Offline library')),
+                        icon: const Icon(Icons.offline_pin_outlined),
+                        label: const Text('Offline library')),
+                  ]),
+                  const SizedBox(height: 16),
+                ]));
           }));
 }
 
@@ -191,18 +145,12 @@ class PlaylistRow extends StatelessWidget {
             ? Container(
                 width: 48,
                 height: 48,
-                decoration: BoxDecoration(
-                    color:
-                        Theme.of(context).colorScheme.surfaceContainerHighest,
-                    borderRadius: BorderRadius.circular(8)),
+                decoration: BoxDecoration(color: Theme.of(context).colorScheme.surfaceContainerHighest, borderRadius: BorderRadius.circular(8)),
                 child: const Icon(Icons.queue_music))
             : Art(song: tracks.first, size: 48),
         title: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis),
         subtitle: Text('${tracks.length} tracks'),
-        onTap: () => openScreen(
-            context,
-            CollectionPage(
-                s: s, title: name, items: tracks, kind: 'Playlist')));
+        onTap: () => openScreen(context, CollectionPage(s: s, title: name, items: tracks, kind: 'Playlist')));
   }
 }
 
@@ -217,29 +165,15 @@ class PlaylistList extends StatelessWidget {
           title: 'Playlists',
           section: true,
           child: ListView(padding: pagePadding, children: [
-            if (s.playlists.isEmpty)
-              const EmptyView(
-                  title: 'Your first playlist',
-                  message: 'Collect your favorite sounds in a playlist.'),
+            if (s.playlists.isEmpty) const EmptyView(title: 'Your first playlist', message: 'Collect your favorite sounds in a playlist.'),
             ...s.playlists.map((p) => PlaylistRow(s: s, name: p)),
             const SizedBox(height: 16),
-            Align(
-                alignment: Alignment.centerLeft,
-                child: FilledButton(
-                    onPressed: () => playlistNameDialog(context, s),
-                    child: const Text('Create playlist')))
+            Align(alignment: Alignment.centerLeft, child: FilledButton(onPressed: () => playlistNameDialog(context, s), child: const Text('Create playlist')))
           ])));
 }
 
 class CollectionPage extends StatefulWidget {
-  const CollectionPage(
-      {super.key,
-      required this.s,
-      required this.title,
-      required this.items,
-      this.kind,
-      this.providerId,
-      this.generated = false});
+  const CollectionPage({super.key, required this.s, required this.title, required this.items, this.kind, this.providerId, this.generated = false});
   final MusicSession s;
   final String title;
   final List<Song> items;
@@ -263,30 +197,21 @@ class _CollectionPageState extends State<CollectionPage> {
   String _providerError = '';
   String get title => _providerTitle?.isNotEmpty == true
       ? _providerTitle!
-      : s.playlistIds.entries
-              .where((e) => e.value == _playlistId)
-              .map((e) => e.key)
-              .firstOrNull ??
-          widget.title;
+      : s.playlistIds.entries.where((e) => e.value == _playlistId).map((e) => e.key).firstOrNull ?? widget.title;
   MusicSession get s => widget.s;
   @override
   void initState() {
     super.initState();
-    _playlistId = widget.providerId == null &&
-            (widget.kind == null || widget.kind == 'Playlist')
-        ? s.playlistIds[widget.title]
-        : null;
+    _playlistId = widget.providerId == null && (widget.kind == null || widget.kind == 'Playlist') ? s.playlistIds[widget.title] : null;
     _scrollController = ScrollController()..addListener(_maybeLoadMore);
     if (widget.generated) {
-      _generated = GeneratedPlaylistViewModel(s.repository, widget.items,
-          register: s.catalog.register, canLoad: () => !s.offline);
+      _generated = GeneratedPlaylistViewModel(s.repository, widget.items, register: s.catalog.register, canLoad: () => !s.offline);
       _generatedSubscription = _generated!.stream.listen((_) {
         if (mounted) setState(() {});
       });
       unawaited(_generated!.loadMore(fillInitial: true));
     }
-    if (widget.providerId != null &&
-        (kind == 'Album' || kind == 'Artist' || kind == 'Playlist')) {
+    if (widget.providerId != null && (kind == 'Album' || kind == 'Artist' || kind == 'Playlist')) {
       unawaited(_loadProviderPage());
     }
   }
@@ -311,11 +236,8 @@ class _CollectionPageState extends State<CollectionPage> {
       }
       return;
     }
-    if (!_scrollController.hasClients ||
-        _providerLoading ||
-        _nextPageToken == null) return;
-    if (_scrollController.position.pixels > 0 &&
-        _scrollController.position.extentAfter < 320) {
+    if (!_scrollController.hasClients || _providerLoading || _nextPageToken == null) return;
+    if (_scrollController.position.pixels > 0 && _scrollController.position.extentAfter < 320) {
       unawaited(_loadProviderPage(pageToken: _nextPageToken));
     }
   }
@@ -343,8 +265,7 @@ class _CollectionPageState extends State<CollectionPage> {
       }
       setState(() {
         if (page.title.isNotEmpty) _providerTitle = page.title;
-        if (page.description.isNotEmpty)
-          _providerDescription = page.description;
+        if (page.description.isNotEmpty) _providerDescription = page.description;
         if (page.subtitle.isNotEmpty) _providerSubtitle = page.subtitle;
         _providerArtwork ??= page.artworkUrl;
         if (page.sections.isNotEmpty) {
@@ -366,29 +287,20 @@ class _CollectionPageState extends State<CollectionPage> {
     }
   }
 
-  String get kind =>
-      widget.kind ?? (s.playlists.contains(title) ? 'Playlist' : title);
+  String get kind => widget.kind ?? (s.playlists.contains(title) ? 'Playlist' : title);
   List<Song> get tracks {
     if (_generated != null) return _generated!.state.tracks;
     if (kind == 'Favorites') return s.resolveIds(s.likes);
     if (kind == 'Recently played') return s.recentTracks;
     if (kind == 'Downloads' || kind == 'Offline library')
-      return s.knownTracks
-          .where((x) =>
-              s.downloaded.contains(x.id) ||
-              kind == 'Downloads' && s.downloading.containsKey(x.id))
-          .toList();
+      return s.knownTracks.where((x) => s.downloaded.contains(x.id) || kind == 'Downloads' && s.downloading.containsKey(x.id)).toList();
     if (kind == 'Playlist') {
       if (widget.providerId != null) {
-        return _providerTracks.isNotEmpty
-            ? List.unmodifiable(_providerTracks)
-            : widget.items;
+        return _providerTracks.isNotEmpty ? List.unmodifiable(_providerTracks) : widget.items;
       }
       return s.tracksForPlaylist(title);
     }
-    return _providerTracks.isNotEmpty
-        ? List.unmodifiable(_providerTracks)
-        : widget.items;
+    return _providerTracks.isNotEmpty ? List.unmodifiable(_providerTracks) : widget.items;
   }
 
   @override
@@ -418,17 +330,10 @@ class _CollectionPageState extends State<CollectionPage> {
                             context: context,
                             builder: (c) => AlertDialog(
                                     title: Text('Delete "$title"?'),
-                                    content: const Text(
-                                        'This removes the playlist. Your songs stay in your library.'),
+                                    content: const Text('This removes the playlist. Your songs stay in your library.'),
                                     actions: [
-                                      TextButton(
-                                          onPressed: () =>
-                                              Navigator.pop(c, false),
-                                          child: const Text('Cancel')),
-                                      FilledButton(
-                                          onPressed: () =>
-                                              Navigator.pop(c, true),
-                                          child: const Text('Delete'))
+                                      TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')),
+                                      FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Delete'))
                                     ]));
                         if (confirmed == true && mounted) {
                           s.deletePlaylist(title);
@@ -436,160 +341,104 @@ class _CollectionPageState extends State<CollectionPage> {
                         }
                       }
                     },
-                    itemBuilder: (_) => const [
-                          PopupMenuItem(value: 'Rename', child: Text('Rename')),
-                          PopupMenuItem(value: 'Delete', child: Text('Delete'))
-                        ])
+                    itemBuilder: (_) => const [PopupMenuItem(value: 'Rename', child: Text('Rename')), PopupMenuItem(value: 'Delete', child: Text('Delete'))])
             ],
             child: groups
                 ? _catalogGrid(context)
-                : ListView(
-                    controller: _scrollController,
-                    padding: pagePadding,
-                    children: [
-                        if (!downloads &&
-                            kind != 'Favorites' &&
-                            kind != 'Recently played')
-                          CollectionHeader(
-                              s: s,
-                              title: title,
-                              kind: kind,
-                              tracks: list,
-                              artworkUrl: _providerArtwork,
-                              subtitle: _providerSubtitle,
-                              description:
-                                  kind == 'Artist' ? '' : _providerDescription,
-                              hasMore: _generated?.state.hasMore ??
-                                  (_nextPageToken != null),
-                              onAddTracks: kind == 'Playlist' &&
-                                      widget.providerId == null
-                                  ? () => _addTracks(context)
-                                  : null),
-                        if (_providerLoading && list.isEmpty)
-                          const Padding(
-                              padding: EdgeInsets.all(24),
-                              child:
-                                  Center(child: CircularProgressIndicator())),
-                        if (_providerError.isNotEmpty)
-                          TextButton.icon(
-                              onPressed: _providerLoading
-                                  ? null
-                                  : () => _loadProviderPage(
-                                      pageToken: _nextPageToken),
-                              icon: const Icon(Icons.refresh),
-                              label: Text(_providerError)),
-                        if (downloads) ...[
-                          Text(
-                              kind == 'Downloads'
-                                  ? 'Your downloads'
-                                  : 'Available offline',
-                              style: Theme.of(context).textTheme.titleLarge),
-                          const SizedBox(height: 8),
-                          Text(
-                              '${s.downloaded.length} tracks saved on this device'),
-                          const SizedBox(height: 16)
-                        ],
-                        if (list.isEmpty &&
-                            !(kind == 'Artist' && _artistSections.isNotEmpty))
-                          EmptyView(
-                              title: downloads
-                                  ? 'No downloads yet'
-                                  : kind == 'Favorites'
-                                      ? 'Your favorites live here'
-                                      : kind == 'Recently played'
-                                          ? 'Nothing played yet'
-                                          : 'Make it your own',
-                              message: downloads
-                                  ? 'Download a song from its track menu to listen offline.'
-                                  : kind == 'Favorites'
-                                      ? 'Tap the heart on a song to add it here.'
-                                      : kind == 'Recently played'
-                                          ? 'Play a song and it will show up here.'
-                                          : 'Add songs to start building your playlist.',
-                              icon: downloads
-                                  ? Icons.download_outlined
-                                  : Icons.library_music_outlined),
-                        if (list.isNotEmpty &&
-                            !(kind == 'Artist' && _artistSections.isNotEmpty) &&
-                            !downloads &&
-                            kind != 'Favorites')
-                          SectionTitle(
-                              kind == 'Artist' ? 'Top songs' : 'Tracks'),
-                        if (kind == 'Artist' && _artistSections.isNotEmpty)
-                          ..._buildArtistSections(context, list)
-                        else
-                          ...list.indexed.map((entry) => Row(children: [
-                                if (!downloads &&
-                                    kind != 'Favorites' &&
-                                    kind != 'Recently played')
-                                  _TrackNumber(entry.$1 + 1),
-                                Expanded(
-                                    child: TrackRow(
-                                        song: entry.$2,
-                                        s: s,
-                                        onPlay: () {
-                                          s.playFromCollection(entry.$2, list);
-                                        })),
-                                if (kind == 'Playlist' &&
-                                    widget.providerId == null)
-                                  IconButton(
-                                      tooltip:
-                                          'Remove ${entry.$2.title} from playlist',
-                                      onPressed: () => s.removePlaylistTrack(
-                                          title, entry.$2),
-                                      icon: const Icon(
-                                          Icons.remove_circle_outline))
-                              ])),
-                        if (kind == 'Artist' &&
-                            _providerDescription.isNotEmpty) ...[
-                          const SizedBox(height: 28),
-                          const SectionTitle('About the artist'),
-                          CollectionDescription(text: _providerDescription),
-                          const SizedBox(height: 16),
-                        ],
-                        if (_generated != null) ...[
-                          const SizedBox(height: 16),
-                          if (_generated!.state.loading)
-                            const Center(child: CircularProgressIndicator())
-                          else if (_generated!.state.error.isNotEmpty ||
-                              _generated!.state.hasMore)
-                            TextButton.icon(
-                                onPressed: () => _generated!.loadMore(),
-                                icon: Icon(_generated!.state.error.isEmpty
-                                    ? Icons.expand_more
-                                    : Icons.refresh),
-                                label: Text(_generated!.state.error.isEmpty
-                                    ? 'Load more songs'
-                                    : _generated!.state.error)),
-                          const SizedBox(height: 24),
-                        ],
-                        if (_providerLoading && list.isNotEmpty)
-                          const Padding(
-                              padding: EdgeInsets.all(20),
-                              child:
-                                  Center(child: CircularProgressIndicator())),
-                      ]));
+                : ListView(controller: _scrollController, padding: pagePadding, children: [
+                    if (!downloads && kind != 'Favorites' && kind != 'Recently played')
+                      CollectionHeader(
+                          s: s,
+                          title: title,
+                          kind: kind,
+                          tracks: list,
+                          artworkUrl: _providerArtwork,
+                          subtitle: _providerSubtitle,
+                          description: kind == 'Artist' ? '' : _providerDescription,
+                          hasMore: _generated?.state.hasMore ?? (_nextPageToken != null),
+                          onAddTracks: kind == 'Playlist' && widget.providerId == null ? () => _addTracks(context) : null),
+                    if (_providerLoading && list.isEmpty) const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator())),
+                    if (_providerError.isNotEmpty)
+                      TextButton.icon(
+                          onPressed: _providerLoading ? null : () => _loadProviderPage(pageToken: _nextPageToken),
+                          icon: const Icon(Icons.refresh),
+                          label: Text(_providerError)),
+                    if (downloads) ...[
+                      Text(kind == 'Downloads' ? 'Your downloads' : 'Available offline', style: Theme.of(context).textTheme.titleLarge),
+                      const SizedBox(height: 8),
+                      Text('${s.downloaded.length} tracks saved on this device'),
+                      const SizedBox(height: 16)
+                    ],
+                    if (list.isEmpty && !(kind == 'Artist' && _artistSections.isNotEmpty))
+                      EmptyView(
+                          title: downloads
+                              ? 'No downloads yet'
+                              : kind == 'Favorites'
+                                  ? 'Your favorites live here'
+                                  : kind == 'Recently played'
+                                      ? 'Nothing played yet'
+                                      : 'Make it your own',
+                          message: downloads
+                              ? 'Download a song from its track menu to listen offline.'
+                              : kind == 'Favorites'
+                                  ? 'Tap the heart on a song to add it here.'
+                                  : kind == 'Recently played'
+                                      ? 'Play a song and it will show up here.'
+                                      : 'Add songs to start building your playlist.',
+                          icon: downloads ? Icons.download_outlined : Icons.library_music_outlined),
+                    if (list.isNotEmpty && !(kind == 'Artist' && _artistSections.isNotEmpty) && !downloads && kind != 'Favorites')
+                      SectionTitle(kind == 'Artist' ? 'Top songs' : 'Tracks'),
+                    if (kind == 'Artist' && _artistSections.isNotEmpty)
+                      ..._buildArtistSections(context, list)
+                    else
+                      ...list.indexed.map((entry) => Row(children: [
+                            if (!downloads && kind != 'Favorites' && kind != 'Recently played') _TrackNumber(entry.$1 + 1),
+                            Expanded(
+                                child: TrackRow(
+                                    song: entry.$2,
+                                    s: s,
+                                    onPlay: () {
+                                      s.playFromCollection(entry.$2, list);
+                                    })),
+                            if (kind == 'Playlist' && widget.providerId == null)
+                              IconButton(
+                                  tooltip: 'Remove ${entry.$2.title} from playlist',
+                                  onPressed: () => s.removePlaylistTrack(title, entry.$2),
+                                  icon: const Icon(Icons.remove_circle_outline))
+                          ])),
+                    if (kind == 'Artist' && _providerDescription.isNotEmpty) ...[
+                      const SizedBox(height: 28),
+                      const SectionTitle('About the artist'),
+                      CollectionDescription(text: _providerDescription),
+                      const SizedBox(height: 16),
+                    ],
+                    if (_generated != null) ...[
+                      const SizedBox(height: 16),
+                      if (_generated!.state.loading)
+                        const Center(child: CircularProgressIndicator())
+                      else if (_generated!.state.error.isNotEmpty || _generated!.state.hasMore)
+                        TextButton.icon(
+                            onPressed: () => _generated!.loadMore(),
+                            icon: Icon(_generated!.state.error.isEmpty ? Icons.expand_more : Icons.refresh),
+                            label: Text(_generated!.state.error.isEmpty ? 'Load more songs' : _generated!.state.error)),
+                      const SizedBox(height: 24),
+                    ],
+                    if (_providerLoading && list.isNotEmpty) const Padding(padding: EdgeInsets.all(20), child: Center(child: CircularProgressIndicator())),
+                  ]));
       });
 
-  List<Widget> _buildArtistSections(
-      BuildContext context, List<Song> allTracks) {
+  List<Widget> _buildArtistSections(BuildContext context, List<Song> allTracks) {
     final music = <Widget>[], browse = <Widget>[];
     final displayed = <String>{};
     for (final section in _artistSections) {
-      final songs =
-          section.items.map((hit) => hit.song).whereType<Song>().toList();
+      final songs = section.items.map((hit) => hit.song).whereType<Song>().toList();
       if (songs.isNotEmpty) {
-        music.add(
-            SectionTitle(section.title.isEmpty ? 'Top songs' : section.title));
+        music.add(SectionTitle(section.title.isEmpty ? 'Top songs' : section.title));
         for (final entry in songs.indexed) {
           displayed.add(entry.$2.id);
           music.add(Row(children: [
             _TrackNumber(entry.$1 + 1),
-            Expanded(
-                child: TrackRow(
-                    song: entry.$2,
-                    s: s,
-                    onPlay: () => s.playFromCollection(entry.$2, songs))),
+            Expanded(child: TrackRow(song: entry.$2, s: s, onPlay: () => s.playFromCollection(entry.$2, songs))),
           ]));
         }
         music.add(const SizedBox(height: 20));
@@ -609,39 +458,24 @@ class _CollectionPageState extends State<CollectionPage> {
           continue;
         }
         previews.add(CollectionPreview(
-            id: '${hit.kind}:${hit.id}',
-            kind: kind,
-            title: hit.title,
-            hint: hit.subtitle,
-            familiar: false,
-            providerId: hit.id,
-            artworkUrl: hit.artworkUrl));
+            id: '${hit.kind}:${hit.id}', kind: kind, title: hit.title, hint: hit.subtitle, familiar: false, providerId: hit.id, artworkUrl: hit.artworkUrl));
       }
       if (previews.isNotEmpty || other.isNotEmpty) {
-        browse.add(SectionTitle(
-            section.title.isEmpty ? 'More from $title' : section.title));
-        if (previews.isNotEmpty)
-          browse.add(CollectionPreviewGrid(s: s, items: previews));
+        browse.add(SectionTitle(section.title.isEmpty ? 'More from $title' : section.title));
+        if (previews.isNotEmpty) browse.add(CollectionPreviewGrid(s: s, items: previews));
         for (final hit in other) {
-          browse.add(_searchHitTile(context, hit,
-              onTap: () => _openSearchHit(context, s, hit)));
+          browse.add(_searchHitTile(context, hit, onTap: () => _openSearchHit(context, s, hit)));
         }
         browse.add(const SizedBox(height: 24));
       }
     }
-    final more =
-        allTracks.where((song) => !displayed.contains(song.id)).toList();
+    final more = allTracks.where((song) => !displayed.contains(song.id)).toList();
     if (more.isNotEmpty) {
-      music.add(
-          SectionTitle(displayed.isEmpty ? 'Top songs' : 'More top tracks'));
+      music.add(SectionTitle(displayed.isEmpty ? 'Top songs' : 'More top tracks'));
       for (final entry in more.indexed) {
         music.add(Row(children: [
           _TrackNumber(entry.$1 + 1),
-          Expanded(
-              child: TrackRow(
-                  song: entry.$2,
-                  s: s,
-                  onPlay: () => s.playFromCollection(entry.$2, allTracks))),
+          Expanded(child: TrackRow(song: entry.$2, s: s, onPlay: () => s.playFromCollection(entry.$2, allTracks))),
         ]));
       }
       music.add(const SizedBox(height: 24));
@@ -650,9 +484,7 @@ class _CollectionPageState extends State<CollectionPage> {
   }
 
   Widget _catalogGrid(BuildContext context) {
-    final entries = kind == 'Artists'
-        ? s.artistGroups.map((a) => a.tracks.first).toList()
-        : s.albumGroups.map((a) => a.tracks.first).toList();
+    final entries = kind == 'Artists' ? s.artistGroups.map((a) => a.tracks.first).toList() : s.albumGroups.map((a) => a.tracks.first).toList();
     return LayoutBuilder(builder: (context, box) {
       final columns = box.maxWidth >= 1000
           ? 5
@@ -668,16 +500,13 @@ class _CollectionPageState extends State<CollectionPage> {
               crossAxisCount: columns,
               crossAxisSpacing: 12,
               mainAxisSpacing: 16,
-              mainAxisExtent: size +
-                  max(54, MediaQuery.textScalerOf(context).scale(32) + 20)),
+              mainAxisExtent: size + max(54, MediaQuery.textScalerOf(context).scale(32) + 20)),
           itemCount: entries.length,
           itemBuilder: (context, i) => ArtworkCard(
               song: entries[i],
               order: i,
               artist: kind == 'Artists',
-              onTap: () => kind == 'Artists'
-                  ? openArtist(context, s, entries[i])
-                  : openAlbum(context, s, entries[i])));
+              onTap: () => kind == 'Artists' ? openArtist(context, s, entries[i]) : openAlbum(context, s, entries[i])));
     });
   }
 
@@ -698,10 +527,7 @@ class _CollectionPageState extends State<CollectionPage> {
                                 leading: Art(song: x, size: 44),
                                 title: Text(x.title),
                                 subtitle: Text(x.artist),
-                                trailing: Icon((s.playlistTracks[title] ?? [])
-                                        .contains(x.id)
-                                    ? Icons.check
-                                    : Icons.add),
+                                trailing: Icon((s.playlistTracks[title] ?? []).contains(x.id) ? Icons.check : Icons.add),
                                 onTap: () {
                                   s.addPlaylistTrack(title, x);
                                   Navigator.pop(c);
@@ -730,14 +556,9 @@ class CollectionHeader extends StatelessWidget {
   final VoidCallback? onAddTracks;
 
   String get summary {
-    final count =
-        '${tracks.length} ${kind == 'Artist' ? 'songs available' : 'tracks'}${hasMore ? ' loaded' : ''}';
-    if (kind == 'Artist' ||
-        hasMore ||
-        tracks.isEmpty ||
-        tracks.any((song) => song.duration <= 0)) return count;
-    final minutes =
-        (tracks.fold<int>(0, (sum, song) => sum + song.duration) / 60).ceil();
+    final count = '${tracks.length} ${kind == 'Artist' ? 'songs available' : 'tracks'}${hasMore ? ' loaded' : ''}';
+    if (kind == 'Artist' || hasMore || tracks.isEmpty || tracks.any((song) => song.duration <= 0)) return count;
+    final minutes = (tracks.fold<int>(0, (sum, song) => sum + song.duration) / 60).ceil();
     return '$count · ${minutes < 60 ? '$minutes min' : '${minutes ~/ 60} hr ${minutes % 60} min'}';
   }
 
@@ -753,25 +574,15 @@ class CollectionHeader extends StatelessWidget {
             : artist
                 ? 144.0
                 : 164.0;
-        final art = CollectionArtwork(
-            kind: kind, tracks: tracks, url: artworkUrl, size: side);
-        final details =
-            Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        final art = CollectionArtwork(kind: kind, tracks: tracks, url: artworkUrl, size: side);
+        final details = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(kind == 'Mix' ? 'PLAYLIST' : kind.toUpperCase(),
-              style: theme.textTheme.labelSmall?.copyWith(
-                  letterSpacing: 1.6,
-                  color: theme.colorScheme.onSurfaceVariant)),
+              style: theme.textTheme.labelSmall?.copyWith(letterSpacing: 1.6, color: theme.colorScheme.onSurfaceVariant)),
           const SizedBox(height: 6),
-          Text(title,
-              maxLines: 3,
-              overflow: TextOverflow.ellipsis,
-              style: theme.textTheme.headlineLarge),
-          if (subtitle.trim().isNotEmpty &&
-              subtitle.toLowerCase() != kind.toLowerCase()) ...[
+          Text(title, maxLines: 3, overflow: TextOverflow.ellipsis, style: theme.textTheme.headlineLarge),
+          if (subtitle.trim().isNotEmpty && subtitle.toLowerCase() != kind.toLowerCase()) ...[
             const SizedBox(height: 10),
-            Text(subtitle,
-                style: theme.textTheme.bodyMedium
-                    ?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
+            Text(subtitle, style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
           ],
           if (tracks.isNotEmpty || !artist) ...[
             const SizedBox(height: 8),
@@ -786,34 +597,31 @@ class CollectionHeader extends StatelessWidget {
                     const SizedBox(width: 28),
                     Expanded(child: details),
                   ])
-                : Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                        Align(alignment: Alignment.center, child: art),
-                        const SizedBox(height: 20),
-                        details,
-                      ]));
+                : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Align(alignment: Alignment.center, child: art),
+                    const SizedBox(height: 20),
+                    details,
+                  ]));
       }),
       if (description.trim().isNotEmpty) ...[
         CollectionDescription(text: description),
         const SizedBox(height: 12),
       ],
-      Wrap(spacing: 12, runSpacing: 8, children: [
-        FilledButton.icon(
-            onPressed: tracks.isEmpty ? null : () => s.playCollection(tracks),
-            icon: const Icon(Icons.play_arrow_rounded),
-            label: const Text('Play')),
-        OutlinedButton.icon(
-            onPressed: tracks.isEmpty
-                ? null
-                : () => s.playCollection(tracks, shuffled: true),
-            icon: const Icon(Icons.shuffle),
-            label: const Text('Shuffle')),
-        if (onAddTracks != null)
-          TextButton.icon(
-              onPressed: onAddTracks,
-              icon: const Icon(Icons.add),
-              label: const Text('Add tracks')),
+      Row(spacing: 12, children: [
+        if (onAddTracks != null) TextButton.icon(onPressed: onAddTracks, icon: const Icon(Icons.add), label: const Text('Add tracks')),
+        Spacer(),
+        IconButton(
+          onPressed: tracks.isEmpty ? null : () => s.playCollection(tracks, shuffled: true),
+          icon: const Icon(Icons.shuffle),
+        ),
+        IconButton(
+          onPressed: tracks.isEmpty ? null : () => s.playCollection(tracks),
+          icon: Container(
+            decoration: BoxDecoration(color: s._tasteSeed?.color, borderRadius: BorderRadius.circular(24)),
+            padding: const EdgeInsets.all(12),
+            child: const Icon(Icons.play_arrow_rounded),
+          ),
+        ),
       ]),
       const SizedBox(height: 24),
     ]);
@@ -821,12 +629,7 @@ class CollectionHeader extends StatelessWidget {
 }
 
 class CollectionArtwork extends StatelessWidget {
-  const CollectionArtwork(
-      {super.key,
-      required this.kind,
-      required this.tracks,
-      required this.size,
-      this.url});
+  const CollectionArtwork({super.key, required this.kind, required this.tracks, required this.size, this.url});
   final String kind;
   final List<Song> tracks;
   final double size;
@@ -837,15 +640,10 @@ class CollectionArtwork extends StatelessWidget {
     final artist = kind == 'Artist';
     final placeholder = ColoredBox(
         color: Theme.of(context).colorScheme.surfaceContainerHighest,
-        child: Center(
-            child: Icon(artist ? Icons.person_outline : Icons.queue_music,
-                size: 48,
-                color: Theme.of(context).colorScheme.onSurfaceVariant)));
+        child: Center(child: Icon(artist ? Icons.person_outline : Icons.queue_music, size: 48, color: Theme.of(context).colorScheme.onSurfaceVariant)));
     final covers = <String, Song>{};
     for (final song in tracks) {
-      covers.putIfAbsent(
-          song.providerAlbumId ?? song.artworkUrl ?? song.artworkId,
-          () => song);
+      covers.putIfAbsent(song.providerAlbumId ?? song.artworkUrl ?? song.artworkId, () => song);
       if (covers.length == 4) break;
     }
     final distinct = covers.values.toList();
@@ -856,11 +654,7 @@ class CollectionArtwork extends StatelessWidget {
           for (var row = 0; row < 2; row++)
             Expanded(
                 child: Row(children: [
-              for (var col = 0; col < 2; col++)
-                Expanded(
-                    child: ClipRect(
-                        child: Art(
-                            song: distinct[row * 2 + col], size: size / 2))),
+              for (var col = 0; col < 2; col++) Expanded(child: ClipRect(child: Art(song: distinct[row * 2 + col], size: size / 2))),
             ])),
         ]);
       }
@@ -877,10 +671,7 @@ class CollectionArtwork extends StatelessWidget {
                 dimension: size,
                 child: url?.trim().isNotEmpty == true
                     ? Image(
-                        image: ResizeImage(
-                            artworkImageProvider(sizedArtworkUrl(url, pixels)!),
-                            width: pixels,
-                            height: pixels),
+                        image: ResizeImage(artworkImageProvider(sizedArtworkUrl(url, pixels)!), width: pixels, height: pixels),
                         fit: BoxFit.cover,
                         errorBuilder: (_, __, ___) => fallback())
                     : fallback())));
@@ -897,17 +688,12 @@ class CollectionDescription extends StatefulWidget {
 class _CollectionDescriptionState extends State<CollectionDescription> {
   bool _expanded = false;
   @override
-  Widget build(BuildContext context) =>
-      Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+  Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text(widget.text,
             maxLines: _expanded ? null : 3,
             overflow: _expanded ? TextOverflow.visible : TextOverflow.ellipsis,
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                color: Theme.of(context).colorScheme.onSurfaceVariant)),
-        if (widget.text.length > 150)
-          TextButton(
-              onPressed: () => setState(() => _expanded = !_expanded),
-              child: Text(_expanded ? 'Show less' : 'Read more')),
+            style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant)),
+        if (widget.text.length > 150) TextButton(onPressed: () => setState(() => _expanded = !_expanded), child: Text(_expanded ? 'Show less' : 'Read more')),
       ]);
 }
 
@@ -915,10 +701,6 @@ class _TrackNumber extends StatelessWidget {
   const _TrackNumber(this.number);
   final int number;
   @override
-  Widget build(BuildContext context) => ExcludeSemantics(
-      child: SizedBox(
-          width: 28,
-          child: Text('$number',
-              textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.bodySmall)));
+  Widget build(BuildContext context) =>
+      ExcludeSemantics(child: SizedBox(width: 28, child: Text('$number', textAlign: TextAlign.center, style: Theme.of(context).textTheme.bodySmall)));
 }

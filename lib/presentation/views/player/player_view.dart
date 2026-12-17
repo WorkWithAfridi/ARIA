@@ -164,10 +164,13 @@ class _CoverPlayerContent extends StatelessWidget {
                       Text(s.current.artist,
                           maxLines: 1, overflow: TextOverflow.ellipsis, style: theme.textTheme.titleMedium?.copyWith(color: scheme.onSurfaceVariant)),
                     ])),
-                    IconButton.filledTonal(
-                        tooltip: s.liked ? 'Unlike track' : 'Like track',
-                        onPressed: () => s.like(s.current),
-                        icon: Icon(s.liked ? Icons.favorite : Icons.favorite_border)),
+                    IconButton(
+                      tooltip: s.liked ? 'Unlike track' : 'Like track',
+                      onPressed: () => s.like(s.current),
+                      icon: Icon(
+                        s.liked ? Icons.favorite : Icons.favorite_border,
+                      ),
+                    ),
                   ]),
                   const SizedBox(height: 24),
                   if (s.playbackError)
