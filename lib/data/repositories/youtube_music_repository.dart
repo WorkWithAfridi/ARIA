@@ -23,8 +23,12 @@ final yt.YoutubeApiClient visionOsClient = yt.YoutubeApiClient({
 class YoutubeMusicRepository
     implements
         MusicRepository,
+        CategorizedMusicSearchRepository,
+        TypedMusicSearchRepository,
+        ProviderCollectionRepository,
         RefreshablePlaybackResolver,
-        HomeDiscoveryRepository {
+        HomeDiscoveryRepository,
+        RelatedTracksRepository {
   YoutubeMusicRepository({bool? allowWebm})
       : allowWebm = allowWebm ??
             (defaultTargetPlatform != TargetPlatform.iOS &&
@@ -41,7 +45,19 @@ class YoutubeMusicRepository
   @override
   List<Song> get tracks => List.unmodifiable(_cache.values);
   @override
-  Future<List<Song>> search(String query) async {
+  Future<List<Song>> search(String query) => searchCategory(query, 'Songs');
+
+  @override
+  Future<List<Song>> searchCategory(String query, String category) async {
+    if (MetrolistPlatform.available) {
+      final songs = await MetrolistPlatform.search(query, category: category);
+      if (songs.isNotEmpty) {
+        for (final song in songs) {
+          _cache[song.id] = song;
+        }
+        return songs;
+      }
+    }
     try {
       final musicResults = await _discovery.searchTracks(query);
       if (musicResults.isNotEmpty) {
@@ -72,76 +88,78 @@ class YoutubeMusicRepository
   }
 
   @override
+  Future<SearchItemsPage> searchItems(String query, String category) async {
+    if (MetrolistPlatform.available) {
+      return MetrolistPlatform.searchItems(query, category);
+    }
+    final songs = await searchCategory(query, category);
+    return SearchItemsPage(
+        items: songs
+            .map((song) => SearchHit(
+                  kind: 'song',
+                  id: song.id,
+                  title: song.title,
+                  subtitle: song.artist,
+                  artworkUrl: song.artworkUrl,
+                  song: song,
+                ))
+            .toList());
+  }
+
+  @override
+  Future<SearchItemsPage> searchMore(String pageToken) =>
+      MetrolistPlatform.searchMore(pageToken);
+
+  @override
+  Future<SearchSuggestionData> searchSuggestions(String query) async {
+    if (MetrolistPlatform.available) {
+      return MetrolistPlatform.searchSuggestions(query);
+    }
+    final tracks = await searchCategory(query, 'Songs');
+    return SearchSuggestionData(
+        queries: tracks.isEmpty
+            ? [query]
+            : [query, ...tracks.take(4).map((s) => '${s.artist} ${s.title}')],
+        tracks: tracks.take(6).toList());
+  }
+
+  @override
+  Future<ProviderCollectionPage?> loadProviderCollection(
+    String kind,
+    String id, {
+    String? pageToken,
+  }) async {
+    final page =
+        await MetrolistPlatform.collection(kind, id, pageToken: pageToken);
+    if (page != null) {
+      for (final song in page.tracks) {
+        _cache[song.id] = song;
+      }
+    }
+    return page;
+  }
+
+  @override
   Future<List<DiscoverySection>> homeSections(
       {String query = '', bool personalized = false}) async {
-    // Public browse shelves need no API key or account cookie. InnerTube is
-    // undocumented, so a taste-based search provides an adaptive shelf.
-    final browseFuture = Future.wait([
-      _discovery
-          .fetchBrowseSections('FEmusic_home')
-          .catchError((_) => <DiscoverySection>[]),
-      _discovery
-          .fetchBrowseSections('FEmusic_charts')
-          .catchError((_) => <DiscoverySection>[]),
-      _discovery
-          .fetchBrowseSections('FEmusic_explore')
-          .catchError((_) => <DiscoverySection>[]),
-    ]);
-    final personalFuture = personalized && query.trim().isNotEmpty
-        ? search(query)
-            .timeout(const Duration(seconds: 25))
-            .catchError((_) => <Song>[])
-        : Future<List<Song>>.value(const []);
-    final browseResults = await browseFuture;
-    final personalTracks = await personalFuture;
-    final sections = <DiscoverySection>[];
-    final seenSections = <String>{};
-    final seenTracks = <String>{};
-    if (personalTracks.isNotEmpty) {
-      sections.add(
-          DiscoverySection('personalized', 'Made for you', personalTracks));
-      seenSections.add('made for you');
-      seenTracks.addAll(personalTracks.map((track) => track.id));
-    }
-    for (final section in browseResults.expand((items) => items)) {
-      if (sections.length >= 6) break;
-      final tracks =
-          section.tracks.where((track) => seenTracks.add(track.id)).toList();
-      if (tracks.isNotEmpty && seenSections.add(section.title.toLowerCase())) {
-        sections.add(DiscoverySection(section.id, section.title, tracks));
-      }
-    }
-
-    final fallbackQueries = <(String, String)>[
-      ('Trending in Bangladesh', 'trending music Bangladesh official songs'),
-      ('New music', 'new music releases official audio'),
-      ('Popular songs', 'popular songs Bangladesh music'),
-    ];
-    if (sections.length < 5) {
-      final needed = fallbackQueries
-          .where((entry) => !sections.any((section) =>
-              section.title.toLowerCase() == entry.$1.toLowerCase()))
-          .take(5 - sections.length)
-          .toList();
-      final results = await Future.wait(needed.map((entry) => search(entry.$2)
-          .timeout(const Duration(seconds: 25))
-          .then((tracks) => (entry, tracks))));
-      for (final result in results) {
-        final fresh =
-            result.$2.where((track) => seenTracks.add(track.id)).toList();
-        if (fresh.isNotEmpty) {
-          sections.add(
-              DiscoverySection('search:${result.$1.$1}', result.$1.$1, fresh));
-        }
-      }
-    }
-    if (sections.isEmpty && query.trim().isNotEmpty) {
-      final results = await search(query).timeout(const Duration(seconds: 25));
-      if (results.isNotEmpty) {
-        sections.add(DiscoverySection('search:for-you', 'For you', results));
-      }
+    // Keep the Home feed in YouTube Music's own order and use its quick-pick
+    // shelf. Search results are not a substitute for recommendation shelves.
+    final sections = await MetrolistPlatform.homeSections();
+    for (final track in sections.expand((section) => section.tracks)) {
+      _cache[track.id] = track;
     }
     return sections;
+  }
+
+  @override
+  Future<List<Song>> relatedTracks(Song seed) async {
+    final id = seed.videoId;
+    if (id == null) return const [];
+    final tracks = await MetrolistPlatform.relatedTracks(id);
+    for (final song in tracks) {
+      _cache[song.id] = song;
+    }
+    return tracks;
   }
 
   @override
@@ -151,6 +169,18 @@ class YoutubeMusicRepository
   @override
   Future<List<AudioSourceCandidate>> resolveFresh(
       Song song, List<AudioSourceCandidate> failedSources) async {
+    if (MetrolistPlatform.available) {
+      final sources = await MetrolistPlatform.resolve(
+        song,
+        failedSources.map((source) => source.uri).toSet(),
+        highQuality,
+      );
+      if (sources.isEmpty) {
+        throw const _PlaybackUnavailable(
+            'Metrolist could not resolve a playable audio stream for this track');
+      }
+      return sources;
+    }
     final id = song.videoId;
     if (id == null) {
       throw const _PlaybackUnavailable('This track has no YouTube source');
@@ -466,6 +496,12 @@ class _CachedAudioSources {
             container: source['container'] as String,
             codec: source['codec'] as String,
             bitrate: source['bitrate'] as int,
+            headers:
+                Map<String, String>.from(source['headers'] as Map? ?? const {}),
+            clientName: source['clientName'] as String?,
+            profileId: source['profileId'] as String?,
+            videoId: source['videoId'] as String?,
+            explicit: source['explicit'] as bool?,
           );
         })),
         expiresAt = DateTime.fromMillisecondsSinceEpoch(
@@ -488,6 +524,11 @@ class _CachedAudioSources {
                   'container': source.container,
                   'codec': source.codec,
                   'bitrate': source.bitrate,
+                  'headers': source.headers,
+                  'clientName': source.clientName,
+                  'profileId': source.profileId,
+                  'videoId': source.videoId,
+                  'explicit': source.explicit,
                 })
             .toList(),
       };
@@ -495,6 +536,7 @@ class _CachedAudioSources {
   static DateTime _expiryFor(List<AudioSourceCandidate> sources) {
     final now = DateTime.now().toUtc();
     final expirations = sources.map((source) {
+      if (source.expiresAt != null) return source.expiresAt!;
       final rawExpiry = source.uri.queryParameters['expire'];
       final epochSeconds = int.tryParse(rawExpiry ?? '');
       return epochSeconds == null

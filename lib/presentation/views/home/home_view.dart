@@ -5,27 +5,120 @@ class Art extends StatelessWidget {
   final Song song;
   final double size;
   @override
-  Widget build(BuildContext context) {
-    final image = song.artworkUrl != null
-        ? Image.network(song.artworkUrl!,
-            width: size,
-            height: size,
-            fit: BoxFit.cover,
-            filterQuality: FilterQuality.medium,
-            semanticLabel: '${song.album} artwork',
-            errorBuilder: (_, __, ___) => SizedBox(
-                width: size,
-                height: size,
-                child: const ColoredBox(
-                    color: Color(0xFF24373B),
-                    child: Icon(Icons.music_note, color: Colors.white))))
-        : Image.asset('assets/artwork/${song.artworkId}.png',
-            width: size,
-            height: size,
-            fit: BoxFit.cover,
-            semanticLabel: '${song.album} artwork');
-    return ClipRRect(borderRadius: BorderRadius.circular(8), child: image);
-  }
+  Widget build(BuildContext context) => LayoutBuilder(
+        builder: (context, constraints) {
+          final availableSize =
+              min(constraints.maxWidth, constraints.maxHeight).toDouble();
+          final logicalSize = size.isFinite
+              ? size
+              : availableSize.isFinite
+                  ? availableSize
+                  : 256.0;
+          final pixelSize =
+              (logicalSize * MediaQuery.devicePixelRatioOf(context))
+                  .round()
+                  .clamp(1, 640)
+                  .toInt();
+          final image = song.artworkUrl != null
+              ? Image(
+                  image: ResizeImage(
+                      artworkImageProvider(
+                          sizedArtworkUrl(song.artworkUrl, pixelSize)!),
+                      width: pixelSize,
+                      height: pixelSize),
+                  width: logicalSize,
+                  height: logicalSize,
+                  fit: BoxFit.cover,
+                  filterQuality: FilterQuality.medium,
+                  semanticLabel: '${song.album} artwork',
+                  errorBuilder: (_, __, ___) => SizedBox(
+                      width: logicalSize,
+                      height: logicalSize,
+                      child: const ColoredBox(
+                          color: Color(0xFF24373B),
+                          child: Center(child: WaveMark(size: 26)))))
+              : Image.asset('assets/artwork/${song.artworkId}.png',
+                  width: logicalSize,
+                  height: logicalSize,
+                  fit: BoxFit.cover,
+                  semanticLabel: '${song.album} artwork');
+          return ClipRRect(
+              borderRadius: BorderRadius.circular(8), child: image);
+        },
+      );
+}
+
+class ArtistProfileStrip extends StatelessWidget {
+  const ArtistProfileStrip({super.key, required this.s, required this.artists});
+  final MusicSession s;
+  final List<SearchHit> artists;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+        height: 154,
+        child: ListView.separated(
+          scrollDirection: Axis.horizontal,
+          itemCount: artists.length,
+          separatorBuilder: (_, __) => const SizedBox(width: 14),
+          itemBuilder: (context, index) {
+            final artist = artists[index];
+            return SizedBox(
+              width: 104,
+              child: InkWell(
+                borderRadius: BorderRadius.circular(14),
+                onTap: () => openScreen(
+                    context,
+                    CollectionPage(
+                        s: s,
+                        title: artist.title,
+                        items: const [],
+                        kind: 'Artist',
+                        providerId: artist.id)),
+                child: Column(children: [
+                  ClipOval(
+                    child: artist.artworkUrl == null
+                        ? const SizedBox(
+                            width: 88,
+                            height: 88,
+                            child: ColoredBox(
+                                color: Color(0xFF24373B),
+                                child: Icon(Icons.person,
+                                    color: Colors.white, size: 38)))
+                        : Image(
+                            image: ResizeImage(
+                                artworkImageProvider(sizedArtworkUrl(
+                                    artist.artworkUrl,
+                                    (88 * MediaQuery.devicePixelRatioOf(context))
+                                        .round())!),
+                                width: (88 * MediaQuery.devicePixelRatioOf(context))
+                                    .round(),
+                                height: (88 * MediaQuery.devicePixelRatioOf(context))
+                                    .round()),
+                            width: 88,
+                            height: 88,
+                            fit: BoxFit.cover,
+                            errorBuilder: (_, __, ___) => const SizedBox(
+                                width: 88,
+                                height: 88,
+                                child: ColoredBox(color: Color(0xFF24373B), child: Icon(Icons.person, color: Colors.white, size: 38)))),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(artist.title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      textAlign: TextAlign.center,
+                      style: Theme.of(context).textTheme.labelLarge),
+                  Text(artist.subtitle.isEmpty ? 'Artist' : artist.subtitle,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      textAlign: TextAlign.center,
+                      style: Theme.of(context).textTheme.labelSmall),
+                ]),
+              ),
+            );
+          },
+        ),
+      );
 }
 
 class HomePage extends StatelessWidget {
@@ -47,11 +140,12 @@ class HomePage extends StatelessWidget {
         final favorites = s.favoriteTracks;
         final recent = s.recentTracks;
         final picks = s.quickPicks;
-        final recommendationIds = picks.map((song) => song.id).toSet();
-        final recommendations = s.homeRecommendations
-            .where((song) => !recommendationIds.contains(song.id))
-            .take(6)
-            .toList();
+        final quickPickSection = s.homeSections.where((section) {
+          final title = section.title.toLowerCase();
+          return title.contains('quick pick');
+        });
+        final quickPickId =
+            quickPickSection.isEmpty ? null : quickPickSection.first.id;
         return Page(
             title: 'Home',
             action: IconButton(
@@ -108,7 +202,11 @@ class HomePage extends StatelessWidget {
                         else ...[
                           if (picks.isNotEmpty) ...[
                             SectionHeading(
-                                title: 'Quick picks',
+                                title: s.hasListeningTaste
+                                    ? 'Quick picks for you'
+                                    : quickPickSection.isEmpty
+                                        ? 'Quick picks'
+                                        : quickPickSection.first.title,
                                 action: 'Play all',
                                 onAction: () => s.playCollection(picks)),
                             QuickPickGrid(
@@ -121,9 +219,11 @@ class HomePage extends StatelessWidget {
                                 message: s.offline
                                     ? 'Your offline library is empty. Go online to discover music.'
                                     : 'Refresh to find something new, or search for a song.',
+                                illustration:
+                                    s.offline ? null : const WaveMark(size: 44),
                                 icon: s.offline
                                     ? Icons.wifi_off
-                                    : Icons.music_note,
+                                    : Icons.library_music_outlined,
                                 action: s.offline
                                     ? TextButton(
                                         onPressed: () => s.setOffline(false),
@@ -132,40 +232,67 @@ class HomePage extends StatelessWidget {
                                         onPressed: s.refreshHome,
                                         child: const Text('Find music'))),
                           ],
-                          if (recommendations.isNotEmpty) ...[
-                            SectionTitle(s.homeRecommendationTitle),
-                            Padding(
-                                padding: const EdgeInsets.only(bottom: 4),
-                                child: Text(s.homeRecommendationHint,
-                                    style:
-                                        Theme.of(context).textTheme.bodySmall)),
-                            if (wide)
-                              Wrap(
-                                  spacing: 20,
-                                  runSpacing: 0,
-                                  children: recommendations
-                                      .take(6)
-                                      .map((song) => SizedBox(
-                                          width: (box.maxWidth - 52) / 2,
-                                          child: TrackRow(song: song, s: s)))
-                                      .toList())
-                            else
-                              ...recommendations
-                                  .take(4)
-                                  .map((song) => TrackRow(song: song, s: s)),
-                            const SizedBox(height: 12)
-                          ],
+                          SectionHeading(
+                              title: 'Explore genres',
+                              action: 'Browse',
+                              onAction: () => s.exploreSearch('popular music')),
+                          SingleChildScrollView(
+                              scrollDirection: Axis.horizontal,
+                              child: Row(
+                                  children: [
+                                'Pop',
+                                'Hip-Hop',
+                                'R&B',
+                                'Rock',
+                                'K-pop',
+                                'Latin',
+                                'Afrobeats',
+                                'Punjabi',
+                                'Arabic',
+                                'Bollywood',
+                                'Jazz',
+                                'Electronic',
+                                'Classical',
+                              ]
+                                      .map((genre) => Padding(
+                                          padding: const EdgeInsets.only(
+                                              right: 8, bottom: 12),
+                                          child: ActionChip(
+                                              label: Text(genre),
+                                              onPressed: () => s.exploreSearch(
+                                                  '$genre music'))))
+                                      .toList())),
                           for (final section in s.homeSections)
-                            if (section.tracks.isNotEmpty) ...[
-                              SectionHeading(
-                                  title: section.title,
-                                  action: 'Play all',
-                                  onAction: () =>
-                                      s.playCollection(section.tracks)),
-                              HomeTrackStrip(
-                                  s: s,
-                                  tracks: section.tracks.take(12).toList()),
-                              const SizedBox(height: 10)
+                            if (section.id != quickPickId &&
+                                (section.tracks.isNotEmpty ||
+                                    section.artists.isNotEmpty)) ...[
+                              if (section.artists.isNotEmpty) ...[
+                                SectionHeading(
+                                    title: section.tracks.isEmpty ||
+                                            section.title ==
+                                                'Artists to discover'
+                                        ? section.title
+                                        : 'Artists from ${section.title}',
+                                    action: 'Search artists',
+                                    onAction: () => s.exploreSearch(
+                                        'popular artists',
+                                        category: 'Artists')),
+                                ArtistProfileStrip(
+                                    s: s,
+                                    artists: section.artists.take(10).toList()),
+                                const SizedBox(height: 8)
+                              ],
+                              if (section.tracks.isNotEmpty) ...[
+                                SectionHeading(
+                                    title: section.title,
+                                    action: 'Play all',
+                                    onAction: () =>
+                                        s.playCollection(section.tracks)),
+                                HomeTrackStrip(
+                                    s: s,
+                                    tracks: section.tracks.take(12).toList()),
+                                const SizedBox(height: 10)
+                              ]
                             ],
                           if (recent.isNotEmpty) ...[
                             SectionHeading(

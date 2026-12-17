@@ -69,7 +69,6 @@ class SessionView extends StatelessWidget {
                   String,
                   String,
                   bool,
-                  String,
                   String
                 )>(
             bloc: s.playback,
@@ -83,10 +82,7 @@ class SessionView extends StatelessWidget {
                   p.recentlyPlayed.join('|'),
                   p.queue.map((song) => song.id).join('|'),
                   p.busy,
-                  p.message,
-                  p.playCounts.entries
-                      .map((e) => '${e.key}:${e.value}')
-                      .join('|')
+                  p.message
                 ),
             builder: (c, _) => _build(c, depth + 1));
       case SessionAspect.progress:

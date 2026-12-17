@@ -1,15 +1,39 @@
 part of '../../app/app.dart';
 
+String? officialTrackArtwork(String? url) => url?.replaceFirst(
+      RegExp(r'=w\d+-h\d+.*$'),
+      '=s0',
+    );
+
+String? sizedArtworkUrl(String? url, int pixels) => url?.replaceFirst(
+      RegExp(r'=s0$'),
+      '=w${pixels.clamp(96, 640)}-h${pixels.clamp(96, 640)}-l90-rj',
+    );
+
 class Song {
   const Song(this.id, this.title, this.artist, this.album, this.color,
       this.icon, this.duration,
-      {this.coverId, this.videoId, this.artworkUrl});
+      {this.coverId,
+      this.videoId,
+      this.artworkUrl,
+      this.providerAlbumId,
+      this.providerArtistId,
+      this.providerPlaylistId,
+      this.providerPlaylistName,
+      this.explicit = false,
+      this.musicVideoType});
   final String id, title, artist, album;
   final Color color;
   final IconData icon;
   final int duration;
   final String? coverId;
   final String? videoId, artworkUrl;
+  final String? providerAlbumId,
+      providerArtistId,
+      providerPlaylistId,
+      providerPlaylistName,
+      musicVideoType;
+  final bool explicit;
   bool get isStream => videoId != null;
   @override
   bool operator ==(Object other) => other is Song && other.id == id;
@@ -22,7 +46,13 @@ class Song {
         'album': album,
         'duration': duration,
         'videoId': videoId,
-        'artworkUrl': artworkUrl
+        'artworkUrl': artworkUrl,
+        'providerAlbumId': providerAlbumId,
+        'providerArtistId': providerArtistId,
+        'providerPlaylistId': providerPlaylistId,
+        'providerPlaylistName': providerPlaylistName,
+        'explicit': explicit,
+        'musicVideoType': musicVideoType,
       };
   factory Song.fromJson(Map<String, dynamic> data) {
     final id = data['id'] as String;
@@ -40,12 +70,22 @@ class Song {
         Icons.music_note,
         (data['duration'] as num?)?.toInt() ?? 0,
         videoId: data['videoId'] as String?,
-        artworkUrl: data['artworkUrl'] as String?);
+        artworkUrl: officialTrackArtwork(data['artworkUrl'] as String?),
+        providerAlbumId: data['providerAlbumId'] as String?,
+        providerArtistId: data['providerArtistId'] as String?,
+        providerPlaylistId: data['providerPlaylistId'] as String?,
+        providerPlaylistName: data['providerPlaylistName'] as String?,
+        explicit: data['explicit'] as bool? ?? false,
+        musicVideoType: data['musicVideoType'] as String?);
   }
   String get artworkId => coverId ?? id;
   String get albumId =>
-      isStream ? 'release-$videoId' : album.toLowerCase().replaceAll(' ', '-');
-  String get artistId => artist.toLowerCase().replaceAll(' ', '-');
+      providerAlbumId ??
+      (isStream
+          ? 'release-$videoId'
+          : album.toLowerCase().replaceAll(' ', '-'));
+  String get artistId =>
+      providerArtistId ?? artist.toLowerCase().replaceAll(' ', '-');
 }
 
 const songs = <Song>[
@@ -99,6 +139,54 @@ class MusicArtist {
   final List<Song> source;
   final String id, name;
   List<Song> get tracks => source.where((x) => x.artistId == id).toList();
+}
+
+class SearchHit {
+  const SearchHit({
+    required this.kind,
+    required this.id,
+    required this.title,
+    this.subtitle = '',
+    this.sectionTitle = '',
+    this.artworkUrl,
+    this.song,
+  });
+
+  final String kind, id, title, subtitle, sectionTitle;
+  final String? artworkUrl;
+  final Song? song;
+
+  factory SearchHit.fromMap(Map<Object?, Object?> row) {
+    final category = (row['searchCategory'] as String? ?? '').toLowerCase();
+    final kind =
+        category == 'profiles' ? 'profile' : row['kind'] as String? ?? 'song';
+    final title = row['title'] as String? ?? '';
+    final song = kind == 'song' ? MetrolistPlatform.songFromRow(row) : null;
+    return SearchHit(
+      kind: kind,
+      id: row['id'] as String? ?? row['videoId'] as String? ?? title,
+      title: title,
+      sectionTitle: row['sectionTitle'] as String? ?? '',
+      subtitle: row['subtitle'] as String? ??
+          row['artist'] as String? ??
+          row['album'] as String? ??
+          '',
+      artworkUrl: row['artworkUrl'] as String?,
+      song: song,
+    );
+  }
+}
+
+class SearchSuggestionData {
+  const SearchSuggestionData({this.queries = const [], this.tracks = const []});
+  final List<String> queries;
+  final List<Song> tracks;
+}
+
+class SearchItemsPage {
+  const SearchItemsPage({this.items = const [], this.nextPageToken});
+  final List<SearchHit> items;
+  final String? nextPageToken;
 }
 
 List<MusicAlbum> get albums => {for (final x in songs) x.albumId: x}

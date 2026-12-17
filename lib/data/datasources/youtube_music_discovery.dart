@@ -237,7 +237,7 @@ class YoutubeMusicDiscovery {
     final duration = _duration(item);
     return Song('yt:$id', title, artist.isEmpty ? 'YouTube Music' : artist,
         title, const Color(0xFF24373B), Icons.music_note, duration,
-        videoId: id, artworkUrl: artwork);
+        videoId: id, artworkUrl: officialTrackArtwork(artwork));
   }
 
   String? _findVideoId(Object? node) {

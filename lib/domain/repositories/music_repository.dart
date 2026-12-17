@@ -7,14 +7,64 @@ abstract class MusicRepository {
   void close();
 }
 
+abstract interface class CategorizedMusicSearchRepository {
+  Future<List<Song>> searchCategory(String query, String category);
+}
+
+abstract interface class TypedMusicSearchRepository {
+  Future<SearchItemsPage> searchItems(String query, String category);
+  Future<SearchItemsPage> searchMore(String pageToken);
+  Future<SearchSuggestionData> searchSuggestions(String query);
+}
+
+class ProviderCollectionPage {
+  ProviderCollectionPage({
+    required this.title,
+    required Iterable<Song> tracks,
+    this.description = '',
+    this.subtitle = '',
+    this.artworkUrl,
+    this.nextPageToken,
+    Iterable<ProviderArtistSection> sections = const [],
+  })  : tracks = List.unmodifiable(tracks),
+        sections = List.unmodifiable(sections);
+
+  final String title, description, subtitle;
+  final String? artworkUrl, nextPageToken;
+  final List<Song> tracks;
+  final List<ProviderArtistSection> sections;
+}
+
+class ProviderArtistSection {
+  ProviderArtistSection(this.title, Iterable<SearchHit> items)
+      : items = List.unmodifiable(items);
+  final String title;
+  final List<SearchHit> items;
+}
+
+abstract interface class ProviderCollectionRepository {
+  Future<ProviderCollectionPage?> loadProviderCollection(
+    String kind,
+    String id, {
+    String? pageToken,
+  });
+}
+
 class DiscoverySection {
-  DiscoverySection(this.id, this.title, Iterable<Song> tracks)
-      : tracks = List.unmodifiable(tracks);
+  DiscoverySection(this.id, this.title, Iterable<Song> tracks,
+      {Iterable<SearchHit> artists = const []})
+      : tracks = List.unmodifiable(tracks),
+        artists = List.unmodifiable(artists);
   final String id, title;
   final List<Song> tracks;
+  final List<SearchHit> artists;
 }
 
 abstract interface class HomeDiscoveryRepository {
   Future<List<DiscoverySection>> homeSections(
       {String query = '', bool personalized = false});
+}
+
+abstract interface class RelatedTracksRepository {
+  Future<List<Song>> relatedTracks(Song seed);
 }

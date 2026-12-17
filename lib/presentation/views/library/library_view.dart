@@ -115,28 +115,107 @@ class CollectionPage extends StatefulWidget {
       required this.s,
       required this.title,
       required this.items,
-      this.kind});
+      this.kind,
+      this.providerId});
   final MusicSession s;
   final String title;
   final List<Song> items;
   final String? kind;
+  final String? providerId;
   @override
   State<CollectionPage> createState() => _CollectionPageState();
 }
 
 class _CollectionPageState extends State<CollectionPage> {
   late final String? _playlistId;
-  String get title =>
-      s.playlistIds.entries
-          .where((e) => e.value == _playlistId)
-          .map((e) => e.key)
-          .firstOrNull ??
-      widget.title;
+  late final ScrollController _scrollController;
+  final List<Song> _providerTracks = [];
+  final List<ProviderArtistSection> _artistSections = [];
+  String? _providerTitle, _providerArtwork, _nextPageToken;
+  String _providerDescription = '', _providerSubtitle = '';
+  bool _providerLoading = false;
+  String _providerError = '';
+  String get title => _providerTitle?.isNotEmpty == true
+      ? _providerTitle!
+      : s.playlistIds.entries
+              .where((e) => e.value == _playlistId)
+              .map((e) => e.key)
+              .firstOrNull ??
+          widget.title;
   MusicSession get s => widget.s;
   @override
   void initState() {
     super.initState();
     _playlistId = s.playlistIds[widget.title];
+    _scrollController = ScrollController()..addListener(_maybeLoadMore);
+    if (widget.providerId != null &&
+        (kind == 'Album' || kind == 'Artist' || kind == 'Playlist')) {
+      unawaited(_loadProviderPage());
+    }
+  }
+
+  @override
+  void dispose() {
+    _scrollController
+      ..removeListener(_maybeLoadMore)
+      ..dispose();
+    super.dispose();
+  }
+
+  void _maybeLoadMore() {
+    if (!_scrollController.hasClients ||
+        _providerLoading ||
+        _nextPageToken == null) return;
+    if (_scrollController.position.pixels > 0 &&
+        _scrollController.position.extentAfter < 320) {
+      unawaited(_loadProviderPage(pageToken: _nextPageToken));
+    }
+  }
+
+  Future<void> _loadProviderPage({String? pageToken}) async {
+    final id = widget.providerId;
+    if (id == null || _providerLoading) return;
+    setState(() {
+      _providerLoading = true;
+      _providerError = '';
+    });
+    try {
+      final page = await s.loadProviderCollection(
+        kind.toLowerCase(),
+        id,
+        pageToken: pageToken,
+      );
+      if (!mounted) return;
+      if (page == null) {
+        setState(() {
+          _providerError = 'Could not load this collection. Pull to retry.';
+          _providerLoading = false;
+        });
+        return;
+      }
+      setState(() {
+        if (page.title.isNotEmpty) _providerTitle = page.title;
+        if (page.description.isNotEmpty)
+          _providerDescription = page.description;
+        if (page.subtitle.isNotEmpty) _providerSubtitle = page.subtitle;
+        _providerArtwork ??= page.artworkUrl;
+        if (page.sections.isNotEmpty) {
+          _artistSections
+            ..clear()
+            ..addAll(page.sections);
+        }
+        final known = _providerTracks.map((song) => song.id).toSet();
+        _providerTracks.addAll(page.tracks.where((song) => known.add(song.id)));
+        _nextPageToken = page.nextPageToken;
+        _providerLoading = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _providerError = 'Could not load this collection. Pull to retry.';
+        _providerLoading = false;
+      });
+    }
   }
 
   String get kind =>
@@ -150,8 +229,17 @@ class _CollectionPageState extends State<CollectionPage> {
               s.downloaded.contains(x.id) ||
               kind == 'Downloads' && s.downloading.containsKey(x.id))
           .toList();
-    if (kind == 'Playlist') return s.tracksForPlaylist(title);
-    return widget.items;
+    if (kind == 'Playlist') {
+      if (widget.providerId != null) {
+        return _providerTracks.isNotEmpty
+            ? List.unmodifiable(_providerTracks)
+            : widget.items;
+      }
+      return s.tracksForPlaylist(title);
+    }
+    return _providerTracks.isNotEmpty
+        ? List.unmodifiable(_providerTracks)
+        : widget.items;
   }
 
   @override
@@ -168,7 +256,7 @@ class _CollectionPageState extends State<CollectionPage> {
                 ? kind
                 : title,
             actions: [
-              if (kind == 'Playlist')
+              if (kind == 'Playlist' && widget.providerId == null)
                 PopupMenuButton<String>(
                     tooltip: 'Edit playlist',
                     onSelected: (v) async {
@@ -204,68 +292,141 @@ class _CollectionPageState extends State<CollectionPage> {
             ],
             child: groups
                 ? _catalogGrid(context)
-                : ListView(padding: pagePadding, children: [
-                    if (!downloads &&
-                        kind != 'Favorites' &&
-                        kind != 'Recently played')
-                      CollectionHeader(
-                          s: s, title: title, kind: kind, tracks: list),
-                    if (downloads) ...[
-                      Text(
-                          kind == 'Downloads'
-                              ? 'Your downloads'
-                              : 'Available offline',
-                          style: Theme.of(context).textTheme.titleLarge),
-                      const SizedBox(height: 8),
-                      Text(
-                          '${s.downloaded.length} tracks saved on this device'),
-                      const SizedBox(height: 16)
-                    ],
-                    if (list.isEmpty)
-                      EmptyView(
-                          title: downloads
-                              ? 'No downloads yet'
-                              : kind == 'Favorites'
-                                  ? 'Your favorites live here'
-                                  : kind == 'Recently played'
-                                      ? 'Nothing played yet'
-                                      : 'Make it your own',
-                          message: downloads
-                              ? 'Download a song from its track menu to listen offline.'
-                              : kind == 'Favorites'
-                                  ? 'Tap the heart on a song to add it here.'
-                                  : kind == 'Recently played'
-                                      ? 'Play a song and it will show up here.'
-                                      : 'Add songs to start building your playlist.',
-                          icon: downloads
-                              ? Icons.download_outlined
-                              : Icons.library_music_outlined),
-                    if (list.isNotEmpty && !downloads && kind != 'Favorites')
-                      SectionTitle(kind == 'Artist' ? 'Top songs' : 'Tracks'),
-                    ...list.map((song) => Row(children: [
-                          Expanded(
-                              child: TrackRow(
-                                  song: song,
-                                  s: s,
-                                  onPlay: () {
-                                    s.playFromCollection(song, list);
-                                  })),
-                          if (kind == 'Playlist')
-                            IconButton(
-                                tooltip: 'Remove ${song.title} from playlist',
-                                onPressed: () =>
-                                    s.removePlaylistTrack(title, song),
-                                icon: const Icon(Icons.remove_circle_outline))
-                        ])),
-                    if (kind == 'Playlist')
-                      Align(
-                          alignment: Alignment.centerLeft,
-                          child: TextButton.icon(
-                              onPressed: () => _addTracks(context),
-                              icon: const Icon(Icons.add),
-                              label: const Text('Add tracks'))),
-                  ]));
+                : ListView(
+                    controller: _scrollController,
+                    padding: pagePadding,
+                    children: [
+                        if (!downloads &&
+                            kind != 'Favorites' &&
+                            kind != 'Recently played')
+                          CollectionHeader(
+                              s: s,
+                              title: title,
+                              kind: kind,
+                              tracks: list,
+                              artworkUrl: _providerArtwork,
+                              subtitle: _providerSubtitle,
+                              description: _providerDescription),
+                        if (_providerLoading && list.isEmpty)
+                          const Padding(
+                              padding: EdgeInsets.all(24),
+                              child:
+                                  Center(child: CircularProgressIndicator())),
+                        if (_providerError.isNotEmpty)
+                          TextButton.icon(
+                              onPressed: _providerLoading
+                                  ? null
+                                  : () => _loadProviderPage(
+                                      pageToken: _nextPageToken),
+                              icon: const Icon(Icons.refresh),
+                              label: Text(_providerError)),
+                        if (downloads) ...[
+                          Text(
+                              kind == 'Downloads'
+                                  ? 'Your downloads'
+                                  : 'Available offline',
+                              style: Theme.of(context).textTheme.titleLarge),
+                          const SizedBox(height: 8),
+                          Text(
+                              '${s.downloaded.length} tracks saved on this device'),
+                          const SizedBox(height: 16)
+                        ],
+                        if (list.isEmpty &&
+                            !(kind == 'Artist' && _artistSections.isNotEmpty))
+                          EmptyView(
+                              title: downloads
+                                  ? 'No downloads yet'
+                                  : kind == 'Favorites'
+                                      ? 'Your favorites live here'
+                                      : kind == 'Recently played'
+                                          ? 'Nothing played yet'
+                                          : 'Make it your own',
+                              message: downloads
+                                  ? 'Download a song from its track menu to listen offline.'
+                                  : kind == 'Favorites'
+                                      ? 'Tap the heart on a song to add it here.'
+                                      : kind == 'Recently played'
+                                          ? 'Play a song and it will show up here.'
+                                          : 'Add songs to start building your playlist.',
+                              icon: downloads
+                                  ? Icons.download_outlined
+                                  : Icons.library_music_outlined),
+                        if (list.isNotEmpty &&
+                            !(kind == 'Artist' && _artistSections.isNotEmpty) &&
+                            !downloads &&
+                            kind != 'Favorites')
+                          SectionTitle(
+                              kind == 'Artist' ? 'Top songs' : 'Tracks'),
+                        if (kind == 'Artist' && _artistSections.isNotEmpty)
+                          ..._buildArtistSections(context, list)
+                        else
+                          ...list.map((song) => Row(children: [
+                                Expanded(
+                                    child: TrackRow(
+                                        song: song,
+                                        s: s,
+                                        onPlay: () {
+                                          s.playFromCollection(song, list);
+                                        })),
+                                if (kind ==
+                                        'Playlist' &&
+                                    widget.providerId == null)
+                                  IconButton(
+                                      tooltip:
+                                          'Remove ${song.title} from playlist',
+                                      onPressed: () =>
+                                          s.removePlaylistTrack(title, song),
+                                      icon: const Icon(
+                                          Icons.remove_circle_outline))
+                              ])),
+                        if (kind == 'Playlist' && widget.providerId == null)
+                          Align(
+                              alignment: Alignment.centerLeft,
+                              child: TextButton.icon(
+                                  onPressed: () => _addTracks(context),
+                                  icon: const Icon(Icons.add),
+                                  label: const Text('Add tracks'))),
+                        if (_providerLoading && list.isNotEmpty)
+                          const Padding(
+                              padding: EdgeInsets.all(20),
+                              child:
+                                  Center(child: CircularProgressIndicator())),
+                      ]));
       });
+
+  List<Widget> _buildArtistSections(
+      BuildContext context, List<Song> allTracks) {
+    final widgets = <Widget>[];
+    final displayedSongIds = <String>{};
+    for (final section in _artistSections) {
+      widgets.add(SectionTitle(
+          section.title.isEmpty ? 'More from $title' : section.title));
+      final sectionTracks =
+          section.items.map((hit) => hit.song).whereType<Song>().toList();
+      for (final song in sectionTracks) {
+        displayedSongIds.add(song.id);
+        widgets.add(TrackRow(
+            song: song,
+            s: s,
+            onPlay: () => s.playFromCollection(song, sectionTracks)));
+      }
+      for (final hit in section.items.where((hit) => hit.song == null)) {
+        widgets.add(_searchHitTile(context, hit,
+            onTap: () => _openSearchHit(context, s, hit)));
+      }
+    }
+    final moreTracks =
+        allTracks.where((song) => !displayedSongIds.contains(song.id)).toList();
+    if (moreTracks.isNotEmpty) {
+      widgets.add(const SectionTitle('More top tracks'));
+      widgets.addAll(moreTracks.map((song) => TrackRow(
+          song: song,
+          s: s,
+          onPlay: () => s.playFromCollection(song, allTracks))));
+    }
+    return widgets;
+  }
+
   Widget _catalogGrid(BuildContext context) {
     final entries = kind == 'Artists'
         ? s.artistGroups.map((a) => a.tracks.first).toList()
@@ -333,49 +494,78 @@ class CollectionHeader extends StatelessWidget {
       required this.s,
       required this.title,
       required this.kind,
-      required this.tracks});
+      required this.tracks,
+      this.artworkUrl,
+      this.subtitle = '',
+      this.description = ''});
   final MusicSession s;
   final String title, kind;
   final List<Song> tracks;
+  final String? artworkUrl;
+  final String subtitle, description;
   @override
   Widget build(BuildContext context) =>
       Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        LayoutBuilder(
-            builder: (context, box) =>
-                Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  if (tracks.isNotEmpty)
-                    Art(song: tracks.first, size: min(104, box.maxWidth * .35))
-                  else
-                    Container(
-                        width: 88,
-                        height: 88,
-                        decoration: BoxDecoration(
-                            color: Theme.of(context)
-                                .colorScheme
-                                .surfaceContainerHighest,
-                            borderRadius: BorderRadius.circular(12)),
-                        child: const Icon(Icons.queue_music, size: 40)),
-                  const SizedBox(width: 16),
-                  Expanded(
-                      child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                        Text(kind.toUpperCase(),
-                            style: Theme.of(context).textTheme.labelMedium),
-                        const SizedBox(height: 8),
-                        Text(title,
-                            style: Theme.of(context).textTheme.titleLarge),
-                        const SizedBox(height: 8),
-                        Text(kind == 'Playlist'
-                            ? '${tracks.length} tracks'
-                            : kind == 'Artist'
-                                ? 'Artist'
-                                : tracks.isEmpty
-                                    ? ''
-                                    : tracks.first.artist)
-                      ]))
-                ])),
+        LayoutBuilder(builder: (context, box) {
+          final imageSize = min(104.0, box.maxWidth * .35).toDouble();
+          final imagePixels =
+              (imageSize * MediaQuery.devicePixelRatioOf(context)).round();
+          return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            if (artworkUrl != null)
+              ClipRRect(
+                  borderRadius:
+                      BorderRadius.circular(kind == 'Artist' ? 64 : 12),
+                  child: Image(
+                      image: ResizeImage(
+                          artworkImageProvider(
+                              sizedArtworkUrl(artworkUrl, imagePixels)!),
+                          width: imagePixels,
+                          height: imagePixels),
+                      width: imageSize,
+                      height: imageSize,
+                      fit: BoxFit.cover,
+                      errorBuilder: (_, __, ___) => const SizedBox.shrink()))
+            else if (tracks.isNotEmpty)
+              Art(song: tracks.first, size: imageSize)
+            else
+              Container(
+                  width: 88,
+                  height: 88,
+                  decoration: BoxDecoration(
+                      color:
+                          Theme.of(context).colorScheme.surfaceContainerHighest,
+                      borderRadius: BorderRadius.circular(12)),
+                  child: const Icon(Icons.queue_music, size: 40)),
+            const SizedBox(width: 16),
+            Expanded(
+                child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                  Text(kind.toUpperCase(),
+                      style: Theme.of(context).textTheme.labelMedium),
+                  const SizedBox(height: 8),
+                  Text(title, style: Theme.of(context).textTheme.titleLarge),
+                  const SizedBox(height: 8),
+                  Text(subtitle.isNotEmpty
+                      ? subtitle
+                      : kind == 'Playlist'
+                          ? '${tracks.length} tracks'
+                          : kind == 'Artist'
+                              ? 'Artist'
+                              : tracks.isEmpty
+                                  ? ''
+                                  : tracks.first.artist)
+                ]))
+          ]);
+        }),
         const SizedBox(height: 12),
+        if (description.isNotEmpty) ...[
+          if (kind == 'Artist') const SectionTitle('About'),
+          Text(description,
+              maxLines: kind == 'Artist' ? 8 : 4,
+              overflow: TextOverflow.ellipsis),
+          const SizedBox(height: 12)
+        ],
         Wrap(spacing: 12, runSpacing: 8, children: [
           FilledButton(
               onPressed: tracks.isEmpty ? null : () => s.playCollection(tracks),

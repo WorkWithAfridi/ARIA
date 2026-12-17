@@ -4,30 +4,57 @@ part of '../../app/app.dart';
 class SearchState {
   SearchState(
       {this.query = '',
-      this.category = 'Songs',
+      this.category = 'All',
       List<String> history = const [],
       List<Song> results = const [],
+      List<SearchHit> items = const [],
+      List<String> suggestions = const [],
+      List<Song> related = const [],
+      this.submitted = false,
+      this.nextPageToken,
+      this.loadingMore = false,
       this.loading = false,
       this.error = ''})
       : history = List.unmodifiable(history),
-        results = List.unmodifiable(results);
+        results = List.unmodifiable(results),
+        items = List.unmodifiable(items),
+        suggestions = List.unmodifiable(suggestions),
+        related = List.unmodifiable(related);
   final String query, category, error;
+  final String? nextPageToken;
   final List<String> history;
   final List<Song> results;
-  final bool loading;
+  final List<SearchHit> items;
+  final List<String> suggestions;
+  final List<Song> related;
+  final bool loading, submitted, loadingMore;
   SearchState copyWith(
           {String? query,
           String? category,
           List<String>? history,
           List<Song>? results,
+          List<SearchHit>? items,
+          List<String>? suggestions,
+          List<Song>? related,
           bool? loading,
+          bool? submitted,
+          String? nextPageToken,
+          bool clearNextPageToken = false,
+          bool? loadingMore,
           String? error}) =>
       SearchState(
           query: query ?? this.query,
           category: category ?? this.category,
           history: history ?? this.history,
           results: results ?? this.results,
+          items: items ?? this.items,
+          suggestions: suggestions ?? this.suggestions,
+          related: related ?? this.related,
           loading: loading ?? this.loading,
+          submitted: submitted ?? this.submitted,
+          nextPageToken:
+              clearNextPageToken ? null : nextPageToken ?? this.nextPageToken,
+          loadingMore: loadingMore ?? this.loadingMore,
           error: error ?? this.error);
 }
 
@@ -47,17 +74,39 @@ class SearchViewModel extends Cubit<SearchState> {
     final generation = ++_generation;
     emit(state.copyWith(
         query: value,
+        results: [],
+        items: [],
+        clearNextPageToken: true,
+        suggestions: [],
+        related: [],
+        submitted: false,
         error: '',
-        loading: value.trim().isNotEmpty && repository.isOnline));
+        loading: value.trim().length >= 2 &&
+            repository is TypedMusicSearchRepository));
     if (value.trim().isEmpty) {
       emit(state.copyWith(results: repository.tracks, loading: false));
       return;
     }
-    if (repository.isOnline) {
-      _debounce = Timer(
-          const Duration(milliseconds: 350), () => _run(value, generation));
-    } else {
-      unawaited(_run(value, generation));
+    if (value.trim().length >= 2 && repository is TypedMusicSearchRepository) {
+      _debounce = Timer(const Duration(milliseconds: 300),
+          () => _loadSuggestions(value.trim(), generation));
+    }
+  }
+
+  Future<void> _loadSuggestions(String value, int generation) async {
+    try {
+      final data = await (repository as TypedMusicSearchRepository)
+          .searchSuggestions(value)
+          .timeout(const Duration(seconds: 15));
+      if (isClosed || generation != _generation || state.query.trim() != value)
+        return;
+      register?.call(data.tracks);
+      emit(state.copyWith(
+          suggestions: data.queries, related: data.tracks, loading: false));
+    } catch (_) {
+      if (!isClosed && generation == _generation) {
+        emit(state.copyWith(loading: false));
+      }
     }
   }
 
@@ -65,7 +114,16 @@ class SearchViewModel extends Cubit<SearchState> {
     _debounce?.cancel();
     remember(value);
     final generation = ++_generation;
-    emit(state.copyWith(query: value, loading: true, error: ''));
+    emit(state.copyWith(
+        query: value,
+        submitted: true,
+        suggestions: [],
+        related: [],
+        results: [],
+        items: [],
+        clearNextPageToken: true,
+        loading: true,
+        error: ''));
     await _run(value, generation);
   }
 
@@ -77,18 +135,60 @@ class SearchViewModel extends Cubit<SearchState> {
       return;
     }
     try {
-      final result = canSearch?.call() == false
-          ? repository.tracks
-              .where((s) => '${s.title} ${s.artist}'
-                  .toLowerCase()
-                  .contains(value.toLowerCase()))
-              .toList()
-          : await repository
-              .search(value.trim())
+      final page = canSearch?.call() == false
+          ? SearchItemsPage(
+              items: repository.tracks
+                  .where((s) => '${s.title} ${s.artist}'
+                      .toLowerCase()
+                      .contains(value.toLowerCase()))
+                  .map((song) => SearchHit(
+                      kind: 'song',
+                      id: song.id,
+                      title: song.title,
+                      subtitle: song.artist,
+                      artworkUrl: song.artworkUrl,
+                      song: song))
+                  .toList())
+          : await (repository is TypedMusicSearchRepository
+                  ? (repository as TypedMusicSearchRepository)
+                      .searchItems(value.trim(), state.category)
+                  : repository is CategorizedMusicSearchRepository
+                      ? (repository as CategorizedMusicSearchRepository)
+                          .searchCategory(value.trim(), state.category)
+                          .then((songs) => songs
+                              .map((song) => SearchHit(
+                                  kind: 'song',
+                                  id: song.id,
+                                  title: song.title,
+                                  subtitle: song.artist,
+                                  artworkUrl: song.artworkUrl,
+                                  song: song))
+                              .toList())
+                          .then((items) => SearchItemsPage(items: items))
+                      : repository
+                          .search(value.trim())
+                          .then((songs) => songs
+                              .map((song) => SearchHit(
+                                  kind: 'song',
+                                  id: song.id,
+                                  title: song.title,
+                                  subtitle: song.artist,
+                                  artworkUrl: song.artworkUrl,
+                                  song: song))
+                              .toList())
+                          .then((items) => SearchItemsPage(items: items)))
               .timeout(const Duration(seconds: 25));
       if (isClosed || generation != _generation) return;
-      register?.call(result);
-      emit(state.copyWith(results: result, loading: false, error: ''));
+      final result = page.items;
+      final songs = result.map((hit) => hit.song).whereType<Song>().toList();
+      register?.call(songs);
+      emit(state.copyWith(
+          results: songs,
+          items: result,
+          nextPageToken: page.nextPageToken,
+          loadingMore: false,
+          loading: false,
+          error: ''));
     } catch (_) {
       if (!isClosed && generation == _generation)
         emit(state.copyWith(
@@ -99,7 +199,54 @@ class SearchViewModel extends Cubit<SearchState> {
     }
   }
 
-  void category(String value) => emit(state.copyWith(category: value));
+  void category(String value) {
+    if (value == state.category) return;
+    _debounce?.cancel();
+    emit(state.copyWith(
+        category: value,
+        submitted: state.query.trim().isNotEmpty,
+        results: [],
+        items: [],
+        clearNextPageToken: true,
+        loading: state.query.trim().isNotEmpty));
+    if (state.query.trim().isNotEmpty) {
+      final generation = ++_generation;
+      unawaited(_run(state.query, generation));
+    }
+  }
+
+  Future<void> loadMore() async {
+    final token = state.nextPageToken;
+    if (token == null ||
+        state.loadingMore ||
+        repository is! TypedMusicSearchRepository) return;
+    final generation = _generation;
+    emit(state.copyWith(loadingMore: true));
+    try {
+      final page = await (repository as TypedMusicSearchRepository)
+          .searchMore(token)
+          .timeout(const Duration(seconds: 25));
+      if (isClosed || generation != _generation || state.nextPageToken != token)
+        return;
+      final all = <String, SearchHit>{
+        for (final item in state.items) '${item.kind}:${item.id}': item,
+        for (final item in page.items) '${item.kind}:${item.id}': item,
+      }.values.toList();
+      final songs = all.map((hit) => hit.song).whereType<Song>().toList();
+      register?.call(songs);
+      emit(state.copyWith(
+          items: all,
+          results: songs,
+          nextPageToken: page.nextPageToken,
+          clearNextPageToken: page.nextPageToken == null,
+          loadingMore: false));
+    } catch (_) {
+      if (!isClosed && generation == _generation) {
+        emit(state.copyWith(loadingMore: false));
+      }
+    }
+  }
+
   void remember(String text) {
     final value = text.trim();
     if (value.isEmpty) return;

@@ -33,6 +33,28 @@ class CatalogViewModel extends Cubit<CatalogState> {
         query: state.query));
   }
 
+  /// Restores the last Home shelf ordering before the live refresh completes.
+  void restoreSections(Iterable<Map<String, dynamic>> cached) {
+    final byId = {for (final song in state.tracks) song.id: song};
+    final sections = <DiscoverySection>[];
+    for (final row in cached.take(12)) {
+      final ids = (row['tracks'] as List? ?? const []).take(30).cast<String>();
+      final tracks = ids.map((id) => byId[id]).whereType<Song>().toList();
+      if (tracks.isEmpty) continue;
+      sections.add(DiscoverySection(
+          row['id'] as String? ?? 'cached-${sections.length}',
+          row['title'] as String? ?? 'Made for you',
+          tracks));
+    }
+    if (sections.isNotEmpty) {
+      emit(CatalogState(
+          tracks: state.tracks,
+          sections: sections,
+          loading: state.loading,
+          query: state.query));
+    }
+  }
+
   Song? lookup(String id) {
     for (final song in state.tracks) {
       if (song.id == id) return song;
@@ -61,7 +83,7 @@ class CatalogViewModel extends Cubit<CatalogState> {
               .homeSections(query: cleanedQuery, personalized: personalized)
               .timeout(const Duration(seconds: 35))
           : <DiscoverySection>[];
-      final result = sections.isNotEmpty
+      final result = repository is HomeDiscoveryRepository
           ? sections.expand((section) => section.tracks).toList()
           : repository.isOnline
               ? await repository
@@ -71,7 +93,12 @@ class CatalogViewModel extends Cubit<CatalogState> {
       if (isClosed || generation != _generation) return;
       register(result);
       emit(CatalogState(
-          tracks: state.tracks, sections: sections, query: cleanedQuery));
+          tracks: state.tracks,
+          sections: sections,
+          query: cleanedQuery,
+          error: repository is HomeDiscoveryRepository && sections.isEmpty
+              ? 'YouTube Music did not return a Home feed. Refresh to try again.'
+              : ''));
     } catch (_) {
       if (!isClosed && generation == _generation)
         emit(CatalogState(
