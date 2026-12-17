@@ -26,21 +26,23 @@ void openAlbum(BuildContext context, MusicSession s, Song song) => openScreen(
         s: s,
         title: song.album,
         items: s.knownTracks.where((x) => x.albumId == song.albumId).toList(),
-        kind: 'Album'));
+        kind: 'Album',
+        providerId: song.providerAlbumId));
 void openArtist(BuildContext context, MusicSession s, Song song) => openScreen(
     context,
     CollectionPage(
         s: s,
         title: song.artist,
         items: s.knownTracks.where((x) => x.artistId == song.artistId).toList(),
-        kind: 'Artist'));
+        kind: 'Artist',
+        providerId: song.providerArtistId));
 
 class Brand extends StatelessWidget {
   const Brand({super.key});
   @override
   Widget build(BuildContext context) =>
       const Row(mainAxisSize: MainAxisSize.min, children: [
-        WaveMark(),
+        WaveMark(size: 26),
         SizedBox(width: 8),
         Flexible(
             child: Text('Stillwave',
@@ -62,15 +64,17 @@ class Page extends StatelessWidget {
           constraints: const BoxConstraints(maxWidth: contentWidth),
           child:
               Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            const Padding(
-                padding: EdgeInsets.fromLTRB(16, 12, 16, 4), child: Brand()),
             Padding(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
                 child: Row(children: [
                   Expanded(
                       child: Text(title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                           style: Theme.of(context).textTheme.headlineLarge)),
-                  if (action != null) action!
+                  if (action != null) action!,
+                  const SizedBox(width: 12),
+                  const Brand(),
                 ])),
             Expanded(child: Entrance(child: child))
           ])));
@@ -93,16 +97,20 @@ class EmptyView extends StatelessWidget {
       required this.title,
       required this.message,
       this.icon = Icons.library_music_outlined,
+      this.illustration,
       this.action});
   final String title, message;
   final IconData icon;
+  final Widget? illustration;
   final Widget? action;
   @override
   Widget build(BuildContext context) => Padding(
       padding: const EdgeInsets.symmetric(vertical: 32, horizontal: 16),
       child: Column(mainAxisSize: MainAxisSize.min, children: [
-        Icon(icon,
-            size: 36, color: Theme.of(context).colorScheme.onSurfaceVariant),
+        illustration ??
+            Icon(icon,
+                size: 36,
+                color: Theme.of(context).colorScheme.onSurfaceVariant),
         const SizedBox(height: 16),
         Text(title,
             textAlign: TextAlign.center,
@@ -171,7 +179,17 @@ class DetailFrame extends StatelessWidget {
       session: s,
       aspects: const [SessionAspect.navigation],
       builder: (context) => Scaffold(
-          appBar: section ? null : AppBar(title: Text(title), actions: actions),
+          appBar: section
+              ? null
+              : AppBar(
+                  title: Row(children: [
+                    Expanded(
+                        child: Text(title,
+                            maxLines: 1, overflow: TextOverflow.ellipsis)),
+                    const SizedBox(width: 12),
+                    const Brand(),
+                  ]),
+                  actions: actions),
           body: SafeArea(
               top: false,
               child: Row(children: [

@@ -112,16 +112,9 @@ class WaveMark extends StatelessWidget {
       child: SizedBox(
           width: size,
           height: size,
-          child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: List.generate(
-                  5,
-                  (i) => Container(
-                      width: size * .1,
-                      height: size * [.3, .65, 1, .65, .3][i] * growth,
-                      decoration: BoxDecoration(
-                          color: Theme.of(context).colorScheme.onSurface,
-                          borderRadius: BorderRadius.circular(size * .05)))))));
+          child: CustomPaint(
+              painter: _WaveMarkPainter(
+                  Theme.of(context).colorScheme.onSurface, growth))));
   @override
   Widget build(BuildContext context) => animated
       ? TweenAnimationBuilder<double>(
@@ -130,4 +123,28 @@ class WaveMark extends StatelessWidget {
           curve: Curves.easeOutBack,
           builder: (context, value, _) => _bars(context, value))
       : _bars(context, 1);
+}
+
+class _WaveMarkPainter extends CustomPainter {
+  const _WaveMarkPainter(this.color, this.growth);
+  final Color color;
+  final double growth;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()..color = color;
+    const ratios = [.273, .65, 1, .65, .273];
+    for (var i = 0; i < ratios.length; i++) {
+      final h = size.height * ratios[i] * growth;
+      final x = size.width * (.235 + i * .115);
+      final w = size.width * .065;
+      final rect = Rect.fromLTWH(x, (size.height - h) / 2, w, h);
+      canvas.drawRRect(
+          RRect.fromRectAndRadius(rect, Radius.circular(w / 2)), paint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _WaveMarkPainter old) =>
+      color != old.color || growth != old.growth;
 }
