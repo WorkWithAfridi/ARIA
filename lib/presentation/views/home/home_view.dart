@@ -176,67 +176,69 @@ class _HomeMixCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final startingSongOnly = s.tasteSeed != null && s.playCounts.isEmpty && s.recentlyPlayed.isEmpty && s.likes.isEmpty;
-    final artists = feed.mix.map((song) => song.artist.trim()).where((artist) => artist.isNotEmpty).toSet().take(3).join(' · ');
+    final title = s.offline
+        ? 'Your offline mix'
+        : feed.personalized
+            ? 'Your mix'
+            : 'Find your sound';
+    final description = startingSongOnly
+        ? 'Your starting song, with new music to explore.'
+        : feed.personalized && feed.discoveries.isNotEmpty && !s.offline
+            ? 'The music you come back to, with a few new directions.'
+            : feed.personalized
+                ? 'A mix of music you have listened to and liked.'
+                : 'Play a little. Like what moves you. We’ll take it from there.';
+    void openPlaylist() => openScreen(
+        context,
+        CollectionPage(
+            s: s,
+            title: title,
+            items: feed.mix,
+            generated: true,
+            kind: 'Mix'));
     return Surface(
-        child: Padding(
-            padding: const EdgeInsets.all(12),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Art(song: feed.mix.first, size: 64),
-                const SizedBox(width: 16),
-                Expanded(
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(
-                      s.offline
-                          ? 'ON YOUR DEVICE'
-                          : startingSongOnly
-                              ? 'INSPIRED BY YOUR SONG'
-                              : feed.personalized
-                                  ? 'MADE FROM YOUR LISTENING'
-                                  : 'A PLACE TO START',
-                      style: theme.textTheme.labelSmall),
-                  const SizedBox(height: 4),
-                  Text(
-                      s.offline
-                          ? 'Your offline mix'
-                          : feed.personalized
-                              ? 'Your mix'
-                              : 'Find your sound',
-                      style: theme.textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w700)),
-                ])),
-              ]),
-              const SizedBox(height: 14),
-              Text(
-                  startingSongOnly
-                      ? 'Your starting song, with new music to explore.'
-                      : feed.personalized && feed.discoveries.isNotEmpty && !s.offline
-                          ? 'The music you come back to, with a few new directions.'
-                          : feed.personalized
-                              ? 'A mix of music you have listened to and liked.'
-                              : 'Play a little. Like what moves you. We’ll take it from there.',
-                  style: theme.textTheme.bodyMedium),
-              if (artists.isNotEmpty) ...[
-                const SizedBox(height: 8),
-                Text(artists,
-                    maxLines: 2, overflow: TextOverflow.ellipsis, style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
-              ],
-              const SizedBox(height: 16),
-              FilledButton.icon(
-                  onPressed: () => openScreen(
-                      context,
-                      CollectionPage(
-                          s: s,
-                          title: s.offline
-                              ? 'Your offline mix'
-                              : feed.personalized
-                                  ? 'Your mix'
-                                  : 'Find your sound',
-                          items: feed.mix,
-                          generated: true,
-                          kind: 'Mix')),
-                  icon: const Icon(Icons.queue_music),
-                  label: const Text('View playlist')),
-            ])));
+        child: InkWell(
+            onTap: openPlaylist,
+            borderRadius: BorderRadius.circular(12),
+            child: Padding(
+                padding: const EdgeInsets.all(8),
+                child: Row(children: [
+                  Art(song: feed.mix.first, size: 56),
+                  const SizedBox(width: 12),
+                  Expanded(
+                      child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                        Text(
+                            s.offline
+                                ? 'ON YOUR DEVICE'
+                                : startingSongOnly
+                                    ? 'INSPIRED BY YOUR SONG'
+                                    : feed.personalized
+                                        ? 'MADE FROM YOUR LISTENING'
+                                        : 'A PLACE TO START',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.labelSmall),
+                        const SizedBox(height: 2),
+                        Text(title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.titleMedium
+                                ?.copyWith(fontWeight: FontWeight.w700)),
+                        Text(description,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.bodySmall?.copyWith(
+                                color: theme.colorScheme.onSurfaceVariant)),
+                      ])),
+                  const SizedBox(width: 4),
+                  IconButton(
+                      tooltip: 'View playlist',
+                      onPressed: openPlaylist,
+                      icon: const Icon(Icons.queue_music_outlined)),
+                ]))));
   }
 }
 
