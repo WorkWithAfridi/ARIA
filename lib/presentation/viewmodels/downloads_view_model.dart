@@ -6,24 +6,28 @@ class DownloadsState {
       {Set<String>? completed,
       Map<String, double>? progress,
       Map<String, String>? files,
-      Map<String, String>? errors})
+      Map<String, String>? errors,
+      Map<String, String>? stages})
       : completed = Set.unmodifiable(completed ?? const {}),
         progress = Map.unmodifiable(progress ?? const {}),
         files = Map.unmodifiable(files ?? const {}),
-        errors = Map.unmodifiable(errors ?? const {});
+        errors = Map.unmodifiable(errors ?? const {}),
+        stages = Map.unmodifiable(stages ?? const {});
   final Set<String> completed;
   final Map<String, double> progress;
-  final Map<String, String> files, errors;
+  final Map<String, String> files, errors, stages;
   DownloadsState copyWith(
           {Set<String>? completed,
           Map<String, double>? progress,
           Map<String, String>? files,
-          Map<String, String>? errors}) =>
+          Map<String, String>? errors,
+          Map<String, String>? stages}) =>
       DownloadsState(
           completed: completed ?? this.completed,
           progress: progress ?? this.progress,
           files: files ?? this.files,
-          errors: errors ?? this.errors);
+          errors: errors ?? this.errors,
+          stages: stages ?? this.stages);
 }
 
 class DownloadsViewModel extends Cubit<DownloadsState> {
@@ -33,7 +37,10 @@ class DownloadsViewModel extends Cubit<DownloadsState> {
         final data = Map<String, dynamic>.from(call.arguments as Map);
         final id = data['id'] as String;
         if (state.progress.containsKey(id))
-          emit(state.copyWith(progress: {
+          emit(state.copyWith(stages: {
+            ...state.stages,
+            id: data['stage'] as String? ?? 'downloading'
+          }, progress: {
             ...state.progress,
             id: (data['progress'] as num).toDouble().clamp(0, .99)
           }));
@@ -110,6 +117,7 @@ class DownloadsViewModel extends Cubit<DownloadsState> {
           'artist': song.artist,
           'album': song.album,
           'container': source.container,
+          'duration': song.duration,
           'wifiOnly': wifiOnly,
         });
         if (uri != null)
@@ -130,7 +138,9 @@ class DownloadsViewModel extends Cubit<DownloadsState> {
     } finally {
       _cancelled.remove(song.id);
       if (!isClosed)
-        emit(state.copyWith(progress: {...state.progress}..remove(song.id)));
+        emit(state.copyWith(
+            progress: {...state.progress}..remove(song.id),
+            stages: {...state.stages}..remove(song.id)));
     }
   }
 

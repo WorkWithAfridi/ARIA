@@ -1,0 +1,11 @@
+Stillwave MP3 conversion uses FFmpegKit Audio 8.1.9 (unmodified shared libraries),
+including FFmpeg and the LAME MP3 encoder.
+
+Artifact: dev.ffmpegkit-maintained:ffmpeg-kit-audio:8.1.9
+Project and corresponding source/build instructions:
+https://github.com/ffmpegkit-maintained/ffmpeg
+FFmpeg: https://ffmpeg.org/
+LAME: https://lame.sourceforge.io/
+
+See FFmpegKit-LGPL-3.0.txt for the library license. These library licenses apply
+to the bundled libraries; they do not change the application's own license.

@@ -12,13 +12,56 @@ class TrackLyrics {
   final bool synced;
 }
 
-/// LRCLIB is a free, keyless community lyrics catalog. Cache both hits and
-/// misses per track for this app session to avoid repeated requests on rebuilds.
+/// Successful lyrics survive restarts; failed requests may be retried.
 class LyricsRepository {
+  LyricsRepository({http.Client? client}) : _client = client;
+  final http.Client? _client;
   final Map<String, Future<TrackLyrics?>> _cache = {};
 
-  Future<TrackLyrics?> forSong(Song song) =>
-      _cache.putIfAbsent(song.id, () => _fetch(song));
+  static String metadataKey(Song song) =>
+      jsonEncode([song.id, song.title, song.artist, song.album, song.duration]);
+
+  Future<TrackLyrics?> forSong(Song song) {
+    final key = metadataKey(song);
+    return _cache.putIfAbsent(
+        key,
+        () => _load(song, key).then((lyrics) {
+              if (lyrics == null) _cache.remove(key);
+              return lyrics;
+            }));
+  }
+
+  Future<TrackLyrics?> _load(Song song, String key) async {
+    SharedPreferences? prefs;
+    final storageKey = 'lyrics-v1:$key';
+    try {
+      prefs = await SharedPreferences.getInstance();
+      final raw = prefs.getString(storageKey);
+      if (raw != null) {
+        final data = jsonDecode(raw) as Map<String, dynamic>;
+        final lines = (data['lines'] as List)
+            .map((row) => LyricLine(
+                Duration(milliseconds: row[0] as int), row[1] as String))
+            .toList();
+        if (lines.isNotEmpty)
+          return TrackLyrics(lines: lines, synced: data['synced'] as bool);
+      }
+    } catch (_) {/* Damaged or unavailable storage must not block fetching. */}
+    final lyrics = await _fetch(song);
+    if (lyrics != null && prefs != null) {
+      try {
+        await prefs.setString(
+            storageKey,
+            jsonEncode({
+              'synced': lyrics.synced,
+              'lines': lyrics.lines
+                  .map((line) => [line.at.inMilliseconds, line.text])
+                  .toList(),
+            }));
+      } catch (_) {/* Lyrics remain usable if storage is unavailable. */}
+    }
+    return lyrics;
+  }
 
   Future<TrackLyrics?> _fetch(Song song) async {
     final uri = Uri.https('lrclib.net', '/api/get', {
@@ -28,9 +71,13 @@ class LyricsRepository {
       if (song.duration > 0) 'duration': '${song.duration}',
     });
     try {
-      final response = await http.get(uri, headers: const {
-        'User-Agent': 'Stillwave/1.0 (lyrics display)'
-      }).timeout(const Duration(seconds: 8));
+      final response = await (_client?.get(uri, headers: const {
+                'User-Agent': 'Stillwave/1.0 (lyrics display)'
+              }) ??
+              http.get(uri, headers: const {
+                'User-Agent': 'Stillwave/1.0 (lyrics display)'
+              }))
+          .timeout(const Duration(seconds: 8));
       if (response.statusCode != 200) return null;
       final data = jsonDecode(response.body) as Map<String, dynamic>;
       final synced =

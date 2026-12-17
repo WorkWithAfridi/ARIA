@@ -19,6 +19,8 @@ import io.flutter.plugin.common.MethodChannel
 import kotlinx.coroutines.*
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import java.io.File
+import com.arthenica.ffmpegkit.FFmpegKit
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 
@@ -29,10 +31,15 @@ class StillwaveDownloads(private val context: Context, engine: FlutterEngine) {
     private val client = OkHttpClient.Builder().readTimeout(60, TimeUnit.SECONDS).build()
     private val calls = ConcurrentHashMap<String, okhttp3.Call>()
     private val inputs = ConcurrentHashMap<String, java.io.InputStream>()
+    private val conversions = ConcurrentHashMap<String, Long>()
     private val cancelled = ConcurrentHashMap.newKeySet<String>()
     private val pending = context.getSharedPreferences("stillwave_pending_downloads", Context.MODE_PRIVATE)
     init {
+        val abandoned = context.cacheDir.listFiles()?.filter {
+            it.name.startsWith("stillwave-download-") || it.name.startsWith("stillwave-encoded-")
+        }.orEmpty()
         scope.launch {
+            abandoned.forEach { it.delete() }
             pending.all.values.filterIsInstance<String>().forEach { value ->
                 runCatching { context.contentResolver.delete(Uri.parse(value), "${MediaStore.Audio.Media.IS_PENDING} = 1", null) }
             }
@@ -52,7 +59,7 @@ class StillwaveDownloads(private val context: Context, engine: FlutterEngine) {
                     context.startActivity(Intent.createChooser(send, "Share audio file").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                     result.success(null)
                 }
-                "cancel" -> { cancelled.add(id); calls.remove(id)?.cancel(); inputs.remove(id)?.let { runCatching { it.close() } }; result.success(null) }
+                "cancel" -> { cancelled.add(id); calls.remove(id)?.cancel(); conversions[id]?.let { FFmpegKit.cancel(it) }; inputs.remove(id)?.let { runCatching { it.close() } }; result.success(null) }
                 "exists", "delete" -> scope.launch {
                     val uri = Uri.parse(call.argument<String>("uri"))
                     val value = runCatching {
@@ -108,13 +115,13 @@ class StillwaveDownloads(private val context: Context, engine: FlutterEngine) {
                             inputs[id] = input
                             try {
                                 val webm = call.argument<String>("container") == "webm"
-                                val extension = if (webm) "webm" else "m4a"
+                                val extension = "mp3"
                                 val values = ContentValues().apply {
                                     put(MediaStore.Audio.Media.DISPLAY_NAME, (call.argument<String>("artist") + " - " + call.argument<String>("title") + " [" + id + "]").replace(Regex("[\\\\/:*?\"<>|]"), "_").take(180) + "." + extension)
                                     put(MediaStore.Audio.Media.TITLE, call.argument<String>("title"))
                                     put(MediaStore.Audio.Media.ARTIST, call.argument<String>("artist"))
                                     put(MediaStore.Audio.Media.ALBUM, call.argument<String>("album"))
-                                    put(MediaStore.Audio.Media.MIME_TYPE, if (webm) "audio/webm" else "audio/mp4")
+                                    put(MediaStore.Audio.Media.MIME_TYPE, "audio/mpeg")
                                     put(MediaStore.Audio.Media.RELATIVE_PATH, Environment.DIRECTORY_MUSIC + "/Stillwave")
                                     put(MediaStore.Audio.Media.IS_PENDING, 1)
                                     put(MediaStore.Audio.Media.IS_MUSIC, 1)
@@ -123,28 +130,39 @@ class StillwaveDownloads(private val context: Context, engine: FlutterEngine) {
                                 pending.edit().putString(id, uri.toString()).commit()
                                 var bytes = 0L
                                 var lastUpdate = 0L
-                                context.contentResolver.openOutputStream(uri!!)?.use { output ->
-                                    input.use { input ->
-                                        val buffer = ByteArray(64 * 1024)
-                                        while (true) {
-                                            check(!cancelled.contains(id)) { "Download cancelled." }
-                                            val count = input.read(buffer)
-                                            if (count < 0) break
-                                            output.write(buffer, 0, count)
-                                            bytes += count
-                                            if (sabrId != null && length > 0) {
-                                                val resource = StillwaveSabrResources.get(sabrId)
-                                                resource?.stream?.updatePlaybackPosition((bytes.toDouble() / length * (resource.bootstrap.durationMs ?: 0L)).toLong())
-                                            }
-                                            if (System.currentTimeMillis() - lastUpdate > 250) {
-                                                lastUpdate = System.currentTimeMillis()
-                                                withContext(Dispatchers.Main) { channel.invokeMethod("progress", mapOf("id" to id, "progress" to if (length > 0) bytes.toDouble() / length else 0.0)) }
+                                val staging = File.createTempFile("stillwave-download-", if (webm) ".webm" else ".m4a", context.cacheDir)
+                                val encoded = File.createTempFile("stillwave-encoded-", ".mp3", context.cacheDir)
+                                try {
+                                    staging.outputStream().use { output ->
+                                        input.use { input ->
+                                            val buffer = ByteArray(64 * 1024)
+                                            while (true) {
+                                                check(!cancelled.contains(id)) { "Download cancelled." }
+                                                val count = input.read(buffer)
+                                                if (count < 0) break
+                                                output.write(buffer, 0, count)
+                                                bytes += count
+                                                if (sabrId != null && length > 0) {
+                                                    val resource = StillwaveSabrResources.get(sabrId)
+                                                    resource?.stream?.updatePlaybackPosition((bytes.toDouble() / length * (resource.bootstrap.durationMs ?: 0L)).toLong())
+                                                }
+                                                if (System.currentTimeMillis() - lastUpdate > 250) {
+                                                    lastUpdate = System.currentTimeMillis()
+                                                    withContext(Dispatchers.Main) { channel.invokeMethod("progress", mapOf("id" to id, "progress" to if (length > 0) bytes.toDouble() / length * .85 else 0.0)) }
+                                                }
                                             }
                                         }
                                     }
-                                } ?: error("Could not write audio file.")
-                                check(bytes > 0 && (length <= 0 || bytes == length)) { "Incomplete audio file." }
-                                check(!cancelled.contains(id)) { "Download cancelled." }
+                                    check(bytes > 0 && (length <= 0 || bytes == length)) { "Incomplete audio file." }
+                                    check(!cancelled.contains(id)) { "Download cancelled." }
+                                    encodeMp3(staging, encoded, id, call.argument<String>("title").orEmpty(),
+                                        call.argument<String>("artist").orEmpty(), call.argument<String>("album").orEmpty(),
+                                        call.argument<Number>("duration")?.toLong() ?: 0L)
+                                    check(!cancelled.contains(id)) { "Download cancelled." }
+                                    context.contentResolver.openOutputStream(uri!!)?.use { output ->
+                                        encoded.inputStream().use { it.copyTo(output) }
+                                    } ?: error("Could not save MP3 file.")
+                                } finally { staging.delete(); encoded.delete() }
                                 val metadata = android.media.MediaMetadataRetriever()
                                 try {
                                     metadata.setDataSource(context, uri!!)
@@ -165,6 +183,23 @@ class StillwaveDownloads(private val context: Context, engine: FlutterEngine) {
             }
         }
     }
+    private suspend fun encodeMp3(source: File, destination: File, id: String,
+        title: String, artist: String, album: String, durationSeconds: Long) {
+        withContext(Dispatchers.Main) {
+            channel.invokeMethod("progress", mapOf("id" to id, "progress" to .85, "stage" to "converting"))
+        }
+        try {
+            StillwaveMp3Encoder.encode(source, destination, title, artist, album,
+                isCancelled = { cancelled.contains(id) },
+                onSession = { conversions[id] = it },
+                onProgress = { time ->
+                    val fraction = if (durationSeconds > 0) (time / (durationSeconds * 1000.0)).coerceIn(0.0, 1.0) else 0.0
+                    scope.launch(Dispatchers.Main) { channel.invokeMethod("progress", mapOf(
+                        "id" to id, "progress" to (.85 + fraction * .14), "stage" to "converting")) }
+                })
+        } finally { conversions.remove(id) }
+    }
+
     private fun finish(id: String) {
         calls.remove(id)
         cancelled.remove(id)

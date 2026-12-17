@@ -57,7 +57,7 @@ Network/emulator checks: `flutter test integration_test/discovery_paging_test.da
 
 ### Public audio downloads (Android 10+)
 
-Downloads are saved as real M4A or WebM audio in `Music/Stillwave` through
+New downloads are converted to tagged 192 kbps MP3 audio in `Music/Stillwave` through
 Android MediaStore. Title, artist, and album are registered with the audio
 library; other music apps can discover the files, and the track action sheet
 can share a downloaded audio file using a temporary read grant.
@@ -65,7 +65,12 @@ can share a downloaded audio file using a temporary read grant.
 The download queue resolves sources independently of playback, transfers one
 track at a time, reports byte progress, supports cancellation and retry, and
 honors the Wi-Fi-only preference. Both HTTPS sources and the existing SABR
-reader are supported. A data-sync foreground service keeps an active transfer
+reader are supported. Source audio is staged privately, then FFmpegKit Audio
+8.1.9 / LAME converts it to MP3. Download progress occupies 0–85%; conversion
+occupies 85–99%. The UI shows “Converting to MP3” during encoding. Cancellation
+stops the transfer or the encoder session and removes unfinished files. Original
+M4A downloads remain playable. MP3 output includes ID3 title, artist, and album
+tags. Library notices are bundled under Android assets/licenses. A data-sync foreground service keeps an active transfer
 running when the activity is hidden. Album/playlist actions fetch remaining
 collection pages before queueing tracks. Completed transfers are checked for
 nonzero size, expected byte length when known, and readable audio duration
@@ -81,6 +86,7 @@ The previous timer-based `downloads` flags are deliberately not trusted as files
 
 Transfers interrupted by process termination must be retried; this version does
 not persist/resume queued or partial transfers. Public storage downloads are
-Android-specific; other platforms report that limitation. Full device validation
-of provider-dependent transfers, notification behavior, and third-party player
-discovery is still required before release.
+Android-specific; other platforms report that limitation. The native encoder is exercised by Mp3Instrumentation with generated AAC and
+WebM/Opus inputs, checking MP3 codec, duration, and embedded tags on an Android
+emulator. Provider-dependent transfers, notification behavior, and third-party
+player discovery still require full device validation before release.

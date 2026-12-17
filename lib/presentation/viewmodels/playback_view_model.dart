@@ -198,7 +198,7 @@ class PlaybackViewModel extends Cubit<PlaybackState> {
 
   void toggle() {
     if (_streaming != null) {
-      if (state.error) {
+      if (state.error || _streaming.current.track?.id != state.current.id) {
         play(state.current);
       } else {
         unawaited(_streaming.toggle());

@@ -73,6 +73,29 @@ class EngineFake implements AudioEngine {
 Future<void> flush() => Future<void>.delayed(const Duration(milliseconds: 5));
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  test('cold-start Play loads the restored current track without searching', () async {
+    SharedPreferences.setMockInitialValues({});
+    final first = MusicSession(persist: false, repository: CatalogFake(), audioEngine: EngineFake());
+    await first.ready;
+    first.play(remote);
+    await flush();
+    await first.save();
+    await first.close();
+    final engine = EngineFake();
+    final restored = MusicSession(persist: false, repository: CatalogFake(), audioEngine: engine);
+    await restored.ready;
+    await restored.restore();
+    expect(restored.current.toJson(), remote.toJson());
+    expect(restored.playing, false);
+    restored.toggle();
+    await flush();
+    expect(engine.generation, greaterThan(0));
+    expect(restored.playing, true);
+    restored.toggle();
+    await flush();
+    expect(restored.playing, false);
+    await restored.close();
+  });
   test(
       'asynchronous search discards stale results and registers current metadata',
       () async {

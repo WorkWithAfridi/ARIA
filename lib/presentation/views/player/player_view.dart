@@ -10,8 +10,9 @@ class NowPlaying extends StatefulWidget {
 class _NowPlayingState extends State<NowPlaying> {
   late final LyricsRepository _lyrics = LyricsRepository();
   late Future<TrackLyrics?> _loaded;
-  late String _trackId = widget.s.current.id;
-  late final StreamSubscription<Song> _trackSubscription;
+  late String _lyricsKey = LyricsRepository.metadataKey(widget.s.current);
+  late final StreamSubscription<PlaybackState> _trackSubscription;
+  bool _wasBusy = false;
   bool _lyricsMode = false;
   MusicSession get s => widget.s;
 
@@ -19,13 +20,18 @@ class _NowPlayingState extends State<NowPlaying> {
   void initState() {
     super.initState();
     _loaded = _lyrics.forSong(s.current);
-    _trackSubscription =
-        s.playback.stream.map((state) => state.current).distinct((previous, current) => previous.id == current.id).listen((_) => _trackChanged());
+    _wasBusy = s.busy;
+    _trackSubscription = s.playback.stream.listen((state) {
+      final starting = state.busy && !_wasBusy;
+      _wasBusy = state.busy;
+      _trackChanged(retry: starting);
+    });
   }
 
-  void _trackChanged() {
-    if (_trackId == s.current.id) return;
-    _trackId = s.current.id;
+  void _trackChanged({bool retry = false}) {
+    final key = LyricsRepository.metadataKey(s.current);
+    if (_lyricsKey == key && !retry) return;
+    _lyricsKey = key;
     setState(() => _loaded = _lyrics.forSong(s.current));
   }
 
@@ -68,7 +74,7 @@ class _NowPlayingState extends State<NowPlaying> {
                       title: Text(downloaded
                           ? 'Downloaded'
                           : progress != null
-                              ? 'Downloading · ${(progress * 100).round()}%'
+                              ? '${s.downloads.state.stages[song.id] == 'converting' ? 'Converting to MP3' : 'Downloading'} · ${(progress * 100).round()}%'
                               : 'Download'),
                       subtitle: progress != null
                           ? const Text('Tap to cancel download')

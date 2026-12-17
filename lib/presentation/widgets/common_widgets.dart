@@ -345,7 +345,7 @@ class TrackRow extends StatelessWidget {
                     ? Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                            Text('Downloading ${(progress * 100).round()}%',
+                            Text('${s.downloads.state.stages[song.id] == 'converting' ? 'Converting to MP3' : 'Downloading'} ${(progress * 100).round()}%',
                                 style: const TextStyle(fontSize: 12)),
                             LinearProgressIndicator(
                                 value: progress,

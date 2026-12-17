@@ -5,6 +5,8 @@ plugins {
 }
 
 dependencies {
+    // Audio-only FFmpeg build includes LAME for real MP3 conversion.
+    implementation("dev.ffmpegkit-maintained:ffmpeg-kit-audio:8.1.9")
     // Pinned to the exact InnerTubeX revision used by the inspected Metrolist checkout.
     implementation("com.github.MetrolistGroup.innertubex:innertubex:1956379e0a4518760b667e673e5ab60460314842")
     implementation("io.ktor:ktor-client-okhttp:3.6.2")
@@ -26,6 +28,7 @@ android {
     defaultConfig {
         // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
         applicationId = "com.example.stillwave"
+        testInstrumentationRunner = "com.example.stillwave.Mp3Instrumentation"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = flutter.minSdkVersion
