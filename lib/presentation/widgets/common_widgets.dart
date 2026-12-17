@@ -193,7 +193,7 @@ class AppNavigation extends StatelessWidget {
     Icons.home_outlined,
     Icons.search,
     Icons.library_music_outlined,
-    Icons.light_mode_outlined
+    Icons.settings_outlined
   ];
   @override
   Widget build(BuildContext context) => rail
