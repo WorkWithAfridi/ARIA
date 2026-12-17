@@ -53,7 +53,8 @@ class _NowPlayingState extends State<NowPlaying> {
             bottomNavigationBar: _lyricsMode ? MiniPlaybackDock(s: s) : null,
             body: Stack(fit: StackFit.expand, children: [
               if (_lyricsMode)
-                Positioned.fill(child: TrackBackdrop(song: s.current)),
+                Positioned.fill(
+                    child: TrackBackdrop(song: s.current, extendCover: true)),
               SafeArea(
                   top: false,
                   child: LayoutBuilder(builder: (context, box) {

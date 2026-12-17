@@ -81,45 +81,51 @@ class Page extends StatelessWidget {
 }
 
 class TrackBackdrop extends StatelessWidget {
-  const TrackBackdrop({super.key, required this.song});
+  const TrackBackdrop(
+      {super.key, required this.song, this.extendCover = false});
   final Song song;
+  final bool extendCover;
 
   @override
-  Widget build(BuildContext context) => LayoutBuilder(
-      builder: (context, constraints) => Stack(fit: StackFit.expand, children: [
-            Positioned(
-                top: 0,
-                left: 0,
-                right: 0,
-                height: constraints.maxHeight * .58,
-                child: ClipRect(
-                    child: ImageFiltered(
-                        imageFilter:
-                            ui.ImageFilter.blur(sigmaX: 32, sigmaY: 32),
-                        child: Transform.scale(
-                            scale: 1.15,
-                            child: _PlayerCoverImage(song: song))))),
-            Positioned.fill(
-                child: DecoratedBox(
-                    decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                            begin: Alignment.topCenter,
-                            end: Alignment.bottomCenter,
-                            stops: const [
-                  0,
-                  .18,
-                  .42,
-                  .58,
-                  1
-                ],
-                            colors: [
-                  Theme.of(context).colorScheme.surface.withValues(alpha: .4),
-                  Theme.of(context).colorScheme.surface.withValues(alpha: .52),
-                  Theme.of(context).colorScheme.surface.withValues(alpha: .82),
-                  Theme.of(context).colorScheme.surface,
-                  Theme.of(context).colorScheme.surface,
-                ]))))
-          ]));
+  Widget build(BuildContext context) =>
+      LayoutBuilder(builder: (context, constraints) {
+        final surface = Theme.of(context).colorScheme.surface;
+        return Stack(fit: StackFit.expand, children: [
+          Positioned(
+              top: 0,
+              left: 0,
+              right: 0,
+              height: constraints.maxHeight * (extendCover ? 1 : .58),
+              child: ClipRect(
+                  child: ImageFiltered(
+                      imageFilter: ui.ImageFilter.blur(sigmaX: 32, sigmaY: 32),
+                      child: Transform.scale(
+                          scale: 1.15, child: _PlayerCoverImage(song: song))))),
+          Positioned.fill(
+              child: DecoratedBox(
+                  decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          stops: extendCover
+                              ? const [0, .48, .82, 1]
+                              : const [0, .18, .42, .58, 1],
+                          colors: extendCover
+                              ? [
+                                  surface.withValues(alpha: .28),
+                                  surface.withValues(alpha: .38),
+                                  surface.withValues(alpha: .64),
+                                  surface,
+                                ]
+                              : [
+                                  surface.withValues(alpha: .4),
+                                  surface.withValues(alpha: .52),
+                                  surface.withValues(alpha: .82),
+                                  surface,
+                                  surface,
+                                ])))),
+        ]);
+      });
 }
 
 class SectionTitle extends StatelessWidget {
