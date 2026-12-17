@@ -174,28 +174,16 @@ class Shell extends StatelessWidget {
                                 ],
                               ),
                             ),
-                            // if (state.hasCurrent)
-                            //   Padding(
-                            //     padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
-                            //     child: MiniPlayer(
-                            //       s: state,
-                            //       onTap: () => openPlayer(context, state),
-                            //     ),
-                            //   ),
+                            if (state.hasCurrent)
+                              Padding(
+                                padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+                                child: MiniPlayer(s: state),
+                              ),
                             if (!wide) AppNavigation(s: state),
                           ],
                         ),
                       ),
                     ],
-                  ),
-                ),
-                Positioned(
-                  bottom: kBottomNavigationBarHeight + 28,
-                  left: 0,
-                  right: 0,
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
-                    child: MiniPlayer(s: state),
                   ),
                 ),
               ],
