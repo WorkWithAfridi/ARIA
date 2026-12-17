@@ -53,7 +53,9 @@ class _NowPlayingState extends State<NowPlaying> {
             body: SafeArea(
                 top: false,
                 child: LayoutBuilder(builder: (context, box) {
-                  final expandedHeight = _lyricsMode ? 72.0 : 196.0;
+                  final expandedHeight = _lyricsMode
+                      ? min(320.0, max(220.0, box.maxHeight * .32))
+                      : 152.0;
                   return CustomScrollView(
                       key: PageStorageKey(
                           _lyricsMode ? 'player-lyrics' : 'player-cover'),
@@ -187,7 +189,7 @@ class _LyricsBackdrop extends StatelessWidget {
             child: _PlayerCoverImage(song: song)),
         ColoredBox(
             color:
-                Theme.of(context).colorScheme.surface.withValues(alpha: .76)),
+                Theme.of(context).colorScheme.surface.withValues(alpha: .56)),
       ]);
 }
 
@@ -226,7 +228,12 @@ class _CoverPlayerContent extends StatelessWidget {
   final Future<TrackLyrics?> lyrics;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => FutureBuilder<TrackLyrics?>(
+      future: lyrics,
+      builder: (context, snapshot) =>
+          _buildContent(context, snapshot.data?.lines.isNotEmpty ?? false));
+
+  Widget _buildContent(BuildContext context, bool hasLyrics) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final upcoming = s.queue.where((song) => song.id != s.current.id).toList();
@@ -234,24 +241,35 @@ class _CoverPlayerContent extends StatelessWidget {
         child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 760),
             child: Padding(
-                padding: const EdgeInsets.fromLTRB(24, 8, 24, 44),
+                padding: const EdgeInsets.fromLTRB(24, 2, 24, 44),
                 child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      _CompactLyricsPreview(
-                          s: s, lyrics: lyrics, trackId: s.current.id),
-                      const SizedBox(height: 10),
-                      Center(
-                          child: LayoutBuilder(builder: (context, constraints) {
-                        final size = min(280.0, constraints.maxWidth * .76);
-                        return ClipRRect(
-                            borderRadius: BorderRadius.circular(24),
-                            child: SizedBox.square(
-                                dimension: size,
-                                child: _PlayerCoverImage(song: s.current)));
-                      })),
-                      const SizedBox(height: 18),
+                      if (hasLyrics) ...[
+                        _CompactLyricsPreview(
+                            s: s, lyrics: lyrics, trackId: s.current.id),
+                        const SizedBox(height: 8),
+                      ] else ...[
+                        Center(child:
+                            LayoutBuilder(builder: (context, constraints) {
+                          final size = min(280.0, constraints.maxWidth * .76);
+                          return ClipRRect(
+                              borderRadius: BorderRadius.circular(24),
+                              child: SizedBox.square(
+                                  dimension: size,
+                                  child: _PlayerCoverImage(song: s.current)));
+                        })),
+                        const SizedBox(height: 16),
+                      ],
                       Row(children: [
+                        if (hasLyrics) ...[
+                          ClipRRect(
+                              borderRadius: BorderRadius.circular(16),
+                              child: SizedBox.square(
+                                  dimension: 68,
+                                  child: _PlayerCoverImage(song: s.current))),
+                          const SizedBox(width: 14),
+                        ],
                         Expanded(
                             child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
