@@ -7,10 +7,12 @@
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <application
         android:label="Stillwave"
         android:name=".StillwaveApplication"
         android:icon="@mipmap/ic_launcher">
+        <service android:name=".StillwaveDownloadService" android:exported="false" android:foregroundServiceType="dataSync" />
         <service
             android:name="com.metrolist.shared.youtube.playback.PoTokenService"
             android:exported="false"

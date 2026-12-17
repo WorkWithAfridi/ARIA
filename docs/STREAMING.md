@@ -54,3 +54,33 @@ Home preview sizes are independent of generated playlist contents. `GeneratedPla
 Search fills short initial category pages toward 30 unique items and preserves provider continuations for both categorized and All searches. All-search cursors retain each category's continuation. Failed page requests keep their retryable cursor and loaded items; query/category generations reject stale responses. Paging fetches real provider results rather than repeating a small preview.
 
 Network/emulator checks: `flutter test integration_test/discovery_paging_test.dart -d <android-id>`. The background integration test additionally expects the host to send Home, media-next, pause and play at its logged stages; inspect `dumpsys media_session`, `dumpsys notification` and the service while locked, then return to the app before teardown. It does not change system volume or clear user preferences.
+
+### Public audio downloads (Android 10+)
+
+Downloads are saved as real M4A or WebM audio in `Music/Stillwave` through
+Android MediaStore. Title, artist, and album are registered with the audio
+library; other music apps can discover the files, and the track action sheet
+can share a downloaded audio file using a temporary read grant.
+
+The download queue resolves sources independently of playback, transfers one
+track at a time, reports byte progress, supports cancellation and retry, and
+honors the Wi-Fi-only preference. Both HTTPS sources and the existing SABR
+reader are supported. A data-sync foreground service keeps an active transfer
+running when the activity is hidden. Album/playlist actions fetch remaining
+collection pages before queueing tracks. Completed transfers are checked for
+nonzero size, expected byte length when known, and readable audio duration
+before their pending MediaStore row is published. Errors/cancellation remove
+the unpublished file; pending rows from a killed process are cleaned next launch.
+
+The persisted `downloadFiles` map stores content URIs keyed by track ID. Startup
+checks those URIs and drops missing files. Playback prefers a verified local URI
+before resolving a network source; explicit offline mode never falls back to
+network resolution. The Downloads view includes queued, active, failed, and
+completed tracks. Deleting a download deletes its public file after confirmation.
+The previous timer-based `downloads` flags are deliberately not trusted as files.
+
+Transfers interrupted by process termination must be retried; this version does
+not persist/resume queued or partial transfers. Public storage downloads are
+Android-specific; other platforms report that limitation. Full device validation
+of provider-dependent transfers, notification behavior, and third-party player
+discovery is still required before release.

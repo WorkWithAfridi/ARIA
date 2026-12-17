@@ -23,12 +23,12 @@ class MusicSession {
         streaming: audioEngine == null
             ? null
             : StreamingPlaybackController(
-                repository as PlaybackResolver, audioEngine),
+                LocalPlaybackResolver(repository as PlaybackResolver, downloads, () => offline), audioEngine),
         initialQueue: repository.isOnline ? [] : null,
         canPlay: (song) =>
             (!repository.isOnline || song.isStream) &&
             (!preferences.state.offline ||
-                downloads.state.completed.contains(song.id) && !song.isStream));
+                downloads.state.completed.contains(song.id)));
     if (audioEngine is RemoteTransportAudioEngine) {
       _subscriptions.add(audioEngine.remoteCommands.listen((command) {
         if (!_closed)
@@ -483,7 +483,8 @@ class MusicSession {
   List<Song> tracksForPlaylist(String name) =>
       resolveIds(playlistTracks[name] ?? []);
   void download(Song song) {
-    if (!song.isStream) downloads.toggle(song);
+    catalog.register([song]);
+    unawaited(downloads.toggle(song, repository is PlaybackResolver ? repository as PlaybackResolver : null, wifiOnly));
   }
 
   void setTheme(ThemeMode value) => preferences.setTheme(value);
@@ -537,6 +538,7 @@ class MusicSession {
         'likes': likes.toList(),
         if (tasteSeed != null) 'tasteSeed': tasteSeed!.toJson(),
         'downloads': downloaded.toList(),
+        'downloadFiles': downloads.state.files,
         'playlists': playlists,
         'tracks': playlistTracks,
         'playlistIds': playlistIds,
@@ -606,7 +608,7 @@ class MusicSession {
         catalog.register(tracks);
       }
       library.restore(data);
-      downloads.restore(data);
+      await downloads.restore(data);
       preferences.restore(data);
       setQuality(quality);
       equalizer.restore(data);

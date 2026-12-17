@@ -8,6 +8,7 @@ import io.flutter.embedding.engine.dart.DartExecutor
 /** Keeps queue orchestration and provider resolution alive while the activity is detached. */
 class StillwaveApplication : Application() {
     private var metrolistBridge: MetrolistBridge? = null
+    private var downloads: StillwaveDownloads? = null
     private var media3Bridge: StillwaveMedia3Bridge? = null
     val playbackEngine: FlutterEngine by lazy {
         val loader = FlutterInjector.instance().flutterLoader()
@@ -16,6 +17,7 @@ class StillwaveApplication : Application() {
         FlutterEngine(this).also { engine ->
             metrolistBridge = MetrolistBridge(this, engine)
             media3Bridge = StillwaveMedia3Bridge(this, engine)
+            downloads = StillwaveDownloads(this, engine)
             engine.dartExecutor.executeDartEntrypoint(DartExecutor.DartEntrypoint.createDefault())
         }
     }

@@ -200,6 +200,30 @@ class _CollectionPageState extends State<CollectionPage> {
   String? _providerTitle, _providerArtwork, _nextPageToken;
   String _providerDescription = '', _providerSubtitle = '';
   bool _providerLoading = false;
+  bool _downloadingCollection = false;
+
+  Future<void> _downloadCollection() async {
+    if (_downloadingCollection) return;
+    setState(() => _downloadingCollection = true);
+    try {
+      while (_nextPageToken != null && !_providerLoading) {
+        final previous = _nextPageToken;
+        await _loadProviderPage(pageToken: previous);
+        if (!mounted) return;
+        if (_providerError.isNotEmpty || _nextPageToken == previous) {
+          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Could not load every track. Try downloading the collection again.')));
+          return;
+        }
+      }
+      for (final song in tracks) {
+        if (!s.downloaded.contains(song.id) && !s.downloading.containsKey(song.id)) s.download(song);
+      }
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Downloads queued. View progress in Library → Downloads.')));
+    } finally {
+      if (mounted) setState(() => _downloadingCollection = false);
+    }
+  }
   String _providerError = '';
   String get title => _providerTitle?.isNotEmpty == true
       ? _providerTitle!
@@ -299,7 +323,7 @@ class _CollectionPageState extends State<CollectionPage> {
     if (kind == 'Favorites') return s.resolveIds(s.likes);
     if (kind == 'Recently played') return s.recentTracks;
     if (kind == 'Downloads' || kind == 'Offline library')
-      return s.knownTracks.where((x) => s.downloaded.contains(x.id) || kind == 'Downloads' && s.downloading.containsKey(x.id)).toList();
+      return s.knownTracks.where((x) => s.downloaded.contains(x.id) || kind == 'Downloads' && (s.downloading.containsKey(x.id) || s.downloads.state.errors.containsKey(x.id))).toList();
     if (kind == 'Playlist') {
       if (widget.providerId != null) {
         return _providerTracks.isNotEmpty ? List.unmodifiable(_providerTracks) : widget.items;
@@ -376,9 +400,7 @@ class _CollectionPageState extends State<CollectionPage> {
                               ? () => s.library.removeSavedCollection(kind, widget.providerId!)
                               : null,
                           onDownload: (kind == 'Album' || kind == 'Playlist')
-                              ? () => ScaffoldMessenger.of(context).showSnackBar(
-                                    SnackBar(content: Text('$kind downloads are coming soon.')),
-                                  )
+                              ? (_downloadingCollection || _providerLoading ? null : _downloadCollection)
                               : null,
                           isSaved: widget.providerId != null &&
                               s.library.hasSavedCollection(kind, widget.providerId!)),
@@ -392,6 +414,8 @@ class _CollectionPageState extends State<CollectionPage> {
                       Text(kind == 'Downloads' ? 'Your downloads' : 'Available offline', style: Theme.of(context).textTheme.titleLarge),
                       const SizedBox(height: 8),
                       Text('${s.downloaded.length} tracks saved on this device'),
+                      const SizedBox(height: 4),
+                      Text('Music/Stillwave', style: Theme.of(context).textTheme.bodySmall),
                       const SizedBox(height: 16)
                     ],
                     if (list.isEmpty && !(kind == 'Artist' && _artistSections.isNotEmpty))
@@ -423,7 +447,7 @@ class _CollectionPageState extends State<CollectionPage> {
                                     song: entry.$2,
                                     s: s,
                                     showDownload: kind == 'Album' ||
-                                        kind == 'Playlist' || kind == 'Artist',
+                                        kind == 'Playlist' || kind == 'Artist' || downloads,
                                     onPlay: () {
                                       s.playFromCollection(entry.$2, list);
                                     })),

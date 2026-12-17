@@ -351,7 +351,7 @@ class TrackRow extends StatelessWidget {
                                 value: progress,
                                 color: Theme.of(context).colorScheme.primary)
                           ])
-                    : Text(song.artist,
+                    : Text(s.downloads.state.errors[song.id] ?? song.artist,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(fontSize: 12)),
@@ -359,17 +359,27 @@ class TrackRow extends StatelessWidget {
                 trailing: Row(mainAxisSize: MainAxisSize.min, children: [
                   if (showDownload)
                     IconButton(
-                        tooltip: 'Download ${song.title}',
-                        icon: const Icon(Icons.download_outlined, size: 20),
-                        onPressed: () => ScaffoldMessenger.of(context)
-                            .showSnackBar(const SnackBar(
-                                content: Text('Track downloads are coming soon.')))),
+                        tooltip: progress != null ? 'Cancel download' : s.downloaded.contains(song.id) ? 'Delete downloaded file' : 'Download ${song.title}',
+                        icon: Icon(progress != null ? Icons.close : s.downloaded.contains(song.id) ? Icons.download_done : Icons.download_outlined, size: 20),
+                        onPressed: () => requestTrackDownload(context, s, song)),
                   IconButton(
                       tooltip: 'Actions for ${song.title}',
                       icon: const Icon(Icons.more_vert, size: 20),
                       onPressed: () => showTrackActions(context, s, song))
                 ])));
       });
+}
+
+Future<void> requestTrackDownload(BuildContext context, MusicSession s, Song song) async {
+  if (s.downloaded.contains(song.id)) {
+    final remove = await showDialog<bool>(context: context, builder: (dialog) => AlertDialog(
+      title: const Text('Delete downloaded file?'),
+      content: Text('Remove “${song.title}” from device storage? Other apps will also lose access to this copy.'),
+      actions: [TextButton(onPressed: () => Navigator.pop(dialog, false), child: const Text('Cancel')),
+        TextButton(onPressed: () => Navigator.pop(dialog, true), child: const Text('Delete'))]));
+    if (remove != true) return;
+  }
+  s.download(song);
 }
 
 void showTrackActions(BuildContext context, MusicSession s, Song song) {
@@ -396,6 +406,7 @@ void showTrackActions(BuildContext context, MusicSession s, Song song) {
                           s.likes.contains(song.id) ? 'Unfavorite' : 'Favorite',
                           'Go to artist',
                           'Go to album',
+                          if (s.downloaded.contains(song.id)) 'Share audio file',
                           s.downloading.containsKey(song.id)
                               ? 'Cancel download'
                               : s.downloaded.contains(song.id)
@@ -427,27 +438,14 @@ void showTrackActions(BuildContext context, MusicSession s, Song song) {
                                   case 'Go to album':
                                     openAlbum(context, s, song);
                                     break;
+                                  case 'Share audio file':
+                                    DownloadsViewModel._channel.invokeMethod<void>('share', {'uri': s.downloads.state.files[song.id]});
+                                    break;
                                   case 'Add to playlist':
                                     showPlaylistPicker(context, s, song);
                                     break;
                                   default:
-                                    if (song.isStream) {
-                                      showDialog<void>(
-                                          context: context,
-                                          builder: (c) => AlertDialog(
-                                                  title: const Text(
-                                                      'Streaming only'),
-                                                  content: const Text(
-                                                      'Offline downloads are not available for streamed tracks yet.'),
-                                                  actions: [
-                                                    TextButton(
-                                                        onPressed: () =>
-                                                            Navigator.pop(c),
-                                                        child: const Text('OK'))
-                                                  ]));
-                                    } else {
-                                      s.download(song);
-                                    }
+                                    requestTrackDownload(context, s, song);
                                 }
                               })
                       ])))));

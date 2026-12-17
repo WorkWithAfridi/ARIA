@@ -2,61 +2,205 @@ part of '../../app/app.dart';
 
 @immutable
 class DownloadsState {
+  DownloadsState(
+      {Set<String>? completed,
+      Map<String, double>? progress,
+      Map<String, String>? files,
+      Map<String, String>? errors})
+      : completed = Set.unmodifiable(completed ?? const {}),
+        progress = Map.unmodifiable(progress ?? const {}),
+        files = Map.unmodifiable(files ?? const {}),
+        errors = Map.unmodifiable(errors ?? const {});
   final Set<String> completed;
   final Map<String, double> progress;
-  DownloadsState({Set<String>? completed, Map<String, double>? progress})
-      : completed = Set.unmodifiable(completed ?? const {}),
-        progress = Map.unmodifiable(progress ?? const {});
+  final Map<String, String> files, errors;
   DownloadsState copyWith(
-          {Set<String>? completed, Map<String, double>? progress}) =>
+          {Set<String>? completed,
+          Map<String, double>? progress,
+          Map<String, String>? files,
+          Map<String, String>? errors}) =>
       DownloadsState(
           completed: completed ?? this.completed,
-          progress: progress ?? this.progress);
+          progress: progress ?? this.progress,
+          files: files ?? this.files,
+          errors: errors ?? this.errors);
 }
 
 class DownloadsViewModel extends Cubit<DownloadsState> {
-  DownloadsViewModel() : super(DownloadsState());
-  final Map<String, Timer> _timers = {};
-  void toggle(Song song) {
-    if (state.completed.contains(song.id)) {
-      emit(state.copyWith(completed: {...state.completed}..remove(song.id)));
-      return;
-    }
-    if (state.progress.containsKey(song.id)) {
-      _timers.remove(song.id)?.cancel();
-      emit(state.copyWith(progress: {...state.progress}..remove(song.id)));
-      return;
-    }
-    emit(state.copyWith(progress: {...state.progress, song.id: 0}));
-    _timers[song.id] =
-        Timer.periodic(const Duration(milliseconds: 250), (timer) {
-      if (isClosed) {
-        timer.cancel();
-        return;
-      }
-      final progress = (state.progress[song.id] ?? 0) + .1;
-      if (progress >= .999) {
-        timer.cancel();
-        _timers.remove(song.id);
-        emit(state.copyWith(
-            progress: {...state.progress}..remove(song.id),
-            completed: {...state.completed, song.id}));
-      } else {
-        emit(state.copyWith(progress: {...state.progress, song.id: progress}));
+  DownloadsViewModel() : super(DownloadsState()) {
+    _channel.setMethodCallHandler((call) async {
+      if (call.method == 'progress' && !isClosed) {
+        final data = Map<String, dynamic>.from(call.arguments as Map);
+        final id = data['id'] as String;
+        if (state.progress.containsKey(id))
+          emit(state.copyWith(progress: {
+            ...state.progress,
+            id: (data['progress'] as num).toDouble().clamp(0, .99)
+          }));
       }
     });
   }
+  static const _channel = MethodChannel('stillwave/downloads');
+  Future<void> _queue = Future.value();
+  final _cancelled = <String>{};
+  Future<void> toggle(Song song,
+      [PlaybackResolver? resolver, bool wifiOnly = false]) async {
+    if (isClosed) return;
+    if (state.progress.containsKey(song.id)) {
+      _cancelled.add(song.id);
+      await _channel.invokeMethod<void>('cancel', {'id': song.id});
+      return;
+    }
+    if (state.files.containsKey(song.id)) {
+      final removed = await _channel
+          .invokeMethod<bool>('delete', {'uri': state.files[song.id]});
+      if (removed == true ||
+          await _channel.invokeMethod<bool>(
+                  'exists', {'uri': state.files[song.id]}) !=
+              true)
+        emit(state.copyWith(
+            files: {...state.files}..remove(song.id),
+            completed: {...state.completed}..remove(song.id)));
+      return;
+    }
+    if (defaultTargetPlatform != TargetPlatform.android || resolver == null) {
+      emit(state.copyWith(errors: {
+        ...state.errors,
+        song.id: 'Downloads are supported on Android.'
+      }));
+      return;
+    }
+    _cancelled.remove(song.id);
+    emit(state.copyWith(
+        progress: {...state.progress, song.id: 0},
+        errors: {...state.errors}..remove(song.id)));
+    try {
+      final previous = _queue;
+      final gate = Completer<void>();
+      _queue = gate.future;
+      await previous;
+      try {
+        if (_cancelled.contains(song.id)) return;
+        var sources = await resolver.resolve(song);
+        var direct = sources
+            .where((source) =>
+                source.uri.scheme == 'https' ||
+                source.uri.scheme == 'stillwave-sabr')
+            .toList();
+        if (direct.isEmpty &&
+            resolver is YoutubeMusicRepository &&
+            song.videoId != null) {
+          sources = await resolver._resolveVideo(song.videoId!, {});
+          direct = sources
+              .where((source) =>
+                  source.uri.scheme == 'https' ||
+                  source.uri.scheme == 'stillwave-sabr')
+              .toList();
+        }
+        if (_cancelled.contains(song.id)) return;
+        if (direct.isEmpty)
+          throw StateError(
+              'No downloadable audio source is available. Try again later.');
+        final source = direct.first;
+        final uri = await _channel.invokeMethod<String>('download', {
+          'id': song.id,
+          'url': source.uri.toString(),
+          'headers': source.headers,
+          'title': song.title,
+          'artist': song.artist,
+          'album': song.album,
+          'container': source.container,
+          'wifiOnly': wifiOnly,
+        });
+        if (uri != null)
+          emit(state.copyWith(
+              files: {...state.files, song.id: uri},
+              completed: {...state.completed, song.id}));
+      } finally {
+        gate.complete();
+      }
+    } catch (error) {
+      if (!_cancelled.contains(song.id))
+        emit(state.copyWith(errors: {
+          ...state.errors,
+          song.id: error is PlatformException
+              ? error.message ?? 'Download failed. Tap to retry.'
+              : 'Download failed. Tap to retry.'
+        }));
+    } finally {
+      _cancelled.remove(song.id);
+      if (!isClosed)
+        emit(state.copyWith(progress: {...state.progress}..remove(song.id)));
+    }
+  }
 
-  void restore(Map<String, dynamic> data) => emit(state.copyWith(
-      completed: data['downloads'] == null
-          ? null
-          : Set<String>.from(data['downloads'])));
   @override
-  Future<void> close() {
-    for (final timer in _timers.values) timer.cancel();
-    _timers.clear();
+  Future<void> close() async {
+    for (final id in state.progress.keys) {
+      _cancelled.add(id);
+      await _channel.invokeMethod<void>('cancel', {'id': id});
+    }
+    await _queue;
     return super.close();
+  }
+
+  void forget(String id) => emit(state.copyWith(
+      files: {...state.files}..remove(id),
+      completed: {...state.completed}..remove(id)));
+
+  Future<void> restore(Map<String, dynamic> data) async {
+    final stored = Map<String, String>.from(data['downloadFiles'] ?? {});
+    final files = <String, String>{};
+    for (final entry in stored.entries) {
+      if (await _channel.invokeMethod<bool>('exists', {'uri': entry.value}) ==
+          true) files[entry.key] = entry.value;
+    }
+    emit(state.copyWith(files: files, completed: files.keys.toSet()));
   }
 }
 
 typedef DownloadsCubit = DownloadsViewModel;
+
+class LocalPlaybackResolver implements RefreshablePlaybackResolver {
+  LocalPlaybackResolver(this.remote, this.downloads, this.offline);
+  final bool Function() offline;
+  final PlaybackResolver remote;
+  final DownloadsViewModel downloads;
+  @override
+  Future<List<AudioSourceCandidate>> resolveFresh(
+      Song song, List<AudioSourceCandidate> failedSources) async {
+    if (downloads.state.files.containsKey(song.id) || offline())
+      return resolve(song);
+    final provider = remote;
+    return provider is RefreshablePlaybackResolver
+        ? provider.resolveFresh(song, failedSources)
+        : provider.resolve(song);
+  }
+
+  @override
+  Future<List<AudioSourceCandidate>> resolve(Song song) async {
+    final file = downloads.state.files[song.id];
+    if (file != null) {
+      if (await DownloadsViewModel._channel
+              .invokeMethod<bool>('exists', {'uri': file}) ==
+          true) {
+        return [
+          AudioSourceCandidate(
+              uri: Uri.parse(file),
+              container: '',
+              codec: '',
+              bitrate: 0,
+              title: song.title,
+              artist: song.artist,
+              album: song.album,
+              artworkUrl: song.artworkUrl)
+        ];
+      }
+      downloads.forget(song.id);
+    }
+    if (offline())
+      throw StateError(
+          'This file is no longer on your device. Download it again when online.');
+    return remote.resolve(song);
+  }
+}
