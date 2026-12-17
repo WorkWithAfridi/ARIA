@@ -49,6 +49,7 @@ class _NowPlayingState extends State<NowPlaying> {
         final scheme = Theme.of(context).colorScheme;
         return Scaffold(
             backgroundColor: _lyricsMode ? Colors.transparent : scheme.surface,
+            extendBody: _lyricsMode,
             bottomNavigationBar: _lyricsMode ? MiniPlaybackDock(s: s) : null,
             body: Stack(fit: StackFit.expand, children: [
               if (_lyricsMode)
