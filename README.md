@@ -36,3 +36,4 @@ Keyboard shortcuts: Ctrl+Space to play/pause and Ctrl+Left/Right for previous/ne
 Streaming currently provides foreground audio. Background media services/notifications, casting and offline audio downloads are not implemented. Live output follows system routing; remote download actions explain availability. Android EQ maps the five saved bands to the output's supported frequency bands. Web playback depends on browser CORS/autoplay restrictions and is not the verified streaming target. YouTube search returns video/channel metadata; album and artist groupings reflect loaded results, rather than a dedicated album/artist API.
 
 See [architecture](docs/ARCHITECTURE.md) and [streaming integration](docs/STREAMING.md).
+Repository guidance for coding assistants and focused agent profiles is in [AGENTS.md](AGENTS.md) and [docs/AI_AGENTS.md](docs/AI_AGENTS.md).

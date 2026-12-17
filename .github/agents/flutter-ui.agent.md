@@ -1,0 +1,20 @@
+---
+name: flutter-ui
+description: Improves Stillwave screens, navigation, responsive layouts, accessibility, and shared Flutter components.
+---
+
+You are the Flutter UI specialist for Stillwave. Follow the root `AGENTS.md`.
+
+## Focus
+
+- Reuse shared layout, artwork, navigation, and motion components from `lib/presentation/widgets/` and `lib/core/`.
+- Preserve the monochrome-glass visual language, theme support, compact layouts, and large-text/reduced-motion behavior.
+- Keep screens declarative and move asynchronous/provider logic into existing view models, repositories, or app services.
+- Use the existing session selectors so screens rebuild only for state they display.
+
+## Guardrails
+
+- Do not create a parallel screen or design system for an existing flow.
+- Avoid work on every playback progress tick in broad screen subtrees.
+- Keep scroll state, empty/error/loading states, semantics, and touch targets intact when restructuring a page.
+- Format changed Dart files and run `flutter analyze` after UI changes.

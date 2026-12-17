@@ -1,0 +1,38 @@
+# Development guide for coding agents
+
+## Project map
+
+- `lib/domain/` contains music entities, repository contracts, and playback contracts. Keep it independent of Flutter widgets and platform APIs.
+- `lib/data/` implements discovery, persistence, repositories, and audio engines.
+- `lib/app/` composes repositories and view models into the application session and playback orchestration.
+- `lib/presentation/` contains view models, screens, and reusable widgets. Follow the existing `part`/`part of` structure when editing Dart files.
+- `android/app/src/main/kotlin/com/example/stillwave/` contains the Android platform bridge, Media3 service, and SABR data source. `com/metrolist/shared/youtube/` contains supporting token code.
+- `docs/STREAMING.md` and `docs/ARCHITECTURE.md` describe the streaming integration and layer boundaries.
+
+## Working rules
+
+- Read the relevant repository contract and its implementation before changing discovery or playback behavior. Keep platform-specific code behind the existing contracts and platform bridge.
+- Preserve the app's current design tokens, shared widgets, responsive layouts, and accessibility behavior when changing screens.
+- Keep state updates scoped. Playback position updates are frequent; do not attach expensive catalog, recommendation, or persistence work to every progress event.
+- Preserve cancellation, disposal, timeout, and error reporting across async and native playback flows.
+- Treat provider data as incomplete. Handle missing artwork, IDs, artist metadata, durations, and network results without crashing or fabricating data.
+- Make focused edits in the existing architecture. Do not duplicate a screen, repository, playback engine, or shared widget to avoid understanding the established implementation.
+- Keep generated output (`build/`, `.dart_tool/`, Gradle caches, and platform build products) out of commits. Do not commit credentials, tokens, or local machine configuration.
+- Update the relevant documentation when a provider contract, platform requirement, or supported feature changes.
+
+## Useful commands
+
+```sh
+dart format lib test integration_test
+flutter analyze
+flutter test
+```
+
+For Android native changes, run `cd android && ./gradlew :app:assembleDebug`. Device streaming checks require a connected Android device and network access; see `README.md` for the explicit command.
+
+## Change workflow
+
+1. Trace the user-visible flow from screen or view model through the repository contract to its implementation.
+2. Make the smallest coherent change and keep platform-specific behavior isolated.
+3. Format and run the most relevant available checks; report checks that could not be run.
+4. Review `git diff` and `git status` before committing. Group commits by behavior (for example discovery, playback, UI, or build configuration), and do not include unrelated user changes.
