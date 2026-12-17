@@ -5,9 +5,20 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.content.Intent
 import android.net.Uri
+import android.media.audiofx.Equalizer
+import kotlin.math.abs
+import kotlin.math.ln
+import kotlin.math.min
+import kotlin.math.pow
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import androidx.media3.common.C
+import androidx.media3.common.ForwardingSimpleBasePlayer
+import androidx.media3.common.SimpleBasePlayer
+import androidx.media3.session.DefaultMediaNotificationProvider
+import com.google.common.util.concurrent.Futures
+import com.google.common.util.concurrent.ListenableFuture
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.PlaybackException
@@ -28,6 +39,10 @@ import com.example.stillwave.sabr.StillwaveSabrResources
 class StillwavePlaybackService : MediaSessionService() {
     private lateinit var player: ExoPlayer
     private lateinit var session: MediaSession
+    private lateinit var sessionPlayer: QueueTransportPlayer
+    private var transitioning = false
+    private var canNext = false
+    private var canPrevious = false
     private val handler = Handler(Looper.getMainLooper())
     private val progressTick = object : Runnable {
         override fun run() {
@@ -38,10 +53,15 @@ class StillwavePlaybackService : MediaSessionService() {
 
     override fun onCreate() {
         super.onCreate()
-        player = ExoPlayer.Builder(this).build()
+        player = ExoPlayer.Builder(this).setWakeMode(C.WAKE_MODE_NETWORK).build()
+        setMediaNotificationProvider(DefaultMediaNotificationProvider.Builder(this)
+            .setNotificationId(MEDIA_NOTIFICATION_ID)
+            .setChannelId(BOOTSTRAP_CHANNEL_ID)
+            .build().apply { setSmallIcon(R.drawable.ic_stat_stillwave) })
         player.setAudioAttributes(AudioAttributes.DEFAULT, true)
         player.setHandleAudioBecomingNoisy(true)
         player.addListener(object : Player.Listener {
+            override fun onAudioSessionIdChanged(audioSessionId: Int) { applyEqualizer() }
             override fun onIsPlayingChanged(isPlaying: Boolean) = scheduleState()
             override fun onPlaybackStateChanged(playbackState: Int) = scheduleState()
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) = scheduleState()
@@ -63,9 +83,19 @@ class StillwavePlaybackService : MediaSessionService() {
         val sessionActivity = activityIntent?.let {
             PendingIntent.getActivity(this, 0, it, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         }
-        session = MediaSession.Builder(this, player)
+        sessionPlayer = QueueTransportPlayer(player)
+        session = MediaSession.Builder(this, sessionPlayer)
             .apply { sessionActivity?.let(::setSessionActivity) }
             .build()
+        // Flutter controls the service directly rather than binding a MediaController.
+        // Explicit registration enables Media3 notification and foreground management.
+        addSession(session)
+        current = this
+    }
+
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        if (::player.isInitialized && (player.playWhenReady || transitioning)) return
+        super.onTaskRemoved(rootIntent)
     }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession = session
@@ -78,10 +108,20 @@ class StillwavePlaybackService : MediaSessionService() {
         super.onStartCommand(intent, flags, startId)
         when (intent?.action) {
             ACTION_PLAY -> play(intent)
+            ACTION_TRANSITION -> {
+                transitioning = true
+                player.pause()
+                player.stop()
+                sessionPlayer.refreshCommands()
+                // Retain a buffering media session while Flutter resolves the next
+                // source. The controller bounds this period and stops on failure.
+                publishState(status = "loading")
+            }
             ACTION_PAUSE -> player.pause()
             ACTION_RESUME -> player.play()
             ACTION_SEEK -> player.seekTo(intent.getLongExtra(EXTRA_POSITION, 0L))
             ACTION_STOP -> {
+                transitioning = false
                 player.stop()
                 StillwaveSabrResources.release(activeSabrId)
                 activeSabrId = null
@@ -116,7 +156,7 @@ class StillwavePlaybackService : MediaSessionService() {
             )
         }
         val notification = NotificationCompat.Builder(this, BOOTSTRAP_CHANNEL_ID)
-            .setSmallIcon(android.R.drawable.ic_media_play)
+            .setSmallIcon(R.drawable.ic_stat_stillwave)
             .setContentTitle(intent.getStringExtra(EXTRA_TITLE).orEmpty().ifBlank { "Stillwave" })
             .setContentText(intent.getStringExtra(EXTRA_ARTIST).orEmpty().ifBlank { "Starting playback" })
             .setCategory(NotificationCompat.CATEGORY_TRANSPORT)
@@ -131,6 +171,9 @@ class StillwavePlaybackService : MediaSessionService() {
 
     private fun play(intent: Intent) {
         val url = intent.getStringExtra(EXTRA_URL) ?: return
+        transitioning = false
+        configureEqualizer(intent)
+        configureTransport(intent.getBooleanExtra(EXTRA_CAN_NEXT, false), intent.getBooleanExtra(EXTRA_CAN_PREVIOUS, false))
         val headers = intent.getStringArrayListExtra(EXTRA_HEADER_KEYS).orEmpty()
             .zip(intent.getStringArrayListExtra(EXTRA_HEADER_VALUES).orEmpty())
             .toMap()
@@ -165,12 +208,138 @@ class StillwavePlaybackService : MediaSessionService() {
         scheduleState()
     }
 
+    internal fun configureTransport(next: Boolean, previous: Boolean) {
+        canNext = next
+        canPrevious = previous
+        if (::sessionPlayer.isInitialized) sessionPlayer.refreshCommands()
+    }
+
+    private fun requestQueueCommand(command: String) {
+        sendBroadcast(Intent(ACTION_STATE).setPackage(packageName).apply {
+            putExtra(EXTRA_COMMAND, command)
+            putExtra(EXTRA_GENERATION, generation)
+        })
+    }
+
+    // Flutter owns the resolved queue. Standard media commands route back through
+    // that same owner instead of skipping within ExoPlayer's single active source.
+    private inner class QueueTransportPlayer(player: Player) : ForwardingSimpleBasePlayer(player) {
+        fun refreshCommands() = invalidateState()
+        override fun getState(): SimpleBasePlayer.State {
+            val state = super.getState()
+            val commands = state.availableCommands.buildUpon()
+                .remove(Player.COMMAND_SEEK_TO_NEXT)
+                .remove(Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM)
+                .remove(Player.COMMAND_SEEK_TO_PREVIOUS)
+                .remove(Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM)
+            if (canNext) commands.add(Player.COMMAND_SEEK_TO_NEXT).add(Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM)
+            if (canPrevious) commands.add(Player.COMMAND_SEEK_TO_PREVIOUS).add(Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM)
+            val builder = state.buildUpon().setAvailableCommands(commands.build())
+            if (transitioning && state.timeline.windowCount > 0) {
+                builder.setPlaybackState(Player.STATE_BUFFERING)
+                    .setPlayWhenReady(true, Player.PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST)
+            }
+            return builder.build()
+        }
+        override fun handleSeek(mediaItemIndex: Int, positionMs: Long, seekCommand: Int): ListenableFuture<*> {
+            when (seekCommand) {
+                Player.COMMAND_SEEK_TO_NEXT, Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM -> requestQueueCommand("next")
+                Player.COMMAND_SEEK_TO_PREVIOUS, Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM -> requestQueueCommand("previous")
+                else -> return super.handleSeek(mediaItemIndex, positionMs, seekCommand)
+            }
+            return Futures.immediateVoidFuture()
+        }
+    }
+
+    private var equalizer: Equalizer? = null
+    private var effectSessionId = 0
+    private var eqEnabled = true
+    private var eqBands = DoubleArray(5)
+    private var preampDb = 0.0
+    private var autoHeadroom = true
+    private var eqStatus = "idle"
+
+    internal fun configureEqualizer(intent: Intent): String {
+        eqEnabled = intent.getBooleanExtra(EXTRA_EQ_ENABLED, true)
+        eqBands = intent.getDoubleArrayExtra(EXTRA_EQ_BANDS)?.takeIf { it.size == 5 } ?: DoubleArray(5)
+        preampDb = intent.getDoubleExtra(EXTRA_EQ_PREAMP, 0.0).coerceIn(-12.0, 0.0)
+        autoHeadroom = intent.getBooleanExtra(EXTRA_EQ_HEADROOM, true)
+        applyEqualizer()
+        return eqStatus
+    }
+
+    private fun releaseEqualizer() {
+        runCatching { equalizer?.setControlStatusListener(null) }
+        runCatching { equalizer?.release() }
+        equalizer = null
+        effectSessionId = 0
+    }
+
+    private fun effectStatus(value: String) {
+        if (eqStatus == value) return
+        eqStatus = value
+        publishState()
+    }
+
+    private fun applyEqualizer() {
+        if (!::player.isInitialized) return
+        val sessionId = player.audioSessionId
+        if (effectSessionId != sessionId) releaseEqualizer()
+        try {
+            if (!eqEnabled) {
+                equalizer?.enabled = false
+                player.volume = 1f
+                effectStatus("bypassed")
+                return
+            }
+            // Session zero is the global output mix: never attach effects to it.
+            if (sessionId <= 0) {
+                effectStatus("idle")
+                return
+            }
+            if (equalizer == null) {
+                val effect = Equalizer(0, sessionId)
+                equalizer = effect
+                effectSessionId = sessionId
+                effect.setControlStatusListener { _, granted ->
+                    if (equalizer === effect) {
+                        if (granted) applyEqualizer() else {
+                            player.volume = 1f
+                            effectStatus("unavailable")
+                        }
+                    }
+                }
+            }
+            val effect = equalizer ?: return
+            check(effect.hasControl())
+            val range = effect.bandLevelRange
+            val targets = doubleArrayOf(60.0, 230.0, 1000.0, 4000.0, 16000.0)
+            for (index in 0 until effect.numberOfBands.toInt()) {
+                val center = effect.getCenterFreq(index.toShort()) / 1000.0
+                if (center <= 0) continue
+                val nearest = targets.indices.minBy { abs(ln(center / targets[it])) }
+                val level = (eqBands[nearest] * 100).toInt()
+                    .coerceIn(range[0].toInt(), range[1].toInt()).toShort()
+                effect.setBandLevel(index.toShort(), level)
+            }
+            effect.enabled = true
+            val headroom = if (autoHeadroom) -(eqBands.maxOrNull() ?: 0.0).coerceAtLeast(0.0) else 0.0
+            val gain = if (autoHeadroom) min(preampDb, headroom) else preampDb
+            player.volume = 10.0.pow(gain / 20).toFloat().coerceIn(0f, 1f)
+            effectStatus("active")
+        } catch (_: Exception) {
+            releaseEqualizer()
+            player.volume = 1f
+            effectStatus("unavailable")
+        }
+    }
+
     private fun scheduleState() {
         handler.removeCallbacks(progressTick)
         handler.post(progressTick)
     }
 
-    private fun publishState(status: String? = null, errorCode: Int? = null, httpStatus: Int? = null) {
+    internal fun publishState(status: String? = null, errorCode: Int? = null, httpStatus: Int? = null) {
         if (!::player.isInitialized) return
         activeSabrId?.let { id -> StillwaveSabrResources.get(id)?.stream?.updatePlaybackPosition(player.currentPosition) }
         val resolvedStatus = status ?: when {
@@ -183,6 +352,7 @@ class StillwavePlaybackService : MediaSessionService() {
         }
         sendBroadcast(Intent(ACTION_STATE).setPackage(packageName).apply {
             putExtra(EXTRA_STATUS, resolvedStatus)
+            putExtra(EXTRA_EQ_STATUS, eqStatus)
             putExtra(EXTRA_POSITION, player.currentPosition)
             putExtra(EXTRA_DURATION, player.duration.coerceAtLeast(0L))
             putExtra(EXTRA_GENERATION, generation)
@@ -196,7 +366,12 @@ class StillwavePlaybackService : MediaSessionService() {
 
     override fun onDestroy() {
         handler.removeCallbacksAndMessages(null)
-        if (::session.isInitialized) session.release()
+        if (current === this) current = null
+        releaseEqualizer()
+        if (::session.isInitialized) {
+            removeSession(session)
+            session.release()
+        }
         if (::player.isInitialized) player.release()
         StillwaveSabrResources.release(activeSabrId)
         activeSabrId = null
@@ -204,9 +379,20 @@ class StillwavePlaybackService : MediaSessionService() {
     }
 
     companion object {
+        internal var current: StillwavePlaybackService? = null
+            private set
+        const val EXTRA_COMMAND = "queueCommand"
+        const val EXTRA_CAN_NEXT = "canNext"
+        const val EXTRA_CAN_PREVIOUS = "canPrevious"
+        const val EXTRA_EQ_ENABLED = "eqEnabled"
+        const val EXTRA_EQ_BANDS = "eqBands"
+        const val EXTRA_EQ_PREAMP = "eqPreamp"
+        const val EXTRA_EQ_HEADROOM = "eqHeadroom"
+        const val EXTRA_EQ_STATUS = "eqStatus"
         private const val BOOTSTRAP_CHANNEL_ID = "stillwave_playback"
         private const val MEDIA_NOTIFICATION_ID = 1001
         const val ACTION_STATE = "com.example.stillwave.PLAYBACK_STATE"
+        const val ACTION_TRANSITION = "com.example.stillwave.TRANSITION"
         const val ACTION_PLAY = "com.example.stillwave.PLAY"
         const val ACTION_PAUSE = "com.example.stillwave.PAUSE"
         const val ACTION_RESUME = "com.example.stillwave.RESUME"

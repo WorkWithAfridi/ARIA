@@ -3,7 +3,12 @@ part of '../../app/app.dart';
 /// Android Media3 transport. Resolution and queue ownership remain in Flutter;
 /// the service owns only the active stream so notification controls can survive
 /// the activity going into the background.
-class NativeMedia3AudioEngine implements PositionedAudioEngine {
+class NativeMedia3AudioEngine
+    implements
+        PositionedAudioEngine,
+        EqualizerAudioEngine,
+        RemoteTransportAudioEngine,
+        TransitionAudioEngine {
   static const _methods = MethodChannel('stillwave/media3');
   static const _events = EventChannel('stillwave/media3/events');
 
@@ -25,6 +30,59 @@ class NativeMedia3AudioEngine implements PositionedAudioEngine {
   Duration? _duration;
   PlaybackStatus _status = PlaybackStatus.idle;
   bool _closed = false;
+
+  AudioEqualizerSettings _eqSettings =
+      AudioEqualizerSettings(enabled: true, bands: const [0, 0, 0, 0, 0]);
+  final _eqStatuses = StreamController<EqualizerProcessingStatus>.broadcast();
+  EqualizerProcessingStatus _eqStatus = EqualizerProcessingStatus.idle;
+  Timer? _eqTimer;
+  final _remoteCommands = StreamController<RemoteTransportCommand>.broadcast();
+  bool _canNext = false, _canPrevious = false;
+  @override
+  Stream<RemoteTransportCommand> get remoteCommands => _remoteCommands.stream;
+  @override
+  void updateTransport({required bool canNext, required bool canPrevious}) {
+    _canNext = canNext;
+    _canPrevious = canPrevious;
+    if (!_closed && _sources.isNotEmpty) {
+      unawaited(_methods.invokeMethod<void>('transport', {
+        'canNext': canNext,
+        'canPrevious': canPrevious,
+      }).catchError((Object _) {}));
+    }
+  }
+
+  @override
+  bool get supportsEqualizer =>
+      !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+  @override
+  Stream<EqualizerProcessingStatus> get equalizerStatuses => _eqStatuses.stream;
+  void _setEqStatus(Object? raw) {
+    final value = EqualizerProcessingStatus.values
+        .where((value) => value.name == raw)
+        .firstOrNull;
+    if (_closed || value == null || value == _eqStatus) return;
+    _eqStatus = value;
+    _eqStatuses.add(value);
+  }
+
+  @override
+  void updateEqualizer(AudioEqualizerSettings settings) {
+    _eqSettings = settings;
+    if (_closed || _sources.isEmpty) return;
+    _eqTimer ??= Timer(const Duration(milliseconds: 50), () async {
+      _eqTimer = null;
+      if (_closed || _sources.isEmpty) return;
+      try {
+        final status = await _methods
+            .invokeMethod<String>('equalizer', _eqSettings.toMap())
+            .timeout(const Duration(seconds: 3));
+        _setEqStatus(status);
+      } catch (_) {
+        _setEqStatus('unavailable');
+      }
+    });
+  }
 
   @override
   Stream<PlaybackSnapshot> get snapshots => _snapshots.stream;
@@ -68,6 +126,9 @@ class NativeMedia3AudioEngine implements PositionedAudioEngine {
         'videoId': source.videoId,
         'position': _position.inMilliseconds,
         'generation': _generation,
+        'equalizer': _eqSettings.toMap(),
+        'canNext': _canNext,
+        'canPrevious': _canPrevious,
       });
     } catch (error) {
       await _advanceOrFail(error);
@@ -78,6 +139,14 @@ class NativeMedia3AudioEngine implements PositionedAudioEngine {
     if (_closed || raw is! Map<Object?, Object?>) return;
     final generation = (raw['generation'] as num?)?.toInt();
     if (generation != null && generation != _generation) return;
+    final command = raw['command'];
+    if (command == 'next' || command == 'previous') {
+      _remoteCommands.add(command == 'next'
+          ? RemoteTransportCommand.next
+          : RemoteTransportCommand.previous);
+      return;
+    }
+    _setEqStatus(raw['equalizerStatus']);
     _position = Duration(milliseconds: (raw['position'] as num?)?.toInt() ?? 0);
     final durationMs = (raw['duration'] as num?)?.toInt() ?? 0;
     _duration = durationMs > 0 ? Duration(milliseconds: durationMs) : null;
@@ -149,7 +218,18 @@ class NativeMedia3AudioEngine implements PositionedAudioEngine {
   Future<void> resume() => _methods.invokeMethod<void>('resume');
 
   @override
+  Future<void> beginTransition() async {
+    _eqTimer?.cancel();
+    _eqTimer = null;
+    _sources = const [];
+    _sourceIndex = -1;
+    await _methods.invokeMethod<void>('transition');
+  }
+
+  @override
   Future<void> stop() async {
+    _eqTimer?.cancel();
+    _eqTimer = null;
     _sources = const [];
     _sourceIndex = -1;
     _status = PlaybackStatus.idle;
@@ -172,9 +252,12 @@ class NativeMedia3AudioEngine implements PositionedAudioEngine {
   @override
   Future<void> dispose() async {
     if (_closed) return;
+    _eqTimer?.cancel();
     await stop();
     _closed = true;
     await _subscription.cancel();
     await _snapshots.close();
+    await _eqStatuses.close();
+    await _remoteCommands.close();
   }
 }

@@ -13,12 +13,12 @@ class MusicSession {
         canSearch: () => !offline);
     library = LibraryViewModel(seed: !repository.isOnline);
     _engine = audioEngine;
-    if (audioEngine is JustAudioEngine) audioEngine.updateEqualizer(eq, bands);
-    _subscriptions.add(equalizer.stream.listen((state) {
-      if (_engine case final JustAudioEngine engine) {
-        engine.updateEqualizer(state.enabled, state.bands);
-      }
-    }));
+    if (audioEngine is EqualizerAudioEngine) {
+      _applyEngineEqualizer();
+      _subscriptions.add(
+          audioEngine.equalizerStatuses.listen(equalizer.setProcessingStatus));
+    }
+    _subscriptions.add(equalizer.stream.listen((_) => _applyEngineEqualizer()));
     playback = PlaybackViewModel(
         streaming: audioEngine == null
             ? null
@@ -29,6 +29,22 @@ class MusicSession {
             (!repository.isOnline || song.isStream) &&
             (!preferences.state.offline ||
                 downloads.state.completed.contains(song.id) && !song.isStream));
+    if (audioEngine is RemoteTransportAudioEngine) {
+      _subscriptions.add(audioEngine.remoteCommands.listen((command) {
+        if (!_closed)
+          playback.next(command == RemoteTransportCommand.next ? 1 : -1);
+      }));
+      void updateTransport(PlaybackState state) {
+        final signature = (state.queue.length > 1, state.queue.isNotEmpty);
+        if (_transportAvailability == signature) return;
+        _transportAvailability = signature;
+        audioEngine.updateTransport(
+            canNext: signature.$1, canPrevious: signature.$2);
+      }
+
+      updateTransport(playback.state);
+      _subscriptions.add(playback.stream.listen(updateTransport));
+    }
     _subscriptions.add(playback.stream.listen((state) {
       if (state.playing && state.current.id != _lastRelatedSeedId) {
         _lastRelatedSeedId = state.current.id;
@@ -64,6 +80,17 @@ class MusicSession {
   late final SearchViewModel search;
   late final CatalogViewModel catalog;
   AudioEngine? _engine;
+  (bool, bool)? _transportAvailability;
+  AudioEqualizerSettings? _appliedEqualizer;
+  void _applyEngineEqualizer() {
+    final engine = _engine;
+    if (engine is! EqualizerAudioEngine) return;
+    final settings = equalizer.state.settings;
+    if (_appliedEqualizer == settings) return;
+    _appliedEqualizer = settings;
+    engine.updateEqualizer(settings);
+  }
+
   factory MusicSession.live({bool persist = true}) => MusicSession(
       persist: persist,
       repository: YoutubeMusicRepository(),
@@ -125,8 +152,8 @@ class MusicSession {
   bool get hasCurrent => !repository.isOnline || queue.isNotEmpty;
   bool get supportsEqualizer =>
       !repository.isOnline ||
-      (_engine is JustAudioEngine &&
-          (_engine as JustAudioEngine).supportsEqualizer);
+      (_engine is EqualizerAudioEngine &&
+          (_engine as EqualizerAudioEngine).supportsEqualizer);
   String get playbackMessage => playback.state.message;
   List<Song> get knownTracks => catalog.state.tracks;
   List<DiscoverySection> get homeSections => catalog.state.sections;
@@ -486,6 +513,9 @@ class MusicSession {
         'customBands': customBands,
         'preset': preset,
         'eq': eq,
+        'preampDb': equalizer.state.preampDb,
+        'autoHeadroom': equalizer.state.autoHeadroom,
+        'equalizerPresets': equalizer.state.savedPresets,
         'device': device,
         'quality': quality,
         'wifiOnly': wifiOnly,
@@ -529,9 +559,7 @@ class MusicSession {
       preferences.restore(data);
       setQuality(quality);
       equalizer.restore(data);
-      if (_engine case final JustAudioEngine engine) {
-        engine.updateEqualizer(eq, bands);
-      }
+      _applyEngineEqualizer();
       search.restore(data);
       playback.restore(data);
       _lastScheduled = jsonEncode(_payload);

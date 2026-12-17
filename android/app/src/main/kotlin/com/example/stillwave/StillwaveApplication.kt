@@ -1,0 +1,22 @@
+package com.example.stillwave
+
+import android.app.Application
+import io.flutter.FlutterInjector
+import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.embedding.engine.dart.DartExecutor
+
+/** Keeps queue orchestration and provider resolution alive while the activity is detached. */
+class StillwaveApplication : Application() {
+    private var metrolistBridge: MetrolistBridge? = null
+    private var media3Bridge: StillwaveMedia3Bridge? = null
+    val playbackEngine: FlutterEngine by lazy {
+        val loader = FlutterInjector.instance().flutterLoader()
+        loader.startInitialization(this)
+        loader.ensureInitializationComplete(this, null)
+        FlutterEngine(this).also { engine ->
+            metrolistBridge = MetrolistBridge(this, engine)
+            media3Bridge = StillwaveMedia3Bridge(this, engine)
+            engine.dartExecutor.executeDartEntrypoint(DartExecutor.DartEntrypoint.createDefault())
+        }
+    }
+}

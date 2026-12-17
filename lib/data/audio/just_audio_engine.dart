@@ -1,7 +1,7 @@
 part of '../../app/app.dart';
 
 /// just_audio adapter. All provider details stay outside this class.
-class JustAudioEngine implements PositionedAudioEngine {
+class JustAudioEngine implements PositionedAudioEngine, EqualizerAudioEngine {
   JustAudioEngine() {
     _player = ja.AudioPlayer(
       audioLoadConfiguration: const ja.AudioLoadConfiguration(
@@ -32,9 +32,23 @@ class JustAudioEngine implements PositionedAudioEngine {
   int _eqGeneration = 0;
   bool get supportsEqualizer =>
       !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
-  void updateEqualizer(bool enabled, List<double> bands) {
-    _eqEnabled = enabled;
-    _bands = List.of(bands);
+  AudioEqualizerSettings _eqSettings =
+      AudioEqualizerSettings(enabled: true, bands: const [0, 0, 0, 0, 0]);
+  final _eqStatuses = StreamController<EqualizerProcessingStatus>.broadcast();
+  EqualizerProcessingStatus _eqStatus = EqualizerProcessingStatus.idle;
+  @override
+  Stream<EqualizerProcessingStatus> get equalizerStatuses => _eqStatuses.stream;
+  void _setEqStatus(EqualizerProcessingStatus value) {
+    if (_closed || _eqStatus == value) return;
+    _eqStatus = value;
+    _eqStatuses.add(value);
+  }
+
+  @override
+  void updateEqualizer(AudioEqualizerSettings settings) {
+    _eqSettings = settings;
+    _eqEnabled = settings.enabled;
+    _bands = List.of(settings.bands);
     if (_loaded) unawaited(_applyEqualizer());
   }
 
@@ -43,7 +57,12 @@ class JustAudioEngine implements PositionedAudioEngine {
     final generation = ++_eqGeneration;
     try {
       await _equalizer.setEnabled(_eqEnabled);
-      if (!_eqEnabled) return;
+      if (_closed || generation != _eqGeneration) return;
+      await _player.setVolume(_eqSettings.volume);
+      if (!_eqEnabled) {
+        _setEqStatus(EqualizerProcessingStatus.bypassed);
+        return;
+      }
       final parameters = await _equalizer.parameters;
       const frequencies = [60, 230, 1000, 4000, 16000];
       for (final band in parameters.bands) {
@@ -58,8 +77,18 @@ class JustAudioEngine implements PositionedAudioEngine {
             .clamp(parameters.minDecibels, parameters.maxDecibels)
             .toDouble());
       }
+      if (_closed || generation != _eqGeneration) return;
+      _setEqStatus(EqualizerProcessingStatus.active);
     } catch (_) {
-      /* Some Android outputs do not expose an equalizer. Keep audio playing. */
+      if (_closed || generation != _eqGeneration) return;
+      try {
+        await _player.setVolume(1);
+      } catch (_) {
+        // The player may have been disposed while the effect failed.
+      }
+      if (_closed || generation != _eqGeneration) return;
+      _setEqStatus(EqualizerProcessingStatus.unavailable);
+      // Audio-effect failure must not stop playback.
     }
   }
 
@@ -310,5 +339,6 @@ class JustAudioEngine implements PositionedAudioEngine {
     await _errorSubscription?.cancel();
     await _snapshots.close();
     await _player.dispose();
+    await _eqStatuses.close();
   }
 }

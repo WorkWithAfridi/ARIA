@@ -37,6 +37,34 @@ class _NowPlayingState extends State<NowPlaying> {
     super.dispose();
   }
 
+  void _showPlayerOptions() => showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (sheet) => SafeArea(
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+            ListTile(
+                leading: const Icon(Icons.queue_music),
+                title: const Text('Queue'),
+                onTap: () {
+                  Navigator.pop(sheet);
+                  openScreen(context, QueuePage(s: s));
+                }),
+            ListTile(
+                leading: const Icon(Icons.lyrics_outlined),
+                title: Text(_lyricsMode ? 'Show player' : 'Full-screen lyrics'),
+                onTap: () {
+                  Navigator.pop(sheet);
+                  setState(() => _lyricsMode = !_lyricsMode);
+                }),
+            ListTile(
+                leading: const Icon(Icons.more_horiz),
+                title: const Text('Track actions'),
+                onTap: () {
+                  Navigator.pop(sheet);
+                  showTrackActions(context, s, s.current);
+                }),
+          ])));
+
   @override
   Widget build(BuildContext context) => SessionView(
       session: s,
@@ -48,13 +76,11 @@ class _NowPlayingState extends State<NowPlaying> {
       builder: (context) {
         final scheme = Theme.of(context).colorScheme;
         return Scaffold(
-            backgroundColor: _lyricsMode ? Colors.transparent : scheme.surface,
+            backgroundColor: Colors.transparent,
             extendBody: _lyricsMode,
             bottomNavigationBar: _lyricsMode ? MiniPlaybackDock(s: s) : null,
             body: Stack(fit: StackFit.expand, children: [
-              if (_lyricsMode)
-                Positioned.fill(
-                    child: TrackBackdrop(song: s.current, extendCover: true)),
+              Positioned.fill(child: TrackBackdrop(song: s.current)),
               SafeArea(
                   top: false,
                   child: LayoutBuilder(builder: (context, box) {
@@ -68,37 +94,22 @@ class _NowPlayingState extends State<NowPlaying> {
                           SliverAppBar(
                               expandedHeight: expandedHeight,
                               pinned: true,
-                              stretch: !_lyricsMode,
                               foregroundColor: Colors.white,
-                              backgroundColor: _lyricsMode
-                                  ? Colors.transparent
-                                  : scheme.surface,
+                              backgroundColor: Colors.transparent,
                               surfaceTintColor: Colors.transparent,
+                              forceMaterialTransparency: true,
+                              elevation: 0,
+                              scrolledUnderElevation: 0,
                               systemOverlayStyle: SystemUiOverlayStyle.light,
-                              flexibleSpace: FlexibleSpaceBar(
-                                  collapseMode: CollapseMode.parallax,
-                                  background: _lyricsMode
-                                      ? const SizedBox.expand()
-                                      : _CoverBackdrop(song: s.current)),
                               actions: [
                                 IconButton(
-                                    tooltip: _lyricsMode
-                                        ? 'Show cover'
-                                        : 'Show lyrics',
-                                    onPressed: () => setState(
-                                        () => _lyricsMode = !_lyricsMode),
-                                    icon: Icon(_lyricsMode
-                                        ? Icons.album_outlined
-                                        : Icons.lyrics_outlined)),
+                                    tooltip: 'Equalizer',
+                                    onPressed: () => openScreen(
+                                        context, EqualizerPage(s: s)),
+                                    icon: const Icon(Icons.tune)),
                                 IconButton(
-                                    tooltip: 'Open queue',
-                                    onPressed: () =>
-                                        openScreen(context, QueuePage(s: s)),
-                                    icon: const Icon(Icons.queue_music)),
-                                IconButton(
-                                    tooltip: 'Track actions',
-                                    onPressed: () =>
-                                        showTrackActions(context, s, s.current),
+                                    tooltip: 'Player options',
+                                    onPressed: _showPlayerOptions,
                                     icon: const Icon(Icons.more_horiz)),
                               ]),
                           if (_lyricsMode) ...[
@@ -156,42 +167,17 @@ class _NowPlayingState extends State<NowPlaying> {
       });
 }
 
-class _CoverBackdrop extends StatelessWidget {
-  const _CoverBackdrop({required this.song});
-  final Song song;
-
-  @override
-  Widget build(BuildContext context) => Stack(fit: StackFit.expand, children: [
-        ImageFiltered(
-            imageFilter: ui.ImageFilter.blur(sigmaX: 28, sigmaY: 28),
-            child: Transform.scale(
-                scale: 1.16, child: _PlayerCoverImage(song: song))),
-        DecoratedBox(
-            decoration: BoxDecoration(
-                gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    stops: const [
-              0,
-              .35,
-              .72,
-              1
-            ],
-                    colors: [
-              Colors.black.withValues(alpha: .42),
-              Theme.of(context).colorScheme.surface.withValues(alpha: .25),
-              Theme.of(context).colorScheme.surface.withValues(alpha: .82),
-              Theme.of(context).colorScheme.surface,
-            ]))),
-      ]);
-}
-
 class _PlayerCoverImage extends StatelessWidget {
   const _PlayerCoverImage({required this.song});
   final Song song;
 
   @override
   Widget build(BuildContext context) {
+    if (song.isStream && song.artworkUrl?.trim().isNotEmpty != true) {
+      return ColoredBox(
+          color: Theme.of(context).colorScheme.surfaceContainerHighest,
+          child: const Center(child: WaveMark(size: 42)));
+    }
     final side = max(MediaQuery.sizeOf(context).width,
         MediaQuery.sizeOf(context).height * .65);
     final pixels = (side * MediaQuery.devicePixelRatioOf(context))
@@ -235,7 +221,7 @@ class _CoverPlayerContent extends StatelessWidget {
                     children: [
                       _CoverLyricsWindow(
                           s: s, lyrics: lyrics, trackId: s.current.id),
-                      const SizedBox(height: 10),
+                      const SizedBox(height: 32),
                       Row(children: [
                         ClipRRect(
                             borderRadius: BorderRadius.circular(16),
@@ -266,7 +252,7 @@ class _CoverPlayerContent extends StatelessWidget {
                                 ? Icons.favorite
                                 : Icons.favorite_border)),
                       ]),
-                      const SizedBox(height: 12),
+                      const SizedBox(height: 24),
                       if (s.playbackError)
                         StatePanel(
                             title: 'Playback failed',
@@ -292,16 +278,9 @@ class _CoverPlayerContent extends StatelessWidget {
                             })
                       else ...[
                         PlaybackControls(s: s),
-                        Align(
-                            alignment: Alignment.centerRight,
-                            child: TextButton.icon(
-                                onPressed: () =>
-                                    openScreen(context, EqualizerPage(s: s)),
-                                icon: const Icon(Icons.tune, size: 18),
-                                label: const Text('Equalizer'))),
                       ],
                       if (upcoming.isNotEmpty) ...[
-                        const SizedBox(height: 16),
+                        const SizedBox(height: 32),
                         const SectionTitle('Up next'),
                         const SizedBox(height: 4),
                         ...upcoming.map((song) =>

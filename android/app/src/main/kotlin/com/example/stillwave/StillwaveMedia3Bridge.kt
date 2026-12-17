@@ -24,7 +24,9 @@ internal class StillwaveMedia3Bridge(
         override fun onReceive(context: Context, intent: Intent) {
             eventSink?.success(
                 mapOf(
+                    "command" to intent.getStringExtra(StillwavePlaybackService.EXTRA_COMMAND),
                     "status" to intent.getStringExtra(StillwavePlaybackService.EXTRA_STATUS),
+                    "equalizerStatus" to intent.getStringExtra(StillwavePlaybackService.EXTRA_EQ_STATUS),
                     "position" to intent.getLongExtra(StillwavePlaybackService.EXTRA_POSITION, 0L),
                     "duration" to intent.getLongExtra(StillwavePlaybackService.EXTRA_DURATION, 0L),
                     "generation" to intent.getLongExtra(StillwavePlaybackService.EXTRA_GENERATION, 0L),
@@ -41,8 +43,21 @@ internal class StillwaveMedia3Bridge(
     }
 
     override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
+        if (call.method == "transport") {
+            val raw = call.arguments as? Map<*, *>
+            StillwavePlaybackService.current?.configureTransport(raw?.get("canNext") == true, raw?.get("canPrevious") == true)
+            result.success(null)
+            return
+        }
+        if (call.method == "equalizer") {
+            val settings = Intent()
+            putEqualizer(settings, call.arguments as? Map<*, *>)
+            result.success(StillwavePlaybackService.current?.configureEqualizer(settings) ?: "idle")
+            return
+        }
         val action = when (call.method) {
             "play" -> StillwavePlaybackService.ACTION_PLAY
+            "transition" -> StillwavePlaybackService.ACTION_TRANSITION
             "pause" -> StillwavePlaybackService.ACTION_PAUSE
             "resume" -> StillwavePlaybackService.ACTION_RESUME
             "seek" -> StillwavePlaybackService.ACTION_SEEK
@@ -56,6 +71,9 @@ internal class StillwaveMedia3Bridge(
         when (call.method) {
             "play" -> {
                 val arguments = call.arguments as? Map<*, *> ?: emptyMap<Any, Any>()
+                putEqualizer(intent, arguments["equalizer"] as? Map<*, *>)
+                intent.putExtra(StillwavePlaybackService.EXTRA_CAN_NEXT, arguments["canNext"] == true)
+                intent.putExtra(StillwavePlaybackService.EXTRA_CAN_PREVIOUS, arguments["canPrevious"] == true)
                 intent.putExtra(StillwavePlaybackService.EXTRA_URL, arguments["url"] as? String)
                 intent.putExtra(StillwavePlaybackService.EXTRA_TITLE, arguments["title"] as? String)
                 intent.putExtra(StillwavePlaybackService.EXTRA_ARTIST, arguments["artist"] as? String)
@@ -72,11 +90,24 @@ internal class StillwaveMedia3Bridge(
             "seek" -> {
                 val position = (call.arguments as? Number)?.toLong() ?: 0L
                 intent.putExtra(StillwavePlaybackService.EXTRA_POSITION, position)
-                context.startService(intent)
+                if (StillwavePlaybackService.current != null) context.startService(intent)
             }
-            else -> context.startService(intent)
+            else -> if (StillwavePlaybackService.current != null) context.startService(intent)
         }
         result.success(null)
+    }
+
+    private fun putEqualizer(intent: Intent, raw: Map<*, *>?) {
+        val values = raw?.get("bands") as? List<*>
+        val bands = DoubleArray(5) { index ->
+            (values?.getOrNull(index) as? Number)?.toDouble()
+                ?.takeIf { it.isFinite() }?.coerceIn(-12.0, 12.0) ?: 0.0
+        }
+        intent.putExtra(StillwavePlaybackService.EXTRA_EQ_ENABLED, raw?.get("enabled") as? Boolean ?: true)
+        intent.putExtra(StillwavePlaybackService.EXTRA_EQ_BANDS, bands)
+        intent.putExtra(StillwavePlaybackService.EXTRA_EQ_PREAMP,
+            (raw?.get("preampDb") as? Number)?.toDouble()?.takeIf { it.isFinite() }?.coerceIn(-12.0, 0.0) ?: 0.0)
+        intent.putExtra(StillwavePlaybackService.EXTRA_EQ_HEADROOM, raw?.get("autoHeadroom") as? Boolean ?: true)
     }
 
     override fun onListen(arguments: Any?, sink: EventChannel.EventSink) {
@@ -89,6 +120,7 @@ internal class StillwaveMedia3Bridge(
                 ContextCompat.RECEIVER_NOT_EXPORTED,
             )
             receiverRegistered = true
+            StillwavePlaybackService.current?.publishState()
         }
     }
 

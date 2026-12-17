@@ -93,7 +93,12 @@ class StreamingPlaybackController {
     _emit();
 
     try {
-      await engine.stop();
+      final transport = engine;
+      if (transport is TransitionAudioEngine) {
+        await transport.beginTransition();
+      } else {
+        await transport.stop();
+      }
       if (_closed || generation != _generation) return;
       final provider = resolver;
       final sources =
@@ -163,6 +168,7 @@ class StreamingPlaybackController {
       return;
     }
     _fail(reason);
+    unawaited(_stopEngine());
   }
 
   void _fail(String reason) {

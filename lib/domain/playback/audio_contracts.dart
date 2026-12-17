@@ -81,6 +81,48 @@ abstract interface class AudioEngine {
   Future<void> dispose();
 }
 
+enum EqualizerProcessingStatus { idle, active, bypassed, unavailable }
+
+class AudioEqualizerSettings {
+  AudioEqualizerSettings(
+      {required this.enabled,
+      required Iterable<double> bands,
+      this.preampDb = 0,
+      this.autoHeadroom = true})
+      : bands = List.unmodifiable(bands);
+  final bool enabled, autoHeadroom;
+  final List<double> bands;
+  final double preampDb;
+  double get effectivePreampDb => !enabled
+      ? 0
+      : autoHeadroom
+          ? min(preampDb, -bands.fold<double>(0, max))
+          : preampDb;
+  double get volume => pow(10, effectivePreampDb / 20).toDouble().clamp(0, 1);
+  Map<String, Object> toMap() => {
+        'enabled': enabled,
+        'bands': bands,
+        'preampDb': preampDb,
+        'autoHeadroom': autoHeadroom
+      };
+  @override
+  bool operator ==(Object other) =>
+      other is AudioEqualizerSettings &&
+      enabled == other.enabled &&
+      preampDb == other.preampDb &&
+      autoHeadroom == other.autoHeadroom &&
+      listEquals(bands, other.bands);
+  @override
+  int get hashCode =>
+      Object.hash(enabled, preampDb, autoHeadroom, Object.hashAll(bands));
+}
+
+abstract interface class EqualizerAudioEngine implements AudioEngine {
+  bool get supportsEqualizer;
+  Stream<EqualizerProcessingStatus> get equalizerStatuses;
+  void updateEqualizer(AudioEqualizerSettings settings);
+}
+
 abstract interface class PositionedAudioEngine implements AudioEngine {
   Future<void> playAt(
     List<AudioSourceCandidate> sources, {
@@ -182,4 +224,16 @@ class _PlaybackUnavailable implements Exception {
   const _PlaybackUnavailable(this.message);
 
   final String message;
+}
+
+enum RemoteTransportCommand { next, previous }
+
+abstract interface class RemoteTransportAudioEngine implements AudioEngine {
+  Stream<RemoteTransportCommand> get remoteCommands;
+  void updateTransport({required bool canNext, required bool canPrevious});
+}
+
+/// Stops the old source while retaining a background session during resolution.
+abstract interface class TransitionAudioEngine implements AudioEngine {
+  Future<void> beginTransition();
 }
