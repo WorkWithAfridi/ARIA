@@ -1,0 +1,289 @@
+part of '../../app/app.dart';
+
+/// Android bridge to the pinned InnerTubeX stack used by Metrolist.
+class MetrolistPlatform {
+  static const _channel = MethodChannel('stillwave/metrolist');
+
+  static bool get available =>
+      !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+
+  static Future<List<Song>> search(String query,
+      {String category = 'Songs'}) async {
+    if (!available) return const [];
+    try {
+      final rows = await _channel.invokeListMethod<Object?>('search', {
+        'query': query,
+        'category': category,
+      });
+      return (rows ?? const [])
+          .whereType<Map<Object?, Object?>>()
+          .map(songFromRow)
+          .whereType<Song>()
+          .toList();
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  static Future<SearchItemsPage> searchItems(
+      String query, String category) async {
+    if (!available) return const SearchItemsPage();
+    try {
+      final response = await _channel.invokeMapMethod<Object?, Object?>(
+          'searchTyped', {'query': query, 'category': category});
+      return _searchItemsPage(response);
+    } catch (_) {
+      return const SearchItemsPage();
+    }
+  }
+
+  static Future<SearchItemsPage> searchMore(String pageToken) async {
+    if (!available) return const SearchItemsPage();
+    try {
+      final response = await _channel.invokeMapMethod<Object?, Object?>(
+          'searchMore', {'pageToken': pageToken});
+      return _searchItemsPage(response);
+    } catch (_) {
+      return const SearchItemsPage();
+    }
+  }
+
+  static SearchItemsPage _searchItemsPage(Map<Object?, Object?>? response) {
+    final rows = response?['items'] as List<Object?>? ?? const [];
+    final items = rows
+        .whereType<Map<Object?, Object?>>()
+        .map(SearchHit.fromMap)
+        .where((hit) => hit.title.isNotEmpty)
+        .toList();
+    return SearchItemsPage(
+        items: items, nextPageToken: response?['nextPageToken'] as String?);
+  }
+
+  static Future<SearchSuggestionData> searchSuggestions(String query) async {
+    if (!available || query.trim().length < 2)
+      return const SearchSuggestionData();
+    try {
+      final row = await _channel
+          .invokeMapMethod<Object?, Object?>('suggestions', {'query': query});
+      final queries = (row?['queries'] as List<Object?>? ?? const [])
+          .whereType<String>()
+          .toList();
+      final tracks = (row?['tracks'] as List<Object?>? ?? const [])
+          .whereType<Map<Object?, Object?>>()
+          .map(songFromRow)
+          .whereType<Song>()
+          .toList();
+      return SearchSuggestionData(queries: queries, tracks: tracks);
+    } catch (_) {
+      return const SearchSuggestionData();
+    }
+  }
+
+  static Future<List<DiscoverySection>> homeSections() async {
+    if (!available) return const [];
+    try {
+      final rows = await _channel.invokeListMethod<Object?>('home');
+      return (rows ?? const [])
+          .whereType<Map<Object?, Object?>>()
+          .map((row) {
+            final tracks = (row['tracks'] as List<Object?>? ?? const [])
+                .whereType<Map<Object?, Object?>>()
+                .map(songFromRow)
+                .whereType<Song>()
+                .toList();
+            final artists = (row['artists'] as List<Object?>? ?? const [])
+                .whereType<Map<Object?, Object?>>()
+                .map(SearchHit.fromMap)
+                .where((hit) => hit.kind == 'artist' && hit.title.isNotEmpty)
+                .toList();
+            return DiscoverySection(
+              row['id'] as String? ?? 'metrolist-home',
+              row['title'] as String? ?? 'Music',
+              tracks,
+              artists: artists,
+            );
+          })
+          .where((section) =>
+              section.tracks.isNotEmpty || section.artists.isNotEmpty)
+          .toList();
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  static Future<List<Song>> relatedTracks(String videoId) async {
+    if (!available || videoId.isEmpty) return const [];
+    try {
+      final rows = await _channel
+          .invokeListMethod<Object?>('relatedTracks', {'videoId': videoId});
+      return (rows ?? const [])
+          .whereType<Map<Object?, Object?>>()
+          .map(songFromRow)
+          .whereType<Song>()
+          .toList();
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  static Future<ProviderCollectionPage?> collection(
+    String kind,
+    String id, {
+    String? pageToken,
+  }) async {
+    if (!available) return null;
+    try {
+      final row = await _channel.invokeMapMethod<Object?, Object?>(
+        'collection',
+        {'kind': kind, 'id': id, 'pageToken': pageToken},
+      );
+      if (row == null) return null;
+      final tracks = (row['tracks'] as List<Object?>? ?? const [])
+          .whereType<Map<Object?, Object?>>()
+          .map(songFromRow)
+          .whereType<Song>()
+          .toList();
+      final sections = (row['sections'] as List<Object?>? ?? const [])
+          .whereType<Map<Object?, Object?>>()
+          .map((section) {
+            final items = (section['items'] as List<Object?>? ?? const [])
+                .whereType<Map<Object?, Object?>>()
+                .map(SearchHit.fromMap)
+                .where((hit) => hit.title.isNotEmpty)
+                .toList();
+            return ProviderArtistSection(
+                section['title'] as String? ?? '', items);
+          })
+          .where((section) => section.items.isNotEmpty)
+          .toList();
+      return ProviderCollectionPage(
+        title: row['title'] as String? ?? kind,
+        description: row['description'] as String? ?? '',
+        subtitle: row['subtitle'] as String? ?? '',
+        artworkUrl: row['artworkUrl'] as String?,
+        tracks: tracks,
+        sections: sections,
+        nextPageToken: row['nextPageToken'] as String?,
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+
+  static Future<List<AudioSourceCandidate>> resolve(
+    Song song,
+    Set<Uri> failed,
+    bool highQuality,
+  ) async {
+    if (!available || song.videoId == null) return const [];
+    try {
+      final rows = await _channel.invokeListMethod<Object?>('resolve', {
+        'videoId': song.videoId,
+        'highQuality': highQuality,
+        'explicit': song.explicit,
+        'failedUrls': failed.map((uri) => uri.toString()).toList(),
+      });
+      return (rows ?? const [])
+          .whereType<Map<Object?, Object?>>()
+          .map((row) {
+            final rawHeaders = row['headers'];
+            final headers = <String, String>{};
+            if (rawHeaders is Map<Object?, Object?>) {
+              for (final entry in rawHeaders.entries) {
+                if (entry.key is String && entry.value is String) {
+                  headers[entry.key! as String] = entry.value! as String;
+                }
+              }
+            }
+            final rawUrl = row['url'] as String?;
+            if (rawUrl == null) return null;
+            final rawExpiry = row['expiresAtMillis'];
+            final expiresAt = rawExpiry is int
+                ? DateTime.fromMillisecondsSinceEpoch(rawExpiry, isUtc: true)
+                : null;
+            return AudioSourceCandidate(
+              uri: Uri.parse(rawUrl),
+              container: row['container'] as String? ?? 'audio',
+              codec: row['codec'] as String? ?? '',
+              bitrate: row['bitrate'] as int? ?? 0,
+              headers: headers,
+              expiresAt: expiresAt,
+              clientName: row['clientName'] as String?,
+              profileId: row['profileId'] as String?,
+              videoId: song.videoId,
+              explicit: song.explicit,
+              title: song.title,
+              artist: song.artist,
+              album: song.album,
+              artworkUrl: song.artworkUrl,
+            );
+          })
+          .whereType<AudioSourceCandidate>()
+          .where((source) =>
+              !failed.contains(source.uri) &&
+              (source.expiresAt == null ||
+                  source.expiresAt!.isAfter(DateTime.now().toUtc().add(
+                        const Duration(seconds: 30),
+                      ))))
+          .toList();
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  static Future<void> reportPlaybackFailure(
+    AudioSourceCandidate source, {
+    int? httpStatus,
+  }) async {
+    if (!available || source.profileId == null) return;
+    try {
+      await _channel.invokeMethod<void>('reportPlaybackFailure', {
+        'videoId': source.videoId,
+        'profileId': source.profileId,
+        'explicit': source.explicit,
+        'httpStatus': httpStatus,
+      });
+    } catch (_) {}
+  }
+
+  static Future<void> reportPlaybackSuccess(AudioSourceCandidate source) async {
+    if (!available || source.profileId == null) return;
+    try {
+      await _channel.invokeMethod<void>('reportPlaybackSuccess', {
+        'videoId': source.videoId,
+        'profileId': source.profileId,
+        'explicit': source.explicit,
+      });
+    } catch (_) {}
+  }
+
+  static int? httpStatusFrom(Object error) {
+    final match =
+        RegExp(r'(?:HTTP|code)\s*[: ]?\s*(\d{3})', caseSensitive: false)
+            .firstMatch(error.toString());
+    return int.tryParse(match?.group(1) ?? '');
+  }
+
+  static Song? songFromRow(Map<Object?, Object?> row) {
+    final videoId = row['videoId'] as String? ?? row['id'] as String?;
+    final title = row['title'] as String?;
+    if (videoId == null || title == null) return null;
+    return Song(
+      'yt:$videoId',
+      title,
+      row['artist'] as String? ?? 'YouTube Music',
+      row['album'] as String? ?? title,
+      const Color(0xFF24373B),
+      Icons.music_note,
+      (row['duration'] as num?)?.toInt() ?? 0,
+      videoId: videoId,
+      artworkUrl: officialTrackArtwork(row['artworkUrl'] as String?),
+      providerAlbumId: row['albumId'] as String?,
+      providerArtistId: row['artistId'] as String?,
+      providerPlaylistId: row['providerPlaylistId'] as String?,
+      providerPlaylistName: row['providerPlaylistName'] as String?,
+      explicit: row['explicit'] as bool? ?? false,
+      musicVideoType: row['musicVideoType'] as String?,
+    );
+  }
+}

@@ -7,6 +7,16 @@ class AudioSourceCandidate {
     required this.container,
     required this.codec,
     required this.bitrate,
+    this.headers = const {},
+    this.expiresAt,
+    this.clientName,
+    this.profileId,
+    this.videoId,
+    this.explicit,
+    this.title,
+    this.artist,
+    this.album,
+    this.artworkUrl,
   });
 
   final Uri uri;
@@ -15,6 +25,12 @@ class AudioSourceCandidate {
 
   /// Bits per second, as reported by the manifest.
   final int bitrate;
+  final Map<String, String> headers;
+  final DateTime? expiresAt;
+  final String? clientName, profileId;
+  final String? videoId;
+  final bool? explicit;
+  final String? title, artist, album, artworkUrl;
 }
 
 enum PlaybackStatus { idle, loading, buffering, playing, paused, ended, error }
@@ -127,6 +143,16 @@ List<AudioSourceCandidate> selectAudioSources(
       container: s.container,
       codec: s.codec,
       bitrate: s.bitrate,
+      headers: s.headers,
+      expiresAt: s.expiresAt,
+      clientName: s.clientName,
+      profileId: s.profileId,
+      videoId: s.videoId,
+      explicit: s.explicit,
+      title: s.title,
+      artist: s.artist,
+      album: s.album,
+      artworkUrl: s.artworkUrl,
     );
   }).toList();
 }

@@ -1,0 +1,739 @@
+package com.example.stillwave
+
+import android.content.Context
+import com.metrolist.innertubex.InnerTube
+import com.metrolist.innertubex.cipher.PlayerConfigRepository
+import com.metrolist.innertubex.cipher.RemotePlayerConfigStore
+import com.metrolist.innertubex.cipher.YouTubeCipherService
+import com.metrolist.innertubex.extraction.AudioQuality
+import com.metrolist.innertubex.extraction.ContentHints
+import com.metrolist.innertubex.extraction.InnerTubeExtractor
+import com.metrolist.innertubex.extraction.ExtractedStream
+import com.metrolist.innertubex.extraction.YtConfigParserImpl
+import com.metrolist.innertubex.extraction.strategy.ClientFailureKind
+import com.metrolist.innertubex.extraction.strategy.ClientHealthMonitor
+import com.metrolist.innertubex.extraction.strategy.ClientHealthScope
+import com.metrolist.innertubex.extraction.strategy.ContentAwareFallbackStrategy
+import com.metrolist.innertubex.extraction.strategy.PlaybackClientCatalog
+import com.metrolist.shared.youtube.playback.AndroidTokenProvider
+import com.metrolist.innertubex.pages.AlbumItem
+import com.metrolist.innertubex.pages.ArtistItem
+import com.metrolist.innertubex.pages.BrowseLink
+import com.metrolist.innertubex.pages.EpisodeItem
+import com.metrolist.innertubex.pages.PlaylistItem
+import com.metrolist.innertubex.pages.PageContinuation
+import com.metrolist.innertubex.pages.PodcastItem
+import com.metrolist.innertubex.pages.SearchFilter
+import com.metrolist.innertubex.pages.SongItem
+import com.metrolist.innertubex.pages.YTItem
+import com.metrolist.innertubex.models.YouTubeClient
+import com.metrolist.innertubex.pages.home
+import com.metrolist.innertubex.pages.watchQueue
+import com.metrolist.innertubex.pages.searchPage
+import com.metrolist.innertubex.pages.albumPage
+import com.metrolist.innertubex.pages.artistPage
+import com.metrolist.innertubex.pages.playlistPage
+import com.metrolist.innertubex.pages.moreItems
+import com.metrolist.innertubex.pages.moreSearchResults
+import com.example.stillwave.sabr.StillwaveSabrResources
+import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.plugin.common.MethodCall
+import io.flutter.plugin.common.MethodChannel
+import io.ktor.client.HttpClient
+import io.ktor.client.engine.okhttp.OkHttp
+import io.ktor.client.statement.bodyAsText
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.coroutineScope
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.contentOrNull
+import java.util.concurrent.ConcurrentHashMap
+
+/** Android adapter for the pinned InnerTubeX discovery and extraction stack. */
+internal class MetrolistBridge(context: Context, engine: FlutterEngine) : AutoCloseable {
+    private val appContext = context.applicationContext
+    private val channel = MethodChannel(engine.dartExecutor.binaryMessenger, CHANNEL)
+    private val httpClient = HttpClient(OkHttp)
+    private val innerTube = InnerTube(httpClient)
+    private val playerConfigRepository = StillwavePlayerConfigRepository(context.applicationContext)
+    private val playerConfigStore =
+        RemotePlayerConfigStore(
+            httpClient = httpClient,
+            repository = playerConfigRepository,
+        )
+    private val cipherService = YouTubeCipherService(httpClient, playerConfigStore)
+    private val tokenProvider = AndroidTokenProvider(context.applicationContext)
+    private val healthMonitor = StillwaveClientHealthMonitor()
+    private val extractor =
+        InnerTubeExtractor(
+            configParser =
+                YtConfigParserImpl(
+                    httpClient = httpClient,
+                    innerTube = innerTube,
+                    remotePlayerConfigStore = playerConfigStore,
+                    cipherService = cipherService,
+                ),
+            cipherService = cipherService,
+            innerTube = innerTube,
+            fallbackStrategy = ContentAwareFallbackStrategy(healthMonitor),
+            tokenProvider = tokenProvider,
+            clientHealthMonitor = healthMonitor,
+        )
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val resolvedStreams = ConcurrentHashMap<StreamCacheKey, CachedStream>()
+    private val collectionCursors = ConcurrentHashMap<String, MutableList<PageContinuation>>()
+    private val searchCursors = ConcurrentHashMap<String, PageContinuation>()
+    private val searchCursorCategories = ConcurrentHashMap<String, String>()
+
+    init {
+        channel.setMethodCallHandler(::handle)
+    }
+
+    private fun handle(call: MethodCall, result: MethodChannel.Result) {
+        when (call.method) {
+            "search" -> {
+                val query = call.argument<String>("query")?.trim().orEmpty()
+                val category = call.argument<String>("category")?.trim().orEmpty()
+                if (query.isEmpty()) {
+                    result.success(emptyList<Map<String, Any?>>())
+                } else {
+                    launch(result) {
+                        val filter = when (category.lowercase()) {
+                            "albums" -> SearchFilter.ALBUMS
+                            "artists" -> SearchFilter.ARTISTS
+                            "playlists" -> SearchFilter.FEATURED_PLAYLISTS
+                            else -> SearchFilter.SONGS
+                        }
+                        val page = innerTube.searchPage(query, filter)
+                        when (filter) {
+                            SearchFilter.ALBUMS -> page.items.filterIsInstance<AlbumItem>().take(12).flatMap { album ->
+                                runCatching { innerTube.albumPage(album.id)?.songs.orEmpty() }.getOrDefault(emptyList())
+                            }.distinctBy { it.id }.map { it.toMap() }
+                            SearchFilter.ARTISTS -> page.items.filterIsInstance<ArtistItem>().take(8).flatMap { artist ->
+                                runCatching {
+                                    innerTube.artistPage(artist.id)?.sections.orEmpty().flatMap { section ->
+                                        section.items.filterIsInstance<SongItem>()
+                                    }
+                                }.getOrDefault(emptyList())
+                            }.distinctBy { it.id }.map { it.toMap() }
+                            SearchFilter.FEATURED_PLAYLISTS, SearchFilter.COMMUNITY_PLAYLISTS -> page.items.filterIsInstance<PlaylistItem>().take(8).flatMap { playlist ->
+                                runCatching {
+                                    innerTube.playlistPage(playlist.playlistId ?: playlist.id)?.items?.items.orEmpty()
+                                        .filterIsInstance<SongItem>()
+                                        .map { song ->
+                                            song.toMap() + mapOf(
+                                                "providerPlaylistId" to (playlist.playlistId ?: playlist.id),
+                                                "providerPlaylistName" to playlist.title,
+                                            )
+                                        }
+                                }.getOrDefault(emptyList())
+                            }.distinctBy { it["videoId"] }
+                            else -> page.items.filterIsInstance<SongItem>().map { it.toMap() }
+                        }
+                    }
+                }
+            }
+
+            "searchTyped" -> {
+                val query = call.argument<String>("query")?.trim().orEmpty()
+                val category = call.argument<String>("category")?.trim().orEmpty()
+                if (query.isEmpty()) {
+                    result.success(mapOf("items" to emptyList<Map<String, Any?>>(), "nextPageToken" to null))
+                } else {
+                    launch(result) {
+                        if (category.equals("all", ignoreCase = true)) {
+                            val filters = listOf(
+                                SearchFilter.SONGS, SearchFilter.VIDEOS, SearchFilter.ALBUMS,
+                                SearchFilter.ARTISTS, SearchFilter.FEATURED_PLAYLISTS,
+                                SearchFilter.COMMUNITY_PLAYLISTS, SearchFilter.PODCASTS,
+                                SearchFilter.EPISODES, SearchFilter.PROFILES,
+                            )
+                            val pages = coroutineScope {
+                                filters.map { filter -> async { filter to innerTube.searchPage(query, filter) } }.awaitAll()
+                            }
+                            val items = pages.flatMap { (filter, page) ->
+                                val title = when (filter) {
+                                    SearchFilter.SONGS -> "Songs"
+                                    SearchFilter.VIDEOS -> "Videos"
+                                    SearchFilter.ALBUMS -> "Albums"
+                                    SearchFilter.ARTISTS -> "Artists"
+                                    SearchFilter.FEATURED_PLAYLISTS -> "Playlists"
+                                    SearchFilter.COMMUNITY_PLAYLISTS -> "Community Playlists"
+                                    SearchFilter.PODCASTS -> "Podcasts"
+                                    SearchFilter.EPISODES -> "Episodes"
+                                    SearchFilter.PROFILES -> "Profiles"
+                                }
+                                page.sections.flatMap { section ->
+                                    section.items.map { item -> item.toMap() + mapOf(
+                                        "searchCategory" to title,
+                                        "sectionTitle" to title,
+                                    ) }
+                                }.ifEmpty {
+                                    page.items.map { item -> item.toMap() + mapOf(
+                                        "searchCategory" to title,
+                                        "sectionTitle" to title,
+                                    ) }
+                                }
+                            }
+                            mapOf("items" to items, "nextPageToken" to null)
+                        } else {
+                            val filter = when (category.lowercase()) {
+                                "albums" -> SearchFilter.ALBUMS
+                                "artists" -> SearchFilter.ARTISTS
+                                "playlists" -> SearchFilter.FEATURED_PLAYLISTS
+                                "community playlists" -> SearchFilter.COMMUNITY_PLAYLISTS
+                                "videos" -> SearchFilter.VIDEOS
+                                "podcasts" -> SearchFilter.PODCASTS
+                                "episodes" -> SearchFilter.EPISODES
+                                "profiles" -> SearchFilter.PROFILES
+                                else -> SearchFilter.SONGS
+                            }
+                            val page = innerTube.searchPage(query, filter)
+                            val nextPageToken = page.continuation?.let { continuation ->
+                                java.util.UUID.randomUUID().toString().also {
+                                    searchCursors[it] = continuation
+                                    searchCursorCategories[it] = category
+                                }
+                            }
+                            mapOf(
+                                "items" to page.sections.flatMap { section ->
+                                    section.items.map { item -> item.toMap() + mapOf(
+                                        "searchCategory" to category,
+                                        "sectionTitle" to section.title.orEmpty(),
+                                    ) }
+                                }.ifEmpty {
+                                    page.items.map { item -> item.toMap() + mapOf("searchCategory" to category) }
+                                },
+                                "nextPageToken" to nextPageToken,
+                            )
+                        }
+                    }
+                }
+            }
+
+            "searchMore" -> {
+                val token = call.argument<String>("pageToken").orEmpty()
+                val continuation = searchCursors.remove(token)
+                val category = searchCursorCategories.remove(token).orEmpty()
+                if (continuation == null) {
+                    result.success(mapOf("items" to emptyList<Map<String, Any?>>(), "nextPageToken" to null))
+                } else {
+                    launch(result) {
+                        val page = innerTube.moreSearchResults(continuation)
+                        val nextPageToken = page.continuation?.let { next ->
+                            java.util.UUID.randomUUID().toString().also {
+                                searchCursors[it] = next
+                                searchCursorCategories[it] = category
+                            }
+                        }
+                        mapOf(
+                            "items" to page.items.map { it.toMap() + mapOf("searchCategory" to category) },
+                            "nextPageToken" to nextPageToken,
+                        )
+                    }
+                }
+            }
+
+            "suggestions" -> {
+                val query = call.argument<String>("query")?.trim().orEmpty()
+                if (query.length < 2) {
+                    result.success(mapOf("queries" to emptyList<String>(), "tracks" to emptyList<Map<String, Any?>>()))
+                } else {
+                    launch(result) {
+                        val response = innerTube.getSearchSuggestions(YouTubeClient.WEB_REMIX, query, false)
+                        val root = Json.parseToJsonElement(response.bodyAsText()).jsonObject
+                        val sections = root["contents"]?.jsonArray.orEmpty()
+                        val queries = sections.getOrNull(0)?.jsonObject
+                            ?.get("searchSuggestionsSectionRenderer")?.jsonObject
+                            ?.get("contents")?.jsonArray.orEmpty().mapNotNull { item ->
+                                item.jsonObject["searchSuggestionRenderer"]?.jsonObject
+                                    ?.get("suggestion")?.jsonObject?.get("runs")?.jsonArray
+                                    ?.joinToString("") { run -> run.jsonObject["text"]?.jsonPrimitive?.contentOrNull.orEmpty() }
+                                    ?.takeIf { it.isNotBlank() }
+                            }.take(8)
+                        // Metrolist pairs query completions with related recommended items.
+                        val related = sections.getOrNull(1)?.jsonObject
+                            ?.get("searchSuggestionsSectionRenderer")?.jsonObject
+                            ?.get("contents")?.jsonArray.orEmpty()
+                            .mapNotNull(::suggestionSongMap).take(6)
+                        mapOf("queries" to queries, "tracks" to related)
+                    }
+                }
+            }
+
+            "home" -> launch(result) {
+                val globalQueries = listOf(
+                    Triple("Trending worldwide", "global hit songs", SearchFilter.SONGS),
+                    Triple("New music", "new music releases", SearchFilter.SONGS),
+                    Triple("Sounds around the world", "world music hits k-pop afrobeats latin", SearchFilter.SONGS),
+                    Triple("Artists to discover", "popular artists worldwide", SearchFilter.ARTISTS),
+                )
+                val globalSectionsTask = scope.async {
+                    coroutineScope {
+                        globalQueries.map { (title, query, filter) ->
+                            async {
+                                runCatching {
+                                    val items = innerTube.searchPage(query, filter).items
+                                    val tracks = items.filterIsInstance<SongItem>()
+                                        .distinctBy { it.id }
+                                        .take(16)
+                                    val artists = items.filterIsInstance<ArtistItem>()
+                                        .distinctBy { it.id }
+                                        .take(16)
+                                    if (tracks.isEmpty() && artists.isEmpty()) null else mapOf(
+                                        "id" to "global-${title.lowercase().replace(' ', '-')}",
+                                        "title" to title,
+                                        "tracks" to tracks.map { it.toMap() },
+                                        "artists" to artists.map { it.toMap() },
+                                    )
+                                }.getOrNull()
+                            }
+                        }.awaitAll().filterNotNull()
+                    }
+                }
+                val feedSections = innerTube.home().sections.mapIndexedNotNull { index, section ->
+                    val artists = section.items.filterIsInstance<ArtistItem>().distinctBy { it.id }
+                    val directSongs = section.items.filterIsInstance<SongItem>()
+                    val collections = section.items
+                        .filter { it is AlbumItem || it is PlaylistItem }
+                        .take(if (directSongs.size >= 12) 0 else 1)
+                    val expandedSongs = collections.flatMap { item ->
+                        runCatching {
+                            when (item) {
+                                is AlbumItem -> innerTube.albumPage(item.id)?.songs.orEmpty()
+                                is PlaylistItem -> innerTube.playlistPage(item.playlistId ?: item.id)?.items?.items.orEmpty().filterIsInstance<SongItem>()
+                                is ArtistItem -> innerTube.artistPage(item.id)?.sections.orEmpty().flatMap { it.items.filterIsInstance<SongItem>() }
+                                else -> emptyList()
+                            }
+                        }.getOrDefault(emptyList())
+                    }
+                    val songs = (directSongs + expandedSongs).distinctBy { it.id }
+                    if (songs.isEmpty() && artists.isEmpty()) {
+                        null
+                    } else {
+                        mapOf(
+                            "id" to "metrolist-home-$index",
+                            "title" to section.title.orEmpty(),
+                            "tracks" to songs.map { it.toMap() },
+                            "artists" to artists.map { it.toMap() },
+                        )
+                    }
+                }
+                val globalSections = globalSectionsTask.await()
+                (feedSections + globalSections).distinctBy { it["id"] }
+            }
+
+            "relatedTracks" -> {
+                val videoId = call.argument<String>("videoId")?.trim().orEmpty()
+                if (videoId.isEmpty()) {
+                    result.success(emptyList<Map<String, Any?>>())
+                } else {
+                    launch(result) {
+                        // Metrolist's related-song learner starts a radio queue from each
+                        // played song. RDAMVM is YouTube Music's seed-radio playlist ID.
+                        innerTube.watchQueue(videoId, "RDAMVM$videoId")
+                            .items.items
+                            .asSequence()
+                            .filter { it.id != videoId && it.title.isNotBlank() }
+                            .filterNot { it.musicVideoType.orEmpty().contains("podcast", true) }
+                            .distinctBy { it.id }
+                            .take(20)
+                            .map { it.toMap() }
+                            .toList()
+                    }
+                }
+            }
+
+            "collection" -> {
+                val kind = call.argument<String>("kind")?.trim().orEmpty()
+                val id = call.argument<String>("id")?.trim().orEmpty()
+                val pageToken = call.argument<String>("pageToken")
+                if (id.isEmpty()) {
+                    result.error("invalid_collection", "A collection ID is required.", null)
+                } else {
+                    launch(result) {
+                        if (pageToken != null) {
+                            loadCollectionContinuation(pageToken)
+                        } else {
+                            loadCollection(kind, id)
+                        }
+                    }
+                }
+            }
+
+            "resolve" -> {
+                val videoId = call.argument<String>("videoId")?.trim().orEmpty()
+                if (videoId.isEmpty()) {
+                    result.error("invalid_track", "A YouTube video ID is required.", null)
+                } else {
+                    launch(result) {
+                        val highQuality = call.argument<Boolean>("highQuality") != false
+                        val explicit = call.argument<Boolean>("explicit")
+                        val failedUrls = call.argument<List<String>>("failedUrls").orEmpty().toSet()
+                        val cacheKey = StreamCacheKey(videoId, highQuality, explicit)
+                        val now = System.currentTimeMillis()
+                        val cached = resolvedStreams[cacheKey]?.takeIf {
+                            now + 30_000L < it.expiresAtMillis && it.stream.audioUrl !in failedUrls
+                        }
+                        val stream =
+                            cached?.stream ?: extractor.extract(
+                                    videoId = videoId,
+                                    hints = ContentHints(isExplicit = explicit, wantVideo = false)
+                                        .withStreamCapabilities(allowSabr = true),
+                                    audioQuality = if (highQuality) AudioQuality.HIGH else AudioQuality.LOW,
+                                )?.also { resolved ->
+                                    val expiry = resolved.expiresAt?.toEpochMilliseconds() ?: now + DEFAULT_STREAM_TTL_MS
+                                    resolvedStreams[cacheKey] = CachedStream(resolved, expiry)
+                                } ?: error("No playable stream was returned.")
+                        require(stream.audioUrl.isNotBlank() || stream.sabrBootstrap != null) { "No playable audio stream was returned." }
+                        stream.toChannelMaps(appContext)
+                    }
+                }
+            }
+
+            "reportPlaybackFailure" -> {
+                val profileId = call.argument<String>("profileId")
+                if (!profileId.isNullOrBlank()) {
+                    call.argument<String>("videoId")?.let { videoId ->
+                        resolvedStreams.keys.removeIf { it.videoId == videoId }
+                    }
+                    val clientId = PlaybackClientCatalog.manifestIdFromProfileId(profileId) ?: profileId
+                    val kind =
+                        if (call.argument<Int>("httpStatus") == 403) {
+                            ClientFailureKind.MEDIA_FORBIDDEN
+                        } else {
+                            ClientFailureKind.MEDIA_FAILURE
+                        }
+                    healthMonitor.recordFailure(
+                        clientId,
+                        kind,
+                        ClientHealthScope.from(
+                            ContentHints(
+                                isExplicit = call.argument<Boolean>("explicit"),
+                                wantVideo = false,
+                            ),
+                            authenticated = false,
+                        ),
+                    )
+                }
+                result.success(null)
+            }
+
+            "reportPlaybackSuccess" -> {
+                call.argument<String>("profileId")?.let { profileId ->
+                    val clientId = PlaybackClientCatalog.manifestIdFromProfileId(profileId) ?: profileId
+                    healthMonitor.recordSuccess(
+                        clientId,
+                        ClientHealthScope.from(
+                            ContentHints(
+                                isExplicit = call.argument<Boolean>("explicit"),
+                                wantVideo = false,
+                            ),
+                            authenticated = false,
+                        ),
+                    )
+                }
+                result.success(null)
+            }
+
+            else -> result.notImplemented()
+        }
+    }
+
+    private fun launch(result: MethodChannel.Result, task: suspend () -> Any?) {
+        scope.launch {
+            try {
+                val value = task()
+                withContext(Dispatchers.Main) { result.success(value) }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                withContext(Dispatchers.Main) {
+                    result.error("metrolist_request_failed", "The YouTube request failed.", null)
+                }
+            }
+        }
+    }
+
+    private fun suggestionSongMap(element: JsonElement): Map<String, Any?>? = runCatching {
+        val renderer = element.jsonObject["musicResponsiveListItemRenderer"]?.jsonObject ?: return null
+        val playlistData = renderer["playlistItemData"]?.jsonObject
+        val watch = renderer["navigationEndpoint"]?.jsonObject?.get("watchEndpoint")?.jsonObject
+        val videoId = playlistData?.get("videoId")?.jsonPrimitive?.contentOrNull
+            ?: watch?.get("videoId")?.jsonPrimitive?.contentOrNull
+            ?: return null
+        val columns = renderer["flexColumns"]?.jsonArray.orEmpty()
+        fun columnText(index: Int): String = columns.getOrNull(index)?.jsonObject
+            ?.get("musicResponsiveListItemFlexColumnRenderer")?.jsonObject
+            ?.get("text")?.jsonObject?.get("runs")?.jsonArray
+            ?.joinToString("") { it.jsonObject["text"]?.jsonPrimitive?.contentOrNull.orEmpty() }
+            .orEmpty()
+        val title = columnText(0).ifBlank { return null }
+        val artist = columnText(1).removePrefix("Song · ").ifBlank { "YouTube Music" }
+        val artwork = renderer["thumbnail"]?.jsonObject
+            ?.get("musicThumbnailRenderer")?.jsonObject
+            ?.get("thumbnail")?.jsonObject?.get("thumbnails")?.jsonArray
+            ?.lastOrNull()?.jsonObject?.get("url")?.jsonPrimitive?.contentOrNull?.officialArtworkUrl()
+        val durationText = renderer["fixedColumns"]?.jsonArray?.firstOrNull()?.jsonObject
+            ?.get("musicResponsiveListItemFixedColumnRenderer")?.jsonObject
+            ?.get("text")?.jsonObject?.get("runs")?.jsonArray?.firstOrNull()
+            ?.jsonObject?.get("text")?.jsonPrimitive?.contentOrNull
+        val duration = durationText?.split(":")?.mapNotNull(String::toIntOrNull)
+            ?.fold(0) { total, part -> total * 60 + part } ?: 0
+        mapOf(
+            "kind" to "song",
+            "id" to videoId,
+            "videoId" to videoId,
+            "title" to title,
+            "artist" to artist,
+            "album" to title,
+            "duration" to duration,
+            "artworkUrl" to artwork.officialArtworkUrl(),
+        )
+    }.getOrNull()
+
+    override fun close() {
+        channel.setMethodCallHandler(null)
+        scope.launch {
+            tokenProvider.close()
+            innerTube.close()
+            httpClient.close()
+            scope.cancel()
+        }
+    }
+
+    private fun YTItem.toMap(): Map<String, Any?> =
+        when (this) {
+            is SongItem ->
+                mapOf(
+                    "kind" to "song",
+                    "id" to id,
+                    "videoId" to id,
+                    "title" to title,
+                    "artist" to artists.joinToString(", ") { it.name },
+                    "album" to album?.name.orEmpty(),
+                    "albumId" to album?.id,
+                    "artistId" to artists.firstOrNull()?.id,
+                    "duration" to (durationSeconds ?: 0),
+                    "artworkUrl" to thumbnail.officialArtworkUrl(),
+                    "explicit" to explicit,
+                    "musicVideoType" to musicVideoType,
+                )
+
+            is AlbumItem -> mapOf("kind" to "album", "id" to id, "title" to title, "artist" to artists.joinToString(", ") { it.name }, "artworkUrl" to thumbnail.officialArtworkUrl())
+            is ArtistItem -> mapOf("kind" to "artist", "id" to id, "title" to title, "subtitle" to subtitle, "artworkUrl" to thumbnail.officialArtworkUrl())
+            is PlaylistItem -> mapOf("kind" to "playlist", "id" to (playlistId ?: id), "title" to title, "subtitle" to subtitle, "artworkUrl" to thumbnail.officialArtworkUrl())
+            is PodcastItem -> mapOf("kind" to "podcast", "id" to id, "title" to title, "artworkUrl" to thumbnail.officialArtworkUrl())
+            is EpisodeItem -> mapOf("kind" to "episode", "id" to id, "title" to title, "artworkUrl" to thumbnail.officialArtworkUrl())
+            is BrowseLink -> mapOf("kind" to "browse", "id" to id, "title" to title, "artworkUrl" to thumbnail.officialArtworkUrl())
+        }
+
+    private fun String?.officialArtworkUrl(): String? =
+        this?.replace(Regex("=w\\d+-h\\d+.*$"), "=s0")
+
+    private suspend fun loadCollection(kind: String, id: String): Map<String, Any?> {
+        val items = mutableListOf<SongItem>()
+        val cursors = mutableListOf<PageContinuation>()
+        val artistSections = mutableListOf<Map<String, Any?>>()
+        var title = ""
+        var description = ""
+        var subtitle = ""
+        var artwork: String? = null
+        when (kind.lowercase()) {
+            "album" -> {
+                val page = innerTube.albumPage(id) ?: error("Album page unavailable")
+                title = page.album.title
+                description = page.description.orEmpty()
+                subtitle = listOfNotNull(page.album.artists.joinToString(", ") { it.name }.takeIf { it.isNotBlank() }, page.album.year?.toString()).joinToString(" · ")
+                artwork = page.album.thumbnail
+                items += page.songs
+                page.songsContinuation?.let(cursors::add)
+            }
+            "artist" -> {
+                val page = innerTube.artistPage(id) ?: error("Artist page unavailable")
+                title = page.artist.title
+                description = page.description.orEmpty()
+                subtitle = page.subscriberCountText.orEmpty()
+                artwork = page.artist.thumbnail
+                page.sections.forEach { section ->
+                    val sectionItems = section.items.map { it.toMap() }
+                    items += section.items.filterIsInstance<SongItem>()
+                    if (sectionItems.isNotEmpty()) {
+                        artistSections += mapOf(
+                            "title" to section.title.orEmpty(),
+                            "items" to sectionItems,
+                        )
+                    }
+                    section.continuation?.let(cursors::add)
+                }
+            }
+            "playlist" -> {
+                val page = innerTube.playlistPage(id) ?: error("Playlist page unavailable")
+                title = page.playlist.title
+                description = page.description.orEmpty()
+                subtitle = page.countText.orEmpty()
+                artwork = page.playlist.thumbnail
+                items += page.items.items.filterIsInstance<SongItem>()
+                page.items.continuation?.let(cursors::add)
+            }
+            else -> error("Unsupported collection type")
+        }
+        val result = collectionResult(title, description, subtitle, artwork, items, cursors)
+        return if (kind.equals("artist", ignoreCase = true)) {
+            result + mapOf("sections" to artistSections)
+        } else {
+            result
+        }
+    }
+
+    private suspend fun loadCollectionContinuation(pageToken: String): Map<String, Any?> {
+        val cursors = collectionCursors.remove(pageToken).orEmpty()
+        val items = mutableListOf<SongItem>()
+        val next = mutableListOf<PageContinuation>()
+        cursors.forEach { cursor ->
+            runCatching { innerTube.moreItems(cursor) }.getOrNull()?.let { page ->
+                items += page.items.filterIsInstance<SongItem>()
+                page.continuation?.let(next::add)
+            }
+        }
+        return collectionResult("", "", "", null, items, next)
+    }
+
+    private fun collectionResult(
+        title: String,
+        description: String,
+        subtitle: String,
+        artwork: String?,
+        items: List<SongItem>,
+        cursors: List<PageContinuation>,
+    ): Map<String, Any?> {
+        val nextPageToken = if (cursors.isEmpty()) null else java.util.UUID.randomUUID().toString().also { collectionCursors[it] = cursors.toMutableList() }
+        return mapOf(
+            "title" to title,
+            "description" to description,
+            "subtitle" to subtitle,
+            "artworkUrl" to artwork.officialArtworkUrl(),
+            "tracks" to items.distinctBy { it.id }.map { it.toMap() },
+            "nextPageToken" to nextPageToken,
+        )
+    }
+
+    private companion object {
+        const val CHANNEL = "stillwave/metrolist"
+        const val DEFAULT_STREAM_TTL_MS = 5 * 60 * 1000L
+    }
+
+    private fun ExtractedStream.toChannelMaps(context: Context): List<Map<String, Any?>> = buildList {
+        val bootstrap = sabrBootstrap
+        if (bootstrap != null) {
+            val id = StillwaveSabrResources.register(context, bootstrap)
+            add(mapOf(
+                "url" to "stillwave-sabr://$id",
+                "headers" to emptyMap<String, String>(),
+                "container" to bootstrap.mimeType.substringBefore(';').substringAfter('/', "audio"),
+                "mimeType" to bootstrap.mimeType,
+                "codec" to codecs.orEmpty(),
+                "bitrate" to (bitrate ?: 0),
+                "expiresAtMillis" to expiresAt?.toEpochMilliseconds(),
+                "clientName" to clientName,
+                "profileId" to profileId,
+                "videoId" to videoId,
+                "sabr" to true,
+            ))
+        }
+        if (audioUrl.isNotBlank()) add(mapOf(
+            "url" to audioUrl,
+            "headers" to headers,
+            "container" to mimeType.orEmpty().substringBefore(';').substringAfter('/', "audio"),
+            "mimeType" to mimeType.orEmpty(),
+            "codec" to codecs.orEmpty(),
+            "bitrate" to (bitrate ?: 0),
+            "expiresAtMillis" to expiresAt?.toEpochMilliseconds(),
+            "clientName" to clientName,
+            "profileId" to profileId,
+            "videoId" to videoId,
+            "sabr" to false,
+        ))
+    }
+}
+
+private data class StreamCacheKey(val videoId: String, val highQuality: Boolean, val explicit: Boolean?)
+
+private data class CachedStream(val stream: ExtractedStream, val expiresAtMillis: Long)
+
+private class StillwaveClientHealthMonitor : ClientHealthMonitor {
+    private val cooldowns = ConcurrentHashMap<Pair<String, ClientHealthScope?>, Long>()
+
+    override fun scoreAdjustment(clientId: String, scope: ClientHealthScope?): Int {
+        val key = clientId to scope
+        val expiry = cooldowns[key] ?: return 0
+        if (System.currentTimeMillis() >= expiry) {
+            cooldowns.remove(key, expiry)
+            return 0
+        }
+        return -1_000
+    }
+
+    override fun recordFailure(clientId: String, kind: ClientFailureKind, scope: ClientHealthScope?) {
+        val duration = if (kind == ClientFailureKind.MEDIA_FORBIDDEN) 10 * 60_000L else 2 * 60_000L
+        cooldowns[clientId to scope] = System.currentTimeMillis() + duration
+    }
+
+    override fun recordSuccess(clientId: String, scope: ClientHealthScope?) {
+        cooldowns.remove(clientId to scope)
+    }
+}
+
+private class StillwavePlayerConfigRepository(context: Context) : PlayerConfigRepository {
+    private val preferences =
+        context.getSharedPreferences("stillwave.metrolist.player-config", Context.MODE_PRIVATE)
+
+    override val enabled: Boolean = true
+    override val sourceUrl: String = DEFAULT_SOURCE_URL
+    override val defaultSourceUrl: String = DEFAULT_SOURCE_URL
+
+    override var cachedJson: String
+        get() = preferences.getString(KEY_JSON, "").orEmpty()
+        set(value) {
+            preferences.edit().putString(KEY_JSON, value).apply()
+        }
+
+    override var cachedAtMs: Long
+        get() = preferences.getLong(KEY_FETCHED_AT, 0L)
+        set(value) {
+            preferences.edit().putLong(KEY_FETCHED_AT, value).apply()
+        }
+
+    override var cachedSourceUrl: String
+        get() = preferences.getString(KEY_SOURCE_URL, "").orEmpty()
+        set(value) {
+            preferences.edit().putString(KEY_SOURCE_URL, value).apply()
+        }
+
+    override var cachedEtag: String
+        get() = preferences.getString(KEY_ETAG, "").orEmpty()
+        set(value) {
+            preferences.edit().putString(KEY_ETAG, value).apply()
+        }
+
+    private companion object {
+        const val DEFAULT_SOURCE_URL =
+            "https://raw.githubusercontent.com/MetrolistGroup/faraday/master/registry/player_configs.json"
+        const val KEY_JSON = "json"
+        const val KEY_FETCHED_AT = "fetched_at"
+        const val KEY_SOURCE_URL = "source_url"
+        const val KEY_ETAG = "etag"
+    }
+}

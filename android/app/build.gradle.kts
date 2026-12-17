@@ -4,9 +4,18 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
+dependencies {
+    // Pinned to the exact InnerTubeX revision used by the inspected Metrolist checkout.
+    implementation("com.github.MetrolistGroup.innertubex:innertubex:1956379e0a4518760b667e673e5ab60460314842")
+    implementation("io.ktor:ktor-client-okhttp:3.6.2")
+    implementation("com.squareup.okhttp3:okhttp:5.5.1")
+    implementation("androidx.media3:media3-exoplayer:1.12.0-rc01")
+    implementation("androidx.media3:media3-session:1.12.0-rc01")
+}
+
 android {
     namespace = "com.example.stillwave"
-    compileSdk = flutter.compileSdkVersion
+    compileSdk = 37
     ndkVersion = flutter.ndkVersion
 
     compileOptions {

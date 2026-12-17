@@ -43,6 +43,9 @@ class StreamingPlaybackController {
   bool _retried = false;
   bool _closed = false;
   Timer? _deadline;
+  Timer? _seekTimer;
+  Duration? _pendingSeek;
+  bool _bufferingAfterSeek = false;
   List<AudioSourceCandidate> _sources = const [];
   static const _playbackLimit = Duration(seconds: 22);
 
@@ -59,6 +62,10 @@ class StreamingPlaybackController {
   }
 
   Future<void> play(Song track) {
+    _seekTimer?.cancel();
+    _seekTimer = null;
+    _pendingSeek = null;
+    _bufferingAfterSeek = false;
     _retried = false;
     _sources = const [];
     _track = track;
@@ -121,8 +128,17 @@ class StreamingPlaybackController {
       _recover(snapshot.error!);
       return;
     }
+    if (_pendingSeek != null && snapshot.status == PlaybackStatus.buffering) {
+      _bufferingAfterSeek = true;
+      return;
+    }
+    if (_pendingSeek != null && snapshot.status == PlaybackStatus.playing) {
+      _pendingSeek = null;
+      _seekTimer?.cancel();
+      _seekTimer = null;
+    }
     _status = snapshot.status;
-    _position = snapshot.position;
+    _position = _pendingSeek ?? snapshot.position;
     _duration = snapshot.duration;
     if (snapshot.status == PlaybackStatus.playing ||
         snapshot.status == PlaybackStatus.ended ||
@@ -161,6 +177,10 @@ class StreamingPlaybackController {
     ++_generation;
     _deadline?.cancel();
     _deadline = null;
+    _seekTimer?.cancel();
+    _seekTimer = null;
+    _pendingSeek = null;
+    _bufferingAfterSeek = false;
     _sources = const [];
     _track = null;
     _status = PlaybackStatus.idle;
@@ -192,9 +212,24 @@ class StreamingPlaybackController {
   }
 
   Future<void> seek(Duration position) async {
+    _pendingSeek = position;
+    _bufferingAfterSeek = false;
+    _position = position;
+    _seekTimer?.cancel();
+    _emit();
+    _seekTimer = Timer(const Duration(milliseconds: 1400), () {
+      _seekTimer = null;
+      if (_pendingSeek == null || _closed) return;
+      _pendingSeek = null;
+      if (_bufferingAfterSeek) _status = PlaybackStatus.buffering;
+      _emit();
+    });
     try {
       await engine.seek(position);
     } catch (error) {
+      _pendingSeek = null;
+      _seekTimer?.cancel();
+      _seekTimer = null;
       _fail(sanitizeError(error));
     }
   }
@@ -208,6 +243,7 @@ class StreamingPlaybackController {
   void dispose() {
     _closed = true;
     _deadline?.cancel();
+    _seekTimer?.cancel();
     _generation++;
     unawaited(_subscription?.cancel());
     unawaited(_states.close());

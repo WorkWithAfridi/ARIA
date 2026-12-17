@@ -12,6 +12,13 @@ class MediaKitAudioEngine implements PositionedAudioEngine {
     );
     _subscriptions.add(_player.stream.playing.listen((playing) {
       if (_closed) return;
+      if (playing &&
+          _sourceIndex >= 0 &&
+          _reportedSuccessIndex != _sourceIndex) {
+        _reportedSuccessIndex = _sourceIndex;
+        unawaited(
+            MetrolistPlatform.reportPlaybackSuccess(_sources[_sourceIndex]));
+      }
       _status = playing ? PlaybackStatus.playing : PlaybackStatus.paused;
       if (playing) {
         _position = _player.state.position;
@@ -68,6 +75,7 @@ class MediaKitAudioEngine implements PositionedAudioEngine {
   int _generation = 0;
   int _operation = 0;
   int _sourceIndex = -1;
+  int _reportedSuccessIndex = -1;
   Duration _position = Duration.zero;
   Duration? _duration;
   PlaybackStatus _status = PlaybackStatus.idle;
@@ -130,7 +138,11 @@ class MediaKitAudioEngine implements PositionedAudioEngine {
         await _player.stop().timeout(const Duration(seconds: 5));
         if (_closed || operation != _operation) return;
         await _player
-            .open(mk.Media(source.uri.toString()), play: false)
+            .open(
+                mk.Media(source.uri.toString(),
+                    httpHeaders:
+                        source.headers.isEmpty ? null : source.headers),
+                play: false)
             .timeout(const Duration(seconds: 8));
         if (_closed || operation != _operation) return;
         if (position > Duration.zero) await _player.seek(position);
@@ -141,6 +153,10 @@ class MediaKitAudioEngine implements PositionedAudioEngine {
         _watchBuffering();
         return;
       } catch (error) {
+        unawaited(MetrolistPlatform.reportPlaybackFailure(
+          source,
+          httpStatus: MetrolistPlatform.httpStatusFrom(error),
+        ));
         lastError = error;
       }
     }
@@ -159,6 +175,7 @@ class MediaKitAudioEngine implements PositionedAudioEngine {
     _generation = generation;
     _sources = List.of(sources);
     _sourceIndex = -1;
+    _reportedSuccessIndex = -1;
     _position = position;
     _duration = null;
     _error = null;

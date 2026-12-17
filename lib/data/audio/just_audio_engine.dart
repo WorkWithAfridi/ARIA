@@ -71,6 +71,7 @@ class JustAudioEngine implements PositionedAudioEngine {
   StreamSubscription<ja.PlayerException>? _errorSubscription;
 
   int _generation = 0, _operation = 0;
+  int _reportedSuccessIndex = -1;
   PlaybackStatus _status = PlaybackStatus.idle;
   Duration _position = Duration.zero;
   Duration? _duration;
@@ -98,6 +99,13 @@ class JustAudioEngine implements PositionedAudioEngine {
 
   void _onState(ja.PlayerState state) {
     if (_loadingSource || _status == PlaybackStatus.error) return;
+    if (state.playing &&
+        _sourceIndex >= 0 &&
+        _reportedSuccessIndex != _sourceIndex) {
+      _reportedSuccessIndex = _sourceIndex;
+      unawaited(
+          MetrolistPlatform.reportPlaybackSuccess(_sources[_sourceIndex]));
+    }
     switch (state.processingState) {
       case ja.ProcessingState.ready:
         if (_activeRequest && !state.playing) {
@@ -189,7 +197,9 @@ class JustAudioEngine implements PositionedAudioEngine {
         await _player.stop().timeout(_sourceTimeout);
         if (_closed || operation != _operation) return;
         final duration = await _player
-            .setUrl(source.uri.toString(), initialPosition: position)
+            .setUrl(source.uri.toString(),
+                headers: source.headers.isEmpty ? null : source.headers,
+                initialPosition: position)
             .timeout(_sourceTimeout);
         if (_closed || operation != _operation) return;
         _loaded = true;
@@ -205,6 +215,10 @@ class JustAudioEngine implements PositionedAudioEngine {
         }
         return;
       } catch (error) {
+        unawaited(MetrolistPlatform.reportPlaybackFailure(
+          source,
+          httpStatus: MetrolistPlatform.httpStatusFrom(error),
+        ));
         if (kDebugMode && operation == _operation) {
           debugPrint('Audio load failed (${source.container}): '
               '${sanitizeError(error)}');
@@ -246,6 +260,7 @@ class JustAudioEngine implements PositionedAudioEngine {
     _activeRequest = true;
     _sources = List.of(sources);
     _sourceIndex = -1;
+    _reportedSuccessIndex = -1;
     _error = null;
     _position = position;
     _duration = null;

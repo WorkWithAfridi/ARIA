@@ -12,6 +12,8 @@ import 'package:just_audio_media_kit/just_audio_media_kit.dart';
 import 'package:media_kit/media_kit.dart' as mk;
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
+import 'package:cached_network_image/cached_network_image.dart';
+import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 part '../domain/entities/music_entities.dart';
 part '../domain/repositories/music_repository.dart';
 part '../presentation/viewmodels/playback_view_model.dart';
@@ -37,15 +39,33 @@ part '../presentation/views/intro/intro_view.dart';
 part '../domain/playback/audio_contracts.dart';
 part '../data/audio/just_audio_engine.dart';
 part '../data/audio/media_kit_audio_engine.dart';
+part '../data/audio/native_media3_audio_engine.dart';
 part 'playback/streaming_controller.dart';
 part '../data/repositories/youtube_music_repository.dart';
 part '../data/repositories/mock_music_repository.dart';
 part '../presentation/viewmodels/catalog_view_model.dart';
 part '../data/datasources/youtube_music_discovery.dart';
+part '../data/datasources/metrolist_platform.dart';
 part '../presentation/views/home/home_view.dart';
+part '../data/datasources/lyrics_repository.dart';
+
+/// Artwork is fetched once and reused across screens and app launches.
+/// A bounded object count and expiry keep the cache from growing indefinitely.
+final CacheManager artworkCacheManager = CacheManager(Config(
+  'stillwave-artwork-v1',
+  stalePeriod: const Duration(days: 21),
+  maxNrOfCacheObjects: 180,
+));
+
+ImageProvider<Object> artworkImageProvider(String url) =>
+    CachedNetworkImageProvider(url, cacheManager: artworkCacheManager);
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
+  // Keep decoded artwork from crowding the rest of the app on image-heavy feeds.
+  PaintingBinding.instance.imageCache
+    ..maximumSize = 180
+    ..maximumSizeBytes = 48 << 20;
   const demo = bool.fromEnvironment('STILLWAVE_DEMO');
   if (!demo &&
       !kIsWeb &&
