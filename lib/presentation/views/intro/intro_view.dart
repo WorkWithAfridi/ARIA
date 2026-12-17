@@ -20,23 +20,32 @@ class _EntryPageState extends State<EntryPage> {
       builder: (context, state) => MotionSwitcher(
           duration: 260,
           child: state.loading
-              ? const SplashPage(key: ValueKey('splash'))
+              ? SplashPage(key: const ValueKey('splash'), s: widget.s)
               : state.complete
                   ? Shell(key: const ValueKey('app'), state: widget.s)
                   : IntroFlow(key: const ValueKey('intro'), s: widget.s)));
 }
 
 class SplashPage extends StatelessWidget {
-  const SplashPage({super.key});
+  const SplashPage({super.key, required this.s});
+  final MusicSession s;
+
   @override
-  Widget build(BuildContext context) => Scaffold(
-          body: Center(
-              child: Entrance(
-                  child: Column(mainAxisSize: MainAxisSize.min, children: [
-        const WaveMark(size: 56, animated: true),
-        const SizedBox(height: 16),
-        Text('Stillwave', style: Theme.of(context).textTheme.headlineLarge)
-      ]))));
+  Widget build(BuildContext context) => SessionView(
+      session: s,
+      aspects: const [SessionAspect.track],
+      builder: (context) {
+        final hasSavedTrack = s.hasCurrent;
+        return Scaffold(
+            backgroundColor: Colors.black,
+            body: Stack(fit: StackFit.expand, children: [
+              if (hasSavedTrack)
+                TrackBackdrop(song: s.current, surfaceColor: Colors.black),
+              Center(
+                  child:
+                      Entrance(child: const WaveMark(size: 64, animated: true)))
+            ]));
+      });
 }
 
 class IntroFlow extends StatefulWidget {
