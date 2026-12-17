@@ -3,6 +3,35 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:stillwave/main.dart';
 
 void main() {
+  testWidgets('mini player artwork flies into the player and back',
+      (tester) async {
+    final session = MusicSession(persist: false);
+    session.play(songs.first);
+    await tester.pumpWidget(MaterialApp(
+        home: Scaffold(
+            body: Align(
+                alignment: Alignment.bottomCenter,
+                child: SizedBox(width: 360, child: MiniPlayer(s: session))))));
+    await tester.pump();
+    final tag = tester.widget<Hero>(find.byType(Hero)).tag;
+
+    await tester.drag(find.byType(MiniPlayer), const Offset(0, -90));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 450));
+    expect(tester.widget<Hero>(find.byType(Hero)).tag, tag);
+    expect(find.byType(NowPlaying), findsOneWidget);
+
+    await tester.drag(find.byTooltip('View album'), const Offset(0, 100));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 380));
+    expect(find.byType(NowPlaying), findsNothing);
+    expect(tester.widget<Hero>(find.byType(Hero)).tag, tag);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+    session.dispose();
+    await tester.pump();
+  });
+
   testWidgets('mini player swipes navigate once and open the player',
       (tester) async {
     final session = MusicSession(persist: false);
