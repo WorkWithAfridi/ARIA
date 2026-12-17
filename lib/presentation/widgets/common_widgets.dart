@@ -82,14 +82,18 @@ class Page extends StatelessWidget {
 
 class TrackBackdrop extends StatelessWidget {
   const TrackBackdrop(
-      {super.key, required this.song, this.extendCover = false});
+      {super.key,
+      required this.song,
+      this.extendCover = false,
+      this.surfaceColor});
   final Song song;
   final bool extendCover;
+  final Color? surfaceColor;
 
   @override
   Widget build(BuildContext context) =>
       LayoutBuilder(builder: (context, constraints) {
-        final surface = Theme.of(context).colorScheme.surface;
+        final surface = surfaceColor ?? Theme.of(context).colorScheme.surface;
         return Stack(fit: StackFit.expand, children: [
           Positioned(
               top: 0,
@@ -100,7 +104,11 @@ class TrackBackdrop extends StatelessWidget {
                   child: ImageFiltered(
                       imageFilter: ui.ImageFilter.blur(sigmaX: 32, sigmaY: 32),
                       child: Transform.scale(
-                          scale: 1.15, child: _PlayerCoverImage(song: song))))),
+                          scale: 1.15,
+                          // Heavy blur makes a small source image sufficient.
+                          // This matches palette extraction and lets the
+                          // backdrop reuse its cached artwork request.
+                          child: _PlayerCoverImage(song: song, pixels: 96))))),
           Positioned.fill(
               child: DecoratedBox(
                   decoration: BoxDecoration(

@@ -110,23 +110,23 @@ class _NowPlayingState extends State<NowPlaying> {
 }
 
 class _PlayerCoverImage extends StatelessWidget {
-  const _PlayerCoverImage({required this.song});
+  const _PlayerCoverImage({required this.song, this.pixels});
   final Song song;
+  final int? pixels;
 
   @override
   Widget build(BuildContext context) {
     if (song.isStream && song.artworkUrl?.trim().isNotEmpty != true) {
       return ColoredBox(color: Theme.of(context).colorScheme.surfaceContainerHighest, child: const Center(child: WaveMark(size: 42)));
     }
-    final side = max(MediaQuery.sizeOf(context).width, MediaQuery.sizeOf(context).height * .65);
-    final pixels = (side * MediaQuery.devicePixelRatioOf(context)).round().clamp(256, 1440).toInt();
+    final requestedPixels = pixels ?? (max(MediaQuery.sizeOf(context).width, MediaQuery.sizeOf(context).height * .65) * MediaQuery.devicePixelRatioOf(context)).round().clamp(256, 1440).toInt();
     final ImageProvider<Object> source =
-        song.artworkUrl == null ? AssetImage('assets/artwork/${song.artworkId}.png') : artworkImageProvider(sizedArtworkUrl(song.artworkUrl, pixels)!);
+        song.artworkUrl == null ? AssetImage('assets/artwork/${song.artworkId}.png') : artworkImageProvider(sizedArtworkUrl(song.artworkUrl, requestedPixels)!);
     return AnimatedSwitcher(
         duration: motionDuration(context, 520),
         child: Image(
             key: ValueKey(song.id),
-            image: ResizeImage(source, width: pixels, height: pixels),
+            image: ResizeImage(source, width: requestedPixels, height: requestedPixels),
             fit: BoxFit.cover,
             width: double.infinity,
             height: double.infinity,
