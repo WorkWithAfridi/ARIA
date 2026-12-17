@@ -48,103 +48,109 @@ class _NowPlayingState extends State<NowPlaying> {
       builder: (context) {
         final scheme = Theme.of(context).colorScheme;
         return Scaffold(
-            backgroundColor: scheme.surface,
+            backgroundColor: _lyricsMode ? Colors.transparent : scheme.surface,
             bottomNavigationBar: _lyricsMode ? MiniPlaybackDock(s: s) : null,
-            body: SafeArea(
-                top: false,
-                child: LayoutBuilder(builder: (context, box) {
-                  final expandedHeight = _lyricsMode
-                      ? min(320.0, max(220.0, box.maxHeight * .32))
-                      : 88.0;
-                  return CustomScrollView(
-                      key: PageStorageKey(
-                          _lyricsMode ? 'player-lyrics' : 'player-cover'),
-                      slivers: [
-                        SliverAppBar(
-                            expandedHeight: expandedHeight,
-                            pinned: true,
-                            stretch: !_lyricsMode,
-                            foregroundColor: Colors.white,
-                            backgroundColor: scheme.surface,
-                            surfaceTintColor: Colors.transparent,
-                            systemOverlayStyle: SystemUiOverlayStyle.light,
-                            flexibleSpace: FlexibleSpaceBar(
-                                collapseMode: CollapseMode.parallax,
-                                background: _lyricsMode
-                                    ? _LyricsBackdrop(song: s.current)
-                                    : _CoverBackdrop(song: s.current)),
-                            actions: [
-                              IconButton(
-                                  tooltip: _lyricsMode
-                                      ? 'Show cover'
-                                      : 'Show lyrics',
-                                  onPressed: () => setState(
-                                      () => _lyricsMode = !_lyricsMode),
-                                  icon: Icon(_lyricsMode
-                                      ? Icons.album_outlined
-                                      : Icons.lyrics_outlined)),
-                              IconButton(
-                                  tooltip: 'Open queue',
-                                  onPressed: () =>
-                                      openScreen(context, QueuePage(s: s)),
-                                  icon: const Icon(Icons.queue_music)),
-                              IconButton(
-                                  tooltip: 'Track actions',
-                                  onPressed: () =>
-                                      showTrackActions(context, s, s.current),
-                                  icon: const Icon(Icons.more_horiz)),
-                            ]),
-                        if (_lyricsMode) ...[
-                          SliverToBoxAdapter(
-                              child: Padding(
-                                  padding:
-                                      const EdgeInsets.fromLTRB(24, 8, 24, 2),
-                                  child: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
-                                        Text('LYRICS',
-                                            style: Theme.of(context)
-                                                .textTheme
-                                                .labelMedium
-                                                ?.copyWith(
-                                                    color:
-                                                        scheme.onSurfaceVariant,
-                                                    letterSpacing: 1.8,
-                                                    fontWeight:
-                                                        FontWeight.w700)),
-                                        const SizedBox(height: 8),
-                                        Text(s.current.title,
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
-                                            style: Theme.of(context)
-                                                .textTheme
-                                                .titleLarge),
-                                        Text(s.current.artist,
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
-                                            style: Theme.of(context)
-                                                .textTheme
-                                                .bodyMedium
-                                                ?.copyWith(
-                                                    color: scheme
-                                                        .onSurfaceVariant)),
-                                      ]))),
-                          SliverFillRemaining(
-                              hasScrollBody: true,
-                              child: SessionView(
-                                  session: s,
-                                  aspects: const [SessionAspect.progress],
-                                  builder: (context) => LyricsPanel(
-                                      key: ValueKey(s.current.id),
-                                      lyrics: _loaded,
-                                      position: s.position))),
-                        ] else
-                          SliverToBoxAdapter(
-                              child:
-                                  _CoverPlayerContent(s: s, lyrics: _loaded)),
-                      ]);
-                })));
+            body: Stack(fit: StackFit.expand, children: [
+              if (_lyricsMode)
+                Positioned.fill(child: _LyricsBackdrop(song: s.current)),
+              SafeArea(
+                  top: false,
+                  child: LayoutBuilder(builder: (context, box) {
+                    final expandedHeight = _lyricsMode
+                        ? min(320.0, max(220.0, box.maxHeight * .32))
+                        : 88.0;
+                    return CustomScrollView(
+                        key: PageStorageKey(
+                            _lyricsMode ? 'player-lyrics' : 'player-cover'),
+                        slivers: [
+                          SliverAppBar(
+                              expandedHeight: expandedHeight,
+                              pinned: true,
+                              stretch: !_lyricsMode,
+                              foregroundColor: Colors.white,
+                              backgroundColor: _lyricsMode
+                                  ? Colors.transparent
+                                  : scheme.surface,
+                              surfaceTintColor: Colors.transparent,
+                              systemOverlayStyle: SystemUiOverlayStyle.light,
+                              flexibleSpace: FlexibleSpaceBar(
+                                  collapseMode: CollapseMode.parallax,
+                                  background: _lyricsMode
+                                      ? const SizedBox.expand()
+                                      : _CoverBackdrop(song: s.current)),
+                              actions: [
+                                IconButton(
+                                    tooltip: _lyricsMode
+                                        ? 'Show cover'
+                                        : 'Show lyrics',
+                                    onPressed: () => setState(
+                                        () => _lyricsMode = !_lyricsMode),
+                                    icon: Icon(_lyricsMode
+                                        ? Icons.album_outlined
+                                        : Icons.lyrics_outlined)),
+                                IconButton(
+                                    tooltip: 'Open queue',
+                                    onPressed: () =>
+                                        openScreen(context, QueuePage(s: s)),
+                                    icon: const Icon(Icons.queue_music)),
+                                IconButton(
+                                    tooltip: 'Track actions',
+                                    onPressed: () =>
+                                        showTrackActions(context, s, s.current),
+                                    icon: const Icon(Icons.more_horiz)),
+                              ]),
+                          if (_lyricsMode) ...[
+                            SliverToBoxAdapter(
+                                child: Padding(
+                                    padding:
+                                        const EdgeInsets.fromLTRB(24, 8, 24, 2),
+                                    child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Text('LYRICS',
+                                              style: Theme.of(context)
+                                                  .textTheme
+                                                  .labelMedium
+                                                  ?.copyWith(
+                                                      color: scheme
+                                                          .onSurfaceVariant,
+                                                      letterSpacing: 1.8,
+                                                      fontWeight:
+                                                          FontWeight.w700)),
+                                          const SizedBox(height: 8),
+                                          Text(s.current.title,
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: Theme.of(context)
+                                                  .textTheme
+                                                  .titleLarge),
+                                          Text(s.current.artist,
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: Theme.of(context)
+                                                  .textTheme
+                                                  .bodyMedium
+                                                  ?.copyWith(
+                                                      color: scheme
+                                                          .onSurfaceVariant)),
+                                        ]))),
+                            SliverFillRemaining(
+                                hasScrollBody: true,
+                                child: SessionView(
+                                    session: s,
+                                    aspects: const [SessionAspect.progress],
+                                    builder: (context) => LyricsPanel(
+                                        key: ValueKey(s.current.id),
+                                        lyrics: _loaded,
+                                        position: s.position))),
+                          ] else
+                            SliverToBoxAdapter(
+                                child:
+                                    _CoverPlayerContent(s: s, lyrics: _loaded)),
+                        ]);
+                  }))
+            ]));
       });
 }
 
@@ -189,7 +195,7 @@ class _LyricsBackdrop extends StatelessWidget {
             child: _PlayerCoverImage(song: song)),
         ColoredBox(
             color:
-                Theme.of(context).colorScheme.surface.withValues(alpha: .56)),
+                Theme.of(context).colorScheme.surface.withValues(alpha: .24)),
       ]);
 }
 

@@ -117,7 +117,6 @@ class _SearchPageState extends State<SearchPage> {
         }
         final empty = hits.isEmpty;
         return Page(
-            s: s,
             title: 'Search',
             child: ListView(
                 controller: scrollController,

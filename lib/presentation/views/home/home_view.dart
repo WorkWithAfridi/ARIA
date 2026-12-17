@@ -147,7 +147,6 @@ class HomePage extends StatelessWidget {
         final quickPickId =
             quickPickSection.isEmpty ? null : quickPickSection.first.id;
         return Page(
-            s: s,
             title: 'Home',
             child: LayoutBuilder(builder: (context, box) {
               final wide = box.maxWidth >= 900;

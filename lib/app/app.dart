@@ -160,33 +160,65 @@ class Shell extends StatelessWidget {
   @override
   Widget build(BuildContext context) => SessionView(
       session: state,
-      aspects: const [SessionAspect.navigation],
+      aspects: const [SessionAspect.navigation, SessionAspect.track],
       builder: (context) {
         final wide = MediaQuery.sizeOf(context).width >= 760;
-        return Scaffold(
-            body: SafeArea(
-                child: Row(children: [
-          if (wide) AppNavigation(s: state, rail: true),
-          Expanded(
-              child: Column(children: [
-            Expanded(
-                child: Stack(children: [
-              Positioned.fill(
-                  child: AnimatedTabStack(index: state.tab, children: [
-                HomePage(s: state),
-                SearchPage(s: state),
-                LibraryPage(s: state),
-                SettingsPage(s: state)
-              ])),
-              Align(
-                  alignment: Alignment.bottomCenter,
-                  child: Padding(
-                      padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
-                      child: MiniPlayer(
-                          s: state, onTap: () => openPlayer(context, state))))
-            ])),
-            if (!wide) AppNavigation(s: state)
-          ]))
-        ])));
+        return AnnotatedRegion<SystemUiOverlayStyle>(
+          value: SystemUiOverlayStyle.light.copyWith(
+            statusBarColor: Colors.transparent,
+            systemNavigationBarColor: Colors.black,
+          ),
+          child: Scaffold(
+            backgroundColor: Colors.transparent,
+            body: Stack(
+              fit: StackFit.expand,
+              children: [
+                TrackBackdrop(song: state.current),
+                SafeArea(
+                  child: Row(
+                    children: [
+                      if (wide) AppNavigation(s: state, rail: true),
+                      Expanded(
+                        child: Column(
+                          children: [
+                            Expanded(
+                              child: Stack(
+                                children: [
+                                  Positioned.fill(
+                                    child: AnimatedTabStack(
+                                      index: state.tab,
+                                      children: [
+                                        HomePage(s: state),
+                                        SearchPage(s: state),
+                                        LibraryPage(s: state),
+                                        SettingsPage(s: state),
+                                      ],
+                                    ),
+                                  ),
+                                  Align(
+                                    alignment: Alignment.bottomCenter,
+                                    child: Padding(
+                                      padding: const EdgeInsets.fromLTRB(
+                                          12, 0, 12, 8),
+                                      child: MiniPlayer(
+                                        s: state,
+                                        onTap: () => openPlayer(context, state),
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            if (!wide) AppNavigation(s: state),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
       });
 }

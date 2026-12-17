@@ -12,7 +12,6 @@ class LibraryPage extends StatelessWidget {
         SessionAspect.downloads
       ],
       builder: (context) => Page(
-          s: s,
           title: 'Library',
           child: ListView(padding: pagePadding, children: [
             ListTile(

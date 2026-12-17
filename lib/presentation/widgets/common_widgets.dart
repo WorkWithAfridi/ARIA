@@ -54,47 +54,30 @@ class Brand extends StatelessWidget {
 
 class Page extends StatelessWidget {
   const Page(
-      {super.key,
-      required this.s,
-      required this.title,
-      required this.child,
-      this.action});
-  final MusicSession s;
+      {super.key, required this.title, required this.child, this.action});
   final String title;
   final Widget child;
   final Widget? action;
   @override
-  Widget build(BuildContext context) {
-    return SessionView(
-        session: s,
-        aspects: const [SessionAspect.track],
-        builder: (context) => Stack(children: [
-              Positioned.fill(child: TrackBackdrop(song: s.current)),
-              Center(
-                  child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: contentWidth),
-                      child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Padding(
-                                padding:
-                                    const EdgeInsets.fromLTRB(16, 12, 16, 12),
-                                child: Row(children: [
-                                  Expanded(
-                                      child: Text(title,
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: Theme.of(context)
-                                              .textTheme
-                                              .headlineLarge)),
-                                  if (action != null) action!,
-                                  const SizedBox(width: 12),
-                                  const Brand(),
-                                ])),
-                            Expanded(child: Entrance(child: child))
-                          ])))
-            ]));
-  }
+  Widget build(BuildContext context) => Center(
+      child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: contentWidth),
+          child:
+              Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Padding(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+                child: Row(children: [
+                  Expanded(
+                      child: Text(title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: Theme.of(context).textTheme.headlineLarge)),
+                  if (action != null) action!,
+                  const SizedBox(width: 12),
+                  const Brand(),
+                ])),
+            Expanded(child: Entrance(child: child))
+          ])));
 }
 
 class TrackBackdrop extends StatelessWidget {
@@ -237,52 +220,74 @@ class DetailFrame extends StatelessWidget {
   Widget build(BuildContext context) => SessionView(
       session: s,
       aspects: const [SessionAspect.navigation, SessionAspect.track],
-      builder: (context) => Scaffold(
-          appBar: section
-              ? null
-              : AppBar(
-                  title: Row(children: [
-                    Expanded(
-                        child: Text(title,
-                            maxLines: 1, overflow: TextOverflow.ellipsis)),
-                    const SizedBox(width: 12),
-                    const Brand(),
-                  ]),
-                  actions: actions),
-          body: SafeArea(
-              top: false,
-              child: Stack(children: [
-                if (!section)
-                  Positioned.fill(child: TrackBackdrop(song: s.current)),
-                Row(children: [
-                  if (transport && MediaQuery.sizeOf(context).width >= 760)
-                    AppNavigation(s: s, rail: true, nested: true),
-                  Expanded(
-                      child: Column(children: [
-                    Expanded(
-                        child: Stack(children: [
-                      Positioned.fill(
-                          child: Center(
-                              child: ConstrainedBox(
-                                  constraints: const BoxConstraints(
-                                      maxWidth: contentWidth),
-                                  child: section
-                                      ? Page(s: s, title: title, child: child)
-                                      : Entrance(child: child)))),
-                      if (transport)
-                        Align(
-                            alignment: Alignment.bottomCenter,
-                            child: Padding(
-                                padding:
-                                    const EdgeInsets.fromLTRB(12, 0, 12, 8),
-                                child: MiniPlayer(
-                                    s: s, onTap: () => openPlayer(context, s))))
-                    ])),
-                    if (transport && MediaQuery.sizeOf(context).width < 760)
-                      AppNavigation(s: s, nested: true)
-                  ]))
-                ])
-              ]))));
+      builder: (context) => AnnotatedRegion<SystemUiOverlayStyle>(
+          value: SystemUiOverlayStyle.light.copyWith(
+              statusBarColor: Colors.transparent,
+              systemNavigationBarColor: Colors.black),
+          child: Scaffold(
+              extendBodyBehindAppBar: !section,
+              backgroundColor: Colors.transparent,
+              appBar: section
+                  ? null
+                  : AppBar(
+                      backgroundColor: Theme.of(context)
+                          .colorScheme
+                          .surface
+                          .withValues(alpha: .48),
+                      surfaceTintColor: Colors.transparent,
+                      elevation: 0,
+                      systemOverlayStyle: SystemUiOverlayStyle.light,
+                      title: Row(children: [
+                        Expanded(
+                            child: Text(title,
+                                maxLines: 1, overflow: TextOverflow.ellipsis)),
+                        const SizedBox(width: 12),
+                        const Brand(),
+                      ]),
+                      actions: actions),
+              body: SafeArea(
+                  top: false,
+                  child: Stack(children: [
+                    Positioned.fill(child: TrackBackdrop(song: s.current)),
+                    Padding(
+                        padding: EdgeInsets.only(
+                            top: section
+                                ? 0
+                                : MediaQuery.paddingOf(context).top +
+                                    kToolbarHeight),
+                        child: Row(children: [
+                          if (transport &&
+                              MediaQuery.sizeOf(context).width >= 760)
+                            AppNavigation(s: s, rail: true, nested: true),
+                          Expanded(
+                              child: Column(children: [
+                            Expanded(
+                                child: Stack(children: [
+                              Positioned.fill(
+                                  child: Center(
+                                      child: ConstrainedBox(
+                                          constraints: const BoxConstraints(
+                                              maxWidth: contentWidth),
+                                          child: section
+                                              ? Page(title: title, child: child)
+                                              : Entrance(child: child)))),
+                              if (transport)
+                                Align(
+                                    alignment: Alignment.bottomCenter,
+                                    child: Padding(
+                                        padding: const EdgeInsets.fromLTRB(
+                                            12, 0, 12, 8),
+                                        child: MiniPlayer(
+                                            s: s,
+                                            onTap: () =>
+                                                openPlayer(context, s))))
+                            ])),
+                            if (transport &&
+                                MediaQuery.sizeOf(context).width < 760)
+                              AppNavigation(s: s, nested: true)
+                          ]))
+                        ]))
+                  ])))));
 }
 
 class TrackRow extends StatelessWidget {

@@ -13,7 +13,6 @@ class SettingsPage extends StatelessWidget {
         SessionAspect.equalizer
       ],
       builder: (context) => Page(
-          s: s,
           title: 'Settings',
           child: LayoutBuilder(builder: (context, box) {
             final experience =
