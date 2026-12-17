@@ -54,6 +54,29 @@ class _NowPlayingState extends State<NowPlaying> {
                   Navigator.pop(sheet);
                   setState(() => _lyricsMode = !_lyricsMode);
                 }),
+            SessionView(
+                session: s,
+                aspects: const [SessionAspect.track, SessionAspect.downloads],
+                builder: (context) {
+                  final song = s.current;
+                  final downloaded = s.downloaded.contains(song.id);
+                  final progress = s.downloading[song.id];
+                  return ListTile(
+                      leading: Icon(downloaded
+                          ? Icons.download_done
+                          : Icons.download_outlined),
+                      title: Text(downloaded
+                          ? 'Downloaded'
+                          : progress != null
+                              ? 'Downloading · ${(progress * 100).round()}%'
+                              : 'Download'),
+                      subtitle: progress != null
+                          ? const Text('Tap to cancel download')
+                          : s.downloads.state.errors[song.id] != null
+                              ? Text(s.downloads.state.errors[song.id]!)
+                              : null,
+                      onTap: downloaded ? null : () => s.download(song));
+                }),
             ListTile(
                 leading: const Icon(Icons.more_horiz),
                 title: const Text('Track actions'),
