@@ -304,6 +304,11 @@ internal class MetrolistBridge(context: Context, engine: FlutterEngine) : AutoCl
                     }
                 }
                 val feedSections = innerTube.home().sections.mapIndexedNotNull { index, section ->
+                    // The account home feed can include country-specific shelves. Keep the
+                    // app's default discovery global instead of surfacing a single region.
+                    if (section.title.orEmpty().contains("indian music", ignoreCase = true)) {
+                        return@mapIndexedNotNull null
+                    }
                     val artists = section.items.filterIsInstance<ArtistItem>().distinctBy { it.id }
                     val directSongs = section.items.filterIsInstance<SongItem>()
                     val collections = section.items
@@ -332,7 +337,7 @@ internal class MetrolistBridge(context: Context, engine: FlutterEngine) : AutoCl
                     }
                 }
                 val globalSections = globalSectionsTask.await()
-                (feedSections + globalSections).distinctBy { it["id"] }
+                (globalSections + feedSections).distinctBy { it["id"] }
             }
 
             "relatedTracks" -> {
