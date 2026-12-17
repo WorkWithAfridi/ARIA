@@ -1,9 +1,14 @@
 part of '../../app/app.dart';
 
 class CollectionPreviewGrid extends StatelessWidget {
-  const CollectionPreviewGrid({super.key, required this.s, required this.items});
+  const CollectionPreviewGrid(
+      {super.key,
+      required this.s,
+      required this.items,
+      this.slideNavigation = true});
   final MusicSession s;
   final List<CollectionPreview> items;
+  final bool slideNavigation;
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(builder: (context, box) {
@@ -24,7 +29,10 @@ class CollectionPreviewGrid extends StatelessWidget {
                 crossAxisCount: columns,
                 crossAxisSpacing: gap,
                 mainAxisSpacing: gap,
-                mainAxisExtent: artSize + scale.scale(14) * 2.8 + scale.scale(12) * 2.8 + 36),
+                mainAxisExtent: artSize +
+                    scale.scale(14) * 2.8 +
+                    scale.scale(12) * 2.8 +
+                    36),
             itemCount: items.length,
             itemBuilder: (context, index) {
               final item = items[index];
@@ -33,17 +41,23 @@ class CollectionPreviewGrid extends StatelessWidget {
                       ValueKey((item.kind, item.providerId, item.title, index)),
                   s: s,
                   item: item,
-                  artSize: artSize);
+                  artSize: artSize,
+                  slideNavigation: slideNavigation);
             });
       });
 }
 
 class _CollectionPreviewTile extends StatefulWidget {
   const _CollectionPreviewTile(
-      {super.key, required this.s, required this.item, required this.artSize});
+      {super.key,
+      required this.s,
+      required this.item,
+      required this.artSize,
+      required this.slideNavigation});
   final MusicSession s;
   final CollectionPreview item;
   final double artSize;
+  final bool slideNavigation;
 
   @override
   State<_CollectionPreviewTile> createState() => _CollectionPreviewTileState();
@@ -79,7 +93,10 @@ class _CollectionPreviewTileState extends State<_CollectionPreviewTile> {
                 color: theme.colorScheme.onSurfaceVariant)));
     final image = item.artworkUrl?.trim().isNotEmpty == true
         ? Image(
-            image: ResizeImage(artworkImageProvider(sizedArtworkUrl(item.artworkUrl, pixels)!), width: pixels, height: pixels),
+            image: ResizeImage(
+                artworkImageProvider(sizedArtworkUrl(item.artworkUrl, pixels)!),
+                width: pixels,
+                height: pixels),
             fit: BoxFit.cover,
             errorBuilder: (_, __, ___) => placeholder)
         : !artist && item.tracks.isNotEmpty
@@ -104,7 +121,8 @@ class _CollectionPreviewTileState extends State<_CollectionPreviewTile> {
                         : item.kind,
                     providerId: item.providerId,
                     artworkTag: artworkTag,
-                    initialArtworkUrl: item.artworkUrl)),
+                    initialArtworkUrl: item.artworkUrl),
+                slide: widget.slideNavigation),
             child: Padding(
                 padding: const EdgeInsets.all(6),
                 child: Column(

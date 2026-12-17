@@ -3,21 +3,22 @@ part of '../../app/app.dart';
 const pagePadding = EdgeInsets.fromLTRB(16, 8, 16, 16);
 const contentWidth = 1120.0;
 
-void openScreen(BuildContext context, Widget screen) => Navigator.of(context)
-    .push(PageRouteBuilder<void>(
+void openScreen(BuildContext context, Widget screen, {bool slide = true}) =>
+    Navigator.of(context).push(PageRouteBuilder<void>(
         pageBuilder: (_, __, ___) => screen,
         transitionDuration: motionDuration(context, 240),
         reverseTransitionDuration: motionDuration(context, 180),
-        transitionsBuilder: (context, animation, secondary, child) =>
-            FadeTransition(
-                opacity: CurvedAnimation(
-                    parent: animation, curve: Curves.easeOutCubic),
-                child: SlideTransition(
+        transitionsBuilder: (context, animation, secondary, child) => FadeTransition(
+            opacity:
+                CurvedAnimation(parent: animation, curve: Curves.easeOutCubic),
+            child: slide
+                ? SlideTransition(
                     position: Tween<Offset>(
                             begin: const Offset(.025, .01), end: Offset.zero)
                         .animate(CurvedAnimation(
                             parent: animation, curve: Curves.easeOutCubic)),
-                    child: child))));
+                    child: child)
+                : child)));
 Future<void> openPlayer(BuildContext context, MusicSession s,
         {Object? artworkTag}) =>
     Navigator.of(context).push(PageRouteBuilder<void>(
@@ -69,10 +70,15 @@ class Brand extends StatelessWidget {
 
 class Page extends StatelessWidget {
   const Page(
-      {super.key, required this.title, required this.child, this.action});
+      {super.key,
+      required this.title,
+      required this.child,
+      this.action,
+      this.animateEntrance = true});
   final String title;
   final Widget child;
   final Widget? action;
+  final bool animateEntrance;
   @override
   Widget build(BuildContext context) => Center(
       child: ConstrainedBox(
@@ -91,7 +97,7 @@ class Page extends StatelessWidget {
                   const SizedBox(width: 12),
                   const Brand(),
                 ])),
-            Expanded(child: Entrance(child: child))
+            Expanded(child: animateEntrance ? Entrance(child: child) : child)
           ])));
 }
 
@@ -382,7 +388,8 @@ class TrackRow extends StatelessWidget {
                     ? Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                            Text('${s.downloads.state.stages[song.id] == 'converting' ? 'Converting to MP3' : 'Downloading'} ${(progress * 100).round()}%',
+                            Text(
+                                '${s.downloads.state.stages[song.id] == 'converting' ? 'Converting to MP3' : 'Downloading'} ${(progress * 100).round()}%',
                                 style: const TextStyle(fontSize: 12)),
                             LinearProgressIndicator(
                                 value: progress,
@@ -405,7 +412,8 @@ class TrackRow extends StatelessWidget {
                             downloaded: s.downloaded.contains(song.id),
                             progress: progress,
                             showCancel: true),
-                        onPressed: () => requestTrackDownload(context, s, song)),
+                        onPressed: () =>
+                            requestTrackDownload(context, s, song)),
                   IconButton(
                       tooltip: 'Actions for ${song.title}',
                       icon: const Icon(Icons.more_vert, size: 20),
@@ -452,13 +460,23 @@ class _DownloadMotionIcon extends StatelessWidget {
                           ]))));
 }
 
-Future<void> requestTrackDownload(BuildContext context, MusicSession s, Song song) async {
+Future<void> requestTrackDownload(
+    BuildContext context, MusicSession s, Song song) async {
   if (s.downloaded.contains(song.id)) {
-    final remove = await showDialog<bool>(context: context, builder: (dialog) => AlertDialog(
-      title: const Text('Delete downloaded file?'),
-      content: Text('Remove “${song.title}” from device storage? Other apps will also lose access to this copy.'),
-      actions: [TextButton(onPressed: () => Navigator.pop(dialog, false), child: const Text('Cancel')),
-        TextButton(onPressed: () => Navigator.pop(dialog, true), child: const Text('Delete'))]));
+    final remove = await showDialog<bool>(
+        context: context,
+        builder: (dialog) => AlertDialog(
+                title: const Text('Delete downloaded file?'),
+                content: Text(
+                    'Remove “${song.title}” from device storage? Other apps will also lose access to this copy.'),
+                actions: [
+                  TextButton(
+                      onPressed: () => Navigator.pop(dialog, false),
+                      child: const Text('Cancel')),
+                  TextButton(
+                      onPressed: () => Navigator.pop(dialog, true),
+                      child: const Text('Delete'))
+                ]));
     if (remove != true) return;
   }
   s.download(song);
@@ -488,7 +506,8 @@ void showTrackActions(BuildContext context, MusicSession s, Song song) {
                           s.likes.contains(song.id) ? 'Unfavorite' : 'Favorite',
                           'Go to artist',
                           'Go to album',
-                          if (s.downloaded.contains(song.id)) 'Share audio file',
+                          if (s.downloaded.contains(song.id))
+                            'Share audio file',
                           s.downloading.containsKey(song.id)
                               ? 'Cancel download'
                               : s.downloaded.contains(song.id)
@@ -521,7 +540,10 @@ void showTrackActions(BuildContext context, MusicSession s, Song song) {
                                     openAlbum(context, s, song);
                                     break;
                                   case 'Share audio file':
-                                    DownloadsViewModel._channel.invokeMethod<void>('share', {'uri': s.downloads.state.files[song.id]});
+                                    DownloadsViewModel._channel
+                                        .invokeMethod<void>('share', {
+                                      'uri': s.downloads.state.files[song.id]
+                                    });
                                     break;
                                   case 'Add to playlist':
                                     showPlaylistPicker(context, s, song);
@@ -613,45 +635,45 @@ class ArtworkCard extends StatelessWidget {
       this.title,
       this.artist = false,
       this.order = 0,
-      this.artworkTag});
+      this.artworkTag,
+      this.animateEntrance = true});
   final Song song;
   final VoidCallback onTap;
   final String? title;
   final bool artist;
   final int order;
   final Object? artworkTag;
+  final bool animateEntrance;
   @override
-  Widget build(BuildContext context) => Entrance(
-      order: order,
-      child: Material(
-          color: Colors.transparent,
-          child: _PressMotion(
-              onTap: onTap,
-              child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    AspectRatio(
-                        aspectRatio: 1,
-                        child: _artworkHero(
-                            context,
-                            artworkTag,
-                            ClipRRect(
-                                borderRadius: BorderRadius.circular(8),
-                                child:
-                                    Art(song: song, size: double.infinity)))),
-                    const SizedBox(height: 6),
-                    Text(title ?? (artist ? song.artist : song.album),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontSize: 15)),
-                    const SizedBox(height: 2),
-                    Text(artist ? 'Artist' : song.artist,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                            color:
-                                Theme.of(context).colorScheme.onSurfaceVariant))
-                  ]))));
+  Widget build(BuildContext context) {
+    final card = Material(
+        color: Colors.transparent,
+        child: _PressMotion(
+            onTap: onTap,
+            child:
+                Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              AspectRatio(
+                  aspectRatio: 1,
+                  child: _artworkHero(
+                      context,
+                      artworkTag,
+                      ClipRRect(
+                          borderRadius: BorderRadius.circular(8),
+                          child: Art(song: song, size: double.infinity)))),
+              const SizedBox(height: 6),
+              Text(title ?? (artist ? song.artist : song.album),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 15)),
+              const SizedBox(height: 2),
+              Text(artist ? 'Artist' : song.artist,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                      color: Theme.of(context).colorScheme.onSurfaceVariant))
+            ])));
+    return animateEntrance ? Entrance(order: order, child: card) : card;
+  }
 }
 
 class MiniPlayer extends StatefulWidget {
@@ -664,7 +686,6 @@ class MiniPlayer extends StatefulWidget {
 
 class _MiniPlayerState extends State<MiniPlayer> {
   MusicSession get s => widget.s;
-  final _artworkTag = Object();
   bool _opening = false;
   Future<void> _open() async {
     if (_opening) return;
@@ -675,7 +696,7 @@ class _MiniPlayerState extends State<MiniPlayer> {
     }
     _opening = true;
     try {
-      await openPlayer(context, s, artworkTag: _artworkTag);
+      await openPlayer(context, s);
     } finally {
       _opening = false;
     }
@@ -745,7 +766,7 @@ class _MiniPlayerState extends State<MiniPlayer> {
                         child: Row(children: [
                           _artworkHero(
                             context,
-                            widget.onTap == null ? _artworkTag : null,
+                            null,
                             SizedBox.square(
                               dimension: 48,
                               child: MotionSwitcher(
