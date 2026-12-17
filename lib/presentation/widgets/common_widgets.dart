@@ -69,11 +69,7 @@ class Page extends StatelessWidget {
         session: s,
         aspects: const [SessionAspect.track],
         builder: (context) => Stack(children: [
-              Positioned(
-                  top: 0,
-                  left: 0,
-                  right: 0,
-                  child: TrackBackdrop(song: s.current, height: 360)),
+              Positioned.fill(child: TrackBackdrop(song: s.current)),
               Center(
                   child: ConstrainedBox(
                       constraints: const BoxConstraints(maxWidth: contentWidth),
@@ -102,34 +98,45 @@ class Page extends StatelessWidget {
 }
 
 class TrackBackdrop extends StatelessWidget {
-  const TrackBackdrop({super.key, required this.song, this.height = 320});
+  const TrackBackdrop({super.key, required this.song});
   final Song song;
-  final double height;
 
   @override
-  Widget build(BuildContext context) => SizedBox(
-      height: height,
-      child: Stack(fit: StackFit.expand, children: [
-        ImageFiltered(
-            imageFilter: ui.ImageFilter.blur(sigmaX: 32, sigmaY: 32),
-            child: Transform.scale(
-                scale: 1.15, child: _PlayerCoverImage(song: song))),
-        DecoratedBox(
-            decoration: BoxDecoration(
-                gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    stops: const [
-              0,
-              .48,
-              1
-            ],
-                    colors: [
-              Theme.of(context).colorScheme.surface.withValues(alpha: .28),
-              Theme.of(context).colorScheme.surface.withValues(alpha: .56),
-              Theme.of(context).colorScheme.surface,
-            ]))),
-      ]));
+  Widget build(BuildContext context) => LayoutBuilder(
+      builder: (context, constraints) => Stack(fit: StackFit.expand, children: [
+            Positioned(
+                top: 0,
+                left: 0,
+                right: 0,
+                height: constraints.maxHeight * .58,
+                child: ClipRect(
+                    child: ImageFiltered(
+                        imageFilter:
+                            ui.ImageFilter.blur(sigmaX: 32, sigmaY: 32),
+                        child: Transform.scale(
+                            scale: 1.15,
+                            child: _PlayerCoverImage(song: song))))),
+            Positioned.fill(
+                child: DecoratedBox(
+                    decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                            begin: Alignment.topCenter,
+                            end: Alignment.bottomCenter,
+                            stops: const [
+                  0,
+                  .18,
+                  .42,
+                  .58,
+                  1
+                ],
+                            colors: [
+                  Theme.of(context).colorScheme.surface.withValues(alpha: .4),
+                  Theme.of(context).colorScheme.surface.withValues(alpha: .52),
+                  Theme.of(context).colorScheme.surface.withValues(alpha: .82),
+                  Theme.of(context).colorScheme.surface,
+                  Theme.of(context).colorScheme.surface,
+                ]))))
+          ]));
 }
 
 class SectionTitle extends StatelessWidget {
@@ -246,11 +253,7 @@ class DetailFrame extends StatelessWidget {
               top: false,
               child: Stack(children: [
                 if (!section)
-                  Positioned(
-                      top: 0,
-                      left: 0,
-                      right: 0,
-                      child: TrackBackdrop(song: s.current, height: 360)),
+                  Positioned.fill(child: TrackBackdrop(song: s.current)),
                 Row(children: [
                   if (transport && MediaQuery.sizeOf(context).width >= 760)
                     AppNavigation(s: s, rail: true, nested: true),
@@ -552,12 +555,12 @@ class MiniPlayer extends StatelessWidget {
               builder: (context) => ClipRRect(
                   borderRadius: BorderRadius.circular(22),
                   child: BackdropFilter(
-                      filter: ui.ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+                      filter: ui.ImageFilter.blur(sigmaX: 14, sigmaY: 14),
                       child: Material(
                           color: Theme.of(context)
                               .colorScheme
                               .surfaceContainerHighest
-                              .withValues(alpha: .72),
+                              .withValues(alpha: .86),
                           elevation: 10,
                           shadowColor: Colors.black.withValues(alpha: .35),
                           shape: RoundedRectangleBorder(
