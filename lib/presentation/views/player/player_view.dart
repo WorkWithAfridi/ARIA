@@ -54,7 +54,7 @@ class _NowPlayingState extends State<NowPlaying> {
                 top: false,
                 child: LayoutBuilder(builder: (context, box) {
                   final expandedHeight = _lyricsMode
-                      ? 92.0
+                      ? 72.0
                       : min(
                           680.0,
                           max(360.0,
@@ -101,7 +101,7 @@ class _NowPlayingState extends State<NowPlaying> {
                           SliverToBoxAdapter(
                               child: Padding(
                                   padding:
-                                      const EdgeInsets.fromLTRB(24, 18, 24, 8),
+                                      const EdgeInsets.fromLTRB(24, 8, 24, 2),
                                   child: Column(
                                       crossAxisAlignment:
                                           CrossAxisAlignment.start,
@@ -338,6 +338,7 @@ class MiniPlaybackDock extends StatelessWidget {
                           minHeight: 2,
                           color: scheme.primary,
                           backgroundColor: scheme.outlineVariant),
+                      const SizedBox(height: 10),
                       Row(children: [
                         Expanded(
                             child: Column(
@@ -407,7 +408,7 @@ class LyricsPanel extends StatelessWidget {
         }
         if (!data.synced) {
           return SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(24, 16, 24, 40),
+              padding: const EdgeInsets.fromLTRB(24, 8, 24, 40),
               child: Text(data.lines.map((line) => line.text).join('\n'),
                   style: Theme.of(context)
                       .textTheme
@@ -468,7 +469,7 @@ class _SyncedLyricsListState extends State<_SyncedLyricsList> {
   Widget build(BuildContext context) => ListView.builder(
       controller: _controller,
       itemExtent: _lineExtent,
-      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
+      padding: const EdgeInsets.fromLTRB(24, 8, 24, 20),
       itemCount: widget.lines.length,
       itemBuilder: (context, index) => Center(
           child: AnimatedDefaultTextStyle(
