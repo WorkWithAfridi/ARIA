@@ -322,8 +322,8 @@ class _SyncedLyricsList extends StatefulWidget {
 }
 
 class _SyncedLyricsListState extends State<_SyncedLyricsList> {
-  static const _lineExtent = 76.0;
   final _controller = ScrollController();
+  final _activeLineKey = GlobalKey();
 
   @override
   void initState() {
@@ -339,10 +339,12 @@ class _SyncedLyricsListState extends State<_SyncedLyricsList> {
 
   void _centerActiveLine() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted || !_controller.hasClients) return;
-      final position = _controller.position;
-      final target = (widget.active * _lineExtent - (position.viewportDimension - _lineExtent) / 2).clamp(position.minScrollExtent, position.maxScrollExtent);
-      _controller.animateTo(target, duration: motionDuration(context, 420), curve: Curves.easeInOutCubicEmphasized);
+      final activeContext = _activeLineKey.currentContext;
+      if (!mounted || activeContext == null) return;
+      Scrollable.ensureVisible(activeContext,
+          alignment: .5,
+          duration: motionDuration(context, 420),
+          curve: Curves.easeInOutCubicEmphasized);
     });
   }
 
@@ -353,23 +355,33 @@ class _SyncedLyricsListState extends State<_SyncedLyricsList> {
   }
 
   @override
-  Widget build(BuildContext context) => ListView.builder(
+  Widget build(BuildContext context) => ListView(
       controller: _controller,
-      itemExtent: _lineExtent,
       padding: const EdgeInsets.fromLTRB(24, 8, 24, 20),
-      itemCount: widget.lines.length,
-      itemBuilder: (context, index) => Center(
-          child: AnimatedDefaultTextStyle(
-              duration: motionDuration(context, 260),
-              curve: Curves.easeOutCubic,
-              textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.titleLarge!.copyWith(
-                  fontSize: index == widget.active ? 25 : 19,
-                  fontWeight: index == widget.active ? FontWeight.w700 : FontWeight.w500,
-                  color:
-                      index == widget.active ? Theme.of(context).colorScheme.onSurface : Theme.of(context).colorScheme.onSurfaceVariant.withValues(alpha: .52),
-                  height: 1.18),
-              child: Text(widget.lines[index].text, maxLines: 2, overflow: TextOverflow.ellipsis))));
+      children: [
+        for (var index = 0; index < widget.lines.length; index++)
+          Padding(
+              key: index == widget.active ? _activeLineKey : null,
+              padding: const EdgeInsets.symmetric(vertical: 18),
+              child: Center(
+                  child: AnimatedDefaultTextStyle(
+                      duration: motionDuration(context, 260),
+                      curve: Curves.easeOutCubic,
+                      textAlign: TextAlign.center,
+                      style: Theme.of(context).textTheme.titleLarge!.copyWith(
+                          fontSize: index == widget.active ? 25 : 19,
+                          fontWeight: index == widget.active
+                              ? FontWeight.w700
+                              : FontWeight.w500,
+                          color: index == widget.active
+                              ? Theme.of(context).colorScheme.onSurface
+                              : Theme.of(context)
+                                  .colorScheme
+                                  .onSurfaceVariant
+                                  .withValues(alpha: .52),
+                          height: 1.18),
+                      child: Text(widget.lines[index].text))))
+      ]);
 }
 
 class PlaybackControls extends StatefulWidget {
