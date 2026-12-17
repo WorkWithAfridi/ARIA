@@ -567,10 +567,35 @@ class ArtworkCard extends StatelessWidget {
                   ]))));
 }
 
-class MiniPlayer extends StatelessWidget {
+class MiniPlayer extends StatefulWidget {
   const MiniPlayer({super.key, required this.s, required this.onTap});
   final MusicSession s;
   final VoidCallback onTap;
+  @override
+  State<MiniPlayer> createState() => _MiniPlayerState();
+}
+
+class _MiniPlayerState extends State<MiniPlayer> {
+  MusicSession get s => widget.s;
+  VoidCallback get onTap => widget.onTap;
+  Offset _drag = Offset.zero;
+
+  void _finishSwipe(DragEndDetails details) {
+    final delta = _drag;
+    _drag = Offset.zero;
+    final velocity = details.velocity.pixelsPerSecond;
+    if (delta.dx.abs() > delta.dy.abs()) {
+      if (delta.dx.abs() >= 48 ||
+          (delta.dx.abs() >= 16 && velocity.dx.abs() >= 450 &&
+              delta.dx.sign == velocity.dx.sign)) {
+        s.next(delta.dx < 0 ? -1 : 1);
+      }
+    } else if (delta.dy <= -36 ||
+        (delta.dy <= -16 && velocity.dy <= -450)) {
+      onTap();
+    }
+  }
+
   @override
   Widget build(BuildContext context) => SessionView(
       session: s,
@@ -605,20 +630,25 @@ class MiniPlayer extends StatelessWidget {
                                         .outlineVariant
                                         .withValues(alpha: .65))),
                             clipBehavior: Clip.antiAlias,
-                            child: InkWell(
+                            child: GestureDetector(
+                                onPanStart: (_) => _drag = Offset.zero,
+                                onPanUpdate: (details) => _drag += details.delta,
+                                onPanEnd: _finishSwipe,
+                                onPanCancel: () => _drag = Offset.zero,
+                                child: InkWell(
                                 onTap: onTap,
                                 child: Column(
                                     mainAxisSize: MainAxisSize.min,
                                     children: [
                                       Padding(
                                           padding: const EdgeInsets.fromLTRB(
-                                              8, 4, 4, 3),
+                                              10, 12, 6, 13),
                                           child: Row(children: [
                                             MotionSwitcher(
                                                 child: Art(
                                                     key: ValueKey(s.current.id),
                                                     song: s.current,
-                                                    size: 40)),
+                                                    size: 48)),
                                             const SizedBox(width: 10),
                                             Expanded(
                                                 child: Column(
@@ -673,6 +703,6 @@ class MiniPlayer extends StatelessWidget {
                                                   .primary,
                                               backgroundColor: Theme.of(context)
                                                   .dividerColor))
-                                    ]))))
+                                    ])))))
                   ]))));
 }
