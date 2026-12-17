@@ -141,6 +141,12 @@ extension LibraryFeedSession on MusicSession {
           hint: '${recent.length} recent tracks',
           familiar: true,
           tracks: recent),
+      CollectionPreview(
+          id: 'downloads',
+          kind: 'Downloads',
+          title: 'Downloads',
+          hint: '${downloaded.length} files on device',
+          familiar: true),
     ], saved: [
       for (final collection in savedCollections)
         CollectionPreview(

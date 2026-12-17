@@ -50,6 +50,7 @@ class _CollectionPreviewTile extends StatelessWidget {
                   'Album' => Icons.album_outlined,
                   'Favorites' => Icons.favorite_border,
                   'Recently played' => Icons.history,
+                  'Downloads' => Icons.folder_outlined,
                   _ => Icons.queue_music,
                 },
                 size: 40,
