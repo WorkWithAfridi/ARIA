@@ -177,7 +177,21 @@ class _CoverPlayerContent extends StatelessWidget {
                   _CoverLyricsWindow(s: s, lyrics: lyrics, trackId: s.current.id),
                   const SizedBox(height: 32),
                   Row(children: [
-                    ClipRRect(borderRadius: BorderRadius.circular(16), child: SizedBox.square(dimension: 68, child: _PlayerCoverImage(song: s.current))),
+                    Semantics(
+                        button: true,
+                        label: 'Open album ${s.current.album}',
+                        child: Tooltip(
+                            message: 'View album',
+                            child: ClipRRect(
+                                borderRadius: BorderRadius.circular(16),
+                                child: SizedBox.square(
+                                    dimension: 68,
+                                    child: Stack(fit: StackFit.expand, children: [
+                                      _PlayerCoverImage(song: s.current),
+                                      Material(
+                                          color: Colors.transparent,
+                                          child: InkWell(onTap: () => openAlbum(context, s, s.current))),
+                                    ]))))),
                     const SizedBox(width: 14),
                     Expanded(
                         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
