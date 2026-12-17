@@ -52,7 +52,7 @@ class _NowPlayingState extends State<NowPlaying> {
             bottomNavigationBar: _lyricsMode ? MiniPlaybackDock(s: s) : null,
             body: Stack(fit: StackFit.expand, children: [
               if (_lyricsMode)
-                Positioned.fill(child: _LyricsBackdrop(song: s.current)),
+                Positioned.fill(child: TrackBackdrop(song: s.current)),
               SafeArea(
                   top: false,
                   child: LayoutBuilder(builder: (context, box) {
@@ -181,21 +181,6 @@ class _CoverBackdrop extends StatelessWidget {
               Theme.of(context).colorScheme.surface.withValues(alpha: .82),
               Theme.of(context).colorScheme.surface,
             ]))),
-      ]);
-}
-
-class _LyricsBackdrop extends StatelessWidget {
-  const _LyricsBackdrop({required this.song});
-  final Song song;
-
-  @override
-  Widget build(BuildContext context) => Stack(fit: StackFit.expand, children: [
-        ImageFiltered(
-            imageFilter: ui.ImageFilter.blur(sigmaX: 24, sigmaY: 24),
-            child: _PlayerCoverImage(song: song)),
-        ColoredBox(
-            color:
-                Theme.of(context).colorScheme.surface.withValues(alpha: .24)),
       ]);
 }
 
