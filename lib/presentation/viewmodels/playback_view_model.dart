@@ -297,16 +297,41 @@ class PlaybackViewModel extends Cubit<PlaybackState> {
     }
   }
 
-  void restore(Map<String, dynamic> data) => emit(state.copyWith(
-      shuffle: data['shuffle'] as bool?,
-      repeat: data['repeat'] as bool?,
-      device: data['device'] as String?,
-      recentlyPlayed: data['recentlyPlayed'] == null
-          ? null
-          : List<String>.from(data['recentlyPlayed']).toList(),
-      playCounts: data['playCounts'] == null
-          ? null
-          : Map<String, int>.from(data['playCounts'])));
+  void restore(Map<String, dynamic> data) {
+    final currentRow = data['playbackCurrent'];
+    final restoredCurrent = currentRow is Map
+        ? Song.fromJson(Map<String, dynamic>.from(currentRow))
+        : null;
+    final queueRows = data['playbackQueue'];
+    final restoredQueue = queueRows is List
+        ? queueRows
+            .whereType<Map>()
+            .map((row) => Song.fromJson(Map<String, dynamic>.from(row)))
+            .toList()
+        : state.queue;
+    final queue = restoredCurrent != null &&
+            !restoredQueue.any((song) => song.id == restoredCurrent.id)
+        ? [...restoredQueue, restoredCurrent]
+        : restoredQueue;
+    emit(state.copyWith(
+        current: restoredCurrent,
+        queue: queue,
+        playing: false,
+        busy: false,
+        error: false,
+        position: 0,
+        duration: restoredCurrent?.duration,
+        shuffle: data['shuffle'] as bool?,
+        repeat: data['repeat'] as bool?,
+        device: data['device'] as String?,
+        recentlyPlayed: data['recentlyPlayed'] == null
+            ? null
+            : List<String>.from(data['recentlyPlayed']).toList(),
+        playCounts: data['playCounts'] == null
+            ? null
+            : Map<String, int>.from(data['playCounts'])));
+  }
+
   void stopClock() => _timer?.cancel();
   @override
   Future<void> close() {

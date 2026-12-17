@@ -475,6 +475,8 @@ class MusicSession {
         'recent': recent,
         'recentlyPlayed': recentlyPlayed,
         'playCounts': playCounts,
+        if (hasCurrent) 'playbackCurrent': current.toJson(),
+        'playbackQueue': queue.map((song) => song.toJson()).toList(),
         'relatedTracks': _relatedTracksBySeed.map((seed, tracks) =>
             MapEntry(seed, tracks.map((song) => song.toJson()).toList())),
         'theme': theme.index,
