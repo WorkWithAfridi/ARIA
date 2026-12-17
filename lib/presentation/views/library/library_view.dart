@@ -186,6 +186,7 @@ class CollectionPage extends StatefulWidget {
       required this.items,
       this.kind,
       this.providerId,
+      this.lookupArtist = false,
       this.generated = false,
       this.artworkTag,
       this.initialArtworkUrl});
@@ -194,6 +195,7 @@ class CollectionPage extends StatefulWidget {
   final List<Song> items;
   final String? kind;
   final String? providerId;
+  final bool lookupArtist;
   final Object? artworkTag;
   final String? initialArtworkUrl;
   final bool generated;
@@ -209,6 +211,7 @@ class _CollectionPageState extends State<CollectionPage> {
   final List<Song> _providerTracks = [];
   final List<ProviderArtistSection> _artistSections = [];
   String? _providerTitle, _providerArtwork, _nextPageToken;
+  String? _resolvedArtistId;
   String _providerDescription = '', _providerSubtitle = '';
   bool _providerLoading = false;
   bool _downloadingCollection = false;
@@ -252,7 +255,9 @@ class _CollectionPageState extends State<CollectionPage> {
       });
       unawaited(_generated!.loadMore(fillInitial: true));
     }
-    if (widget.providerId != null && (kind == 'Album' || kind == 'Artist' || kind == 'Playlist')) {
+    if (widget.lookupArtist ||
+        widget.providerId != null &&
+            (kind == 'Album' || kind == 'Artist' || kind == 'Playlist')) {
       unawaited(_loadProviderPage());
     }
   }
@@ -284,13 +289,33 @@ class _CollectionPageState extends State<CollectionPage> {
   }
 
   Future<void> _loadProviderPage({String? pageToken}) async {
-    final id = widget.providerId;
-    if (id == null || _providerLoading) return;
+    var id = widget.providerId ?? _resolvedArtistId;
+    final repository = s.repository;
+    final canLookup = widget.lookupArtist &&
+        !s.offline &&
+        repository is TypedMusicSearchRepository &&
+        repository is ProviderCollectionRepository;
+    if (_providerLoading || (id == null && !canLookup)) return;
     setState(() {
       _providerLoading = true;
       _providerError = '';
     });
     try {
+      if (id == null) {
+        final name = widget.title.trim();
+        final results = await (repository as TypedMusicSearchRepository)
+            .searchItems(name, 'Artists');
+        if (!mounted) return;
+        final artist = results.items.where((hit) =>
+            hit.kind == 'artist' &&
+            hit.id.trim().isNotEmpty &&
+            hit.title.trim().toLowerCase() == name.toLowerCase()).firstOrNull;
+        if (artist == null) {
+          setState(() => _providerLoading = false);
+          return;
+        }
+        id = _resolvedArtistId = artist.id;
+      }
       final page = await s.loadProviderCollection(
         kind.toLowerCase(),
         id,

@@ -95,7 +95,11 @@ class _NowPlayingState extends State<NowPlaying> {
   @override
   Widget build(BuildContext context) => SessionView(
       session: s,
-      aspects: const [SessionAspect.track, SessionAspect.preferences, SessionAspect.library],
+      aspects: const [
+        SessionAspect.track,
+        SessionAspect.preferences,
+        SessionAspect.library
+      ],
       builder: (context) {
         return Scaffold(
             backgroundColor: Colors.transparent,
@@ -143,7 +147,9 @@ class _NowPlayingState extends State<NowPlaying> {
                                     builder: (context) => LyricsPanel(
                                         key: ValueKey(s.current.id),
                                         lyrics: _loaded,
-                                        position: s.position))),
+                                        position: s.position,
+                                        positionMilliseconds:
+                                            s.positionMilliseconds))),
                           ] else
                             SliverToBoxAdapter(
                                 child: _CoverPlayerContent(
@@ -331,34 +337,34 @@ class _CoverPlayerContent extends StatelessWidget {
                                                                       s,
                                                                       s.current))),
                                                     ]))))))),
-                        const SizedBox(width: 14),
+                        const SizedBox(width: 10),
                         Expanded(
                             child: ClipRect(
                                 child: MotionSwitcher(
                                     duration: 300,
                                     slide: s.playback.state.trackSlide * .08,
-                                    child: Column(
+                                    child: SizedBox(
                                         key: ValueKey(s.current.id),
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.start,
-                                        children: [
-                                          Text(s.current.title,
-                                              maxLines: 2,
-                                              overflow: TextOverflow.ellipsis,
-                                              style: theme
-                                                  .textTheme.headlineSmall
-                                                  ?.copyWith(
-                                                      fontWeight:
-                                                          FontWeight.w700)),
-                                          const SizedBox(height: 4),
-                                          Text(s.current.artist,
-                                              maxLines: 1,
-                                              overflow: TextOverflow.ellipsis,
-                                              style: theme.textTheme.titleMedium
-                                                  ?.copyWith(
-                                                      color: scheme
-                                                          .onSurfaceVariant)),
-                                        ])))),
+                                        width: double.infinity,
+                                        child: Column(
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.start,
+                                            children: [
+                                              Text(s.current.title,
+                                                  maxLines: 2,
+                                                  overflow:
+                                                      TextOverflow.ellipsis,
+                                                  style: theme
+                                                      .textTheme.headlineSmall
+                                                      ?.copyWith(
+                                                          fontWeight:
+                                                              FontWeight.w700)),
+                                              _PlayerArtistLink(
+                                                  session: s,
+                                                  song: s.current,
+                                                  style: theme
+                                                      .textTheme.titleMedium),
+                                            ]))))),
                         IconButton(
                           tooltip: s.liked ? 'Unlike track' : 'Like track',
                           onPressed: () => s.like(s.current),
@@ -421,7 +427,8 @@ class _CoverPlayerContent extends StatelessWidget {
 }
 
 class _CoverLyricsWindow extends StatelessWidget {
-  const _CoverLyricsWindow({required this.s, required this.lyrics, required this.trackId});
+  const _CoverLyricsWindow(
+      {required this.s, required this.lyrics, required this.trackId});
   final MusicSession s;
   final Future<TrackLyrics?> lyrics;
   final String trackId;
@@ -431,7 +438,9 @@ class _CoverLyricsWindow extends StatelessWidget {
       session: s,
       aspects: const [SessionAspect.progress],
       builder: (context) {
-        final height = (MediaQuery.sizeOf(context).height * .35).clamp(190.0, 360.0).toDouble();
+        final height = (MediaQuery.sizeOf(context).height * .35)
+            .clamp(190.0, 360.0)
+            .toDouble();
         return SizedBox(
             height: height,
             child: FutureBuilder<TrackLyrics?>(
@@ -441,19 +450,60 @@ class _CoverLyricsWindow extends StatelessWidget {
                   final data = snapshot.data;
                   if (data == null || data.lines.isEmpty) {
                     if (snapshot.connectionState == ConnectionState.waiting) {
-                      return const Center(child: SizedBox.square(dimension: 24, child: CircularProgressIndicator(strokeWidth: 2)));
+                      return const Center(
+                          child: SizedBox.square(
+                              dimension: 24,
+                              child:
+                                  CircularProgressIndicator(strokeWidth: 2)));
                     }
                     return Center(
-                        child: Column(mainAxisSize: MainAxisSize.min, children: [
+                        child:
+                            Column(mainAxisSize: MainAxisSize.min, children: [
                       const Text('🐱', style: TextStyle(fontSize: 36)),
                       const SizedBox(height: 8),
                       Text('No lyrics available',
-                          style: Theme.of(context).textTheme.titleMedium?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant)),
+                          style: Theme.of(context)
+                              .textTheme
+                              .titleMedium
+                              ?.copyWith(
+                                  color: Theme.of(context)
+                                      .colorScheme
+                                      .onSurfaceVariant)),
                     ]));
                   }
-                  return LyricsPanel(lyrics: lyrics, position: s.position);
+                  return LyricsPanel(
+                      lyrics: lyrics,
+                      position: s.position,
+                      positionMilliseconds: s.positionMilliseconds);
                 }));
       });
+}
+
+class _PlayerArtistLink extends StatelessWidget {
+  const _PlayerArtistLink(
+      {required this.session, required this.song, required this.style});
+  final MusicSession session;
+  final Song song;
+  final TextStyle? style;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+      link: true,
+      child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+              borderRadius: BorderRadius.circular(6),
+              onTap: () => openArtist(context, session, song),
+              child: Container(
+                  constraints: const BoxConstraints(minHeight: 44),
+                  alignment: AlignmentDirectional.centerStart,
+                  child: Text(song.artist,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: style?.copyWith(
+                          color: Theme.of(context)
+                              .colorScheme
+                              .onSurfaceVariant))))));
 }
 
 class MiniPlaybackDock extends StatelessWidget {
@@ -474,29 +524,54 @@ class MiniPlaybackDock extends StatelessWidget {
                     padding: const EdgeInsets.fromLTRB(20, 8, 20, 6),
                     child: Column(mainAxisSize: MainAxisSize.min, children: [
                       LinearProgressIndicator(
-                          value: s.busy ? null : (s.position / s.duration).clamp(0, 1),
+                          value: s.busy
+                              ? null
+                              : (s.position / s.duration).clamp(0, 1),
                           minHeight: 2,
                           color: scheme.primary,
                           backgroundColor: scheme.outlineVariant),
                       const SizedBox(height: 10),
                       Row(children: [
                         Expanded(
-                            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                          Text(s.current.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: Theme.of(context).textTheme.titleSmall),
-                          Text(s.current.artist, maxLines: 1, overflow: TextOverflow.ellipsis, style: Theme.of(context).textTheme.bodySmall),
-                        ])),
-                        IconButton(tooltip: 'Previous', onPressed: () => s.next(-1), icon: const Icon(Icons.skip_previous)),
-                        IconButton.filled(tooltip: s.playing ? 'Pause' : 'Play', onPressed: s.busy ? null : s.toggle, icon: TransportIcon(playing: s.playing)),
-                        IconButton(tooltip: 'Next', onPressed: () => s.next(), icon: const Icon(Icons.skip_next)),
+                            child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                              Text(s.current.title,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style:
+                                      Theme.of(context).textTheme.titleSmall),
+                              _PlayerArtistLink(
+                                  session: s,
+                                  song: s.current,
+                                  style: Theme.of(context).textTheme.bodySmall),
+                            ])),
+                        IconButton(
+                            tooltip: 'Previous',
+                            onPressed: () => s.next(-1),
+                            icon: const Icon(Icons.skip_previous)),
+                        IconButton.filled(
+                            tooltip: s.playing ? 'Pause' : 'Play',
+                            onPressed: s.busy ? null : s.toggle,
+                            icon: TransportIcon(playing: s.playing)),
+                        IconButton(
+                            tooltip: 'Next',
+                            onPressed: () => s.next(),
+                            icon: const Icon(Icons.skip_next)),
                       ]),
                     ])));
           }));
 }
 
 class LyricsPanel extends StatelessWidget {
-  const LyricsPanel({super.key, required this.lyrics, required this.position});
+  const LyricsPanel(
+      {super.key,
+      required this.lyrics,
+      required this.position,
+      this.positionMilliseconds});
   final Future<TrackLyrics?> lyrics;
   final int position;
+  final int? positionMilliseconds;
 
   @override
   Widget build(BuildContext context) => FutureBuilder<TrackLyrics?>(
@@ -511,12 +586,21 @@ class LyricsPanel extends StatelessWidget {
               child: Padding(
                   padding: const EdgeInsets.all(32),
                   child: Column(mainAxisSize: MainAxisSize.min, children: [
-                    Icon(Icons.lyrics_outlined, size: 34, color: Theme.of(context).colorScheme.secondary),
+                    Icon(Icons.lyrics_outlined,
+                        size: 34,
+                        color: Theme.of(context).colorScheme.secondary),
                     const SizedBox(height: 12),
-                    Text(snapshot.hasError ? 'Lyrics could not be loaded' : 'Lyrics aren’t available for this track',
-                        textAlign: TextAlign.center, style: Theme.of(context).textTheme.titleMedium),
+                    Text(
+                        snapshot.hasError
+                            ? 'Lyrics could not be loaded'
+                            : 'Lyrics aren’t available for this track',
+                        textAlign: TextAlign.center,
+                        style: Theme.of(context).textTheme.titleMedium),
                     const SizedBox(height: 6),
-                    Text('Lyrics are provided by LRCLIB when a match is available.', textAlign: TextAlign.center, style: Theme.of(context).textTheme.bodySmall),
+                    Text(
+                        'Lyrics are provided by LRCLIB when a match is available.',
+                        textAlign: TextAlign.center,
+                        style: Theme.of(context).textTheme.bodySmall),
                   ])));
         }
         if (!data.synced) {
@@ -524,9 +608,21 @@ class LyricsPanel extends StatelessWidget {
               key: const PageStorageKey('plain-lyrics'),
               primary: false,
               padding: const EdgeInsets.fromLTRB(24, 8, 24, 40),
-              child: Text(data.lines.map((line) => line.text).join('\n'), style: Theme.of(context).textTheme.titleMedium?.copyWith(height: 1.9)));
+              child: Text(data.lines.map((line) => line.text).join('\n'),
+                  style: Theme.of(context)
+                      .textTheme
+                      .titleMedium
+                      ?.copyWith(height: 1.9)));
         }
-        final active = max(0, data.lines.lastIndexWhere((line) => line.at.inSeconds <= position));
+        // Keep the current lyric briefly past its source timestamp. LRCLIB
+        // timestamps can lead the vocal slightly, so this calibration avoids
+        // advancing the highlight before the line lands.
+        final lyricPosition = (positionMilliseconds ?? position * 1000) -
+            (positionMilliseconds == null ? 0 : 250);
+        final active = max(
+            0,
+            data.lines.lastIndexWhere(
+                (line) => line.at.inMilliseconds <= lyricPosition));
         return _SyncedLyricsList(lines: data.lines, active: active);
       });
 }
@@ -675,8 +771,10 @@ class _PlaybackControlsState extends State<PlaybackControls> {
                       setState(() => _scrubPosition = null);
                     })),
             Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-              Text(fmt((_scrubPosition ?? s.position.toDouble()).round()), style: Theme.of(context).textTheme.bodySmall),
-              Text(fmt(s.duration), style: Theme.of(context).textTheme.bodySmall)
+              Text(fmt((_scrubPosition ?? s.position.toDouble()).round()),
+                  style: Theme.of(context).textTheme.bodySmall),
+              Text(fmt(s.duration),
+                  style: Theme.of(context).textTheme.bodySmall)
             ]),
             const SizedBox(height: 8),
             Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
@@ -686,8 +784,14 @@ class _PlaybackControlsState extends State<PlaybackControls> {
                   onPressed: () {
                     s.setShuffle(!s.shuffle);
                   },
-                  icon: Icon(Icons.shuffle, color: s.shuffle ? Theme.of(context).colorScheme.secondary : null)),
-              IconButton(tooltip: 'Previous', onPressed: () => s.next(-1), icon: const Icon(Icons.skip_previous)),
+                  icon: Icon(Icons.shuffle,
+                      color: s.shuffle
+                          ? Theme.of(context).colorScheme.secondary
+                          : null)),
+              IconButton(
+                  tooltip: 'Previous',
+                  onPressed: () => s.next(-1),
+                  icon: const Icon(Icons.skip_previous)),
               IconButton.filled(
                   tooltip: s.busy
                       ? 'Loading'
@@ -703,17 +807,25 @@ class _PlaybackControlsState extends State<PlaybackControls> {
                                   dimension: 22,
                                   child: CircularProgressIndicator(
                                       strokeWidth: 2,
-                                      color: Theme.of(context).colorScheme.onPrimary))))
+                                      color: Theme.of(context)
+                                          .colorScheme
+                                          .onPrimary))))
                       : TransportIcon(playing: s.playing),
                   iconSize: 36),
-              IconButton(tooltip: 'Next', onPressed: () => s.next(), icon: const Icon(Icons.skip_next)),
+              IconButton(
+                  tooltip: 'Next',
+                  onPressed: () => s.next(),
+                  icon: const Icon(Icons.skip_next)),
               IconButton(
                   tooltip: 'Repeat track',
                   isSelected: s.repeat,
                   onPressed: () {
                     s.setRepeat(!s.repeat);
                   },
-                  icon: Icon(Icons.repeat, color: s.repeat ? Theme.of(context).colorScheme.secondary : null))
+                  icon: Icon(Icons.repeat,
+                      color: s.repeat
+                          ? Theme.of(context).colorScheme.secondary
+                          : null))
             ])
           ]));
 }
@@ -732,22 +844,28 @@ class QueuePage extends StatelessWidget {
             transport: false,
             child: ReorderableListView.builder(
                 padding: pagePadding,
-                header: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  const SectionTitle('Now playing'),
-                  TrackRow(song: s.current, s: s),
-                  const SizedBox(height: 20),
-                  Row(children: [
-                    const Expanded(child: SectionTitle('Up next')),
-                    TextButton(
-                        onPressed: upcoming.isEmpty
-                            ? null
-                            : () {
-                                s.clearUpcoming();
-                              },
-                        child: const Text('Clear'))
-                  ]),
-                  if (upcoming.isEmpty) const EmptyView(title: 'You are all caught up', message: 'Add songs to your queue from a track menu.')
-                ]),
+                header: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const SectionTitle('Now playing'),
+                      TrackRow(song: s.current, s: s),
+                      const SizedBox(height: 20),
+                      Row(children: [
+                        const Expanded(child: SectionTitle('Up next')),
+                        TextButton(
+                            onPressed: upcoming.isEmpty
+                                ? null
+                                : () {
+                                    s.clearUpcoming();
+                                  },
+                            child: const Text('Clear'))
+                      ]),
+                      if (upcoming.isEmpty)
+                        const EmptyView(
+                            title: 'You are all caught up',
+                            message:
+                                'Add songs to your queue from a track menu.')
+                    ]),
                 itemCount: upcoming.length,
                 buildDefaultDragHandles: false,
                 onReorder: (a, b) {
@@ -759,7 +877,8 @@ class QueuePage extends StatelessWidget {
                       key: ValueKey(x.id),
                       contentPadding: const EdgeInsets.symmetric(horizontal: 8),
                       leading: Art(song: x, size: 44),
-                      title: Text(x.title, maxLines: 1, overflow: TextOverflow.ellipsis),
+                      title: Text(x.title,
+                          maxLines: 1, overflow: TextOverflow.ellipsis),
                       subtitle: Text(x.artist),
                       onTap: () => s.play(x),
                       trailing: Row(mainAxisSize: MainAxisSize.min, children: [
@@ -775,11 +894,19 @@ class QueuePage extends StatelessWidget {
                               }
                             },
                             itemBuilder: (_) => const [
-                                  PopupMenuItem(value: 'Move up', child: Text('Move up')),
-                                  PopupMenuItem(value: 'Move down', child: Text('Move down')),
-                                  PopupMenuItem(value: 'Remove', child: Text('Remove'))
+                                  PopupMenuItem(
+                                      value: 'Move up', child: Text('Move up')),
+                                  PopupMenuItem(
+                                      value: 'Move down',
+                                      child: Text('Move down')),
+                                  PopupMenuItem(
+                                      value: 'Remove', child: Text('Remove'))
                                 ]),
-                        ReorderableDragStartListener(index: i, child: const Padding(padding: EdgeInsets.all(8), child: Icon(Icons.drag_handle)))
+                        ReorderableDragStartListener(
+                            index: i,
+                            child: const Padding(
+                                padding: EdgeInsets.all(8),
+                                child: Icon(Icons.drag_handle)))
                       ]));
                 }));
       });

@@ -47,7 +47,10 @@ void openArtist(BuildContext context, MusicSession s, Song song) => openScreen(
         title: song.artist,
         items: s.knownTracks.where((x) => x.artistId == song.artistId).toList(),
         kind: 'Artist',
-        providerId: song.providerArtistId));
+        providerId: song.providerArtistId?.trim().isNotEmpty == true
+            ? song.providerArtistId
+            : null,
+        lookupArtist: song.isStream));
 
 class Brand extends StatelessWidget {
   const Brand({super.key});

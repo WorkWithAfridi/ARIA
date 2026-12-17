@@ -8,6 +8,7 @@ class PlaybackState {
   final bool repeat;
   final bool error;
   final int position;
+  final int positionMilliseconds;
   final int duration;
   final int trackSlide;
   final bool busy;
@@ -23,6 +24,7 @@ class PlaybackState {
       bool? repeat,
       bool? error,
       int? position,
+      int? positionMilliseconds,
       int? duration,
       this.trackSlide = 0,
       bool? busy,
@@ -37,6 +39,7 @@ class PlaybackState {
         repeat = repeat ?? false,
         error = error ?? false,
         position = position ?? 42,
+        positionMilliseconds = positionMilliseconds ?? (position ?? 42) * 1000,
         duration = duration ?? 0,
         busy = busy ?? false,
         message = message ?? '',
@@ -52,6 +55,7 @@ class PlaybackState {
           bool? repeat,
           bool? error,
           int? position,
+          int? positionMilliseconds,
           int? duration,
           int? trackSlide,
           bool? busy,
@@ -67,6 +71,8 @@ class PlaybackState {
           repeat: repeat ?? this.repeat,
           error: error ?? this.error,
           position: position ?? this.position,
+          positionMilliseconds: positionMilliseconds ??
+              (position != null ? position * 1000 : this.positionMilliseconds),
           duration: duration ?? this.duration,
           trackSlide: trackSlide ?? this.trackSlide,
           busy: busy ?? this.busy,
@@ -110,6 +116,7 @@ class PlaybackViewModel extends Cubit<PlaybackState> {
     emit(state.copyWith(
         current: snapshot.track,
         position: snapshot.position.inSeconds,
+        positionMilliseconds: snapshot.position.inMilliseconds,
         duration: snapshot.duration?.inSeconds ?? snapshot.track!.duration,
         playing: status == PlaybackStatus.playing,
         busy: status == PlaybackStatus.loading ||

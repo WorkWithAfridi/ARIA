@@ -23,7 +23,9 @@ class MusicSession {
         streaming: audioEngine == null
             ? null
             : StreamingPlaybackController(
-                LocalPlaybackResolver(repository as PlaybackResolver, downloads, () => offline), audioEngine),
+                LocalPlaybackResolver(
+                    repository as PlaybackResolver, downloads, () => offline),
+                audioEngine),
         initialQueue: repository.isOnline ? [] : null,
         canPlay: (song) =>
             (!repository.isOnline || song.isStream) &&
@@ -166,6 +168,7 @@ class MusicSession {
   bool get playbackError => playback.state.error;
   int get index => queue.indexOf(current);
   int get position => playback.state.position;
+  int get positionMilliseconds => playback.state.positionMilliseconds;
   int get duration => max(1,
       playback.state.duration > 0 ? playback.state.duration : current.duration);
   bool get busy => playback.state.busy;
@@ -206,8 +209,7 @@ class MusicSession {
   List<String> get playlists => library.state.playlists;
   Map<String, List<String>> get playlistTracks => library.state.playlistTracks;
   Map<String, String> get playlistIds => library.state.playlistIds;
-  List<SavedCollection> get savedCollections =>
-      library.state.savedCollections;
+  List<SavedCollection> get savedCollections => library.state.savedCollections;
   Set<String> get downloaded => downloads.state.completed;
   Map<String, double> get downloading => downloads.state.progress;
   ThemeMode get theme => preferences.state.theme;
@@ -484,7 +486,10 @@ class MusicSession {
       resolveIds(playlistTracks[name] ?? []);
   void download(Song song) {
     catalog.register([song]);
-    unawaited(downloads.toggle(song, repository is PlaybackResolver ? repository as PlaybackResolver : null, wifiOnly));
+    unawaited(downloads.toggle(
+        song,
+        repository is PlaybackResolver ? repository as PlaybackResolver : null,
+        wifiOnly));
   }
 
   void setTheme(ThemeMode value) => preferences.setTheme(value);
