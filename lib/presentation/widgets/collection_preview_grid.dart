@@ -26,18 +26,40 @@ class CollectionPreviewGrid extends StatelessWidget {
                 mainAxisSpacing: gap,
                 mainAxisExtent: artSize + scale.scale(14) * 2.8 + scale.scale(12) * 2.8 + 36),
             itemCount: items.length,
-            itemBuilder: (context, index) => _CollectionPreviewTile(s: s, item: items[index], artSize: artSize));
+            itemBuilder: (context, index) {
+              final item = items[index];
+              return _CollectionPreviewTile(
+                  key:
+                      ValueKey((item.kind, item.providerId, item.title, index)),
+                  s: s,
+                  item: item,
+                  artSize: artSize);
+            });
       });
 }
 
-class _CollectionPreviewTile extends StatelessWidget {
-  const _CollectionPreviewTile({required this.s, required this.item, required this.artSize});
+class _CollectionPreviewTile extends StatefulWidget {
+  const _CollectionPreviewTile(
+      {super.key, required this.s, required this.item, required this.artSize});
   final MusicSession s;
   final CollectionPreview item;
   final double artSize;
 
   @override
+  State<_CollectionPreviewTile> createState() => _CollectionPreviewTileState();
+}
+
+class _CollectionPreviewTileState extends State<_CollectionPreviewTile> {
+  final _artworkTag = Object();
+
+  @override
   Widget build(BuildContext context) {
+    final item = widget.item;
+    final s = widget.s;
+    final artSize = widget.artSize;
+    final artworkTag = const ['Artist', 'Album', 'Playlist'].contains(item.kind)
+        ? _artworkTag
+        : null;
     final theme = Theme.of(context);
     final artist = item.kind == 'Artist';
     final pixels = (artSize * MediaQuery.devicePixelRatioOf(context)).round();
@@ -67,7 +89,7 @@ class _CollectionPreviewTile extends StatelessWidget {
         color: Colors.transparent,
         borderRadius: BorderRadius.circular(12),
         clipBehavior: Clip.antiAlias,
-        child: InkWell(
+        child: _PressMotion(
             onTap: () => openScreen(
                 context,
                 CollectionPage(
@@ -75,26 +97,48 @@ class _CollectionPreviewTile extends StatelessWidget {
                     title: item.title,
                     items: item.tracks,
                     // Offline system collections use the filtered snapshot, not all library tracks.
-                    kind: s.offline && const ['Playlist', 'Favorites', 'Recently played'].contains(item.kind) ? 'Mix' : item.kind,
-                    providerId: item.providerId)),
+                    kind: s.offline &&
+                            const ['Playlist', 'Favorites', 'Recently played']
+                                .contains(item.kind)
+                        ? 'Mix'
+                        : item.kind,
+                    providerId: item.providerId,
+                    artworkTag: artworkTag,
+                    initialArtworkUrl: item.artworkUrl)),
             child: Padding(
                 padding: const EdgeInsets.all(6),
-                child: Column(crossAxisAlignment: artist ? CrossAxisAlignment.center : CrossAxisAlignment.start, children: [
-                  Align(
-                      alignment: artist ? Alignment.center : Alignment.centerLeft,
-                      child: ClipRRect(borderRadius: BorderRadius.circular(artist ? artSize : 12), child: SizedBox.square(dimension: artSize, child: image))),
-                  const SizedBox(height: 10),
-                  Text(item.title,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      textAlign: artist ? TextAlign.center : TextAlign.start,
-                      style: theme.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600)),
-                  const SizedBox(height: 4),
-                  Text(artist ? item.hint : '${item.kind} · ${item.hint}',
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      textAlign: artist ? TextAlign.center : TextAlign.start,
-                      style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
-                ]))));
+                child: Column(
+                    crossAxisAlignment: artist
+                        ? CrossAxisAlignment.center
+                        : CrossAxisAlignment.start,
+                    children: [
+                      Align(
+                          alignment:
+                              artist ? Alignment.center : Alignment.centerLeft,
+                          child: _artworkHero(
+                              context,
+                              artworkTag,
+                              ClipRRect(
+                                  borderRadius: BorderRadius.circular(
+                                      artist ? artSize : 12),
+                                  child: SizedBox.square(
+                                      dimension: artSize, child: image)))),
+                      const SizedBox(height: 10),
+                      Text(item.title,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          textAlign:
+                              artist ? TextAlign.center : TextAlign.start,
+                          style: theme.textTheme.bodyMedium
+                              ?.copyWith(fontWeight: FontWeight.w600)),
+                      const SizedBox(height: 4),
+                      Text(artist ? item.hint : '${item.kind} · ${item.hint}',
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          textAlign:
+                              artist ? TextAlign.center : TextAlign.start,
+                          style: theme.textTheme.bodySmall?.copyWith(
+                              color: theme.colorScheme.onSurfaceVariant)),
+                    ]))));
   }
 }

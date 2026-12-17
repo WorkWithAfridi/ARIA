@@ -18,16 +18,28 @@ void openScreen(BuildContext context, Widget screen) => Navigator.of(context)
                         .animate(CurvedAnimation(
                             parent: animation, curve: Curves.easeOutCubic)),
                     child: child))));
-void openPlayer(BuildContext context, MusicSession s) =>
-    openScreen(context, NowPlaying(s: s));
-void openAlbum(BuildContext context, MusicSession s, Song song) => openScreen(
-    context,
-    CollectionPage(
-        s: s,
-        title: song.album,
-        items: s.knownTracks.where((x) => x.albumId == song.albumId).toList(),
-        kind: 'Album',
-        providerId: song.providerAlbumId));
+Future<void> openPlayer(BuildContext context, MusicSession s,
+        {Object? artworkTag}) =>
+    Navigator.of(context).push(PageRouteBuilder<void>(
+        pageBuilder: (_, __, ___) => NowPlaying(s: s, artworkTag: artworkTag),
+        transitionDuration: motionDuration(context, 420),
+        reverseTransitionDuration: motionDuration(context, 340),
+        transitionsBuilder: (context, animation, _, child) => FadeTransition(
+            opacity: animation.drive(CurveTween(
+                curve: const Interval(0, .75, curve: Curves.easeOutCubic))),
+            child: child)));
+void openAlbum(BuildContext context, MusicSession s, Song song,
+        {Object? artworkTag}) =>
+    openScreen(
+        context,
+        CollectionPage(
+            s: s,
+            title: song.album,
+            items:
+                s.knownTracks.where((x) => x.albumId == song.albumId).toList(),
+            kind: 'Album',
+            artworkTag: artworkTag,
+            providerId: song.providerAlbumId));
 void openArtist(BuildContext context, MusicSession s, Song song) => openScreen(
     context,
     CollectionPage(
@@ -208,14 +220,38 @@ class AppNavigation extends StatelessWidget {
       : MediaQuery.removePadding(
           context: context,
           removeTop: true,
-          child: NavigationBar(
+          child: SizedBox(
               height: 64,
-              selectedIndex: s.tab,
-              onDestinationSelected: (i) => select(context, i),
-              destinations: List.generate(
-                  4,
-                  (i) => NavigationDestination(
-                      icon: Icon(icons[i]), label: labels[i]))));
+              child: Stack(fit: StackFit.expand, children: [
+                NavigationBar(
+                    height: 64,
+                    animationDuration: motionDuration(context, 260),
+                    selectedIndex: s.tab,
+                    onDestinationSelected: (i) => select(context, i),
+                    destinations: List.generate(
+                        labels.length,
+                        (i) => NavigationDestination(
+                            icon: Icon(icons[i]), label: labels[i]))),
+                IgnorePointer(
+                    child: AnimatedAlign(
+                        duration: motionDuration(context, 300),
+                        curve: Curves.easeInOutCubicEmphasized,
+                        alignment: AlignmentDirectional(
+                            2 * s.tab / (labels.length - 1) - 1, 1),
+                        child: FractionallySizedBox(
+                            widthFactor: 1 / labels.length,
+                            child: Center(
+                                heightFactor: 1,
+                                child: Container(
+                                    width: 22,
+                                    height: 2,
+                                    decoration: BoxDecoration(
+                                        color: Theme.of(context)
+                                            .colorScheme
+                                            .primary,
+                                        borderRadius:
+                                            BorderRadius.circular(2))))))),
+              ])));
 }
 
 class DetailFrame extends StatelessWidget {
@@ -289,9 +325,7 @@ class DetailFrame extends StatelessWidget {
                               Padding(
                                   padding:
                                       const EdgeInsets.fromLTRB(12, 0, 12, 8),
-                                  child: MiniPlayer(
-                                      s: s,
-                                      onTap: () => openPlayer(context, s))),
+                                  child: MiniPlayer(s: s)),
                             if (transport &&
                                 MediaQuery.sizeOf(context).width < 760)
                               AppNavigation(s: s, nested: true)
@@ -359,8 +393,15 @@ class TrackRow extends StatelessWidget {
                 trailing: Row(mainAxisSize: MainAxisSize.min, children: [
                   if (showDownload)
                     IconButton(
-                        tooltip: progress != null ? 'Cancel download' : s.downloaded.contains(song.id) ? 'Delete downloaded file' : 'Download ${song.title}',
-                        icon: Icon(progress != null ? Icons.close : s.downloaded.contains(song.id) ? Icons.download_done : Icons.download_outlined, size: 20),
+                        tooltip: progress != null
+                            ? 'Cancel download'
+                            : s.downloaded.contains(song.id)
+                                ? 'Delete downloaded file'
+                                : 'Download ${song.title}',
+                        icon: _DownloadMotionIcon(
+                            downloaded: s.downloaded.contains(song.id),
+                            progress: progress,
+                            showCancel: true),
                         onPressed: () => requestTrackDownload(context, s, song)),
                   IconButton(
                       tooltip: 'Actions for ${song.title}',
@@ -368,6 +409,44 @@ class TrackRow extends StatelessWidget {
                       onPressed: () => showTrackActions(context, s, song))
                 ])));
       });
+}
+
+class _DownloadMotionIcon extends StatelessWidget {
+  const _DownloadMotionIcon({
+    required this.downloaded,
+    this.progress,
+    this.showCancel = false,
+    this.size = 20,
+  });
+  final bool downloaded;
+  final double? progress;
+  final bool showCancel;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) => SizedBox.square(
+      dimension: size,
+      child: MotionSwitcher(
+          duration: 240,
+          child: progress == null
+              ? Icon(downloaded ? Icons.download_done : Icons.download_outlined,
+                  key: ValueKey(downloaded), size: size)
+              : TweenAnimationBuilder<double>(
+                  key: const ValueKey('progress'),
+                  tween: Tween(end: progress!.clamp(0.0, 1.0)),
+                  duration: motionDuration(context, 170),
+                  builder: (context, value, _) => Stack(
+                          fit: StackFit.expand,
+                          alignment: Alignment.center,
+                          children: [
+                            CircularProgressIndicator(
+                                value: value,
+                                strokeWidth: 2,
+                                backgroundColor: Theme.of(context)
+                                    .colorScheme
+                                    .outlineVariant),
+                            if (showCancel) Icon(Icons.close, size: size * .56),
+                          ]))));
 }
 
 Future<void> requestTrackDownload(BuildContext context, MusicSession s, Song song) async {
@@ -530,28 +609,33 @@ class ArtworkCard extends StatelessWidget {
       required this.onTap,
       this.title,
       this.artist = false,
-      this.order = 0});
+      this.order = 0,
+      this.artworkTag});
   final Song song;
   final VoidCallback onTap;
   final String? title;
   final bool artist;
   final int order;
+  final Object? artworkTag;
   @override
   Widget build(BuildContext context) => Entrance(
       order: order,
       child: Material(
           color: Colors.transparent,
-          child: InkWell(
-              borderRadius: BorderRadius.circular(8),
+          child: _PressMotion(
               onTap: onTap,
               child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     AspectRatio(
                         aspectRatio: 1,
-                        child: ClipRRect(
-                            borderRadius: BorderRadius.circular(8),
-                            child: Art(song: song, size: double.infinity))),
+                        child: _artworkHero(
+                            context,
+                            artworkTag,
+                            ClipRRect(
+                                borderRadius: BorderRadius.circular(8),
+                                child:
+                                    Art(song: song, size: double.infinity)))),
                     const SizedBox(height: 6),
                     Text(title ?? (artist ? song.artist : song.album),
                         maxLines: 1,
@@ -568,16 +652,32 @@ class ArtworkCard extends StatelessWidget {
 }
 
 class MiniPlayer extends StatefulWidget {
-  const MiniPlayer({super.key, required this.s, required this.onTap});
+  const MiniPlayer({super.key, required this.s, this.onTap});
   final MusicSession s;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
   @override
   State<MiniPlayer> createState() => _MiniPlayerState();
 }
 
 class _MiniPlayerState extends State<MiniPlayer> {
   MusicSession get s => widget.s;
-  VoidCallback get onTap => widget.onTap;
+  final _artworkTag = Object();
+  bool _opening = false;
+  Future<void> _open() async {
+    if (_opening) return;
+    final onTap = widget.onTap;
+    if (onTap != null) {
+      onTap();
+      return;
+    }
+    _opening = true;
+    try {
+      await openPlayer(context, s, artworkTag: _artworkTag);
+    } finally {
+      _opening = false;
+    }
+  }
+
   Offset _drag = Offset.zero;
 
   void _finishSwipe(DragEndDetails details) {
@@ -586,13 +686,13 @@ class _MiniPlayerState extends State<MiniPlayer> {
     final velocity = details.velocity.pixelsPerSecond;
     if (delta.dx.abs() > delta.dy.abs()) {
       if (delta.dx.abs() >= 48 ||
-          (delta.dx.abs() >= 16 && velocity.dx.abs() >= 450 &&
+          (delta.dx.abs() >= 16 &&
+              velocity.dx.abs() >= 450 &&
               delta.dx.sign == velocity.dx.sign)) {
         s.next(delta.dx < 0 ? -1 : 1);
       }
-    } else if (delta.dy <= -36 ||
-        (delta.dy <= -16 && velocity.dy <= -450)) {
-      onTap();
+    } else if (delta.dy <= -36 || (delta.dy <= -16 && velocity.dy <= -450)) {
+      _open();
     }
   }
 
@@ -600,109 +700,149 @@ class _MiniPlayerState extends State<MiniPlayer> {
   Widget build(BuildContext context) => SessionView(
       session: s,
       aspects: const [SessionAspect.track],
-      builder: (context) => !s.hasCurrent
-          ? const SizedBox.shrink()
-          : SessionView(
-              session: s,
-              aspects: const [SessionAspect.progress],
-              builder: (context) => ClipRRect(
-                  borderRadius: BorderRadius.circular(22),
-                  child: Stack(children: [
-                    Positioned.fill(
-                        child: Opacity(
-                            opacity: .6,
-                            child: TrackBackdrop(
-                                song: s.current, extendCover: true))),
-                    BackdropFilter(
-                        filter: ui.ImageFilter.blur(sigmaX: 14, sigmaY: 14),
-                        child: Material(
-                            color: Theme.of(context)
-                                .colorScheme
-                                .surfaceContainerHighest
-                                .withValues(alpha: .32),
-                            elevation: 0,
-                            shadowColor: Colors.black.withValues(alpha: .35),
-                            shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(22),
-                                side: BorderSide(
-                                    color: Theme.of(context)
-                                        .colorScheme
-                                        .outlineVariant
-                                        .withValues(alpha: .65))),
-                            clipBehavior: Clip.antiAlias,
-                            child: GestureDetector(
-                                onPanStart: (_) => _drag = Offset.zero,
-                                onPanUpdate: (details) => _drag += details.delta,
-                                onPanEnd: _finishSwipe,
-                                onPanCancel: () => _drag = Offset.zero,
-                                child: InkWell(
-                                onTap: onTap,
+      builder: (context) {
+        if (!s.hasCurrent) return const SizedBox.shrink();
+
+        final theme = Theme.of(context);
+        final song = s.current;
+        final slide = s.playback.state.trackSlide;
+        const radius = BorderRadius.all(Radius.circular(22));
+        return ClipRRect(
+          borderRadius: radius,
+          child: Stack(children: [
+            Positioned.fill(
+              child: Opacity(
+                opacity: .6,
+                child: TrackBackdrop(song: song, extendCover: true),
+              ),
+            ),
+            BackdropFilter(
+              filter: ui.ImageFilter.blur(sigmaX: 14, sigmaY: 14),
+              child: Material(
+                color: theme.colorScheme.surfaceContainerHighest
+                    .withValues(alpha: .32),
+                shape: RoundedRectangleBorder(
+                  borderRadius: radius,
+                  side: BorderSide(
+                    color:
+                        theme.colorScheme.outlineVariant.withValues(alpha: .65),
+                  ),
+                ),
+                clipBehavior: Clip.antiAlias,
+                child: GestureDetector(
+                  onPanStart: (_) => _drag = Offset.zero,
+                  onPanUpdate: (details) => _drag += details.delta,
+                  onPanEnd: _finishSwipe,
+                  onPanCancel: () => _drag = Offset.zero,
+                  child: InkWell(
+                    onTap: _open,
+                    child: Column(mainAxisSize: MainAxisSize.min, children: [
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(10, 12, 6, 13),
+                        child: Row(children: [
+                          _artworkHero(
+                            context,
+                            widget.onTap == null ? _artworkTag : null,
+                            SizedBox.square(
+                              dimension: 48,
+                              child: MotionSwitcher(
+                                duration: 300,
+                                slide: slide * .18,
+                                child: Art(
+                                  key: ValueKey(song.id),
+                                  song: song,
+                                  size: double.infinity,
+                                ),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: ClipRect(
+                              child: MotionSwitcher(
+                                duration: 300,
+                                slide: slide * .10,
                                 child: Column(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      Padding(
-                                          padding: const EdgeInsets.fromLTRB(
-                                              10, 12, 6, 13),
-                                          child: Row(children: [
-                                            MotionSwitcher(
-                                                child: Art(
-                                                    key: ValueKey(s.current.id),
-                                                    song: s.current,
-                                                    size: 48)),
-                                            const SizedBox(width: 10),
-                                            Expanded(
-                                                child: Column(
-                                                    crossAxisAlignment:
-                                                        CrossAxisAlignment
-                                                            .start,
-                                                    children: [
-                                                  Text(s.current.title,
-                                                      maxLines: 1,
-                                                      overflow:
-                                                          TextOverflow.ellipsis,
-                                                      style: const TextStyle(
-                                                          fontSize: 15)),
-                                                  Text(
-                                                      s.playbackError
-                                                          ? 'Playback failed'
-                                                          : s.current.artist,
-                                                      maxLines: 1,
-                                                      overflow:
-                                                          TextOverflow.ellipsis)
-                                                ])),
-                                            IconButton(
-                                                tooltip: s.busy
-                                                    ? 'Loading'
-                                                    : s.playing
-                                                        ? 'Pause'
-                                                        : 'Play',
-                                                onPressed:
-                                                    s.busy ? null : s.toggle,
-                                                icon: TransportIcon(
-                                                    playing: s.playing)),
-                                            if (MediaQuery.sizeOf(context)
-                                                    .width >
-                                                600)
-                                              IconButton(
-                                                  tooltip: 'Next track',
-                                                  onPressed: () => s.next(),
-                                                  icon: const Icon(
-                                                      Icons.skip_next))
-                                          ])),
-                                      Padding(
-                                          padding: const EdgeInsets.symmetric(
-                                              horizontal: 8),
-                                          child: LinearProgressIndicator(
-                                              value: s.busy
-                                                  ? null
-                                                  : (s.position / s.duration)
-                                                      .clamp(0, 1),
-                                              minHeight: 3,
-                                              color: Theme.of(context)
-                                                  .colorScheme
-                                                  .primary,
-                                              backgroundColor: Theme.of(context)
-                                                  .dividerColor))
-                                    ])))))
-                  ]))));
+                                  key: ValueKey(song.id),
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(song.title,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(fontSize: 15)),
+                                    Row(children: [
+                                      AnimatedSize(
+                                        duration: motionDuration(context, 210),
+                                        curve: Curves.easeOutCubic,
+                                        child: s.playing
+                                            ? const Padding(
+                                                padding:
+                                                    EdgeInsetsDirectional.only(
+                                                        end: 4),
+                                                child: ExcludeSemantics(
+                                                  child: WaveMark(
+                                                      size: 13, animated: true),
+                                                ),
+                                              )
+                                            : const SizedBox.shrink(),
+                                      ),
+                                      Flexible(
+                                        child: Text(
+                                            s.playbackError
+                                                ? 'Playback failed'
+                                                : song.artist,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis),
+                                      ),
+                                    ]),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+                          IconButton(
+                            tooltip: s.busy
+                                ? 'Loading'
+                                : s.playing
+                                    ? 'Pause'
+                                    : 'Play',
+                            onPressed: s.busy ? null : s.toggle,
+                            icon: TransportIcon(playing: s.playing),
+                          ),
+                          if (MediaQuery.sizeOf(context).width > 600)
+                            IconButton(
+                              tooltip: 'Next track',
+                              onPressed: () => s.next(),
+                              icon: const Icon(Icons.skip_next),
+                            ),
+                        ]),
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 8),
+                        child: BlocSelector<PlaybackViewModel, PlaybackState,
+                            double?>(
+                          bloc: s.playback,
+                          selector: (state) => state.busy
+                              ? null
+                              : state.duration <= 0
+                                  ? 0.0
+                                  : (state.position / state.duration)
+                                      .clamp(0.0, 1.0),
+                          builder: (context, progress) =>
+                              LinearProgressIndicator(
+                            value: progress,
+                            minHeight: 3,
+                            color: theme.colorScheme.primary,
+                            backgroundColor: theme.dividerColor,
+                          ),
+                        ),
+                      ),
+                    ]),
+                  ),
+                ),
+              ),
+            ),
+          ]),
+        );
+      });
 }

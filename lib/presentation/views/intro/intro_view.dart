@@ -17,8 +17,15 @@ class _EntryPageState extends State<EntryPage> {
   @override
   Widget build(BuildContext context) => BlocBuilder<IntroViewModel, IntroState>(
       bloc: widget.s.intro,
-      builder: (context, state) => MotionSwitcher(
-          duration: 260,
+      builder: (context, state) => AnimatedSwitcher(
+          duration: motionDuration(context, 320),
+          switchInCurve: Curves.easeOutCubic,
+          switchOutCurve: Curves.easeInCubic,
+          layoutBuilder: (current, previous) =>
+              Stack(fit: StackFit.expand, children: [
+                for (final child in previous) IgnorePointer(child: child),
+                if (current != null) current,
+              ]),
           child: state.loading
               ? SplashPage(key: const ValueKey('splash'), s: widget.s)
               : state.complete
@@ -41,9 +48,7 @@ class SplashPage extends StatelessWidget {
             body: Stack(fit: StackFit.expand, children: [
               if (hasSavedTrack)
                 TrackBackdrop(song: s.current, surfaceColor: Colors.black),
-              Center(
-                  child:
-                      Entrance(child: const WaveMark(size: 64, animated: true)))
+              const Center(child: WaveMark(size: 64, animated: true))
             ]));
       });
 }

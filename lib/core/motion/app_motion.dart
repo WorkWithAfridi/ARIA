@@ -28,21 +28,39 @@ class Entrance extends StatelessWidget {
 }
 
 class MotionSwitcher extends StatelessWidget {
-  const MotionSwitcher({super.key, required this.child, this.duration = 180});
+  const MotionSwitcher(
+      {super.key, required this.child, this.duration = 180, this.slide = 0});
   final Widget child;
   final int duration;
+  final double slide;
   @override
-  Widget build(BuildContext context) => AnimatedSwitcher(
-      duration: motionDuration(context, duration),
-      reverseDuration: motionDuration(context, duration),
-      switchInCurve: Curves.easeOutCubic,
-      switchOutCurve: Curves.easeInCubic,
-      transitionBuilder: (child, animation) => FadeTransition(
-          opacity: animation,
-          child: ScaleTransition(
-              scale: Tween<double>(begin: .96, end: 1).animate(animation),
-              child: child)),
-      child: child);
+  Widget build(BuildContext context) {
+    if (motionDuration(context) == Duration.zero) return child;
+    return AnimatedSwitcher(
+        duration: motionDuration(context, duration),
+        reverseDuration: motionDuration(context, duration),
+        switchInCurve: Curves.easeOutCubic,
+        switchOutCurve: Curves.easeInCubic,
+        transitionBuilder: (child, animation) => FadeTransition(
+            opacity: animation,
+            child: slide == 0
+                ? ScaleTransition(
+                    scale: Tween<double>(begin: .96, end: 1).animate(animation),
+                    child: child)
+                : AnimatedBuilder(
+                    animation: animation,
+                    child: child,
+                    builder: (_, child) => FractionalTranslation(
+                        translation: Offset(
+                            slide *
+                                (1 - animation.value) *
+                                (animation.status == AnimationStatus.reverse
+                                    ? -1
+                                    : 1),
+                            0),
+                        child: child))),
+        child: child);
+  }
 }
 
 class TransportIcon extends StatelessWidget {
@@ -50,9 +68,103 @@ class TransportIcon extends StatelessWidget {
   final bool playing;
   final double? size;
   @override
-  Widget build(BuildContext context) => MotionSwitcher(
-      child: Icon(playing ? Icons.pause : Icons.play_arrow,
-          key: ValueKey(playing), size: size));
+  Widget build(BuildContext context) {
+    final theme = IconTheme.of(context);
+    final extent = size ?? theme.size ?? 24;
+    final color = (theme.color ?? Theme.of(context).colorScheme.onSurface);
+    return TweenAnimationBuilder<double>(
+        tween: Tween(end: playing ? 1.0 : 0.0),
+        duration: motionDuration(context, 260),
+        curve: Curves.easeInOutCubic,
+        builder: (_, value, __) => SizedBox.square(
+            dimension: extent,
+            child: CustomPaint(painter: _TransportPainter(value, color))));
+  }
+}
+
+class _TransportPainter extends CustomPainter {
+  const _TransportPainter(this.progress, this.color);
+  final double progress;
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.save();
+    canvas.scale(size.width / 24, size.height / 24);
+    final pulse = sin(progress * pi) * .07;
+    canvas.translate(12, 12);
+    canvas.scale(1 + pulse);
+    canvas.translate(-12, -12);
+    final paint = Paint()..color = color;
+    void shape(List<Offset> play, List<Offset> pause) {
+      final path = Path();
+      for (var i = 0; i < play.length; i++) {
+        final point = Offset.lerp(play[i], pause[i], progress)!;
+        if (i == 0) {
+          path.moveTo(point.dx, point.dy);
+        } else {
+          path.lineTo(point.dx, point.dy);
+        }
+      }
+      canvas.drawPath(path..close(), paint);
+    }
+
+    shape(
+        const [Offset(8, 5), Offset(13, 8.2), Offset(13, 15.8), Offset(8, 19)],
+        const [Offset(6, 5), Offset(10, 5), Offset(10, 19), Offset(6, 19)]);
+    shape(const [
+      Offset(12.95, 8.17),
+      Offset(19, 12),
+      Offset(19, 12),
+      Offset(12.95, 15.83)
+    ], const [
+      Offset(14, 5),
+      Offset(18, 5),
+      Offset(18, 19),
+      Offset(14, 19)
+    ]);
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(_TransportPainter old) =>
+      old.progress != progress || old.color != color;
+}
+
+Widget _artworkHero(BuildContext context, Object? tag, Widget child) =>
+    tag == null || motionDuration(context) == Duration.zero
+        ? child
+        : Hero(
+            tag: tag,
+            flightShuttleBuilder: (_, __, direction, from, to) =>
+                ((direction == HeroFlightDirection.push ? from : to).widget
+                        as Hero)
+                    .child,
+            child: child);
+
+class _PressMotion extends StatefulWidget {
+  const _PressMotion({required this.onTap, required this.child});
+  final VoidCallback onTap;
+  final Widget child;
+
+  @override
+  State<_PressMotion> createState() => _PressMotionState();
+}
+
+class _PressMotionState extends State<_PressMotion> {
+  bool _pressed = false;
+
+  @override
+  Widget build(BuildContext context) => InkWell(
+      borderRadius: BorderRadius.circular(12),
+      onTap: widget.onTap,
+      onHighlightChanged: (value) => setState(() => _pressed = value),
+      child: AnimatedScale(
+          scale:
+              _pressed && motionDuration(context) != Duration.zero ? .965 : 1,
+          duration: motionDuration(context, _pressed ? 100 : 220),
+          curve: Curves.easeOutCubic,
+          child: widget.child));
 }
 
 class AnimatedTabStack extends StatefulWidget {
@@ -118,9 +230,9 @@ class WaveMark extends StatelessWidget {
   @override
   Widget build(BuildContext context) => animated
       ? TweenAnimationBuilder<double>(
-          tween: Tween(begin: .4, end: 1),
-          duration: motionDuration(context, 700),
-          curve: Curves.easeOutBack,
+          tween: Tween(begin: 0, end: 1),
+          duration: motionDuration(context, 360),
+          curve: Curves.linear,
           builder: (context, value, _) => _bars(context, value))
       : _bars(context, 1);
 }
@@ -135,7 +247,10 @@ class _WaveMarkPainter extends CustomPainter {
     final paint = Paint()..color = color;
     const ratios = [.273, .65, 1, .65, .273];
     for (var i = 0; i < ratios.length; i++) {
-      final h = size.height * ratios[i] * growth;
+      final delay = (i - 2).abs() * .12;
+      final progress = ((growth - delay) / (1 - delay)).clamp(0.0, 1.0);
+      final h =
+          size.height * ratios[i] * Curves.easeOutCubic.transform(progress);
       final x = size.width * (.235 + i * .115);
       final w = size.width * .065;
       final rect = Rect.fromLTWH(x, (size.height - h) / 2, w, h);

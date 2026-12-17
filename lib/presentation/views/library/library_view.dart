@@ -179,12 +179,23 @@ class PlaylistList extends StatelessWidget {
 }
 
 class CollectionPage extends StatefulWidget {
-  const CollectionPage({super.key, required this.s, required this.title, required this.items, this.kind, this.providerId, this.generated = false});
+  const CollectionPage(
+      {super.key,
+      required this.s,
+      required this.title,
+      required this.items,
+      this.kind,
+      this.providerId,
+      this.generated = false,
+      this.artworkTag,
+      this.initialArtworkUrl});
   final MusicSession s;
   final String title;
   final List<Song> items;
   final String? kind;
   final String? providerId;
+  final Object? artworkTag;
+  final String? initialArtworkUrl;
   final bool generated;
   @override
   State<CollectionPage> createState() => _CollectionPageState();
@@ -382,7 +393,8 @@ class _CollectionPageState extends State<CollectionPage> {
                           title: title,
                           kind: kind,
                           tracks: list,
-                          artworkUrl: _providerArtwork,
+                          artworkUrl: _providerArtwork ?? widget.initialArtworkUrl,
+                          artworkTag: widget.artworkTag,
                           subtitle: _providerSubtitle,
                           description: kind == 'Artist' ? '' : _providerDescription,
                           hasMore: _generated?.state.hasMore ?? (_nextPageToken != null),
@@ -399,9 +411,8 @@ class _CollectionPageState extends State<CollectionPage> {
                           onDelete: (kind == 'Album' || kind == 'Playlist') && widget.providerId != null
                               ? () => s.library.removeSavedCollection(kind, widget.providerId!)
                               : null,
-                          onDownload: (kind == 'Album' || kind == 'Playlist')
-                              ? (_downloadingCollection || _providerLoading ? null : _downloadCollection)
-                              : null,
+                          onDownload: (kind == 'Album' || kind == 'Playlist') ? _downloadCollection : null,
+                          downloadLoading: _downloadingCollection || _providerLoading,
                           isSaved: widget.providerId != null &&
                               s.library.hasSavedCollection(kind, widget.providerId!)),
                     if (_providerLoading && list.isEmpty) const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator())),
@@ -553,11 +564,18 @@ class _CollectionPageState extends State<CollectionPage> {
               mainAxisSpacing: 16,
               mainAxisExtent: size + max(54, MediaQuery.textScalerOf(context).scale(32) + 20)),
           itemCount: entries.length,
-          itemBuilder: (context, i) => ArtworkCard(
-              song: entries[i],
-              order: i,
-              artist: kind == 'Artists',
-              onTap: () => kind == 'Artists' ? openArtist(context, s, entries[i]) : openAlbum(context, s, entries[i])));
+          itemBuilder: (context, i) {
+            final artworkTag = entries[i].albumId;
+            return ArtworkCard(
+                song: entries[i],
+                order: i,
+                artist: kind == 'Artists',
+                artworkTag: kind == 'Albums' ? artworkTag : null,
+                onTap: () => kind == 'Artists'
+                    ? openArtist(context, s, entries[i])
+                    : openAlbum(context, s, entries[i],
+                        artworkTag: artworkTag));
+          });
     });
   }
 
@@ -595,6 +613,7 @@ class CollectionHeader extends StatelessWidget {
       required this.kind,
       required this.tracks,
       this.artworkUrl,
+      this.artworkTag,
       this.subtitle = '',
       this.description = '',
       this.hasMore = false,
@@ -602,15 +621,36 @@ class CollectionHeader extends StatelessWidget {
       this.onSave,
       this.onDelete,
       this.onDownload,
+      this.downloadLoading = false,
       this.isSaved = false});
   final MusicSession s;
   final String title, kind, subtitle, description;
   final List<Song> tracks;
   final String? artworkUrl;
+  final Object? artworkTag;
   final bool hasMore;
   final VoidCallback? onAddTracks;
   final VoidCallback? onSave, onDelete, onDownload;
   final bool isSaved;
+  final bool downloadLoading;
+
+  Widget _downloadButton() {
+    final downloaded =
+        tracks.where((song) => s.downloaded.contains(song.id)).length;
+    final active =
+        tracks.map((song) => s.downloading[song.id]).whereType<double>();
+    final complete =
+        tracks.isNotEmpty && downloaded == tracks.length && !hasMore;
+    final progress = active.isEmpty
+        ? null
+        : (downloaded + active.fold(0.0, (total, value) => total + value)) /
+            tracks.length;
+    return IconButton(
+        tooltip: complete ? 'Collection downloaded' : 'Download collection',
+        onPressed:
+            downloadLoading || complete || tracks.isEmpty ? null : onDownload,
+        icon: _DownloadMotionIcon(downloaded: complete, progress: progress));
+  }
 
   String get summary {
     final count = '${tracks.length} ${kind == 'Artist' ? 'songs available' : 'tracks'}${hasMore ? ' loaded' : ''}';
@@ -631,8 +671,13 @@ class CollectionHeader extends StatelessWidget {
             : artist
                 ? 144.0
                 : 164.0;
-        final art = CollectionArtwork(kind: kind, tracks: tracks, url: artworkUrl, size: side);
-        final details = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        final art = _artworkHero(
+            context,
+            artworkTag,
+            CollectionArtwork(
+                kind: kind, tracks: tracks, url: artworkUrl, size: side));
+        final details =
+            Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(kind == 'Mix' ? 'PLAYLIST' : kind.toUpperCase(),
               style: theme.textTheme.labelSmall?.copyWith(letterSpacing: 1.6, color: theme.colorScheme.onSurfaceVariant)),
           const SizedBox(height: 6),
@@ -669,9 +714,11 @@ class CollectionHeader extends StatelessWidget {
         if (onSave != null && !isSaved)
           IconButton(tooltip: 'Save to library', onPressed: onSave, icon: const Icon(Icons.bookmark_add_outlined)),
         if (onDelete != null && isSaved)
-          IconButton(tooltip: 'Remove from saved', onPressed: onDelete, icon: const Icon(Icons.delete_outline)),
-        if (onDownload != null)
-          IconButton(tooltip: 'Download collection', onPressed: onDownload, icon: const Icon(Icons.download_outlined)),
+          IconButton(
+              tooltip: 'Remove from saved',
+              onPressed: onDelete,
+              icon: const Icon(Icons.delete_outline)),
+        if (onDownload != null) _downloadButton(),
         Spacer(),
         IconButton(
           onPressed: tracks.isEmpty ? null : () => s.playCollection(tracks, shuffled: true),

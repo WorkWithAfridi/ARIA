@@ -9,6 +9,7 @@ class PlaybackState {
   final bool error;
   final int position;
   final int duration;
+  final int trackSlide;
   final bool busy;
   final String message;
   final String device;
@@ -23,6 +24,7 @@ class PlaybackState {
       bool? error,
       int? position,
       int? duration,
+      this.trackSlide = 0,
       bool? busy,
       String? message,
       String? device,
@@ -51,6 +53,7 @@ class PlaybackState {
           bool? error,
           int? position,
           int? duration,
+          int? trackSlide,
           bool? busy,
           String? message,
           String? device,
@@ -65,6 +68,7 @@ class PlaybackState {
           error: error ?? this.error,
           position: position ?? this.position,
           duration: duration ?? this.duration,
+          trackSlide: trackSlide ?? this.trackSlide,
           busy: busy ?? this.busy,
           message: message ?? this.message,
           device: device ?? this.device,
@@ -154,7 +158,7 @@ class PlaybackViewModel extends Cubit<PlaybackState> {
     }
   }
 
-  void play(Song song) {
+  void play(Song song, {int trackSlide = 0}) {
     _handledEnd = false;
     _playGeneration++;
     final allowed = _canPlay(song);
@@ -164,6 +168,7 @@ class PlaybackViewModel extends Cubit<PlaybackState> {
     }
     emit(state.copyWith(
         current: song,
+        trackSlide: trackSlide,
         position: 0,
         playing: allowed && _streaming == null,
         error: !allowed,
@@ -226,9 +231,10 @@ class PlaybackViewModel extends Cubit<PlaybackState> {
     }
     final index = choices.indexOf(state.current);
     final shuffled = choices.where((s) => s.id != state.current.id).toList();
-    play(state.shuffle && step > 0 && shuffled.isNotEmpty
+    final target = state.shuffle && step > 0 && shuffled.isNotEmpty
         ? shuffled[Random().nextInt(shuffled.length)]
-        : choices[(index + step + choices.length) % choices.length]);
+        : choices[(index + step + choices.length) % choices.length];
+    play(target, trackSlide: -step.sign);
   }
 
   void seek(int position) {

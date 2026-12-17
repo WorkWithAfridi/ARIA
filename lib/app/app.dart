@@ -195,10 +195,7 @@ class Shell extends StatelessWidget {
                   right: 0,
                   child: Padding(
                     padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
-                    child: MiniPlayer(
-                      s: state,
-                      onTap: () => openPlayer(context, state),
-                    ),
+                    child: MiniPlayer(s: state),
                   ),
                 ),
               ],
