@@ -371,36 +371,41 @@ class _CompactLyricsPreview extends StatelessWidget {
                 ? data.lines[active + 1].text
                 : null;
             final scheme = Theme.of(context).colorScheme;
-            return Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-                decoration: BoxDecoration(
-                    color: scheme.surfaceContainerHigh.withValues(alpha: .72),
-                    borderRadius: BorderRadius.circular(20)),
-                child: Column(mainAxisSize: MainAxisSize.min, children: [
-                  Text('LYRICS',
-                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                          color: scheme.onSurfaceVariant,
-                          letterSpacing: 1.5,
-                          fontWeight: FontWeight.w700)),
-                  const SizedBox(height: 4),
-                  Text(data.lines[active].text,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      textAlign: TextAlign.center,
-                      style: Theme.of(context)
-                          .textTheme
-                          .titleMedium
-                          ?.copyWith(fontWeight: FontWeight.w700)),
-                  if (next != null)
-                    Text(next,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        textAlign: TextAlign.center,
-                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                            color:
-                                scheme.onSurfaceVariant.withValues(alpha: .7))),
-                ]));
+            return Padding(
+                padding: const EdgeInsets.symmetric(vertical: 6),
+                child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text('LYRICS',
+                          style: Theme.of(context)
+                              .textTheme
+                              .labelSmall
+                              ?.copyWith(
+                                  color: scheme.onSurfaceVariant,
+                                  letterSpacing: 1.5,
+                                  fontWeight: FontWeight.w700)),
+                      const SizedBox(height: 4),
+                      Text(data.lines[active].text,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          textAlign: TextAlign.start,
+                          style: Theme.of(context)
+                              .textTheme
+                              .titleMedium
+                              ?.copyWith(fontWeight: FontWeight.w700)),
+                      if (next != null)
+                        Text(next,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            textAlign: TextAlign.start,
+                            style: Theme.of(context)
+                                .textTheme
+                                .bodySmall
+                                ?.copyWith(
+                                    color: scheme.onSurfaceVariant
+                                        .withValues(alpha: .7))),
+                    ]));
           }));
 }
 
