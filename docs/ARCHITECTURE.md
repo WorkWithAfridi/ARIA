@@ -48,7 +48,7 @@ State collections are unmodifiable, including nested playlist lists. Actions cre
 
 `MusicSession` is an application coordinator, not another state notifier. It exposes feature ViewModels, coordinates playback availability with offline/download preferences, and persists a combined snapshot. It closes its ViewModels, timers, repository, and engine. The app root owns `TrackThemeViewModel` and listens to it alongside preferences; navigation listens to its ViewModel, progress widgets subscribe to playback progress, and track metadata selectors exclude timer-only changes.
 
-`TrackThemeViewModel` observes playback state but starts artwork work only when the selected artwork changes. It resolves a 96-pixel image through the shared artwork cache, quantizes sampled colors with Material Color Utilities off the UI isolate, and ranks a seed with Material's color scoring. A 32-entry LRU cache avoids reprocessing previously played covers. The composition root builds light and dark Material 3 Expressive schemes from that seed, and Flutter animates the app-wide theme between tracks. Dynamic track colors are enabled by default and can be disabled in Appearance; brightness follows the system by default and remains user-selectable. Reduced-motion accessibility disables theme animation.
+`TrackThemeViewModel` observes playback state but starts artwork work only when the selected artwork changes. It resolves a 96-pixel image through the shared artwork cache, quantizes sampled colors with Material Color Utilities off the UI isolate, and ranks a seed with Material's color scoring. A 32-entry LRU cache avoids reprocessing previously played covers. The composition root builds light and dark Material 3 Expressive schemes from that seed, and Flutter animates the app-wide theme between tracks. Dynamic track colors are enabled by default and can be disabled in Appearance; dark brightness is the default and remains user-selectable. Reduced-motion accessibility disables theme animation.
 
 ## Discovery and playback data flow
 
@@ -65,6 +65,7 @@ State collections are unmodifiable, including nested playlist lists. Actions cre
 ## UI and motion
 
 - Material 3 Expressive palettes adapt to current-track artwork; Inter typography and shared compact components retain Stillwave's visual identity.
+- The player uses an artwork-led `SliverAppBar` cover mode and a separate lyrics mode with the active line centered and transport controls pinned to the bottom.
 - Compact spacing with accessible controls and large-text adaptation.
 - Artwork grids scale from phone layouts to denser desktop grids.
 - Home and Settings use two columns where space permits; wide players show the upcoming queue.

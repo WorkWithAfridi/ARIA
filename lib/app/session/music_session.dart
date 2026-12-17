@@ -478,6 +478,7 @@ class MusicSession {
         'relatedTracks': _relatedTracksBySeed.map((seed, tracks) =>
             MapEntry(seed, tracks.map((song) => song.toJson()).toList())),
         'theme': theme.index,
+        'appearanceVersion': 1,
         'dynamicTheme': dynamicTheme,
         'bands': bands,
         'customBands': customBands,

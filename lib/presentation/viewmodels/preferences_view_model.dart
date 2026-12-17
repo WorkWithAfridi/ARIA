@@ -13,7 +13,7 @@ class PreferencesState {
       bool? wifiOnly,
       bool? offline,
       bool? dynamicTheme})
-      : theme = theme ?? ThemeMode.system,
+      : theme = theme ?? ThemeMode.dark,
         quality = quality ?? true,
         wifiOnly = wifiOnly ?? true,
         offline = offline ?? false,
@@ -40,9 +40,12 @@ class PreferencesViewModel extends Cubit<PreferencesState> {
   void setQuality(bool value) => emit(state.copyWith(quality: value));
   void setWifiOnly(bool value) => emit(state.copyWith(wifiOnly: value));
   void restore(Map<String, dynamic> data) => emit(state.copyWith(
-      theme: data['theme'] == null
-          ? null
-          : ThemeMode.values[(data['theme'] as int).clamp(0, 2)],
+      // Pre-dynamic-theme installs persisted the old light default. Start those
+      // installs in the new dark Expressive design once, while preserving a
+      // user's selection after the appearance version has been written.
+      theme: data['appearanceVersion'] == 1 && data['theme'] != null
+          ? ThemeMode.values[(data['theme'] as int).clamp(0, 2)]
+          : ThemeMode.dark,
       offline: data['offline'] as bool?,
       quality: data['quality'] as bool?,
       wifiOnly: data['wifiOnly'] as bool?,
