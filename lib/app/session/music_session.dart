@@ -162,6 +162,7 @@ class MusicSession {
   Set<String> get downloaded => downloads.state.completed;
   Map<String, double> get downloading => downloads.state.progress;
   ThemeMode get theme => preferences.state.theme;
+  bool get dynamicTheme => preferences.state.dynamicTheme;
   bool get offline => preferences.state.offline;
   bool get quality => preferences.state.quality;
   bool get wifiOnly => preferences.state.wifiOnly;
@@ -429,6 +430,7 @@ class MusicSession {
   }
 
   void setTheme(ThemeMode value) => preferences.setTheme(value);
+  void setDynamicTheme(bool value) => preferences.setDynamicTheme(value);
   void setOffline(bool value) {
     preferences.setOffline(value);
     if (value && repository.isOnline) playback.fail();
@@ -476,6 +478,7 @@ class MusicSession {
         'relatedTracks': _relatedTracksBySeed.map((seed, tracks) =>
             MapEntry(seed, tracks.map((song) => song.toJson()).toList())),
         'theme': theme.index,
+        'dynamicTheme': dynamicTheme,
         'bands': bands,
         'customBands': customBands,
         'preset': preset,

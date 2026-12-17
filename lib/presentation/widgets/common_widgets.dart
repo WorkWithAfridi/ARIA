@@ -258,7 +258,8 @@ class TrackRow extends StatelessWidget {
                             Text('Downloading ${(progress * 100).round()}%',
                                 style: const TextStyle(fontSize: 12)),
                             LinearProgressIndicator(
-                                value: progress, color: lime)
+                                value: progress,
+                                color: Theme.of(context).colorScheme.primary)
                           ])
                     : Text(song.artist,
                         maxLines: 1,
@@ -537,7 +538,7 @@ class MiniPlayer extends StatelessWidget {
                                     ? null
                                     : (s.position / s.duration).clamp(0, 1),
                                 minHeight: 3,
-                                color: lime,
+                                color: Theme.of(context).colorScheme.primary,
                                 backgroundColor:
                                     Theme.of(context).dividerColor))
                       ])))));

@@ -23,7 +23,7 @@ class SettingsPage extends StatelessWidget {
                 ListTile(
                     title: const Text('Appearance'),
                     subtitle: Text(
-                        '${s.theme.name[0].toUpperCase()}${s.theme.name.substring(1)} theme'),
+                        '${s.dynamicTheme ? 'Track colors · ' : ''}${s.theme.name[0].toUpperCase()}${s.theme.name.substring(1)} theme'),
                     trailing: const Icon(Icons.chevron_right),
                     onTap: () => openScreen(context, AppearancePage(s: s))),
                 ListTile(
@@ -129,6 +129,12 @@ class AppearancePage extends StatelessWidget {
           transport: false,
           child: ListView(padding: pagePadding, children: [
             const SectionTitle('Theme'),
+            SwitchListTile(
+                title: const Text('Dynamic track colors'),
+                subtitle: const Text(
+                    'Adapt Material 3 colors to the current track artwork'),
+                value: s.dynamicTheme,
+                onChanged: s.setDynamicTheme),
             for (final mode in ThemeMode.values)
               ListTile(
                   title: Text(mode == ThemeMode.system

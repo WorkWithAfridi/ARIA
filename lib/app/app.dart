@@ -2,6 +2,7 @@
 import 'dart:async';
 import 'dart:math';
 import 'dart:convert';
+import 'dart:ui' as ui;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -14,12 +15,15 @@ import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter_cache_manager/flutter_cache_manager.dart';
+import 'package:material_color_utilities/quantize/quantizer_celebi.dart';
+import 'package:material_color_utilities/score/score.dart';
 part '../domain/entities/music_entities.dart';
 part '../domain/repositories/music_repository.dart';
 part '../presentation/viewmodels/playback_view_model.dart';
 part '../presentation/viewmodels/library_view_model.dart';
 part '../presentation/viewmodels/downloads_view_model.dart';
 part '../presentation/viewmodels/preferences_view_model.dart';
+part '../presentation/viewmodels/track_theme_view_model.dart';
 part '../presentation/viewmodels/equalizer_view_model.dart';
 part '../presentation/viewmodels/search_view_model.dart';
 part '../presentation/viewmodels/navigation_view_model.dart';
@@ -81,9 +85,7 @@ void main() {
   runApp(StillwaveApp(session: demo ? MusicSession() : MusicSession.live()));
 }
 
-const lime = Color(0xFFC4F000),
-    ink = Color(0xFF171717),
-    paper = Color(0xFFFAFAF8);
+const defaultThemeSeedColor = Color(0xFFC4F000);
 
 class StillwaveApp extends StatefulWidget {
   const StillwaveApp({super.key, this.session});
@@ -94,8 +96,11 @@ class StillwaveApp extends StatefulWidget {
 
 class _StillwaveAppState extends State<StillwaveApp> {
   late final state = widget.session ?? MusicSession();
+  late final trackTheme =
+      TrackThemeViewModel(state.playback, state.preferences);
   @override
   void dispose() {
+    unawaited(trackTheme.close());
     state.dispose();
     super.dispose();
   }
@@ -103,36 +108,50 @@ class _StillwaveAppState extends State<StillwaveApp> {
   @override
   Widget build(BuildContext context) => SessionScope(
       session: state,
-      child: BlocSelector<PreferencesViewModel, PreferencesState, ThemeMode>(
+      child: BlocBuilder<PreferencesViewModel, PreferencesState>(
           bloc: state.preferences,
-          selector: (p) => p.theme,
-          builder: (context, theme) => MaterialApp(
-              debugShowCheckedModeBanner: false,
-              title: 'Stillwave',
-              themeMode: theme,
-              theme: stillwaveTheme(Brightness.light),
-              darkTheme: stillwaveTheme(Brightness.dark),
-              themeAnimationDuration: WidgetsBinding.instance.platformDispatcher
-                      .accessibilityFeatures.disableAnimations
-                  ? Duration.zero
-                  : const Duration(milliseconds: 220),
-              builder: (context, child) => CallbackShortcuts(
-                      bindings: {
-                        const SingleActivator(LogicalKeyboardKey.space,
-                            control: true): state.toggle,
-                        const SingleActivator(LogicalKeyboardKey.arrowRight,
-                            control: true): () => state.next(),
-                        const SingleActivator(LogicalKeyboardKey.arrowLeft,
-                            control: true): () => state.next(-1)
-                      },
-                      child: Shortcuts(
-                          shortcuts: const {
-                            SingleActivator(LogicalKeyboardKey.select):
-                                ActivateIntent()
-                          },
-                          child: FocusTraversalGroup(
-                              child: DisplayFeatureSubScreen(child: child!)))),
-              home: EntryPage(s: state))));
+          builder: (context, preferences) => BlocBuilder<TrackThemeViewModel,
+                  TrackThemeState>(
+              bloc: trackTheme,
+              builder: (context, palette) {
+                final seed = preferences.dynamicTheme
+                    ? palette.seedColor ?? defaultThemeSeedColor
+                    : defaultThemeSeedColor;
+                return MaterialApp(
+                    debugShowCheckedModeBanner: false,
+                    title: 'Stillwave',
+                    themeMode: preferences.theme,
+                    theme: stillwaveTheme(Brightness.light, seedColor: seed),
+                    darkTheme: stillwaveTheme(Brightness.dark, seedColor: seed),
+                    themeAnimationDuration: WidgetsBinding
+                            .instance
+                            .platformDispatcher
+                            .accessibilityFeatures
+                            .disableAnimations
+                        ? Duration.zero
+                        : const Duration(milliseconds: 700),
+                    themeAnimationCurve: Curves.easeInOutCubicEmphasized,
+                    builder: (context, child) => CallbackShortcuts(
+                            bindings: {
+                              const SingleActivator(LogicalKeyboardKey.space,
+                                  control: true): state.toggle,
+                              const SingleActivator(
+                                  LogicalKeyboardKey.arrowRight,
+                                  control: true): () => state.next(),
+                              const SingleActivator(
+                                  LogicalKeyboardKey.arrowLeft,
+                                  control: true): () => state.next(-1)
+                            },
+                            child: Shortcuts(
+                                shortcuts: const {
+                                  SingleActivator(LogicalKeyboardKey.select):
+                                      ActivateIntent()
+                                },
+                                child: FocusTraversalGroup(
+                                    child: DisplayFeatureSubScreen(
+                                        child: child!)))),
+                    home: EntryPage(s: state));
+              })));
 }
 
 class Shell extends StatelessWidget {

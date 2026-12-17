@@ -39,13 +39,16 @@ The current migration keeps these files in one Dart library assembled by `app/ap
 | EqualizerViewModel | Enabled state, selected preset, bands, saved Custom preset |
 | SearchViewModel | Debounced query, loading/results/errors, result category, search history |
 | CatalogViewModel | Discovered metadata, Home shelves, loading and recovery |
+| TrackThemeViewModel | Current artwork palette, bounded seed cache and stale-extraction guards |
 | NavigationViewModel | Active primary tab |
 | IntroViewModel | Intro loading/page/completion and replay |
 | PlaylistFormViewModel | Create/rename validation feedback |
 
 State collections are unmodifiable, including nested playlist lists. Actions create new snapshots; the UI cannot mutate feature state directly.
 
-`MusicSession` is an application coordinator, not another state notifier. It exposes ViewModels, coordinates playback availability with offline/download preferences, and persists a combined snapshot. It closes ViewModels, timers, repository, and engine. Theme and navigation subscribe only to their own ViewModels; progress widgets subscribe to playback progress; track metadata selectors exclude timer-only changes.
+`MusicSession` is an application coordinator, not another state notifier. It exposes feature ViewModels, coordinates playback availability with offline/download preferences, and persists a combined snapshot. It closes its ViewModels, timers, repository, and engine. The app root owns `TrackThemeViewModel` and listens to it alongside preferences; navigation listens to its ViewModel, progress widgets subscribe to playback progress, and track metadata selectors exclude timer-only changes.
+
+`TrackThemeViewModel` observes playback state but starts artwork work only when the selected artwork changes. It resolves a 96-pixel image through the shared artwork cache, quantizes sampled colors with Material Color Utilities off the UI isolate, and ranks a seed with Material's color scoring. A 32-entry LRU cache avoids reprocessing previously played covers. The composition root builds light and dark Material 3 Expressive schemes from that seed, and Flutter animates the app-wide theme between tracks. Dynamic track colors are enabled by default and can be disabled in Appearance; brightness follows the system by default and remains user-selectable. Reduced-motion accessibility disables theme animation.
 
 ## Discovery and playback data flow
 
@@ -61,7 +64,7 @@ State collections are unmodifiable, including nested playlist lists. Actions cre
 
 ## UI and motion
 
-- Monochrome ink/paper surfaces, Inter typography, lime progress and selection accents.
+- Material 3 Expressive palettes adapt to current-track artwork; Inter typography and shared compact components retain Stillwave's visual identity.
 - Compact spacing with accessible controls and large-text adaptation.
 - Artwork grids scale from phone layouts to denser desktop grids.
 - Home and Settings use two columns where space permits; wide players show the upcoming queue.

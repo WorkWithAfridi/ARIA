@@ -15,7 +15,7 @@ For the fully offline UI demo with bundled artwork and simulated transport/downl
 
     flutter run --dart-define=STILLWAVE_DEMO=true
 
-The three-step introduction is skippable and replayable in Settings. Home, search/history, player/queue, likes, playlists, appearance and compact adaptive layouts share Cubit state. Likes, playlist membership, discovered track metadata, history, EQ and preferences persist locally.
+The three-step introduction is skippable and replayable in Settings. Home, search/history, player/queue, likes, playlists, appearance and compact adaptive layouts share Cubit state. The Material 3 Expressive palette adapts to the current track artwork, with system brightness as the default. Likes, playlist membership, discovered track metadata, history, EQ and preferences persist locally.
 
 ## Verification
 

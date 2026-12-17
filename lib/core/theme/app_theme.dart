@@ -1,27 +1,16 @@
 part of '../../app/app.dart';
 
-ThemeData stillwaveTheme(Brightness brightness) {
-  final dark = brightness == Brightness.dark;
-  final fg = dark ? const Color(0xFFF4F4EF) : ink;
-  final secondary = dark ? const Color(0xFFB6B7AF) : const Color(0xFF686868);
-  final surface = dark ? const Color(0xFF171717) : paper;
-  final container = dark ? const Color(0xFF292A27) : const Color(0xFFF0F0EE);
-  final accent = dark ? lime : const Color(0xFF526800);
-  final scheme = ColorScheme(
+ThemeData stillwaveTheme(Brightness brightness,
+    {Color seedColor = defaultThemeSeedColor}) {
+  final scheme = ColorScheme.fromSeed(
+      seedColor: seedColor,
       brightness: brightness,
-      primary: fg,
-      onPrimary: surface,
-      secondary: accent,
-      onSecondary: dark ? ink : Colors.white,
-      secondaryContainer: container,
-      onSecondaryContainer: fg,
-      error: const Color(0xFFA72331),
-      onError: Colors.white,
-      surface: surface,
-      onSurface: fg,
-      onSurfaceVariant: secondary,
-      surfaceContainerHighest: container,
-      outline: dark ? const Color(0xFF555650) : const Color(0xFFD8D8D4));
+      dynamicSchemeVariant: DynamicSchemeVariant.expressive);
+  final fg = scheme.onSurface;
+  final secondary = scheme.onSurfaceVariant;
+  final surface = scheme.surface;
+  final container = scheme.surfaceContainerHigh;
+  final accent = scheme.primary;
   final radius =
       RoundedRectangleBorder(borderRadius: BorderRadius.circular(12));
   return ThemeData(
@@ -84,7 +73,7 @@ ThemeData stillwaveTheme(Brightness brightness) {
       iconButtonTheme: IconButtonThemeData(
           style: IconButton.styleFrom(minimumSize: const Size(48, 48))),
       sliderTheme: SliderThemeData(
-          activeTrackColor: lime,
+          activeTrackColor: accent,
           thumbColor: fg,
           inactiveTrackColor: scheme.outline,
           trackHeight: 3),
@@ -129,5 +118,5 @@ ThemeData stillwaveTheme(Brightness brightness) {
           selectedColor: accent.withValues(alpha: .15),
           shape:
               RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
-      switchTheme: SwitchThemeData(thumbColor: WidgetStateProperty.resolveWith((states) => states.contains(WidgetState.selected) ? ink : Colors.white), trackColor: WidgetStateProperty.resolveWith((states) => states.contains(WidgetState.selected) ? lime : scheme.outline)));
+      switchTheme: SwitchThemeData(thumbColor: WidgetStateProperty.resolveWith((states) => states.contains(WidgetState.selected) ? scheme.onPrimary : scheme.surface), trackColor: WidgetStateProperty.resolveWith((states) => states.contains(WidgetState.selected) ? accent : scheme.outline)));
 }
