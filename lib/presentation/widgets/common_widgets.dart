@@ -198,18 +198,23 @@ class DetailFrame extends StatelessWidget {
                 Expanded(
                     child: Column(children: [
                   Expanded(
-                      child: Center(
-                          child: ConstrainedBox(
-                              constraints:
-                                  const BoxConstraints(maxWidth: contentWidth),
-                              child: section
-                                  ? Page(title: title, child: child)
-                                  : Entrance(child: child)))),
-                  if (transport)
-                    Padding(
-                        padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-                        child: MiniPlayer(
-                            s: s, onTap: () => openPlayer(context, s))),
+                      child: Stack(children: [
+                    Positioned.fill(
+                        child: Center(
+                            child: ConstrainedBox(
+                                constraints: const BoxConstraints(
+                                    maxWidth: contentWidth),
+                                child: section
+                                    ? Page(title: title, child: child)
+                                    : Entrance(child: child)))),
+                    if (transport)
+                      Align(
+                          alignment: Alignment.bottomCenter,
+                          child: Padding(
+                              padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+                              child: MiniPlayer(
+                                  s: s, onTap: () => openPlayer(context, s))))
+                  ])),
                   if (transport && MediaQuery.sizeOf(context).width < 760)
                     AppNavigation(s: s, nested: true)
                 ]))
@@ -483,63 +488,90 @@ class MiniPlayer extends StatelessWidget {
           : SessionView(
               session: s,
               aspects: const [SessionAspect.progress],
-              builder: (context) => Material(
-                  color: Theme.of(context).colorScheme.surfaceContainerHighest,
-                  shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(16),
-                      side: BorderSide(color: Theme.of(context).dividerColor)),
-                  clipBehavior: Clip.antiAlias,
-                  child: InkWell(
-                      onTap: onTap,
-                      child: Column(mainAxisSize: MainAxisSize.min, children: [
-                        Padding(
-                            padding: const EdgeInsets.fromLTRB(8, 4, 4, 3),
-                            child: Row(children: [
-                              MotionSwitcher(
-                                  child: Art(
-                                      key: ValueKey(s.current.id),
-                                      song: s.current,
-                                      size: 40)),
-                              const SizedBox(width: 10),
-                              Expanded(
-                                  child: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
-                                    Text(s.current.title,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: const TextStyle(fontSize: 15)),
-                                    Text(
-                                        s.playbackError
-                                            ? 'Playback failed'
-                                            : s.current.artist,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis)
-                                  ])),
-                              IconButton(
-                                  tooltip: s.busy
-                                      ? 'Loading'
-                                      : s.playing
-                                          ? 'Pause'
-                                          : 'Play',
-                                  onPressed: s.busy ? null : s.toggle,
-                                  icon: TransportIcon(playing: s.playing)),
-                              if (MediaQuery.sizeOf(context).width > 600)
-                                IconButton(
-                                    tooltip: 'Next track',
-                                    onPressed: () => s.next(),
-                                    icon: const Icon(Icons.skip_next))
-                            ])),
-                        Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 8),
-                            child: LinearProgressIndicator(
-                                value: s.busy
-                                    ? null
-                                    : (s.position / s.duration).clamp(0, 1),
-                                minHeight: 3,
-                                color: Theme.of(context).colorScheme.primary,
-                                backgroundColor:
-                                    Theme.of(context).dividerColor))
-                      ])))));
+              builder: (context) => ClipRRect(
+                  borderRadius: BorderRadius.circular(22),
+                  child: BackdropFilter(
+                      filter: ui.ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+                      child: Material(
+                          color: Theme.of(context)
+                              .colorScheme
+                              .surfaceContainerHighest
+                              .withValues(alpha: .72),
+                          elevation: 10,
+                          shadowColor: Colors.black.withValues(alpha: .35),
+                          shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(22),
+                              side: BorderSide(
+                                  color: Theme.of(context)
+                                      .colorScheme
+                                      .outlineVariant
+                                      .withValues(alpha: .65))),
+                          clipBehavior: Clip.antiAlias,
+                          child: InkWell(
+                              onTap: onTap,
+                              child: Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Padding(
+                                        padding: const EdgeInsets.fromLTRB(
+                                            8, 4, 4, 3),
+                                        child: Row(children: [
+                                          MotionSwitcher(
+                                              child: Art(
+                                                  key: ValueKey(s.current.id),
+                                                  song: s.current,
+                                                  size: 40)),
+                                          const SizedBox(width: 10),
+                                          Expanded(
+                                              child: Column(
+                                                  crossAxisAlignment:
+                                                      CrossAxisAlignment.start,
+                                                  children: [
+                                                Text(s.current.title,
+                                                    maxLines: 1,
+                                                    overflow:
+                                                        TextOverflow.ellipsis,
+                                                    style: const TextStyle(
+                                                        fontSize: 15)),
+                                                Text(
+                                                    s.playbackError
+                                                        ? 'Playback failed'
+                                                        : s.current.artist,
+                                                    maxLines: 1,
+                                                    overflow:
+                                                        TextOverflow.ellipsis)
+                                              ])),
+                                          IconButton(
+                                              tooltip: s.busy
+                                                  ? 'Loading'
+                                                  : s.playing
+                                                      ? 'Pause'
+                                                      : 'Play',
+                                              onPressed:
+                                                  s.busy ? null : s.toggle,
+                                              icon: TransportIcon(
+                                                  playing: s.playing)),
+                                          if (MediaQuery.sizeOf(context).width >
+                                              600)
+                                            IconButton(
+                                                tooltip: 'Next track',
+                                                onPressed: () => s.next(),
+                                                icon:
+                                                    const Icon(Icons.skip_next))
+                                        ])),
+                                    Padding(
+                                        padding: const EdgeInsets.symmetric(
+                                            horizontal: 8),
+                                        child: LinearProgressIndicator(
+                                            value: s.busy
+                                                ? null
+                                                : (s.position / s.duration)
+                                                    .clamp(0, 1),
+                                            minHeight: 3,
+                                            color: Theme.of(context)
+                                                .colorScheme
+                                                .primary,
+                                            backgroundColor:
+                                                Theme.of(context).dividerColor))
+                                  ])))))));
 }

@@ -170,16 +170,21 @@ class Shell extends StatelessWidget {
           Expanded(
               child: Column(children: [
             Expanded(
-                child: AnimatedTabStack(index: state.tab, children: [
-              HomePage(s: state),
-              SearchPage(s: state),
-              LibraryPage(s: state),
-              SettingsPage(s: state)
+                child: Stack(children: [
+              Positioned.fill(
+                  child: AnimatedTabStack(index: state.tab, children: [
+                HomePage(s: state),
+                SearchPage(s: state),
+                LibraryPage(s: state),
+                SettingsPage(s: state)
+              ])),
+              Align(
+                  alignment: Alignment.bottomCenter,
+                  child: Padding(
+                      padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+                      child: MiniPlayer(
+                          s: state, onTap: () => openPlayer(context, state))))
             ])),
-            Padding(
-                padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-                child: MiniPlayer(
-                    s: state, onTap: () => openPlayer(context, state))),
             if (!wide) AppNavigation(s: state)
           ]))
         ])));
