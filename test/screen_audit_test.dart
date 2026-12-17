@@ -188,7 +188,7 @@ void main() {
     await tester.tap(find.text('Bass'));
     await tester.pumpAndSettle();
     expect(s.bands.first, 8);
-    await tester.drag(find.byType(Slider).first, const Offset(0, -30));
+    await tester.drag(find.byType(Slider).first, const Offset(40, 0));
     await tester.pumpAndSettle();
     expect(s.preset, 'Custom');
     await tester.scrollUntilVisible(find.text('Save preset'), 150);
@@ -229,7 +229,8 @@ void main() {
     expect(s.downloaded.contains('glass'), true);
     await tester.tap(find.text('Library'));
     await tester.pumpAndSettle();
-    await tester.scrollUntilVisible(find.text('Offline library'), 150);
+    await tester.scrollUntilVisible(find.text('Offline library'), 150,
+        scrollable: find.byType(Scrollable).first);
     await tester.tap(find.text('Offline library'));
     await tester.pumpAndSettle();
     expect(find.byType(TrackRow), findsOneWidget);
@@ -250,13 +251,20 @@ void main() {
         home: EntryPage(s: s)));
     await tester.pump(const Duration(milliseconds: 800));
     await tester.pumpAndSettle();
-    expect(find.text('Find your quiet rhythm.'), findsOneWidget);
+    expect(find.text('A home that gets you.'), findsOneWidget);
     await tester.tap(find.text('Next'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Next'));
     await tester.pumpAndSettle();
-    expect(find.text('Start listening'), findsOneWidget);
-    await tester.tap(find.text('Start listening'));
+    expect(find.text('Choose a song'), findsOneWidget);
+    await tester.tap(find.text('Choose a song'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField), 'Glass');
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Glass Tides'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Build my home'));
     await tester.pumpAndSettle();
     expect(find.text('Home'), findsWidgets);
     await tester.pumpWidget(const SizedBox());

@@ -187,33 +187,24 @@ class Shell extends StatelessWidget {
                         child: Column(
                           children: [
                             Expanded(
-                              child: Stack(
-                                children: [
-                                  Positioned.fill(
-                                    child: AnimatedTabStack(
-                                      index: state.tab,
-                                      children: [
-                                        HomePage(s: state),
-                                        SearchPage(s: state),
-                                        LibraryPage(s: state),
-                                        SettingsPage(s: state),
-                                      ],
-                                    ),
-                                  ),
-                                  Align(
-                                    alignment: Alignment.bottomCenter,
-                                    child: Padding(
-                                      padding: const EdgeInsets.fromLTRB(
-                                          12, 0, 12, 8),
-                                      child: MiniPlayer(
-                                        s: state,
-                                        onTap: () => openPlayer(context, state),
-                                      ),
-                                    ),
-                                  ),
-                                ],
+                                child: AnimatedTabStack(
+                              index: state.tab,
+                              children: [
+                                HomePage(s: state),
+                                SearchPage(s: state),
+                                LibraryPage(s: state),
+                                SettingsPage(s: state),
+                              ],
+                            )),
+                            if (state.hasCurrent)
+                              Padding(
+                                padding:
+                                    const EdgeInsets.fromLTRB(12, 0, 12, 8),
+                                child: MiniPlayer(
+                                  s: state,
+                                  onTap: () => openPlayer(context, state),
+                                ),
                               ),
-                            ),
                             if (!wide) AppNavigation(s: state),
                           ],
                         ),
