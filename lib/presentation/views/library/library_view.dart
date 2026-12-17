@@ -86,8 +86,14 @@ class _LibraryPageState extends State<LibraryPage> {
                     CollectionPreviewGrid(s: s, items: feed.shortcuts),
                     const SizedBox(height: 20),
                   ],
+                  if (state.filter == LibraryFilter.all && feed.saved.isNotEmpty) ...[
+                    Text('Saved', style: Theme.of(context).textTheme.titleLarge),
+                    const SizedBox(height: 12),
+                    CollectionPreviewGrid(s: s, items: _browse.visible(feed.saved)),
+                    const SizedBox(height: 20),
+                  ],
                   Row(children: [
-                    Expanded(child: Text('Your collection', style: Theme.of(context).textTheme.titleLarge)),
+                    Expanded(child: Text('Curated collections', style: Theme.of(context).textTheme.titleLarge)),
                     TextButton.icon(
                         onPressed: _browse.toggleSort,
                         icon: const Icon(Icons.sort_by_alpha, size: 18),
@@ -356,7 +362,26 @@ class _CollectionPageState extends State<CollectionPage> {
                           subtitle: _providerSubtitle,
                           description: kind == 'Artist' ? '' : _providerDescription,
                           hasMore: _generated?.state.hasMore ?? (_nextPageToken != null),
-                          onAddTracks: kind == 'Playlist' && widget.providerId == null ? () => _addTracks(context) : null),
+                          onAddTracks: kind == 'Playlist' && widget.providerId == null ? () => _addTracks(context) : null,
+                          onSave: (kind == 'Album' || kind == 'Playlist') && widget.providerId != null
+                              ? () => s.library.saveCollection(SavedCollection(
+                                    kind: kind,
+                                    providerId: widget.providerId!,
+                                    title: title,
+                                    subtitle: _providerSubtitle,
+                                    artworkUrl: _providerArtwork,
+                                  ))
+                              : null,
+                          onDelete: (kind == 'Album' || kind == 'Playlist') && widget.providerId != null
+                              ? () => s.library.removeSavedCollection(kind, widget.providerId!)
+                              : null,
+                          onDownload: (kind == 'Album' || kind == 'Playlist')
+                              ? () => ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(content: Text('$kind downloads are coming soon.')),
+                                  )
+                              : null,
+                          isSaved: widget.providerId != null &&
+                              s.library.hasSavedCollection(kind, widget.providerId!)),
                     if (_providerLoading && list.isEmpty) const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator())),
                     if (_providerError.isNotEmpty)
                       TextButton.icon(
@@ -397,6 +422,8 @@ class _CollectionPageState extends State<CollectionPage> {
                                 child: TrackRow(
                                     song: entry.$2,
                                     s: s,
+                                    showDownload: kind == 'Album' ||
+                                        kind == 'Playlist' || kind == 'Artist',
                                     onPlay: () {
                                       s.playFromCollection(entry.$2, list);
                                     })),
@@ -438,7 +465,7 @@ class _CollectionPageState extends State<CollectionPage> {
           displayed.add(entry.$2.id);
           music.add(Row(children: [
             _TrackNumber(entry.$1 + 1),
-            Expanded(child: TrackRow(song: entry.$2, s: s, onPlay: () => s.playFromCollection(entry.$2, songs))),
+            Expanded(child: TrackRow(song: entry.$2, s: s, showDownload: true, onPlay: () => s.playFromCollection(entry.$2, songs))),
           ]));
         }
         music.add(const SizedBox(height: 20));
@@ -475,7 +502,7 @@ class _CollectionPageState extends State<CollectionPage> {
       for (final entry in more.indexed) {
         music.add(Row(children: [
           _TrackNumber(entry.$1 + 1),
-          Expanded(child: TrackRow(song: entry.$2, s: s, onPlay: () => s.playFromCollection(entry.$2, allTracks))),
+          Expanded(child: TrackRow(song: entry.$2, s: s, showDownload: true, onPlay: () => s.playFromCollection(entry.$2, allTracks))),
         ]));
       }
       music.add(const SizedBox(height: 24));
@@ -547,13 +574,19 @@ class CollectionHeader extends StatelessWidget {
       this.subtitle = '',
       this.description = '',
       this.hasMore = false,
-      this.onAddTracks});
+      this.onAddTracks,
+      this.onSave,
+      this.onDelete,
+      this.onDownload,
+      this.isSaved = false});
   final MusicSession s;
   final String title, kind, subtitle, description;
   final List<Song> tracks;
   final String? artworkUrl;
   final bool hasMore;
   final VoidCallback? onAddTracks;
+  final VoidCallback? onSave, onDelete, onDownload;
+  final bool isSaved;
 
   String get summary {
     final count = '${tracks.length} ${kind == 'Artist' ? 'songs available' : 'tracks'}${hasMore ? ' loaded' : ''}';
@@ -609,6 +642,12 @@ class CollectionHeader extends StatelessWidget {
       ],
       Row(spacing: 12, children: [
         if (onAddTracks != null) TextButton.icon(onPressed: onAddTracks, icon: const Icon(Icons.add), label: const Text('Add tracks')),
+        if (onSave != null && !isSaved)
+          IconButton(tooltip: 'Save to library', onPressed: onSave, icon: const Icon(Icons.bookmark_add_outlined)),
+        if (onDelete != null && isSaved)
+          IconButton(tooltip: 'Remove from saved', onPressed: onDelete, icon: const Icon(Icons.delete_outline)),
+        if (onDownload != null)
+          IconButton(tooltip: 'Download collection', onPressed: onDownload, icon: const Icon(Icons.download_outlined)),
         Spacer(),
         IconButton(
           onPressed: tracks.isEmpty ? null : () => s.playCollection(tracks, shuffled: true),

@@ -3,12 +3,14 @@ part of '../app.dart';
 class LibraryFeed {
   LibraryFeed(
       {required Iterable<CollectionPreview> shortcuts,
+      required Iterable<CollectionPreview> saved,
       required Iterable<CollectionPreview> collections,
       required Iterable<Song> liked})
       : shortcuts = List.unmodifiable(shortcuts),
+        saved = List.unmodifiable(saved),
         collections = List.unmodifiable(collections),
         liked = List.unmodifiable(liked);
-  final List<CollectionPreview> shortcuts, collections;
+  final List<CollectionPreview> shortcuts, saved, collections;
   final List<Song> liked;
 }
 
@@ -139,6 +141,16 @@ extension LibraryFeedSession on MusicSession {
           hint: '${recent.length} recent tracks',
           familiar: true,
           tracks: recent),
+    ], saved: [
+      for (final collection in savedCollections)
+        CollectionPreview(
+            id: collection.id,
+            kind: collection.kind,
+            title: collection.title,
+            hint: collection.subtitle,
+            familiar: true,
+            providerId: collection.providerId,
+            artworkUrl: collection.artworkUrl)
     ], collections: collections, liked: favorites);
   }
 }

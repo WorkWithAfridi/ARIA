@@ -301,10 +301,16 @@ class DetailFrame extends StatelessWidget {
 }
 
 class TrackRow extends StatelessWidget {
-  const TrackRow({super.key, required this.song, required this.s, this.onPlay});
+  const TrackRow(
+      {super.key,
+      required this.song,
+      required this.s,
+      this.onPlay,
+      this.showDownload = false});
   final Song song;
   final MusicSession s;
   final VoidCallback? onPlay;
+  final bool showDownload;
   @override
   Widget build(BuildContext context) => SessionView(
       session: s,
@@ -350,10 +356,19 @@ class TrackRow extends StatelessWidget {
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(fontSize: 12)),
                 onTap: onPlay ?? () => s.play(song),
-                trailing: IconButton(
-                    tooltip: 'Actions for ${song.title}',
-                    icon: const Icon(Icons.more_horiz, size: 20),
-                    onPressed: () => showTrackActions(context, s, song))));
+                trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                  if (showDownload)
+                    IconButton(
+                        tooltip: 'Download ${song.title}',
+                        icon: const Icon(Icons.download_outlined, size: 20),
+                        onPressed: () => ScaffoldMessenger.of(context)
+                            .showSnackBar(const SnackBar(
+                                content: Text('Track downloads are coming soon.')))),
+                  IconButton(
+                      tooltip: 'Actions for ${song.title}',
+                      icon: const Icon(Icons.more_vert, size: 20),
+                      onPressed: () => showTrackActions(context, s, song))
+                ])));
       });
 }
 

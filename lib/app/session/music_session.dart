@@ -206,6 +206,8 @@ class MusicSession {
   List<String> get playlists => library.state.playlists;
   Map<String, List<String>> get playlistTracks => library.state.playlistTracks;
   Map<String, String> get playlistIds => library.state.playlistIds;
+  List<SavedCollection> get savedCollections =>
+      library.state.savedCollections;
   Set<String> get downloaded => downloads.state.completed;
   Map<String, double> get downloading => downloads.state.progress;
   ThemeMode get theme => preferences.state.theme;
@@ -538,6 +540,8 @@ class MusicSession {
         'playlists': playlists,
         'tracks': playlistTracks,
         'playlistIds': playlistIds,
+        'savedCollections':
+            savedCollections.map((collection) => collection.toJson()).toList(),
         'recent': recent,
         'recentlyPlayed': recentlyPlayed,
         'playCounts': playCounts,

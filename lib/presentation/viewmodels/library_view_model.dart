@@ -6,11 +6,13 @@ class LibraryState {
   final List<String> playlists;
   final Map<String, List<String>> playlistTracks;
   final Map<String, String> playlistIds;
+  final List<SavedCollection> savedCollections;
   LibraryState(
       {Set<String>? likes,
       List<String>? playlists,
       Map<String, List<String>>? playlistTracks,
-      Map<String, String>? playlistIds})
+      Map<String, String>? playlistIds,
+      List<SavedCollection>? savedCollections})
       : likes = Set.unmodifiable(likes ??
             const {
               'glass',
@@ -38,17 +40,20 @@ class LibraryState {
               'Evening rotation': 'evening',
               'Focus session': 'focus',
               'On the move': 'move'
-            });
+            }),
+        savedCollections = List.unmodifiable(savedCollections ?? const []);
   LibraryState copyWith(
           {Set<String>? likes,
           List<String>? playlists,
           Map<String, List<String>>? playlistTracks,
-          Map<String, String>? playlistIds}) =>
+          Map<String, String>? playlistIds,
+          List<SavedCollection>? savedCollections}) =>
       LibraryState(
           likes: likes ?? this.likes,
           playlists: playlists ?? this.playlists,
           playlistTracks: playlistTracks ?? this.playlistTracks,
-          playlistIds: playlistIds ?? this.playlistIds);
+          playlistIds: playlistIds ?? this.playlistIds,
+          savedCollections: savedCollections ?? this.savedCollections);
 }
 
 class LibraryViewModel extends Cubit<LibraryState> {
@@ -130,6 +135,27 @@ class LibraryViewModel extends Cubit<LibraryState> {
             .where((id) => id != song.id)
             .toList()
       }));
+
+  bool hasSavedCollection(String kind, String providerId) =>
+      state.savedCollections.any((item) =>
+          item.kind == kind && item.providerId == providerId);
+
+  void saveCollection(SavedCollection collection) {
+    if (collection.providerId.isEmpty ||
+        hasSavedCollection(collection.kind, collection.providerId)) return;
+    emit(state.copyWith(savedCollections: [
+      ...state.savedCollections,
+      collection,
+    ]));
+  }
+
+  void removeSavedCollection(String kind, String providerId) =>
+      emit(state.copyWith(
+          savedCollections: state.savedCollections
+              .where((item) =>
+                  item.kind != kind || item.providerId != providerId)
+              .toList()));
+
   List<Song> tracksForPlaylist(String name) =>
       (state.playlistTracks[name] ?? [])
           .where((id) => songs.any((s) => s.id == id))
@@ -150,7 +176,14 @@ class LibraryViewModel extends Cubit<LibraryState> {
         playlistIds: {
           for (final name in names)
             name: storedIds[name] ?? state.playlistIds[name] ?? 'legacy-$name'
-        }));
+        },
+        savedCollections: (data['savedCollections'] as List? ?? const [])
+            .whereType<Map>()
+            .map((item) => SavedCollection.fromJson(
+                Map<String, dynamic>.from(item)))
+            .where((item) =>
+                item.providerId.isNotEmpty && item.title.isNotEmpty)
+            .toList()));
   }
 }
 

@@ -215,3 +215,35 @@ class CollectionPreview {
   final bool familiar;
   final List<Song> tracks;
 }
+
+class SavedCollection {
+  const SavedCollection({
+    required this.kind,
+    required this.providerId,
+    required this.title,
+    this.subtitle = '',
+    this.artworkUrl,
+  });
+
+  final String kind, providerId, title, subtitle;
+  final String? artworkUrl;
+
+  String get id => '$kind:$providerId';
+
+  Map<String, dynamic> toJson() => {
+        'kind': kind,
+        'providerId': providerId,
+        'title': title,
+        'subtitle': subtitle,
+        'artworkUrl': artworkUrl,
+      };
+
+  factory SavedCollection.fromJson(Map<String, dynamic> json) =>
+      SavedCollection(
+        kind: json['kind'] as String? ?? 'Playlist',
+        providerId: json['providerId'] as String? ?? '',
+        title: json['title'] as String? ?? '',
+        subtitle: json['subtitle'] as String? ?? '',
+        artworkUrl: json['artworkUrl'] as String?,
+      );
+}
