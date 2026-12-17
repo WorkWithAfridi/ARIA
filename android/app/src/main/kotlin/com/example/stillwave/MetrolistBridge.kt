@@ -589,11 +589,15 @@ internal class MetrolistBridge(context: Context, engine: FlutterEngine) : AutoCl
         var title = ""
         var description = ""
         var subtitle = ""
+        var collectionArtist: String? = null
+        var collectionArtistId: String? = null
         var artwork: String? = null
         when (kind.lowercase()) {
             "album" -> {
                 val page = innerTube.albumPage(id) ?: error("Album page unavailable")
                 title = page.album.title
+                collectionArtist = page.album.artists.joinToString(", ") { it.name }.takeIf { it.isNotBlank() }
+                collectionArtistId = page.album.artists.firstOrNull()?.id
                 description = page.description.orEmpty()
                 subtitle = listOfNotNull(page.album.artists.joinToString(", ") { it.name }.takeIf { it.isNotBlank() }, page.album.year?.toString()).joinToString(" · ")
                 artwork = page.album.thumbnail
@@ -629,7 +633,8 @@ internal class MetrolistBridge(context: Context, engine: FlutterEngine) : AutoCl
             }
             else -> error("Unsupported collection type")
         }
-        val result = collectionResult(title, description, subtitle, artwork, items, cursors)
+        val result = collectionResult(title, description, subtitle, artwork, items, cursors) +
+            mapOf("artist" to collectionArtist, "artistId" to collectionArtistId)
         return if (kind.equals("artist", ignoreCase = true)) {
             result + mapOf("sections" to artistSections)
         } else {

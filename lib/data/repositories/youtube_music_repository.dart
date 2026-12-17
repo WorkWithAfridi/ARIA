@@ -39,7 +39,9 @@ class YoutubeMusicRepository
   final bool allowWebm;
   bool highQuality = true;
   final Map<String, Song> _cache = {};
-  final Map<String, ({String title, String? artwork})> _collectionMetadata = {};
+  final Map<String,
+          ({String title, String? artwork, String? artist, String? artistId})>
+      _collectionMetadata = {};
   final Map<String, String> _matchedUploads = {};
   final Map<String, _CachedAudioSources> _streamCache = {};
   @override
@@ -131,6 +133,7 @@ class YoutubeMusicRepository
     String id, {
     String? pageToken,
   }) async {
+    kind = kind.toLowerCase();
     final page =
         await MetrolistPlatform.collection(kind, id, pageToken: pageToken);
     if (page == null) return null;
@@ -139,8 +142,42 @@ class YoutubeMusicRepository
     if ((kind == 'album' || kind == 'playlist') &&
         page.title.trim().isNotEmpty &&
         page.title.toLowerCase() != kind) {
-      metadata =
-          (title: page.title, artwork: page.artworkUrl ?? metadata?.artwork);
+      bool usableArtist(String? value) =>
+          value?.trim().isNotEmpty == true &&
+          value!.trim().toLowerCase() != 'youtube music' &&
+          !isPlayCountArtist(value);
+      final subtitleArtist = kind == 'album'
+          ? page.subtitle.split('·').first.trim()
+          : null;
+      final collectionArtist = usableArtist(page.artist)
+          ? page.artist!.trim()
+          : usableArtist(subtitleArtist)
+              ? subtitleArtist
+              : null;
+      final candidates = page.tracks
+          .where((song) =>
+              usableArtist(song.artist))
+          .toList();
+      final artistCounts = <String, int>{};
+      for (final song in candidates) {
+        artistCounts[song.artist] = (artistCounts[song.artist] ?? 0) + 1;
+      }
+      final dominantArtist = artistCounts.entries.isEmpty
+          ? null
+          : artistCounts.entries.reduce((a, b) => a.value >= b.value ? a : b);
+      final inferredArtist = kind == 'playlist' &&
+              dominantArtist != null &&
+              dominantArtist.value * 2 >= candidates.length
+          ? candidates.firstWhere((song) => song.artist == dominantArtist.key)
+          : null;
+      metadata = (
+        title: page.title,
+        artwork: page.artworkUrl ?? metadata?.artwork,
+        artist: collectionArtist ?? inferredArtist?.artist ?? metadata?.artist,
+        artistId: page.artistId ??
+            inferredArtist?.providerArtistId ??
+            metadata?.artistId
+      );
       _collectionMetadata.remove(key);
       _collectionMetadata[key] = metadata;
       if (_collectionMetadata.length > 32)
@@ -151,6 +188,10 @@ class YoutubeMusicRepository
       if (kind != 'album' && kind != 'playlist') return song;
       return Song.fromJson({
         ...song.toJson(),
+        if (isPlayCountArtist(song.artist) && metadata?.artist != null) ...{
+          'artist': metadata!.artist,
+          'providerArtistId': metadata!.artistId ?? song.providerArtistId,
+        },
         if (kind == 'album' &&
             (song.providerAlbumId == null || song.providerAlbumId == id)) ...{
           'providerAlbumId': id,
@@ -171,6 +212,8 @@ class YoutubeMusicRepository
         tracks: tracks,
         description: page.description,
         subtitle: page.subtitle,
+        artist: metadata?.artist,
+        artistId: metadata?.artistId,
         artworkUrl: page.artworkUrl,
         nextPageToken: page.nextPageToken,
         sections: page.sections);

@@ -169,6 +169,8 @@ class MetrolistPlatform {
         title: row['title'] as String? ?? kind,
         description: row['description'] as String? ?? '',
         subtitle: row['subtitle'] as String? ?? '',
+        artist: row['artist'] as String?,
+        artistId: row['artistId'] as String?,
         artworkUrl: row['artworkUrl'] as String?,
         tracks: tracks,
         sections: sections,

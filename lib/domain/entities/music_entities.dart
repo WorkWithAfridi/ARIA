@@ -10,6 +10,11 @@ String? sizedArtworkUrl(String? url, int pixels) => url?.replaceFirst(
       '=w${pixels.clamp(96, 640)}-h${pixels.clamp(96, 640)}-l90-rj',
     );
 
+bool isPlayCountArtist(String value) => RegExp(
+        r'^\s*\d[\d,.]*\s*[MB]\s*(?:plays?|views?|streams?)\s*$',
+        caseSensitive: false)
+    .hasMatch(value);
+
 class Song {
   const Song(this.id, this.title, this.artist, this.album, this.color,
       this.icon, this.duration,

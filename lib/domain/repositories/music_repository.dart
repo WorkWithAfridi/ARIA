@@ -23,6 +23,8 @@ class ProviderCollectionPage {
     required Iterable<Song> tracks,
     this.description = '',
     this.subtitle = '',
+    this.artist,
+    this.artistId,
     this.artworkUrl,
     this.nextPageToken,
     Iterable<ProviderArtistSection> sections = const [],
@@ -30,7 +32,7 @@ class ProviderCollectionPage {
         sections = List.unmodifiable(sections);
 
   final String title, description, subtitle;
-  final String? artworkUrl, nextPageToken;
+  final String? artworkUrl, nextPageToken, artist, artistId;
   final List<Song> tracks;
   final List<ProviderArtistSection> sections;
 }
