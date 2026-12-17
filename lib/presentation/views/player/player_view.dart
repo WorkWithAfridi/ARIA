@@ -97,7 +97,6 @@ class _NowPlayingState extends State<NowPlaying> {
       session: s,
       aspects: const [SessionAspect.track, SessionAspect.preferences, SessionAspect.library],
       builder: (context) {
-        final scheme = Theme.of(context).colorScheme;
         return Scaffold(
             backgroundColor: Colors.transparent,
             extendBody: _lyricsMode,
@@ -398,10 +397,10 @@ class _SyncedLyricsListState extends State<_SyncedLyricsList> {
   }
 
   @override
-  Widget build(BuildContext context) => ListView(
+  Widget build(BuildContext context) => SingleChildScrollView(
       controller: _controller,
       padding: const EdgeInsets.fromLTRB(24, 8, 24, 20),
-      children: [
+      child: Column(children: [
         for (var index = 0; index < widget.lines.length; index++)
           Padding(
               key: index == widget.active ? _activeLineKey : null,
@@ -424,7 +423,7 @@ class _SyncedLyricsListState extends State<_SyncedLyricsList> {
                                   .withValues(alpha: .52),
                           height: 1.18),
                       child: Text(widget.lines[index].text))))
-      ]);
+      ]));
 }
 
 class PlaybackControls extends StatefulWidget {

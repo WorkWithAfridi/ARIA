@@ -133,11 +133,14 @@ class StreamingPlaybackController {
       _recover(snapshot.error!);
       return;
     }
-    if (_pendingSeek != null && snapshot.status == PlaybackStatus.buffering) {
+    final pendingSeek = _pendingSeek;
+    if (pendingSeek != null && snapshot.status == PlaybackStatus.buffering) {
       _bufferingAfterSeek = true;
       return;
     }
-    if (_pendingSeek != null && snapshot.status == PlaybackStatus.playing) {
+    if (pendingSeek != null &&
+        (snapshot.position - pendingSeek).abs() <=
+            const Duration(milliseconds: 900)) {
       _pendingSeek = null;
       _seekTimer?.cancel();
       _seekTimer = null;

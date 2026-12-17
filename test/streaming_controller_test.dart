@@ -93,8 +93,13 @@ class _FakeEngine implements AudioEngine {
   @override
   Future<void> resume() async {}
 
-  void emit(int generation, PlaybackStatus status) {
-    _snapshots.add(PlaybackSnapshot(generation: generation, status: status));
+  void emit(int generation, PlaybackStatus status,
+      {Duration position = Duration.zero}) {
+    _snapshots.add(PlaybackSnapshot(
+        generation: generation,
+        status: status,
+        position: position,
+        duration: const Duration(minutes: 3)));
   }
 
   @override
@@ -212,6 +217,29 @@ void main() {
     await controller.toggle();
     await _flush();
     expect(controller.current.status, PlaybackStatus.playing);
+    controller.dispose();
+    await engine.dispose();
+  });
+
+  test('stale playback snapshots do not undo a scrub position', () async {
+    final resolver = _CountingResolver();
+    final engine = _FakeEngine();
+    final controller = StreamingPlaybackController(resolver, engine);
+
+    await controller.play(_trackA);
+    await _flush();
+    await controller.seek(const Duration(seconds: 90));
+
+    engine.emit(1, PlaybackStatus.playing,
+        position: const Duration(seconds: 3));
+    await _flush();
+    expect(controller.current.position, const Duration(seconds: 90));
+
+    engine.emit(1, PlaybackStatus.playing,
+        position: const Duration(seconds: 90));
+    await _flush();
+    expect(controller.current.position, const Duration(seconds: 90));
+
     controller.dispose();
     await engine.dispose();
   });
