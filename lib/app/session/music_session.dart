@@ -63,7 +63,9 @@ class MusicSession {
   factory MusicSession.live({bool persist = true}) => MusicSession(
       persist: persist,
       repository: YoutubeMusicRepository(),
-      audioEngine: JustAudioEngine());
+      audioEngine: defaultTargetPlatform == TargetPlatform.android
+          ? MediaKitAudioEngine()
+          : JustAudioEngine());
   Future<void> _initialize() async {
     if (persist) await restore();
     _tasteSignature = _tasteKey;

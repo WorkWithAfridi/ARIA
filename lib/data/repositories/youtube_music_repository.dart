@@ -35,6 +35,7 @@ class YoutubeMusicRepository
   bool highQuality = true;
   final Map<String, Song> _cache = {};
   final Map<String, String> _matchedUploads = {};
+  final Map<String, _CachedAudioSources> _streamCache = {};
   @override
   bool get isOnline => true;
   @override
@@ -155,15 +156,25 @@ class YoutubeMusicRepository
       throw const _PlaybackUnavailable('This track has no YouTube source');
     }
     final failedUrls = failedSources.map((source) => source.uri).toSet();
+    final cached = _cachedSources(id, failedUrls) ??
+        await _loadPersistedSources(id, failedUrls);
+    if (cached.isNotEmpty) return cached;
+
     final previousUpload = _matchedUploads[id];
     if (previousUpload != null) {
       final cached =
           await _resolveVideo(previousUpload, failedUrls, watchPage: true);
-      if (cached.isNotEmpty) return cached;
+      if (cached.isNotEmpty) {
+        await _cacheSources(id, cached);
+        return cached;
+      }
       _matchedUploads.remove(id);
     }
     final direct = await _resolveVideo(id, failedUrls);
-    if (direct.isNotEmpty) return direct;
+    if (direct.isNotEmpty) {
+      await _cacheSources(id, direct);
+      return direct;
+    }
 
     final upload = await _findMatchingUpload(song);
     if (upload != null && upload != previousUpload) {
@@ -173,12 +184,68 @@ class YoutubeMusicRepository
           _matchedUploads.remove(_matchedUploads.keys.first);
         }
         _matchedUploads[id] = upload;
+        await _cacheSources(id, sources);
         return sources;
       }
     }
     throw const _PlaybackUnavailable(
         'YouTube did not provide a playable audio stream for this track');
   }
+
+  List<AudioSourceCandidate>? _cachedSources(
+      String trackId, Set<Uri> failedUrls) {
+    final cached = _streamCache[trackId];
+    if (cached == null) return null;
+    if (!cached.isValid) {
+      _streamCache.remove(trackId);
+      return null;
+    }
+    final sources = cached.sources
+        .where((source) => !failedUrls.contains(source.uri))
+        .toList();
+    if (sources.isEmpty) _streamCache.remove(trackId);
+    return sources;
+  }
+
+  Future<List<AudioSourceCandidate>> _loadPersistedSources(
+      String trackId, Set<Uri> failedUrls) async {
+    try {
+      final preferences = await SharedPreferences.getInstance();
+      final json = preferences.getString(_streamCacheKey(trackId));
+      if (json == null) return const [];
+      final decoded = jsonDecode(json) as Map<String, dynamic>;
+      final cached = _CachedAudioSources.fromJson(decoded);
+      if (!cached.isValid) {
+        await preferences.remove(_streamCacheKey(trackId));
+        return const [];
+      }
+      _streamCache[trackId] = cached;
+      return cached.sources
+          .where((source) => !failedUrls.contains(source.uri))
+          .toList();
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  Future<void> _cacheSources(
+      String trackId, List<AudioSourceCandidate> sources) async {
+    if (_streamCache.length >= 100) {
+      _streamCache.remove(_streamCache.keys.first);
+    }
+    final cached = _CachedAudioSources(sources);
+    _streamCache[trackId] = cached;
+    try {
+      final preferences = await SharedPreferences.getInstance();
+      await preferences.setString(
+          _streamCacheKey(trackId), jsonEncode(cached.toJson()));
+    } catch (_) {
+      // Playback must not depend on local cache availability.
+    }
+  }
+
+  String _streamCacheKey(String trackId) =>
+      'stillwave.audio_sources.v1.${Uri.encodeComponent(trackId)}';
 
   Future<String?> _findMatchingUpload(Song song) async {
     var recording = song;
@@ -247,89 +314,56 @@ class YoutubeMusicRepository
   Future<List<AudioSourceCandidate>> _resolveVideo(
       String id, Set<Uri> failedUrls,
       {bool watchPage = true}) async {
-    final profiles = [
-      visionOsClient,
-      yt.YoutubeApiClient.androidVr,
-      yt.YoutubeApiClient.ios,
-      yt.YoutubeApiClient.androidSdkless,
-      yt.YoutubeApiClient.tv,
-    ];
-    final extractors = [for (final _ in profiles) yt.YoutubeExplode()];
-    final probe = http.Client();
-    final firstPlayable = Completer<List<AudioSourceCandidate>>();
-    try {
-      final checks = [
-        for (var i = 0; i < profiles.length; i++)
-          _resolveProfile(extractors[i], probe, id, profiles[i], failedUrls,
-                  watchPage: watchPage)
-              .then((sources) {
-            if (sources.isNotEmpty && !firstPlayable.isCompleted) {
-              firstPlayable.complete(sources);
-            }
-          }),
-      ];
-      await Future.any<void>([firstPlayable.future, Future.wait(checks)])
-          .timeout(const Duration(seconds: 8));
-      return firstPlayable.isCompleted ? await firstPlayable.future : const [];
-    } on TimeoutException {
-      return const [];
-    } finally {
-      probe.close();
-      for (final extractor in extractors) {
-        extractor.close();
-      }
-    }
+    final result = await compute(_resolveVideoInBackground, {
+      'id': id,
+      'failedUrls': failedUrls.map((uri) => uri.toString()).toList(),
+      'allowWebm': allowWebm,
+      'highQuality': highQuality,
+      'watchPage': watchPage,
+    }).timeout(const Duration(seconds: 10));
+    return result
+        .map((source) => AudioSourceCandidate(
+              uri: Uri.parse(source['url'] as String),
+              container: source['container'] as String,
+              codec: source['codec'] as String,
+              bitrate: source['bitrate'] as int,
+            ))
+        .toList();
   }
 
-  Future<List<AudioSourceCandidate>> _resolveProfile(
-    yt.YoutubeExplode extractor,
-    http.Client probe,
-    String id,
-    yt.YoutubeApiClient profile,
-    Set<Uri> failedUrls, {
-    required bool watchPage,
-  }) async {
-    try {
-      final manifest = await extractor.videos.streams
-          .getManifest(id, ytClients: [profile], requireWatchPage: watchPage)
-          .timeout(const Duration(seconds: 6));
-      final sources = selectAudioSources(
-        manifest.audioOnly.where((stream) => stream.fragments.isEmpty).map(
-              (stream) => AudioSourceCandidate(
-                uri: stream.url,
-                container: stream.container.name,
-                codec: stream.audioCodec,
-                bitrate: stream.bitrate.bitsPerSecond,
-              ),
-            ),
-        allowWebm: allowWebm,
-        highQuality: highQuality,
-      ).where((source) => !failedUrls.contains(source.uri)).toList();
-      if (sources.isEmpty) return const [];
-
-      final primary = sources.first;
-      final fallback = sources.skip(1).firstWhere(
-          (source) => source.container != primary.container,
-          orElse: () => sources.last);
-      final candidates = [primary, if (fallback.uri != primary.uri) fallback];
-      final checked = await Future.wait(candidates.map((source) async {
-        return await _canReadAudio(probe, source.uri) ? source : null;
-      }));
-      return checked.whereType<AudioSourceCandidate>().toList();
-    } catch (_) {
-      return const [];
-    }
+  @override
+  void close() {
+    _youtube.close();
+    _discovery.close();
   }
+}
 
-  Future<bool> _canReadAudio(http.Client client, Uri uri) async {
+Future<List<Map<String, Object>>> _resolveVideoInBackground(
+    Map<String, Object?> args) async {
+  final id = args['id']! as String;
+  final failedUrls = (args['failedUrls']! as List<Object?>)
+      .map((value) => Uri.parse(value! as String))
+      .toSet();
+  final allowWebm = args['allowWebm']! as bool;
+  final highQuality = args['highQuality']! as bool;
+  final watchPage = args['watchPage']! as bool;
+  final profiles = [
+    visionOsClient,
+    yt.YoutubeApiClient.androidVr,
+    yt.YoutubeApiClient.ios,
+    yt.YoutubeApiClient.androidSdkless,
+    yt.YoutubeApiClient.tv,
+  ];
+  final extractors = [for (final _ in profiles) yt.YoutubeExplode()];
+  final probe = http.Client();
+  final firstPlayable = Completer<List<AudioSourceCandidate>>();
+  Future<bool> canReadAudio(Uri uri) async {
     try {
-      // Read enough data to reject URLs that accept the request but stall
-      // before delivering a useful amount of media.
       const probeBytes = 16384;
       final request = http.Request('GET', uri.removeFragment())
         ..headers['Range'] = 'bytes=0-${probeBytes - 1}';
       final response =
-          await client.send(request).timeout(const Duration(seconds: 2));
+          await probe.send(request).timeout(const Duration(seconds: 2));
       if (response.statusCode != 206 && response.statusCode != 200) {
         await response.stream.listen(null).cancel();
         return false;
@@ -354,9 +388,120 @@ class YoutubeMusicRepository
     }
   }
 
-  @override
-  void close() {
-    _youtube.close();
-    _discovery.close();
+  Future<List<AudioSourceCandidate>> resolveProfile(
+      yt.YoutubeExplode extractor, yt.YoutubeApiClient profile) async {
+    try {
+      final manifest = await extractor.videos.streams
+          .getManifest(id, ytClients: [profile], requireWatchPage: watchPage)
+          .timeout(const Duration(seconds: 6));
+      final sources = selectAudioSources(
+        manifest.audioOnly.where((stream) => stream.fragments.isEmpty).map(
+              (stream) => AudioSourceCandidate(
+                uri: stream.url,
+                container: stream.container.name,
+                codec: stream.audioCodec,
+                bitrate: stream.bitrate.bitsPerSecond,
+              ),
+            ),
+        allowWebm: allowWebm,
+        highQuality: highQuality,
+      ).where((source) => !failedUrls.contains(source.uri)).toList();
+      if (sources.isEmpty) return const [];
+      final primary = sources.first;
+      final fallback = sources.skip(1).firstWhere(
+          (source) => source.container != primary.container,
+          orElse: () => sources.last);
+      final candidates = [primary, if (fallback.uri != primary.uri) fallback];
+      final checked = await Future.wait(candidates.map((source) async {
+        return await canReadAudio(source.uri) ? source : null;
+      }));
+      return checked.whereType<AudioSourceCandidate>().toList();
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  try {
+    final checks = [
+      for (var i = 0; i < profiles.length; i++)
+        resolveProfile(extractors[i], profiles[i]).then((sources) {
+          if (sources.isNotEmpty && !firstPlayable.isCompleted) {
+            firstPlayable.complete(sources);
+          }
+        }),
+    ];
+    await Future.any<void>([firstPlayable.future, Future.wait(checks)])
+        .timeout(const Duration(seconds: 8));
+    final sources =
+        firstPlayable.isCompleted ? await firstPlayable.future : const [];
+    return sources
+        .map((source) => <String, Object>{
+              'url': source.uri.toString(),
+              'container': source.container,
+              'codec': source.codec,
+              'bitrate': source.bitrate,
+            })
+        .toList();
+  } on TimeoutException {
+    return const [];
+  } finally {
+    probe.close();
+    for (final extractor in extractors) {
+      extractor.close();
+    }
+  }
+}
+
+class _CachedAudioSources {
+  _CachedAudioSources(List<AudioSourceCandidate> sources)
+      : sources = List.unmodifiable(sources),
+        expiresAt = _expiryFor(sources);
+
+  _CachedAudioSources.fromJson(Map<String, dynamic> json)
+      : sources =
+            List.unmodifiable((json['sources'] as List<dynamic>).map((value) {
+          final source = value as Map<String, dynamic>;
+          return AudioSourceCandidate(
+            uri: Uri.parse(source['url'] as String),
+            container: source['container'] as String,
+            codec: source['codec'] as String,
+            bitrate: source['bitrate'] as int,
+          );
+        })),
+        expiresAt = DateTime.fromMillisecondsSinceEpoch(
+            json['expiresAt'] as int,
+            isUtc: true);
+
+  final List<AudioSourceCandidate> sources;
+  final DateTime expiresAt;
+
+  bool get isValid => DateTime.now()
+      .toUtc()
+      .add(const Duration(seconds: 30))
+      .isBefore(expiresAt);
+
+  Map<String, dynamic> toJson() => {
+        'expiresAt': expiresAt.millisecondsSinceEpoch,
+        'sources': sources
+            .map((source) => {
+                  'url': source.uri.toString(),
+                  'container': source.container,
+                  'codec': source.codec,
+                  'bitrate': source.bitrate,
+                })
+            .toList(),
+      };
+
+  static DateTime _expiryFor(List<AudioSourceCandidate> sources) {
+    final now = DateTime.now().toUtc();
+    final expirations = sources.map((source) {
+      final rawExpiry = source.uri.queryParameters['expire'];
+      final epochSeconds = int.tryParse(rawExpiry ?? '');
+      return epochSeconds == null
+          ? now.add(const Duration(hours: 6))
+          : DateTime.fromMillisecondsSinceEpoch(epochSeconds * 1000,
+              isUtc: true);
+    });
+    return expirations.reduce((a, b) => a.isBefore(b) ? a : b);
   }
 }

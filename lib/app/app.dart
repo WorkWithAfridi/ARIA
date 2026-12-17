@@ -9,6 +9,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:youtube_explode_dart/youtube_explode_dart.dart' as yt;
 import 'package:just_audio/just_audio.dart' as ja;
 import 'package:just_audio_media_kit/just_audio_media_kit.dart';
+import 'package:media_kit/media_kit.dart' as mk;
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 part '../domain/entities/music_entities.dart';
@@ -35,6 +36,7 @@ part '../core/motion/app_motion.dart';
 part '../presentation/views/intro/intro_view.dart';
 part '../domain/playback/audio_contracts.dart';
 part '../data/audio/just_audio_engine.dart';
+part '../data/audio/media_kit_audio_engine.dart';
 part 'playback/streaming_controller.dart';
 part '../data/repositories/youtube_music_repository.dart';
 part '../data/repositories/mock_music_repository.dart';
@@ -52,6 +54,9 @@ void main() {
     JustAudioMediaKit.ensureInitialized(
         linux: defaultTargetPlatform == TargetPlatform.linux,
         windows: defaultTargetPlatform == TargetPlatform.windows);
+  }
+  if (!demo && !kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
+    mk.MediaKit.ensureInitialized();
   }
   runApp(StillwaveApp(session: demo ? MusicSession() : MusicSession.live()));
 }
