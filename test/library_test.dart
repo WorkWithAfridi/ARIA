@@ -34,13 +34,15 @@ void main() {
         session: s,
         builder: (_) => MaterialApp(
             debugShowCheckedModeBanner: false, home: Shell(state: s))));
-    await tester.scrollUntilVisible(find.text('Create playlist'), 200);
+    await tester.scrollUntilVisible(find.text('Create playlist'), 200,
+        scrollable: find.byType(Scrollable).first);
     await tester.tap(find.text('Create playlist'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField).last, 'Night drive');
     await tester.tap(find.text('Create'));
     await tester.pumpAndSettle();
-    await tester.scrollUntilVisible(find.text('Night drive'), -150);
+    await tester.ensureVisible(find.text('Night drive'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Night drive'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Add tracks'));

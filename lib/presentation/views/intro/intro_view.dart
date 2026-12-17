@@ -47,16 +47,16 @@ class IntroFlow extends StatefulWidget {
 }
 
 class _IntroFlowState extends State<IntroFlow> {
-  final _pages = PageController();
+  late final _pages = PageController(initialPage: widget.s.intro.state.page);
   static const titles = [
-    'Find your quiet rhythm.',
+    'A home that gets you.',
     'Keep what moves you.',
-    'Make it sound like you.'
+    'Start with one song.'
   ];
   static const descriptions = [
-    'A little space for the music you love. Discover something new, then settle into your favorites.',
+    'Music discovery starts with your taste. Your home brings together familiar favorites and new directions.',
     'Collect favorite songs, make playlists for every mood, and keep a few close for offline listening.',
-    'Shape your sound with equalizer presets, arrange your queue, and choose where the music goes.'
+    'Tell us a song that matches your recent listening vibe. We’ll use it to find music, artists, albums and playlists for your first home.'
   ];
   @override
   void dispose() {
@@ -84,78 +84,83 @@ class _IntroFlowState extends State<IntroFlow> {
                 child: Row(children: [
                   const Brand(),
                   const Spacer(),
-                  TextButton(
-                      onPressed: widget.s.intro.finish,
-                      child: const Text('Skip'))
+                  if (state.page < 3)
+                    TextButton(
+                        onPressed: state.seeding ? null : () => go(3),
+                        child: const Text('Skip intro'))
                 ])),
             Expanded(
                 child: PageView.builder(
                     controller: _pages,
                     onPageChanged: widget.s.intro.selectPage,
-                    itemCount: 3,
-                    itemBuilder: (context, index) =>
-                        LayoutBuilder(builder: (context, box) {
-                          final graphic = IntroArtwork(
-                              index: index,
-                              active: state.page == index,
-                              size: min(box.maxWidth >= 760 ? 300 : 180,
-                                  box.maxHeight * .48));
-                          final copy = Entrance(
-                              key: ValueKey(
-                                  'copy-$index-${state.page == index}'),
-                              distance: 12,
-                              child: Column(
-                                  mainAxisSize: MainAxisSize.min,
-                                  crossAxisAlignment: box.maxWidth >= 760
-                                      ? CrossAxisAlignment.start
-                                      : CrossAxisAlignment.center,
-                                  children: [
-                                    Text(titles[index],
-                                        textAlign: box.maxWidth >= 760
-                                            ? TextAlign.start
-                                            : TextAlign.center,
-                                        style: Theme.of(context)
-                                            .textTheme
-                                            .headlineLarge
-                                            ?.copyWith(fontSize: 30)),
-                                    const SizedBox(height: 12),
-                                    Text(descriptions[index],
-                                        textAlign: box.maxWidth >= 760
-                                            ? TextAlign.start
-                                            : TextAlign.center,
-                                        style: Theme.of(context)
-                                            .textTheme
-                                            .bodyMedium
-                                            ?.copyWith(
-                                                height: 1.5,
-                                                color: Theme.of(context)
-                                                    .colorScheme
-                                                    .onSurfaceVariant))
-                                  ]));
-                          return Center(
-                              child: SingleChildScrollView(
-                                  padding: const EdgeInsets.symmetric(
-                                      horizontal: 24, vertical: 16),
-                                  child: ConstrainedBox(
-                                      constraints:
-                                          const BoxConstraints(maxWidth: 880),
-                                      child: box.maxWidth >= 760
-                                          ? Row(
-                                              mainAxisAlignment:
-                                                  MainAxisAlignment.center,
-                                              children: [
-                                                  graphic,
-                                                  const SizedBox(width: 48),
-                                                  Flexible(child: copy)
-                                                ])
-                                          : Column(
-                                              mainAxisSize: MainAxisSize.min,
-                                              children: [
-                                                  graphic,
-                                                  const SizedBox(height: 28),
-                                                  copy
-                                                ]))));
-                        }))),
+                    physics: state.seeding
+                        ? const NeverScrollableScrollPhysics()
+                        : null,
+                    itemCount: 4,
+                    itemBuilder: (context, index) => index == 3
+                        ? _IntroSongPicker(s: widget.s, state: state)
+                        : LayoutBuilder(builder: (context, box) {
+                            final graphic = IntroArtwork(
+                                index: index,
+                                active: state.page == index,
+                                size: min(box.maxWidth >= 760 ? 300 : 180,
+                                    box.maxHeight * .48));
+                            final copy = Entrance(
+                                key: ValueKey(
+                                    'copy-$index-${state.page == index}'),
+                                distance: 12,
+                                child: Column(
+                                    mainAxisSize: MainAxisSize.min,
+                                    crossAxisAlignment: box.maxWidth >= 760
+                                        ? CrossAxisAlignment.start
+                                        : CrossAxisAlignment.center,
+                                    children: [
+                                      Text(titles[index],
+                                          textAlign: box.maxWidth >= 760
+                                              ? TextAlign.start
+                                              : TextAlign.center,
+                                          style: Theme.of(context)
+                                              .textTheme
+                                              .headlineLarge
+                                              ?.copyWith(fontSize: 30)),
+                                      const SizedBox(height: 12),
+                                      Text(descriptions[index],
+                                          textAlign: box.maxWidth >= 760
+                                              ? TextAlign.start
+                                              : TextAlign.center,
+                                          style: Theme.of(context)
+                                              .textTheme
+                                              .bodyMedium
+                                              ?.copyWith(
+                                                  height: 1.5,
+                                                  color: Theme.of(context)
+                                                      .colorScheme
+                                                      .onSurfaceVariant))
+                                    ]));
+                            return Center(
+                                child: SingleChildScrollView(
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 24, vertical: 16),
+                                    child: ConstrainedBox(
+                                        constraints:
+                                            const BoxConstraints(maxWidth: 880),
+                                        child: box.maxWidth >= 760
+                                            ? Row(
+                                                mainAxisAlignment:
+                                                    MainAxisAlignment.center,
+                                                children: [
+                                                    graphic,
+                                                    const SizedBox(width: 48),
+                                                    Flexible(child: copy)
+                                                  ])
+                                            : Column(
+                                                mainAxisSize: MainAxisSize.min,
+                                                children: [
+                                                    graphic,
+                                                    const SizedBox(height: 28),
+                                                    copy
+                                                  ]))));
+                          }))),
             Padding(
                 padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
                 child: Center(
@@ -166,15 +171,17 @@ class _IntroFlowState extends State<IntroFlow> {
                           Row(
                               mainAxisAlignment: MainAxisAlignment.center,
                               children: List.generate(
-                                  3,
+                                  4,
                                   (index) => Semantics(
                                       label:
-                                          'Introduction page ${index + 1} of 3',
+                                          'Introduction page ${index + 1} of 4',
                                       selected: state.page == index,
                                       child: InkWell(
                                           borderRadius:
                                               BorderRadius.circular(24),
-                                          onTap: () => go(index),
+                                          onTap: state.seeding
+                                              ? null
+                                              : () => go(index),
                                           child: SizedBox(
                                               width: 40,
                                               height: 40,
@@ -187,34 +194,133 @@ class _IntroFlowState extends State<IntroFlow> {
                                                           : 6,
                                                       height: 6,
                                                       decoration: BoxDecoration(
-                                                          color: state.page ==
-                                                                  index
+                                                          color: state.page == index
                                                               ? Theme.of(context)
                                                                   .colorScheme
                                                                   .secondary
                                                               : Theme.of(context)
                                                                   .dividerColor,
-                                                          borderRadius:
-                                                              BorderRadius.circular(8))))))))),
+                                                          borderRadius: BorderRadius.circular(8))))))))),
                           const SizedBox(height: 8),
                           Row(children: [
                             IconButton(
                                 tooltip: 'Previous intro page',
-                                onPressed: state.page == 0
+                                onPressed: state.page == 0 || state.seeding
                                     ? null
                                     : () => go(state.page - 1),
                                 icon: const Icon(Icons.arrow_back)),
-                            const Spacer(),
-                            FilledButton(
-                                onPressed: state.page == 2
-                                    ? widget.s.intro.finish
-                                    : () => go(state.page + 1),
-                                child: Text(state.page == 2
-                                    ? 'Start listening'
-                                    : 'Next'))
+                            const SizedBox(width: 16),
+                            Expanded(
+                                child: FilledButton(
+                                    onPressed: state.seeding ||
+                                            state.page == 3 &&
+                                                state.selected == null
+                                        ? null
+                                        : state.page == 3
+                                            ? widget.s.intro.finish
+                                            : () => go(state.page + 1),
+                                    child: Text(state.seeding
+                                        ? 'Preparing…'
+                                        : state.page == 3
+                                            ? 'Build my home'
+                                            : state.page == 2
+                                                ? 'Choose a song'
+                                                : 'Next'))),
                           ])
                         ]))))
           ]))));
+}
+
+class _IntroSongPicker extends StatelessWidget {
+  const _IntroSongPicker({required this.s, required this.state});
+  final MusicSession s;
+  final IntroState state;
+
+  @override
+  Widget build(BuildContext context) => Center(
+      child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 640),
+          child: ListView(
+              padding: const EdgeInsets.fromLTRB(24, 20, 24, 20),
+              children: [
+                Text('What’s your recent listening vibe?',
+                    style: Theme.of(context).textTheme.headlineMedium),
+                const SizedBox(height: 12),
+                Text(
+                    'Choose a song you’ve had on repeat lately. We’ll build your first mix, artists, albums and playlists around it.',
+                    style: Theme.of(context).textTheme.bodyMedium),
+                const SizedBox(height: 20),
+                TextFormField(
+                    initialValue: state.query,
+                    enabled: !state.seeding,
+                    textInputAction: TextInputAction.search,
+                    decoration: const InputDecoration(
+                        labelText: 'Song or artist',
+                        hintText: 'Find a song that feels like you',
+                        prefixIcon: Icon(Icons.search)),
+                    onChanged: s.intro.searchSongs,
+                    onFieldSubmitted: (value) =>
+                        s.intro.searchSongs(value, immediately: true)),
+                const SizedBox(height: 16),
+                if (state.searching || state.seeding) ...[
+                  const LinearProgressIndicator(minHeight: 2),
+                  const SizedBox(height: 12),
+                  Semantics(
+                      liveRegion: true,
+                      child: Text(state.seeding
+                          ? 'Finding music around your song…'
+                          : 'Searching for songs…')),
+                  const SizedBox(height: 12),
+                ],
+                if (state.error.isNotEmpty) ...[
+                  Semantics(liveRegion: true, child: Text(state.error)),
+                  if (state.selected == null && state.query.trim().length >= 2)
+                    Align(
+                        alignment: Alignment.centerLeft,
+                        child: TextButton.icon(
+                            onPressed: state.searching
+                                ? null
+                                : () => s.intro.searchSongs(state.query,
+                                    immediately: true),
+                            icon: const Icon(Icons.refresh),
+                            label: const Text('Retry search'))),
+                ],
+                if (!state.searching &&
+                    state.error.isEmpty &&
+                    state.results.isEmpty)
+                  Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 24),
+                      child: Text(state.searched
+                          ? 'No songs found. Try another title or artist.'
+                          : 'Search for a song, then select the version you love.')),
+                for (final song in state.results)
+                  ListTile(
+                      contentPadding: const EdgeInsets.symmetric(vertical: 4),
+                      leading: Art(song: song, size: 48),
+                      title: Text(song.title,
+                          maxLines: 2, overflow: TextOverflow.ellipsis),
+                      subtitle: song.artist.trim().isEmpty
+                          ? null
+                          : Text(song.artist,
+                              maxLines: 1, overflow: TextOverflow.ellipsis),
+                      selected: song.id == state.selected?.id,
+                      trailing: Icon(song.id == state.selected?.id
+                          ? Icons.check_circle
+                          : Icons.radio_button_unchecked),
+                      onTap: state.seeding
+                          ? null
+                          : () {
+                              FocusScope.of(context).unfocus();
+                              s.intro.selectSong(song);
+                            }),
+                if (state.selected != null) ...[
+                  const SizedBox(height: 16),
+                  Semantics(
+                      liveRegion: true,
+                      child: Text(
+                          'Your starting point: ${state.selected!.title}. You can shape your home further as you listen.')),
+                ],
+              ])));
 }
 
 class IntroArtwork extends StatelessWidget {

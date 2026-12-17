@@ -83,7 +83,9 @@ class PlaybackViewModel extends Cubit<PlaybackState> {
         super(PlaybackState(
             queue: initialQueue,
             position: streaming == null ? 42 : 0,
-            recentlyPlayed: streaming == null ? null : const [])) {
+            recentlyPlayed: streaming == null && initialQueue?.isEmpty != true
+                ? null
+                : const [])) {
     if (streaming != null) {
       _streamSubscription = streaming.states.listen(_onStream);
       return;
@@ -258,6 +260,19 @@ class PlaybackViewModel extends Cubit<PlaybackState> {
   }
 
   void replaceQueue(List<Song> queue) => emit(state.copyWith(queue: queue));
+
+  /// Prepares a first-run selection without starting audio or recording a play.
+  void prepare(Song song) {
+    if (state.playing || state.busy) return;
+    emit(state.copyWith(
+        current: song,
+        queue: [song],
+        position: 0,
+        duration: song.duration,
+        error: false,
+        message: ''));
+  }
+
   void reorderQueue(int from, int to) {
     final queue = [...state.queue];
     if (to > from) to--;

@@ -68,3 +68,14 @@ abstract interface class HomeDiscoveryRepository {
 abstract interface class RelatedTracksRepository {
   Future<List<Song>> relatedTracks(Song seed);
 }
+
+class RecommendationPage {
+  RecommendationPage(Iterable<Song> tracks, {this.nextPageToken})
+      : tracks = List.unmodifiable(tracks);
+  final List<Song> tracks;
+  final String? nextPageToken;
+}
+
+abstract interface class PaginatedRecommendationsRepository {
+  Future<RecommendationPage> recommendations(Song seed, {String? pageToken});
+}

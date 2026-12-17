@@ -39,13 +39,9 @@ class MetrolistPlatform {
 
   static Future<SearchItemsPage> searchMore(String pageToken) async {
     if (!available) return const SearchItemsPage();
-    try {
-      final response = await _channel.invokeMapMethod<Object?, Object?>(
-          'searchMore', {'pageToken': pageToken});
-      return _searchItemsPage(response);
-    } catch (_) {
-      return const SearchItemsPage();
-    }
+    final response = await _channel.invokeMapMethod<Object?, Object?>(
+        'searchMore', {'pageToken': pageToken});
+    return _searchItemsPage(response);
   }
 
   static SearchItemsPage _searchItemsPage(Map<Object?, Object?>? response) {
@@ -109,6 +105,19 @@ class MetrolistPlatform {
     } catch (_) {
       return const [];
     }
+  }
+
+  static Future<RecommendationPage> recommendations(String videoId,
+      {String? pageToken}) async {
+    if (!available || videoId.isEmpty) return RecommendationPage(const []);
+    final row = await _channel.invokeMapMethod<Object?, Object?>(
+        'radio', {'videoId': videoId, 'pageToken': pageToken});
+    return RecommendationPage(
+        (row?['tracks'] as List? ?? const [])
+            .whereType<Map<Object?, Object?>>()
+            .map(songFromRow)
+            .whereType<Song>(),
+        nextPageToken: row?['nextPageToken'] as String?);
   }
 
   static Future<List<Song>> relatedTracks(String videoId) async {

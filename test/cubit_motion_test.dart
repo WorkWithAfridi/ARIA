@@ -79,7 +79,15 @@ void main() {
     await tester.tap(find.text('Next'));
     await tester.pumpAndSettle();
     expect(session.intro.state.page, 2);
-    await tester.tap(find.text('Start listening'));
+    await tester.tap(find.text('Choose a song'));
+    await tester.pumpAndSettle();
+    expect(session.intro.state.complete, false);
+    await tester.enterText(find.byType(TextFormField), 'Glass');
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Glass Tides'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Build my home'));
     await tester.pumpAndSettle();
     expect(session.intro.state.complete, true);
     expect((await SharedPreferences.getInstance()).getInt('intro_version'),
@@ -108,9 +116,11 @@ void main() {
     await tester.tap(find.text('Next'));
     await tester.pumpAndSettle();
     expect(session.intro.state.page, 1);
-    await tester.tap(find.text('Skip'));
+    await tester.tap(find.text('Skip intro'));
     await tester.pumpAndSettle();
-    expect(session.intro.state.complete, true);
+    expect(session.intro.state.page, 3);
+    expect(session.intro.state.complete, false);
+    expect(find.text('What’s your recent listening vibe?'), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
     session.dispose();
   });

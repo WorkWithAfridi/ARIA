@@ -51,6 +51,7 @@ class MusicSession {
         unawaited(_learnRelatedTracks(state.current));
       }
     }));
+    intro = IntroViewModel(repository: repository, seedHome: seedHomeFromSong);
     ready = _initialize();
     if (persist) {
       for (final stream in <Stream<Object?>>[
@@ -99,25 +100,31 @@ class MusicSession {
           : JustAudioEngine());
   Future<void> _initialize() async {
     if (persist) await restore();
+    if (persist &&
+        repository.isOnline &&
+        !IntroViewModel.wasCompleted(await SharedPreferences.getInstance()))
+      return;
     if (!_closed && !offline) {
       unawaited(refreshHome());
-      if (hasListeningTaste) unawaited(_warmRelatedTracks());
     }
   }
 
   Future<void> _warmRelatedTracks() async {
+    if (_closed || offline) return;
     final frequent = playCounts.entries.toList()
       ..sort((a, b) => b.value.compareTo(a.value));
     final seedIds = <String>{
-      ...recentlyPlayed.take(5),
-      ...frequent.take(5).map((entry) => entry.key),
+      if (tasteSeed != null) tasteSeed!.id,
+      ...recentlyPlayed.take(3),
+      ...frequent.take(3).map((entry) => entry.key),
+      ...likes.take(3),
     };
-    for (final id in seedIds.take(5)) {
+    await Future.wait(seedIds.take(5).map((id) async {
       final seed = catalog.lookup(id);
       if (seed != null && !_relatedTracksBySeed.containsKey(id)) {
         await _learnRelatedTracks(seed, register: false);
       }
-    }
+    }));
     final warmedTracks = seedIds
         .expand((id) => _relatedTracksBySeed[id] ?? const <Song>[])
         .toList();
@@ -127,8 +134,21 @@ class MusicSession {
   final downloads = DownloadsViewModel(),
       preferences = PreferencesViewModel(),
       equalizer = EqualizerViewModel(),
-      navigation = NavigationViewModel(),
-      intro = IntroViewModel();
+      navigation = NavigationViewModel();
+  late final IntroViewModel intro;
+  Song? _tasteSeed;
+  Song? get tasteSeed => _tasteSeed;
+
+  Future<void> seedHomeFromSong(Song song) async {
+    if (_closed) return;
+    if (tasteSeed?.id != song.id) catalog.resetHome();
+    _tasteSeed = song;
+    catalog.register([song]);
+    if (!hasCurrent) playback.prepare(song);
+    await refreshHome();
+    if (persist && !_closed) await save();
+  }
+
   late final PlaybackViewModel playback;
   late final Future<void> ready;
   final List<StreamSubscription<Object?>> _subscriptions = [];
@@ -216,11 +236,13 @@ class MusicSession {
       .toList()
     ..sort((a, b) => (playCounts[b.id] ?? 0).compareTo(playCounts[a.id] ?? 0));
   bool get hasListeningTaste =>
+      tasteSeed != null ||
       likes.isNotEmpty ||
       playCounts.values.fold<int>(0, (sum, count) => sum + count) >= 2;
 
   Map<String, int> get artistTasteScores {
     final scores = <String, int>{};
+    if (tasteSeed case final seed?) scores[seed.artistId] = 12;
     for (final entry in playCounts.entries) {
       final song = catalog.lookup(entry.key);
       if (song != null) {
@@ -252,6 +274,8 @@ class MusicSession {
     return ranked
         .map((entry) => artistsById[entry.key])
         .whereType<String>()
+        .where(
+            (artist) => artist.trim().isNotEmpty && artist != 'YouTube Music')
         .take(3)
         .toList();
   }
@@ -265,11 +289,17 @@ class MusicSession {
     }
     if (recentTracks.isNotEmpty) return recentTracks.first;
     if (favoriteTracks.isNotEmpty) return favoriteTracks.first;
-    return null;
+    return tasteSeed;
   }
 
   String get homeRecommendationTitle {
     final anchor = listeningAnchor;
+    if (anchor?.id == tasteSeed?.id &&
+        anchor != null &&
+        !recentlyPlayed.contains(anchor.id) &&
+        (playCounts[anchor.id] ?? 0) == 0) {
+      return 'Inspired by ${anchor.title}';
+    }
     if (anchor != null) return 'Because you listened to ${anchor.artist}';
     if (favoriteTracks.isNotEmpty) return 'From your favorites';
     if (recent.isNotEmpty) return 'Based on your recent searches';
@@ -308,83 +338,80 @@ class MusicSession {
     return 'new music discoveries indie pop electronic';
   }
 
-  List<Song> get homeRecommendations {
-    final candidates = availableTracks.toList();
-    final artistAffinity = artistTasteScores;
-    final recentIds = recentlyPlayed.toSet();
-    final score = (Song song) =>
-        (playCounts[song.id] ?? 0) * 4 +
-        (artistAffinity[song.artistId] ?? 0) * 2 +
-        (likes.contains(song.id) ? 8 : 0) -
-        (recentIds.contains(song.id) ? 12 : 0);
-    candidates.sort((a, b) => score(b).compareTo(score(a)));
-    final unseen = candidates.where((song) => !recentIds.contains(song.id));
-    final ranked = unseen.isEmpty ? candidates : unseen;
-    final artistCounts = <String, int>{};
-    final diversified = <Song>[];
-    for (final song in ranked) {
-      if ((artistCounts[song.artistId] ?? 0) >= 2) continue;
-      diversified.add(song);
-      artistCounts[song.artistId] = (artistCounts[song.artistId] ?? 0) + 1;
-    }
-    return diversified;
-  }
-
-  List<Song> get quickPicks {
-    final topPlayed = playCounts.entries.toList()
-      ..sort((a, b) => b.value.compareTo(a.value));
-    final seedIds = <String>{
-      ...recentlyPlayed.take(5),
-      ...topPlayed.take(10).map((entry) => entry.key),
-    };
-    final scores = <String, int>{};
-    final songs = <String, Song>{};
-    for (final seed in seedIds.take(15)) {
-      for (final song in _relatedTracksBySeed[seed] ?? const <Song>[]) {
-        if (song.id == seed || song.title.isEmpty) continue;
-        scores.update(song.id, (value) => value + 1, ifAbsent: () => 1);
-        songs[song.id] = song;
-      }
-    }
-    final ranked = scores.keys.toList()
-      ..sort((a, b) => scores[b]!.compareTo(scores[a]!));
-    final personalized = ranked.map((id) => songs[id]!).toList();
-    if (personalized.isNotEmpty) {
-      for (final favorite in favoriteTracks) {
-        if (personalized.length >= 20) break;
-        if (!personalized.any((song) => song.id == favorite.id)) {
-          personalized.add(favorite);
-        }
-      }
-      return personalized.take(20).toList();
-    }
-    final matches = homeSections.where((section) {
-      final title = section.title.toLowerCase();
-      return title.contains('quick pick');
-    });
-    final section = matches.isEmpty ? null : matches.first;
-    return (section?.tracks ?? const <Song>[])
-        .where((song) => !offline || downloaded.contains(song.id))
-        .toList();
-  }
+  List<Song> get homeRecommendations => homeFeed.discoveries;
+  List<Song> get quickPicks => homeFeed.quickPicks;
 
   Future<void> _learnRelatedTracks(Song seed, {bool register = true}) async {
-    if (repository is! RelatedTracksRepository ||
+    if (_closed ||
+        offline ||
+        !repository.isOnline ||
         seed.videoId == null ||
         !_relatedFetches.add(seed.id)) return;
     try {
-      final tracks =
-          await (repository as RelatedTracksRepository).relatedTracks(seed);
-      if (_closed || tracks.isEmpty) return;
+      final cached = _relatedTracksBySeed[seed.id];
+      if (cached?.isNotEmpty == true) {
+        if (register) catalog.register(cached!);
+        return;
+      }
+      List<Song> usable(Iterable<Song> tracks) {
+        final unique = <String, Song>{};
+        for (final song in tracks) {
+          if (song.id.trim().isNotEmpty &&
+              song.title.trim().isNotEmpty &&
+              song.videoId?.trim().isNotEmpty == true &&
+              song.id != seed.id &&
+              song.videoId != seed.videoId) {
+            unique.putIfAbsent(song.videoId!, () => song);
+          }
+        }
+        return unique.values.take(24).toList();
+      }
+
+      var tracks = <Song>[];
+      if (repository is RelatedTracksRepository) {
+        try {
+          tracks = usable(await (repository as RelatedTracksRepository)
+              .relatedTracks(seed)
+              .timeout(const Duration(seconds: 12)));
+        } catch (_) {
+          // Try contextual song search when radio recommendations are unavailable.
+        }
+      }
+      if (_closed || offline) return;
+      if (tracks.isEmpty) {
+        final context = [
+          if (seed.artist.trim().isNotEmpty && seed.artist != 'YouTube Music')
+            seed.artist,
+          seed.title,
+        ].join(' ');
+        tracks = usable(await repository
+            .search('$context similar songs')
+            .timeout(const Duration(seconds: 12)));
+      }
+      if (_closed || offline || tracks.isEmpty) return;
       _relatedTracksBySeed[seed.id] = tracks;
       if (register) catalog.register(tracks);
+    } catch (_) {
+      // Related music is optional; keep the cached feed usable on failure.
     } finally {
       _relatedFetches.remove(seed.id);
     }
   }
 
-  Future<void> refreshHome() => catalog.discover(
-      query: homeDiscoveryQuery, personalized: hasListeningTaste);
+  Future<void> refreshHome() async {
+    if (_closed || offline) return;
+    await Future.wait([
+      catalog.discover(
+          query: homeDiscoveryQuery,
+          personalized: hasListeningTaste,
+          seeded: tasteSeed != null),
+      _warmRelatedTracks(),
+      catalog.discoverItems(topTasteArtists.firstOrNull ??
+          tasteSeed?.title ??
+          (recent.isNotEmpty ? recent.first : 'new music')),
+    ]);
+  }
+
   Future<ProviderCollectionPage?> loadProviderCollection(
     String kind,
     String id, {
@@ -437,6 +464,7 @@ class MusicSession {
   void like(Song song) {
     catalog.register([song]);
     library.like(song);
+    if (likes.contains(song.id)) unawaited(_learnRelatedTracks(song));
   }
 
   String? createPlaylist(String name) => library.createPlaylist(name);
@@ -494,7 +522,18 @@ class MusicSession {
                       section.tracks.take(30).map((song) => song.id).toList(),
                 })
             .toList(),
+        'homeDiscoveryItems': catalog.state.discoveryItems
+            .take(24)
+            .map((item) => {
+                  'kind': item.kind,
+                  'id': item.id,
+                  'title': item.title,
+                  'subtitle': item.subtitle,
+                  'artworkUrl': item.artworkUrl,
+                })
+            .toList(),
         'likes': likes.toList(),
+        if (tasteSeed != null) 'tasteSeed': tasteSeed!.toJson(),
         'downloads': downloaded.toList(),
         'playlists': playlists,
         'tracks': playlistTracks,
@@ -542,9 +581,17 @@ class MusicSession {
       final data = jsonDecode(raw) as Map<String, dynamic>;
       catalog.register((data['catalog'] as List? ?? [])
           .map((e) => Song.fromJson(Map<String, dynamic>.from(e as Map))));
+      final seed = data['tasteSeed'];
+      if (seed is Map) {
+        _tasteSeed = Song.fromJson(Map<String, dynamic>.from(seed));
+        catalog.register([tasteSeed!]);
+      }
       catalog.restoreSections((data['homeSections'] as List? ?? [])
           .whereType<Map>()
           .map((e) => Map<String, dynamic>.from(e)));
+      catalog.restoreDiscoveryItems((data['homeDiscoveryItems'] as List? ?? [])
+          .whereType<Map>()
+          .map((row) => SearchHit.fromMap(Map<Object?, Object?>.from(row))));
       final related = data['relatedTracks'] as Map? ?? const {};
       for (final entry in related.entries) {
         final tracks = (entry.value as List? ?? const [])

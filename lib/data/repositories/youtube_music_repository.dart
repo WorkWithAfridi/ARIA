@@ -28,7 +28,8 @@ class YoutubeMusicRepository
         ProviderCollectionRepository,
         RefreshablePlaybackResolver,
         HomeDiscoveryRepository,
-        RelatedTracksRepository {
+        RelatedTracksRepository,
+        PaginatedRecommendationsRepository {
   YoutubeMusicRepository({bool? allowWebm})
       : allowWebm = allowWebm ??
             (defaultTargetPlatform != TargetPlatform.iOS &&
@@ -38,6 +39,7 @@ class YoutubeMusicRepository
   final bool allowWebm;
   bool highQuality = true;
   final Map<String, Song> _cache = {};
+  final Map<String, ({String title, String? artwork})> _collectionMetadata = {};
   final Map<String, String> _matchedUploads = {};
   final Map<String, _CachedAudioSources> _streamCache = {};
   @override
@@ -131,12 +133,47 @@ class YoutubeMusicRepository
   }) async {
     final page =
         await MetrolistPlatform.collection(kind, id, pageToken: pageToken);
-    if (page != null) {
-      for (final song in page.tracks) {
-        _cache[song.id] = song;
-      }
+    if (page == null) return null;
+    final key = '$kind:$id';
+    var metadata = _collectionMetadata[key];
+    if ((kind == 'album' || kind == 'playlist') &&
+        page.title.trim().isNotEmpty &&
+        page.title.toLowerCase() != kind) {
+      metadata =
+          (title: page.title, artwork: page.artworkUrl ?? metadata?.artwork);
+      _collectionMetadata.remove(key);
+      _collectionMetadata[key] = metadata;
+      if (_collectionMetadata.length > 32)
+        _collectionMetadata.remove(_collectionMetadata.keys.first);
     }
-    return page;
+    final title = metadata?.title;
+    final tracks = page.tracks.map((song) {
+      if (kind != 'album' && kind != 'playlist') return song;
+      return Song.fromJson({
+        ...song.toJson(),
+        if (kind == 'album' &&
+            (song.providerAlbumId == null || song.providerAlbumId == id)) ...{
+          'providerAlbumId': id,
+          'album': title ?? (song.providerAlbumId != null ? song.album : ''),
+          'artworkUrl': song.artworkUrl ?? page.artworkUrl ?? metadata?.artwork,
+        },
+        if (kind == 'playlist') ...{
+          'providerPlaylistId': id,
+          'providerPlaylistName': title ?? song.providerPlaylistName,
+        },
+      });
+    }).toList();
+    for (final song in tracks) {
+      _cache[song.id] = song;
+    }
+    return ProviderCollectionPage(
+        title: page.title,
+        tracks: tracks,
+        description: page.description,
+        subtitle: page.subtitle,
+        artworkUrl: page.artworkUrl,
+        nextPageToken: page.nextPageToken,
+        sections: page.sections);
   }
 
   @override
@@ -160,6 +197,17 @@ class YoutubeMusicRepository
       _cache[song.id] = song;
     }
     return tracks;
+  }
+
+  @override
+  Future<RecommendationPage> recommendations(Song seed,
+      {String? pageToken}) async {
+    final page = await MetrolistPlatform.recommendations(seed.videoId ?? '',
+        pageToken: pageToken);
+    for (final song in page.tracks) {
+      _cache[song.id] = song;
+    }
+    return page;
   }
 
   @override

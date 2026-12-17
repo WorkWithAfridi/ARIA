@@ -80,6 +80,7 @@ class SearchViewModel extends Cubit<SearchState> {
         suggestions: [],
         related: [],
         submitted: false,
+        loadingMore: false,
         error: '',
         loading: value.trim().length >= 2 &&
             repository is TypedMusicSearchRepository));
@@ -117,6 +118,7 @@ class SearchViewModel extends Cubit<SearchState> {
     emit(state.copyWith(
         query: value,
         submitted: true,
+        loadingMore: false,
         suggestions: [],
         related: [],
         results: [],
@@ -135,7 +137,7 @@ class SearchViewModel extends Cubit<SearchState> {
       return;
     }
     try {
-      final page = canSearch?.call() == false
+      var page = canSearch?.call() == false
           ? SearchItemsPage(
               items: repository.tracks
                   .where((s) => '${s.title} ${s.artist}'
@@ -179,6 +181,30 @@ class SearchViewModel extends Cubit<SearchState> {
                           .then((items) => SearchItemsPage(items: items)))
               .timeout(const Duration(seconds: 25));
       if (isClosed || generation != _generation) return;
+      // Fill short provider pages, preserving the cursor for continued browsing.
+      var attempts = 0;
+      final seenTokens = <String>{};
+      while (page.items.length < 30 &&
+          page.nextPageToken != null &&
+          repository is TypedMusicSearchRepository &&
+          canSearch?.call() != false &&
+          attempts++ < 3 &&
+          seenTokens.add(page.nextPageToken!)) {
+        try {
+          final more = await (repository as TypedMusicSearchRepository)
+              .searchMore(page.nextPageToken!)
+              .timeout(const Duration(seconds: 15));
+          if (isClosed || generation != _generation) return;
+          page = SearchItemsPage(
+              items: {
+                for (final hit in [...page.items, ...more.items])
+                  '${hit.kind}:${hit.id}': hit,
+              }.values.toList(),
+              nextPageToken: more.nextPageToken);
+        } catch (_) {
+          break;
+        }
+      }
       final result = page.items;
       final songs = result.map((hit) => hit.song).whereType<Song>().toList();
       register?.call(songs);
@@ -204,6 +230,8 @@ class SearchViewModel extends Cubit<SearchState> {
     _debounce?.cancel();
     emit(state.copyWith(
         category: value,
+        loadingMore: false,
+        error: '',
         submitted: state.query.trim().isNotEmpty,
         results: [],
         items: [],
@@ -221,7 +249,7 @@ class SearchViewModel extends Cubit<SearchState> {
         state.loadingMore ||
         repository is! TypedMusicSearchRepository) return;
     final generation = _generation;
-    emit(state.copyWith(loadingMore: true));
+    emit(state.copyWith(loadingMore: true, error: ''));
     try {
       final page = await (repository as TypedMusicSearchRepository)
           .searchMore(token)
@@ -238,11 +266,14 @@ class SearchViewModel extends Cubit<SearchState> {
           items: all,
           results: songs,
           nextPageToken: page.nextPageToken,
-          clearNextPageToken: page.nextPageToken == null,
+          clearNextPageToken:
+              page.nextPageToken == null || page.nextPageToken == token,
           loadingMore: false));
     } catch (_) {
       if (!isClosed && generation == _generation) {
-        emit(state.copyWith(loadingMore: false));
+        emit(state.copyWith(
+            loadingMore: false,
+            error: 'Could not load more results. Try again.'));
       }
     }
   }

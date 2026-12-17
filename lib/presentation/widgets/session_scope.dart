@@ -22,6 +22,7 @@ enum SessionAspect {
   catalog,
   track,
   progress,
+  listening,
   library,
   downloads,
   preferences,
@@ -84,6 +85,13 @@ class SessionView extends StatelessWidget {
                   p.busy,
                   p.message
                 ),
+            builder: (c, _) => _build(c, depth + 1));
+      case SessionAspect.listening:
+        return BlocBuilder<PlaybackViewModel, PlaybackState>(
+            bloc: s.playback,
+            buildWhen: (previous, current) =>
+                !mapEquals(previous.playCounts, current.playCounts) ||
+                !listEquals(previous.recentlyPlayed, current.recentlyPlayed),
             builder: (c, _) => _build(c, depth + 1));
       case SessionAspect.progress:
         return BlocBuilder<PlaybackViewModel, PlaybackState>(

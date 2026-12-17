@@ -198,3 +198,20 @@ List<MusicArtist> get artists => {for (final x in songs) x.artistId: x.artist}
     .entries
     .map((e) => MusicArtist(e.key, e.value))
     .toList();
+
+class CollectionPreview {
+  CollectionPreview(
+      {required this.id,
+      required this.kind,
+      required this.title,
+      required this.hint,
+      required this.familiar,
+      this.providerId,
+      this.artworkUrl,
+      Iterable<Song> tracks = const []})
+      : tracks = List.unmodifiable(tracks);
+  final String id, kind, title, hint;
+  final String? providerId, artworkUrl;
+  final bool familiar;
+  final List<Song> tracks;
+}

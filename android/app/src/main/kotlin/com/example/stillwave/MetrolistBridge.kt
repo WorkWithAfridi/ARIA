@@ -94,6 +94,7 @@ internal class MetrolistBridge(context: Context, engine: FlutterEngine) : AutoCl
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val resolvedStreams = ConcurrentHashMap<StreamCacheKey, CachedStream>()
     private val collectionCursors = ConcurrentHashMap<String, MutableList<PageContinuation>>()
+    private val allSearchCursors = ConcurrentHashMap<String, List<Pair<String, PageContinuation>>>()
     private val searchCursors = ConcurrentHashMap<String, PageContinuation>()
     private val searchCursorCategories = ConcurrentHashMap<String, String>()
 
@@ -187,7 +188,13 @@ internal class MetrolistBridge(context: Context, engine: FlutterEngine) : AutoCl
                                     ) }
                                 }
                             }
-                            mapOf("items" to items, "nextPageToken" to null)
+                            val continuations = pages.mapNotNull { (filter, page) ->
+                                page.continuation?.let { filter.name to it }
+                            }
+                            val token = if (continuations.isEmpty()) null else java.util.UUID.randomUUID().toString().also {
+                                allSearchCursors[it] = continuations
+                            }
+                            mapOf("items" to items, "nextPageToken" to token)
                         } else {
                             val filter = when (category.lowercase()) {
                                 "albums" -> SearchFilter.ALBUMS
@@ -225,12 +232,19 @@ internal class MetrolistBridge(context: Context, engine: FlutterEngine) : AutoCl
 
             "searchMore" -> {
                 val token = call.argument<String>("pageToken").orEmpty()
-                val continuation = searchCursors.remove(token)
-                val category = searchCursorCategories.remove(token).orEmpty()
-                if (continuation == null) {
-                    result.success(mapOf("items" to emptyList<Map<String, Any?>>(), "nextPageToken" to null))
-                } else {
-                    launch(result) {
+                val bundle = allSearchCursors[token]
+                val continuation = searchCursors[token]
+                val category = searchCursorCategories[token].orEmpty()
+                launch(result) {
+                    if (bundle != null) {
+                        val pages = coroutineScope {
+                            bundle.map { (category, cursor) -> async { category to innerTube.moreSearchResults(cursor) } }.awaitAll()
+                        }
+                        val next = pages.mapNotNull { (category, page) -> page.continuation?.let { category to it } }
+                        val nextToken = if (next.isEmpty()) null else java.util.UUID.randomUUID().toString().also { allSearchCursors[it] = next }
+                        allSearchCursors.remove(token)
+                        mapOf("items" to pages.flatMap { (category, page) -> page.items.map { it.toMap() + mapOf("searchCategory" to category) } }, "nextPageToken" to nextToken)
+                    } else if (continuation != null) {
                         val page = innerTube.moreSearchResults(continuation)
                         val nextPageToken = page.continuation?.let { next ->
                             java.util.UUID.randomUUID().toString().also {
@@ -238,11 +252,10 @@ internal class MetrolistBridge(context: Context, engine: FlutterEngine) : AutoCl
                                 searchCursorCategories[it] = category
                             }
                         }
-                        mapOf(
-                            "items" to page.items.map { it.toMap() + mapOf("searchCategory" to category) },
-                            "nextPageToken" to nextPageToken,
-                        )
-                    }
+                        searchCursors.remove(token)
+                        searchCursorCategories.remove(token)
+                        mapOf("items" to page.items.map { it.toMap() + mapOf("searchCategory" to category) }, "nextPageToken" to nextPageToken)
+                    } else mapOf("items" to emptyList<Map<String, Any?>>(), "nextPageToken" to null)
                 }
             }
 
@@ -340,6 +353,27 @@ internal class MetrolistBridge(context: Context, engine: FlutterEngine) : AutoCl
                 (globalSections + feedSections).distinctBy { it["id"] }
             }
 
+            "radio" -> {
+                val videoId = call.argument<String>("videoId").orEmpty()
+                val token = call.argument<String>("pageToken")
+                launch(result) {
+                    if (token != null) {
+                        val cursors = collectionCursors[token] ?: error("Recommendation page expired")
+                        val pages = cursors.map { innerTube.moreItems(it) }
+                        val output = collectionResult("", "", "", null,
+                            pages.flatMap { it.items.filterIsInstance<SongItem>() },
+                            pages.mapNotNull { it.continuation })
+                        collectionCursors.remove(token)
+                        output
+                    } else {
+                        val page = innerTube.watchQueue(videoId, "RDAMVM$videoId")
+                        collectionResult("", "", "", null,
+                            page.items.items.filter { it.id != videoId },
+                            listOfNotNull(page.items.continuation))
+                    }
+                }
+            }
+
             "relatedTracks" -> {
                 val videoId = call.argument<String>("videoId")?.trim().orEmpty()
                 if (videoId.isEmpty()) {
@@ -354,7 +388,7 @@ internal class MetrolistBridge(context: Context, engine: FlutterEngine) : AutoCl
                             .filter { it.id != videoId && it.title.isNotBlank() }
                             .filterNot { it.musicVideoType.orEmpty().contains("podcast", true) }
                             .distinctBy { it.id }
-                            .take(20)
+                            .take(30)
                             .map { it.toMap() }
                             .toList()
                     }

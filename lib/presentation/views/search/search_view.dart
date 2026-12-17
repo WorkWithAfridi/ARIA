@@ -23,6 +23,7 @@ class _SearchPageState extends State<SearchPage> {
     if (state.submitted &&
         state.nextPageToken != null &&
         !state.loadingMore &&
+        state.error.isEmpty &&
         scrollController.position.extentAfter < 360) {
       unawaited(widget.s.search.loadMore());
     }
@@ -262,7 +263,7 @@ class _SearchPageState extends State<SearchPage> {
                     const Padding(
                         padding: EdgeInsets.all(20),
                         child: Center(child: CircularProgressIndicator())),
-                  if (s.search.state.error.isNotEmpty)
+                  if (s.search.state.error.isNotEmpty && hits.isEmpty)
                     EmptyView(
                         title: 'Search unavailable',
                         message: s.search.state.error,
@@ -420,7 +421,17 @@ class _SearchPageState extends State<SearchPage> {
                   if (s.search.state.loadingMore)
                     const Padding(
                         padding: EdgeInsets.all(20),
-                        child: Center(child: CircularProgressIndicator()))
+                        child: Center(child: CircularProgressIndicator())),
+                  if (!s.search.state.loadingMore &&
+                      s.search.state.nextPageToken != null)
+                    TextButton.icon(
+                        onPressed: s.search.loadMore,
+                        icon: Icon(s.search.state.error.isEmpty
+                            ? Icons.expand_more
+                            : Icons.refresh),
+                        label: Text(s.search.state.error.isEmpty
+                            ? 'Load more results'
+                            : 'Retry more results')),
                 ]));
       });
 }
