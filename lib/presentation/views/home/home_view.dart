@@ -148,15 +148,8 @@ class HomePage extends StatelessWidget {
             quickPickSection.isEmpty ? null : quickPickSection.first.id;
         return Page(
             title: 'Home',
-            action: IconButton(
-                tooltip: 'Refresh recommendations',
-                onPressed: s.catalog.state.loading ? null : s.refreshHome,
-                icon: const Icon(Icons.refresh)),
             child: LayoutBuilder(builder: (context, box) {
               final wide = box.maxWidth >= 900;
-              final columns = box.maxWidth >= 760
-                  ? min(4, max(2, (box.maxWidth / 210).floor()))
-                  : 2;
               return RefreshIndicator(
                   onRefresh: s.refreshHome,
                   child: ListView(
@@ -209,8 +202,7 @@ class HomePage extends StatelessWidget {
                                         : quickPickSection.first.title,
                                 action: 'Play all',
                                 onAction: () => s.playCollection(picks)),
-                            QuickPickGrid(
-                                s: s, tracks: picks, columns: columns),
+                            QuickPickGrid(s: s, tracks: picks),
                             const SizedBox(height: 12)
                           ] else if (cards.isEmpty &&
                               !s.catalog.state.loading) ...[
@@ -341,61 +333,86 @@ class HomePage extends StatelessWidget {
 }
 
 class QuickPickGrid extends StatelessWidget {
-  const QuickPickGrid(
-      {super.key,
-      required this.s,
-      required this.tracks,
-      required this.columns});
+  const QuickPickGrid({super.key, required this.s, required this.tracks});
   final MusicSession s;
   final List<Song> tracks;
-  final int columns;
 
   @override
-  Widget build(BuildContext context) => GridView.builder(
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      itemCount: tracks.length,
-      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-          crossAxisCount: columns,
-          mainAxisSpacing: 8,
-          crossAxisSpacing: 8,
-          mainAxisExtent: 64),
-      itemBuilder: (context, index) {
-        final song = tracks[index];
-        return Material(
-            color: Theme.of(context).colorScheme.surfaceContainerHighest,
-            borderRadius: BorderRadius.circular(12),
-            clipBehavior: Clip.antiAlias,
-            child: InkWell(
-                onTap: () => s.playFromCollection(song, tracks),
-                child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 8),
-                    child: Row(children: [
-                      Art(song: song, size: 44),
-                      const SizedBox(width: 9),
-                      Expanded(
-                          child: Column(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                            Text(song.title,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: Theme.of(context)
-                                    .textTheme
-                                    .bodyMedium
-                                    ?.copyWith(fontWeight: FontWeight.w600)),
-                            Text(song.artist,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: Theme.of(context).textTheme.bodySmall)
-                          ])),
-                      const SizedBox(width: 4),
-                      Icon(Icons.play_arrow_rounded,
-                          size: 20,
-                          color: Theme.of(context).colorScheme.onSurfaceVariant)
-                    ]))));
-      });
+  Widget build(BuildContext context) {
+    const rowsPerColumn = 3;
+    const spacing = 8.0;
+    return LayoutBuilder(builder: (context, constraints) {
+      final tileWidth = max(160.0, (constraints.maxWidth - spacing) / 2);
+      final columnCount = (tracks.length / rowsPerColumn).ceil();
+      return SizedBox(
+          height: rowsPerColumn * 64 + (rowsPerColumn - 1) * spacing,
+          child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              itemCount: columnCount,
+              separatorBuilder: (_, __) => const SizedBox(width: spacing),
+              itemBuilder: (context, columnIndex) => SizedBox(
+                  width: tileWidth,
+                  child: Column(
+                      children: List.generate(rowsPerColumn, (rowIndex) {
+                    final index = columnIndex * rowsPerColumn + rowIndex;
+                    return Padding(
+                        padding: EdgeInsets.only(
+                            bottom:
+                                rowIndex == rowsPerColumn - 1 ? 0 : spacing),
+                        child: SizedBox(
+                            height: 64,
+                            child: index >= tracks.length
+                                ? const SizedBox.shrink()
+                                : _QuickPickTile(
+                                    s: s,
+                                    song: tracks[index],
+                                    collection: tracks)));
+                  })))));
+    });
+  }
+}
+
+class _QuickPickTile extends StatelessWidget {
+  const _QuickPickTile(
+      {required this.s, required this.song, required this.collection});
+  final MusicSession s;
+  final Song song;
+  final List<Song> collection;
+
+  @override
+  Widget build(BuildContext context) => Material(
+      color: Theme.of(context).colorScheme.surfaceContainerHighest,
+      borderRadius: BorderRadius.circular(16),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+          onTap: () => s.playFromCollection(song, collection),
+          child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              child: Row(children: [
+                Art(song: song, size: 44),
+                const SizedBox(width: 9),
+                Expanded(
+                    child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                      Text(song.title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: Theme.of(context)
+                              .textTheme
+                              .bodyMedium
+                              ?.copyWith(fontWeight: FontWeight.w600)),
+                      Text(song.artist,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: Theme.of(context).textTheme.bodySmall)
+                    ])),
+                const SizedBox(width: 4),
+                Icon(Icons.play_arrow_rounded,
+                    size: 20,
+                    color: Theme.of(context).colorScheme.onSurfaceVariant)
+              ]))));
 }
 
 class HomeTrackStrip extends StatelessWidget {
