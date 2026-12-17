@@ -102,7 +102,7 @@ void main() {
     await tester.pump();
   });
 
-  testWidgets('mini player artwork flies into the player and back',
+  testWidgets('mini player opens and closes without an artwork hero',
       (tester) async {
     final session = MusicSession(persist: false);
     session.play(songs.first);
@@ -112,19 +112,19 @@ void main() {
                 alignment: Alignment.bottomCenter,
                 child: SizedBox(width: 360, child: MiniPlayer(s: session))))));
     await tester.pump();
-    final tag = tester.widget<Hero>(find.byType(Hero)).tag;
+    expect(find.byType(Hero), findsNothing);
 
     await tester.drag(find.byType(MiniPlayer), const Offset(0, -90));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 450));
-    expect(tester.widget<Hero>(find.byType(Hero)).tag, tag);
+    expect(find.byType(Hero), findsNothing);
     expect(find.byType(NowPlaying), findsOneWidget);
 
     await tester.drag(find.byTooltip('View album'), const Offset(0, 100));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 380));
     expect(find.byType(NowPlaying), findsNothing);
-    expect(tester.widget<Hero>(find.byType(Hero)).tag, tag);
+    expect(find.byType(Hero), findsNothing);
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox.shrink());
     session.dispose();
