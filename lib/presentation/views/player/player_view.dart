@@ -53,12 +53,7 @@ class _NowPlayingState extends State<NowPlaying> {
             body: SafeArea(
                 top: false,
                 child: LayoutBuilder(builder: (context, box) {
-                  final expandedHeight = _lyricsMode
-                      ? 72.0
-                      : min(
-                          680.0,
-                          max(360.0,
-                              min(box.maxHeight * .62, box.maxWidth * 1.25)));
+                  final expandedHeight = _lyricsMode ? 72.0 : 196.0;
                   return CustomScrollView(
                       key: PageStorageKey(
                           _lyricsMode ? 'player-lyrics' : 'player-cover'),
@@ -143,7 +138,9 @@ class _NowPlayingState extends State<NowPlaying> {
                                       lyrics: _loaded,
                                       position: s.position))),
                         ] else
-                          SliverToBoxAdapter(child: _CoverPlayerContent(s: s)),
+                          SliverToBoxAdapter(
+                              child:
+                                  _CoverPlayerContent(s: s, lyrics: _loaded)),
                       ]);
                 })));
       });
@@ -155,7 +152,10 @@ class _CoverBackdrop extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Stack(fit: StackFit.expand, children: [
-        _PlayerCoverImage(song: song),
+        ImageFiltered(
+            imageFilter: ui.ImageFilter.blur(sigmaX: 28, sigmaY: 28),
+            child: Transform.scale(
+                scale: 1.16, child: _PlayerCoverImage(song: song))),
         DecoratedBox(
             decoration: BoxDecoration(
                 gradient: LinearGradient(
@@ -163,14 +163,14 @@ class _CoverBackdrop extends StatelessWidget {
                     end: Alignment.bottomCenter,
                     stops: const [
               0,
-              .18,
-              .56,
+              .35,
+              .72,
               1
             ],
                     colors: [
-              Colors.black.withValues(alpha: .58),
-              Colors.black.withValues(alpha: .08),
-              Theme.of(context).colorScheme.surface.withValues(alpha: .35),
+              Colors.black.withValues(alpha: .42),
+              Theme.of(context).colorScheme.surface.withValues(alpha: .25),
+              Theme.of(context).colorScheme.surface.withValues(alpha: .82),
               Theme.of(context).colorScheme.surface,
             ]))),
       ]);
@@ -221,8 +221,9 @@ class _PlayerCoverImage extends StatelessWidget {
 }
 
 class _CoverPlayerContent extends StatelessWidget {
-  const _CoverPlayerContent({required this.s});
+  const _CoverPlayerContent({required this.s, required this.lyrics});
   final MusicSession s;
+  final Future<TrackLyrics?> lyrics;
 
   @override
   Widget build(BuildContext context) {
@@ -233,10 +234,23 @@ class _CoverPlayerContent extends StatelessWidget {
         child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 760),
             child: Padding(
-                padding: const EdgeInsets.fromLTRB(24, 22, 24, 44),
+                padding: const EdgeInsets.fromLTRB(24, 8, 24, 44),
                 child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
+                      _CompactLyricsPreview(
+                          s: s, lyrics: lyrics, trackId: s.current.id),
+                      const SizedBox(height: 10),
+                      Center(
+                          child: LayoutBuilder(builder: (context, constraints) {
+                        final size = min(280.0, constraints.maxWidth * .76);
+                        return ClipRRect(
+                            borderRadius: BorderRadius.circular(24),
+                            child: SizedBox.square(
+                                dimension: size,
+                                child: _PlayerCoverImage(song: s.current)));
+                      })),
+                      const SizedBox(height: 18),
                       Row(children: [
                         Expanded(
                             child: Column(
@@ -286,10 +300,6 @@ class _CoverPlayerContent extends StatelessWidget {
                               }
                             })
                       else ...[
-                        if (s.busy)
-                          const Padding(
-                              padding: EdgeInsets.only(top: 8),
-                              child: LinearProgressIndicator()),
                         PlaybackControls(s: s),
                         Align(
                             alignment: Alignment.centerRight,
@@ -312,6 +322,68 @@ class _CoverPlayerContent extends StatelessWidget {
                       ],
                     ]))));
   }
+}
+
+class _CompactLyricsPreview extends StatelessWidget {
+  const _CompactLyricsPreview(
+      {required this.s, required this.lyrics, required this.trackId});
+  final MusicSession s;
+  final Future<TrackLyrics?> lyrics;
+  final String trackId;
+
+  @override
+  Widget build(BuildContext context) => SessionView(
+      session: s,
+      aspects: const [SessionAspect.progress],
+      builder: (context) => FutureBuilder<TrackLyrics?>(
+          key: ValueKey(trackId),
+          future: lyrics,
+          builder: (context, snapshot) {
+            final data = snapshot.data;
+            if (data == null || data.lines.isEmpty) {
+              return const SizedBox.shrink();
+            }
+            final active = data.synced
+                ? max(
+                    0,
+                    data.lines.lastIndexWhere(
+                        (line) => line.at.inSeconds <= s.position))
+                : 0;
+            final next = active + 1 < data.lines.length
+                ? data.lines[active + 1].text
+                : null;
+            final scheme = Theme.of(context).colorScheme;
+            return Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                decoration: BoxDecoration(
+                    color: scheme.surfaceContainerHigh.withValues(alpha: .72),
+                    borderRadius: BorderRadius.circular(20)),
+                child: Column(mainAxisSize: MainAxisSize.min, children: [
+                  Text('LYRICS',
+                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                          letterSpacing: 1.5,
+                          fontWeight: FontWeight.w700)),
+                  const SizedBox(height: 4),
+                  Text(data.lines[active].text,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      textAlign: TextAlign.center,
+                      style: Theme.of(context)
+                          .textTheme
+                          .titleMedium
+                          ?.copyWith(fontWeight: FontWeight.w700)),
+                  if (next != null)
+                    Text(next,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        textAlign: TextAlign.center,
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                            color:
+                                scheme.onSurfaceVariant.withValues(alpha: .7))),
+                ]));
+          }));
 }
 
 class MiniPlaybackDock extends StatelessWidget {
@@ -550,7 +622,13 @@ class _PlaybackControlsState extends State<PlaybackControls> {
                           ? 'Pause'
                           : 'Play',
                   onPressed: s.busy ? null : s.toggle,
-                  icon: TransportIcon(playing: s.playing),
+                  icon: s.busy
+                      ? SizedBox.square(
+                          dimension: 22,
+                          child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: Theme.of(context).colorScheme.onPrimary))
+                      : TransportIcon(playing: s.playing),
                   iconSize: 36),
               IconButton(
                   tooltip: 'Next',
