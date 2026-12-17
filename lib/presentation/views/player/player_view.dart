@@ -55,7 +55,7 @@ class _NowPlayingState extends State<NowPlaying> {
                 child: LayoutBuilder(builder: (context, box) {
                   final expandedHeight = _lyricsMode
                       ? min(320.0, max(220.0, box.maxHeight * .32))
-                      : 152.0;
+                      : 88.0;
                   return CustomScrollView(
                       key: PageStorageKey(
                           _lyricsMode ? 'player-lyrics' : 'player-cover'),
@@ -228,12 +228,7 @@ class _CoverPlayerContent extends StatelessWidget {
   final Future<TrackLyrics?> lyrics;
 
   @override
-  Widget build(BuildContext context) => FutureBuilder<TrackLyrics?>(
-      future: lyrics,
-      builder: (context, snapshot) =>
-          _buildContent(context, snapshot.data?.lines.isNotEmpty ?? false));
-
-  Widget _buildContent(BuildContext context, bool hasLyrics) {
+  Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final upcoming = s.queue.where((song) => song.id != s.current.id).toList();
@@ -245,31 +240,16 @@ class _CoverPlayerContent extends StatelessWidget {
                 child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      if (hasLyrics) ...[
-                        _CompactLyricsPreview(
-                            s: s, lyrics: lyrics, trackId: s.current.id),
-                        const SizedBox(height: 8),
-                      ] else ...[
-                        Center(child:
-                            LayoutBuilder(builder: (context, constraints) {
-                          final size = min(280.0, constraints.maxWidth * .76);
-                          return ClipRRect(
-                              borderRadius: BorderRadius.circular(24),
-                              child: SizedBox.square(
-                                  dimension: size,
-                                  child: _PlayerCoverImage(song: s.current)));
-                        })),
-                        const SizedBox(height: 16),
-                      ],
+                      _CoverLyricsWindow(
+                          s: s, lyrics: lyrics, trackId: s.current.id),
+                      const SizedBox(height: 10),
                       Row(children: [
-                        if (hasLyrics) ...[
-                          ClipRRect(
-                              borderRadius: BorderRadius.circular(16),
-                              child: SizedBox.square(
-                                  dimension: 68,
-                                  child: _PlayerCoverImage(song: s.current))),
-                          const SizedBox(width: 14),
-                        ],
+                        ClipRRect(
+                            borderRadius: BorderRadius.circular(16),
+                            child: SizedBox.square(
+                                dimension: 68,
+                                child: _PlayerCoverImage(song: s.current))),
+                        const SizedBox(width: 14),
                         Expanded(
                             child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -329,21 +309,17 @@ class _CoverPlayerContent extends StatelessWidget {
                       ],
                       if (upcoming.isNotEmpty) ...[
                         const SizedBox(height: 16),
-                        SectionHeading(
-                            title: 'Up next',
-                            action: 'View queue',
-                            onAction: () =>
-                                openScreen(context, QueuePage(s: s))),
+                        const SectionTitle('Up next'),
                         const SizedBox(height: 4),
-                        ...upcoming.take(3).map((song) =>
+                        ...upcoming.map((song) =>
                             TrackRow(key: ValueKey(song.id), song: song, s: s)),
                       ],
                     ]))));
   }
 }
 
-class _CompactLyricsPreview extends StatelessWidget {
-  const _CompactLyricsPreview(
+class _CoverLyricsWindow extends StatelessWidget {
+  const _CoverLyricsWindow(
       {required this.s, required this.lyrics, required this.trackId});
   final MusicSession s;
   final Future<TrackLyrics?> lyrics;
@@ -353,60 +329,43 @@ class _CompactLyricsPreview extends StatelessWidget {
   Widget build(BuildContext context) => SessionView(
       session: s,
       aspects: const [SessionAspect.progress],
-      builder: (context) => FutureBuilder<TrackLyrics?>(
-          key: ValueKey(trackId),
-          future: lyrics,
-          builder: (context, snapshot) {
-            final data = snapshot.data;
-            if (data == null || data.lines.isEmpty) {
-              return const SizedBox.shrink();
-            }
-            final active = data.synced
-                ? max(
-                    0,
-                    data.lines.lastIndexWhere(
-                        (line) => line.at.inSeconds <= s.position))
-                : 0;
-            final next = active + 1 < data.lines.length
-                ? data.lines[active + 1].text
-                : null;
-            final scheme = Theme.of(context).colorScheme;
-            return Padding(
-                padding: const EdgeInsets.symmetric(vertical: 6),
-                child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text('LYRICS',
-                          style: Theme.of(context)
-                              .textTheme
-                              .labelSmall
-                              ?.copyWith(
-                                  color: scheme.onSurfaceVariant,
-                                  letterSpacing: 1.5,
-                                  fontWeight: FontWeight.w700)),
-                      const SizedBox(height: 4),
-                      Text(data.lines[active].text,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          textAlign: TextAlign.start,
+      builder: (context) {
+        final height = (MediaQuery.sizeOf(context).height * .35)
+            .clamp(190.0, 360.0)
+            .toDouble();
+        return SizedBox(
+            height: height,
+            child: FutureBuilder<TrackLyrics?>(
+                key: ValueKey(trackId),
+                future: lyrics,
+                builder: (context, snapshot) {
+                  final data = snapshot.data;
+                  if (data == null || data.lines.isEmpty) {
+                    if (snapshot.connectionState == ConnectionState.waiting) {
+                      return const Center(
+                          child: SizedBox.square(
+                              dimension: 24,
+                              child:
+                                  CircularProgressIndicator(strokeWidth: 2)));
+                    }
+                    return Center(
+                        child:
+                            Column(mainAxisSize: MainAxisSize.min, children: [
+                      const Text('🐱', style: TextStyle(fontSize: 36)),
+                      const SizedBox(height: 8),
+                      Text('No lyrics available',
                           style: Theme.of(context)
                               .textTheme
                               .titleMedium
-                              ?.copyWith(fontWeight: FontWeight.w700)),
-                      if (next != null)
-                        Text(next,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            textAlign: TextAlign.start,
-                            style: Theme.of(context)
-                                .textTheme
-                                .bodySmall
-                                ?.copyWith(
-                                    color: scheme.onSurfaceVariant
-                                        .withValues(alpha: .7))),
+                              ?.copyWith(
+                                  color: Theme.of(context)
+                                      .colorScheme
+                                      .onSurfaceVariant)),
                     ]));
-          }));
+                  }
+                  return LyricsPanel(lyrics: lyrics, position: s.position);
+                }));
+      });
 }
 
 class MiniPlaybackDock extends StatelessWidget {
