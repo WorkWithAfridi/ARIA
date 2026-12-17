@@ -10,7 +10,7 @@
 - `SearchViewModel`: debounced search, loading/error/results, history and stale-response guards.
 - `PlaybackResolver`: transient audio-only stream candidates, resolved at play time.
 - `StreamingPlaybackController`: stop-before-resolve, request generations, bounded resolution, one refresh after player failure and sanitized errors.
-- `AudioEngine` / `JustAudioEngine`: native play/pause/seek and player event translation.
+- `AudioEngine`: native transport and event translation, implemented by NativeMedia3AudioEngine on Android and JustAudioEngine elsewhere.
 - `PlaybackViewModel`: the app's shared transport/queue state, backed by real engine snapshots in live mode and a timer only in demo mode.
 
 The UI and feature ViewModels remain shared. Local metadata persistence makes live favorites and playlists usable across restarts. Temporary signed stream URLs are never stored in preferences or intentionally logged. A fresh live library starts empty; existing saved preferences and library entries remain available. Old fictional preview tracks display a playback explanation instead of pretending to stream.
@@ -27,10 +27,30 @@ The reference project is unchanged. Its source resolution behavior was adapted b
 
 ## Platforms and limitations
 
-Android/iOS/macOS use just_audio's native implementation. Linux/Windows use just_audio_media_kit with the corresponding native audio libraries. Android's main manifest permits network access; macOS entitlements allow outbound network connections. Windows native plugin builds require the host's symlink support.
+iOS/macOS use just_audio's native implementation. Linux/Windows use just_audio_media_kit with the corresponding native audio libraries. Android's main manifest permits network access; macOS entitlements allow outbound network connections. Windows native plugin builds require the host's symlink support.
 
 Android playback now runs in a service-owned Media3 player/session, with lock-screen and notification transport controls while the Flutter activity is backgrounded. Direct and SABR candidates include provider playback metadata. Casting, authenticated library sync, and durable offline audio are still outstanding. iOS/macOS/Linux/Windows still use Stillwave's previous resolver and local playback engines. Live audio follows system routing. Offline downloads remain an explicitly simulated demo feature.
 
 Browser extraction/playback may be blocked by CORS and autoplay policies. Use Android for real streaming verification; demo mode remains fully offline across UI targets.
 
 Future provider adapters should implement MusicRepository and PlaybackResolver, and can reuse AudioEngine. Background playback and durable audio download storage should be separate transport/storage additions, preserving ViewModel state ownership.
+
+## Equalizer processing
+
+`EqualizerAudioEngine` carries band gains, master bypass, preamp attenuation and automatic headroom independently of playback snapshots. MusicSession applies changed configurations only; progress and processing-status events do not trigger DSP updates. Preferences retain the legacy Custom curve and add up to 20 named band curves, preamp and headroom settings.
+
+Android Media3 playback uses a session-scoped `android.media.audiofx.Equalizer` with `MODIFY_AUDIO_SETTINGS`. It recreates and releases effects with audio-session changes, maps the five requested frequencies to device bands, and clamps gains to device limits. EQ updates are coalesced at 50 ms and never start the playback service. Latest settings accompany each play request. Preamp and automatic headroom attenuate player volume; bypass restores unity volume while retaining the curve. Automatic headroom uses the largest requested positive band gain as output attenuation, or the more conservative manual trim.
+
+Processing status distinguishes ready, active, bypassed and unavailable outputs. Optional effect creation/control failures leave playback running at unity volume and report unavailable. Other platforms retain settings without claiming live processing. The retained JustAudio Android engine implements the same configuration contract. Hardware band ranges and audio routing can vary, so actual sound processing requires an Android device check.
+
+## Background playback and paginated browsing
+
+Android's `StillwaveApplication` owns the Flutter engine and provider/media bridges. Activity detachment keeps the queue owner and transient source resolver running; re-entering the app reuses the engine. The service explicitly registers its MediaSession with MediaSessionService because Flutter controls it without binding a MediaController. Media3 manages the public MediaStyle notification, artwork, seek state and standard transport actions. A monochrome Stillwave icon identifies status-bar playback. Audio focus, becoming-noisy events and network/CPU wake handling remain native. Active playback or source transitions survive task removal; force-stop and OS process termination are not playback-resumption guarantees.
+
+Remote next/previous commands cross `RemoteTransportAudioEngine` into the existing queue owner, preserving shuffle and previous-track restart behavior. Availability updates only when queue capabilities change. `TransitionAudioEngine` stops the old audio while retaining a buffering service/session during bounded source resolution; explicit stop, disposal or resolution failure tears down the service. Native commands and snapshots are tagged with the playback generation. The latest service state is sent when a bridge listener reconnects.
+
+Home preview sizes are independent of generated playlist contents. `GeneratedPlaylistViewModel` owns a deduplicated browsing snapshot, fills toward 30 tracks, and appends batches of 30 using `PaginatedRecommendationsRepository` radio continuations. When a radio ends, another track in that playlist can seed further related music. Requests are bounded, loading/error states support retry, and closed views ignore late results. Offline browsing uses only its initial snapshot. Collection pages expose automatic near-end paging plus an explicit load-more action. Fetching never starts playback.
+
+Search fills short initial category pages toward 30 unique items and preserves provider continuations for both categorized and All searches. All-search cursors retain each category's continuation. Failed page requests keep their retryable cursor and loaded items; query/category generations reject stale responses. Paging fetches real provider results rather than repeating a small preview.
+
+Network/emulator checks: `flutter test integration_test/discovery_paging_test.dart -d <android-id>`. The background integration test additionally expects the host to send Home, media-next, pause and play at its logged stages; inspect `dumpsys media_session`, `dumpsys notification` and the service while locked, then return to the app before teardown. It does not change system volume or clear user preferences.
