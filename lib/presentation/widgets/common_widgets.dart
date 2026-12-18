@@ -349,7 +349,7 @@ class _SpinningRecordIconState extends State<SpinningRecordIcon>
                   ),
                 ),
               SizedBox.square(
-                dimension: widget.size * .62,
+                dimension: widget.size * .76,
                 child: ClipOval(
                   child: _PlayerCoverImage(song: widget.song, pixels: 64),
                 ),
