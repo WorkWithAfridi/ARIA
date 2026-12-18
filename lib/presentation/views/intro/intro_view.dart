@@ -222,7 +222,7 @@ class _IntroFlowState extends State<IntroFlow> {
                                 onPressed: state.page == 0 || state.seeding
                                     ? null
                                     : () => go(state.page - 1),
-                                icon: const Icon(Icons.arrow_back)),
+                                icon: PhosphorAssetIcon.fromMaterialIcon(Icons.arrow_back)),
                             const SizedBox(width: 16),
                             Expanded(
                                 child: FilledButton(
@@ -268,10 +268,10 @@ class _IntroSongPicker extends StatelessWidget {
                     initialValue: state.query,
                     enabled: !state.seeding,
                     textInputAction: TextInputAction.search,
-                    decoration: const InputDecoration(
+                    decoration: InputDecoration(
                         labelText: 'Song or artist',
                         hintText: 'Find a song that feels like you',
-                        prefixIcon: Icon(Icons.search)),
+                        prefixIcon: PhosphorAssetIcon.fromMaterialIcon(Icons.search)),
                     onChanged: s.intro.searchSongs,
                     onFieldSubmitted: (value) =>
                         s.intro.searchSongs(value, immediately: true)),
@@ -296,7 +296,7 @@ class _IntroSongPicker extends StatelessWidget {
                                 ? null
                                 : () => s.intro.searchSongs(state.query,
                                     immediately: true),
-                            icon: const Icon(Icons.refresh),
+                            icon: PhosphorAssetIcon.fromMaterialIcon(Icons.refresh),
                             label: const Text('Retry search'))),
                 ],
                 if (!state.searching &&
@@ -318,7 +318,7 @@ class _IntroSongPicker extends StatelessWidget {
                           : Text(song.artist,
                               maxLines: 1, overflow: TextOverflow.ellipsis),
                       selected: song.id == state.selected?.id,
-                      trailing: Icon(song.id == state.selected?.id
+                      trailing: PhosphorAssetIcon.fromMaterialIcon(song.id == state.selected?.id
                           ? Icons.check_circle
                           : Icons.radio_button_unchecked),
                       onTap: state.seeding
@@ -382,7 +382,7 @@ class IntroArtwork extends StatelessWidget {
                     decoration: BoxDecoration(
                         color: Theme.of(context).colorScheme.primary,
                         borderRadius: BorderRadius.circular(16)),
-                    child: Icon(
+                    child: PhosphorAssetIcon.fromMaterialIcon(
                         [Icons.graphic_eq, Icons.favorite, Icons.tune][index],
                         color: Theme.of(context).colorScheme.onPrimary,
                         size: 24)))

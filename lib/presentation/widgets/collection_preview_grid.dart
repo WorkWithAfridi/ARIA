@@ -80,7 +80,7 @@ class _CollectionPreviewTileState extends State<_CollectionPreviewTile> {
     final placeholder = ColoredBox(
         color: theme.colorScheme.surfaceContainerHighest,
         child: Center(
-            child: Icon(
+            child: PhosphorAssetIcon.fromMaterialIcon(
                 switch (item.kind) {
                   'Artist' => Icons.person_outline,
                   'Album' => Icons.album_outlined,

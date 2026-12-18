@@ -47,10 +47,10 @@ class _LibraryPageState extends State<LibraryPage> {
                       style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant)),
                   const SizedBox(height: 8),
                   Wrap(spacing: 12, runSpacing: 4, children: [
-                    TextButton.icon(onPressed: _createPlaylist, icon: const Icon(Icons.add), label: const Text('Create playlist')),
+                    TextButton.icon(onPressed: _createPlaylist, icon: PhosphorAssetIcon.fromMaterialIcon(Icons.add), label: const Text('Create playlist')),
                     TextButton.icon(
                         onPressed: feed.liked.isEmpty ? null : () => s.playCollection(feed.liked, shuffled: true),
-                        icon: const Icon(Icons.shuffle),
+                        icon: PhosphorAssetIcon.fromMaterialIcon(Icons.shuffle),
                         label: const Text('Shuffle likes')),
                   ]),
                   const SizedBox(height: 12),
@@ -60,10 +60,10 @@ class _LibraryPageState extends State<LibraryPage> {
                       textInputAction: TextInputAction.search,
                       decoration: InputDecoration(
                           labelText: 'Search your library',
-                          prefixIcon: const Icon(Icons.search),
+                          prefixIcon: PhosphorAssetIcon.fromMaterialIcon(Icons.search),
                           suffixIcon: state.query.isEmpty
                               ? null
-                              : IconButton(tooltip: 'Clear library search', onPressed: _clearSearch, icon: const Icon(Icons.close)))),
+                              : IconButton(tooltip: 'Clear library search', onPressed: _clearSearch, icon: PhosphorAssetIcon.fromMaterialIcon(Icons.close)))),
                   const SizedBox(height: 16),
                   SingleChildScrollView(
                       scrollDirection: Axis.horizontal,
@@ -96,7 +96,7 @@ class _LibraryPageState extends State<LibraryPage> {
                     Expanded(child: Text('Curated collections', style: Theme.of(context).textTheme.titleLarge)),
                     TextButton.icon(
                         onPressed: _browse.toggleSort,
-                        icon: const Icon(Icons.sort_by_alpha, size: 18),
+                        icon: PhosphorAssetIcon.fromMaterialIcon(Icons.sort_by_alpha, size: 18),
                         label: Text(state.sortByTitle ? 'A–Z' : 'Library order')),
                   ]),
                   const SizedBox(height: 12),
@@ -126,11 +126,11 @@ class _LibraryPageState extends State<LibraryPage> {
                   Wrap(spacing: 12, runSpacing: 8, children: [
                     TextButton.icon(
                         onPressed: () => openScreen(context, CollectionPage(s: s, title: 'Downloads', items: const [], kind: 'Downloads')),
-                        icon: const Icon(Icons.download_outlined),
+                        icon: PhosphorAssetIcon.fromMaterialIcon(Icons.download_outlined),
                         label: Text('Downloads · ${s.downloaded.length}')),
                     TextButton.icon(
                         onPressed: () => openScreen(context, CollectionPage(s: s, title: 'Offline library', items: const [], kind: 'Offline library')),
-                        icon: const Icon(Icons.offline_pin_outlined),
+                        icon: PhosphorAssetIcon.fromMaterialIcon(Icons.offline_pin_outlined),
                         label: const Text('Offline library')),
                   ]),
                   const SizedBox(height: 16),
@@ -153,7 +153,7 @@ class PlaylistRow extends StatelessWidget {
                 width: 64,
                 height: 64,
                 decoration: BoxDecoration(color: Theme.of(context).colorScheme.surfaceContainerHighest, borderRadius: BorderRadius.circular(artworkCornerRadius)),
-                child: const Icon(Icons.queue_music))
+                child: PhosphorAssetIcon.fromMaterialIcon(Icons.queue_music))
             : SizedBox.square(
                 dimension: 64, child: Art(song: tracks.first, size: 64)),
         title: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis),
@@ -167,7 +167,7 @@ class PlaylistRow extends StatelessWidget {
             onPressed: tracks.isEmpty
                 ? null
                 : () => s.playFromCollection(tracks.first, tracks),
-            icon: const Icon(Icons.play_arrow_rounded)));
+            icon: PhosphorAssetIcon.fromMaterialIcon(Icons.play_arrow_rounded)));
   }
 }
 
@@ -455,7 +455,7 @@ class _CollectionPageState extends State<CollectionPage> {
                     if (_providerError.isNotEmpty)
                       TextButton.icon(
                           onPressed: _providerLoading ? null : () => _loadProviderPage(pageToken: _nextPageToken),
-                          icon: const Icon(Icons.refresh),
+                          icon: PhosphorAssetIcon.fromMaterialIcon(Icons.refresh),
                           label: Text(_providerError)),
                     if (downloads) ...[
                       Text(kind == 'Downloads' ? 'Your downloads' : 'Available offline', style: Theme.of(context).textTheme.titleLarge),
@@ -501,7 +501,7 @@ class _CollectionPageState extends State<CollectionPage> {
                               IconButton(
                                   tooltip: 'Remove ${entry.$2.title} from playlist',
                                   onPressed: () => s.removePlaylistTrack(title, entry.$2),
-                                  icon: const Icon(Icons.remove_circle_outline))
+                                  icon: PhosphorAssetIcon.fromMaterialIcon(Icons.remove_circle_outline))
                           ])),
                     if (kind == 'Artist' && _providerDescription.isNotEmpty) ...[
                       const SizedBox(height: 28),
@@ -516,7 +516,7 @@ class _CollectionPageState extends State<CollectionPage> {
                       else if (_generated!.state.error.isNotEmpty || _generated!.state.hasMore)
                         TextButton.icon(
                             onPressed: () => _generated!.loadMore(),
-                            icon: Icon(_generated!.state.error.isEmpty ? Icons.expand_more : Icons.refresh),
+                            icon: PhosphorAssetIcon.fromMaterialIcon(_generated!.state.error.isEmpty ? Icons.expand_more : Icons.refresh),
                             label: Text(_generated!.state.error.isEmpty ? 'Load more songs' : _generated!.state.error)),
                       const SizedBox(height: 24),
                     ],
@@ -629,7 +629,7 @@ class _CollectionPageState extends State<CollectionPage> {
                                 leading: Art(song: x, size: 44),
                                 title: Text(x.title),
                                 subtitle: Text(x.artist),
-                                trailing: Icon((s.playlistTracks[title] ?? []).contains(x.id) ? Icons.check : Icons.add),
+                                trailing: PhosphorAssetIcon.fromMaterialIcon((s.playlistTracks[title] ?? []).contains(x.id) ? Icons.check : Icons.add),
                                 onTap: () {
                                   s.addPlaylistTrack(title, x);
                                   Navigator.pop(c);
@@ -747,7 +747,7 @@ class CollectionHeader extends StatelessWidget {
           (onDelete != null && isSaved) ||
           onDownload != null)
         Row(spacing: 12, children: [
-          if (onAddTracks != null) TextButton.icon(onPressed: onAddTracks, icon: const Icon(Icons.add), label: const Text('Add tracks')),
+          if (onAddTracks != null) TextButton.icon(onPressed: onAddTracks, icon: PhosphorAssetIcon.fromMaterialIcon(Icons.add), label: const Text('Add tracks')),
           if (onSave != null && !isSaved)
             FilledButton.tonalIcon(
                 onPressed: onSave,
@@ -755,7 +755,7 @@ class CollectionHeader extends StatelessWidget {
                     shape: RoundedRectangleBorder(
                         borderRadius:
                             BorderRadius.circular(artworkCornerRadius))),
-                icon: const Icon(Icons.bookmark_add_outlined),
+                icon: PhosphorAssetIcon.fromMaterialIcon(Icons.bookmark_add_outlined),
                 label: const Text('Save')),
           if (onDelete != null && isSaved)
             FilledButton.tonalIcon(
@@ -764,7 +764,7 @@ class CollectionHeader extends StatelessWidget {
                     shape: RoundedRectangleBorder(
                         borderRadius:
                             BorderRadius.circular(artworkCornerRadius))),
-                icon: const Icon(Icons.check),
+                icon: PhosphorAssetIcon.fromMaterialIcon(Icons.check),
                 label: const Text('Added to library')),
           if (onDownload != null) ...[
             const Spacer(),
@@ -788,7 +788,7 @@ class CollectionArtwork extends StatelessWidget {
     final artist = kind == 'Artist';
     final placeholder = ColoredBox(
         color: Theme.of(context).colorScheme.surfaceContainerHighest,
-        child: Center(child: Icon(artist ? Icons.person_outline : Icons.queue_music, size: 48, color: Theme.of(context).colorScheme.onSurfaceVariant)));
+        child: Center(child: PhosphorAssetIcon.fromMaterialIcon(artist ? Icons.person_outline : Icons.queue_music, size: 48, color: Theme.of(context).colorScheme.onSurfaceVariant)));
     final covers = <String, Song>{};
     for (final song in tracks) {
       covers.putIfAbsent(song.providerAlbumId ?? song.artworkUrl ?? song.artworkId, () => song);

@@ -93,8 +93,8 @@ class _SearchPageState extends State<SearchPage> {
                   textInputAction: TextInputAction.search,
                   decoration: InputDecoration(
                       hintText: 'Songs, albums, artists',
-                      prefixIcon: const Icon(Icons.search),
-                      suffixIcon: ctrl.text.isEmpty ? null : IconButton(tooltip: 'Clear search', onPressed: () => search(''), icon: const Icon(Icons.close)))),
+                      prefixIcon: PhosphorAssetIcon.fromMaterialIcon(Icons.search),
+                      suffixIcon: ctrl.text.isEmpty ? null : IconButton(tooltip: 'Clear search', onPressed: () => search(''), icon: PhosphorAssetIcon.fromMaterialIcon(Icons.close)))),
               const SizedBox(height: 12),
               SingleChildScrollView(
                   scrollDirection: Axis.horizontal,
@@ -109,7 +109,7 @@ class _SearchPageState extends State<SearchPage> {
                 Padding(
                     padding: const EdgeInsets.only(bottom: 16),
                     child: Row(children: [
-                      const Icon(Icons.offline_pin_outlined, size: 20),
+                      PhosphorAssetIcon.fromMaterialIcon(Icons.offline_pin_outlined, size: 20),
                       const SizedBox(width: 8),
                       const Expanded(child: Text('Searching your offline library'))
                     ])),
@@ -135,7 +135,7 @@ class _SearchPageState extends State<SearchPage> {
                 if (s.recent.isEmpty) const Padding(padding: EdgeInsets.only(bottom: 24), child: Text('Search for a song, album, or artist you love.')),
                 ...s.recent.map((text) => ListTile(
                     contentPadding: EdgeInsets.zero,
-                    leading: const Icon(Icons.history),
+                    leading: PhosphorAssetIcon.fromMaterialIcon(Icons.history),
                     title: Text(text),
                     onTap: () => submitSearch(text),
                     trailing: IconButton(
@@ -143,7 +143,7 @@ class _SearchPageState extends State<SearchPage> {
                         onPressed: () {
                           s.removeRecent(text);
                         },
-                        icon: const Icon(Icons.close, size: 18)))),
+                        icon: PhosphorAssetIcon.fromMaterialIcon(Icons.close, size: 18)))),
                 const SizedBox(height: 12),
                 const SectionTitle('Explore your sound'),
                 Wrap(
@@ -170,9 +170,9 @@ class _SearchPageState extends State<SearchPage> {
                   const SectionTitle('Suggestions'),
                   ...s.search.state.suggestions.map((suggestion) => ListTile(
                         contentPadding: EdgeInsets.zero,
-                        leading: const Icon(Icons.search),
+                        leading: PhosphorAssetIcon.fromMaterialIcon(Icons.search),
                         title: Text(suggestion),
-                        trailing: IconButton(tooltip: 'Use suggestion', onPressed: () => search(suggestion), icon: const Icon(Icons.north_west)),
+                        trailing: IconButton(tooltip: 'Use suggestion', onPressed: () => search(suggestion), icon: PhosphorAssetIcon.fromMaterialIcon(Icons.north_west)),
                         onTap: () => submitSearch(suggestion),
                       )),
                 ],
@@ -249,7 +249,7 @@ class _SearchPageState extends State<SearchPage> {
                           ))
                 else if (playlistResults.isNotEmpty)
                   ...playlistResults.map((p) => ListTile(
-                      leading: const Icon(Icons.queue_music),
+                      leading: PhosphorAssetIcon.fromMaterialIcon(Icons.queue_music),
                       title: Text(p),
                       subtitle: Text('${s.playlistTracks[p]?.length ?? 0} tracks'),
                       onTap: () {
@@ -296,7 +296,7 @@ class _SearchPageState extends State<SearchPage> {
               if (!s.search.state.loadingMore && s.search.state.nextPageToken != null)
                 TextButton.icon(
                     onPressed: s.search.loadMore,
-                    icon: Icon(s.search.state.error.isEmpty ? Icons.expand_more : Icons.refresh),
+                    icon: PhosphorAssetIcon.fromMaterialIcon(s.search.state.error.isEmpty ? Icons.expand_more : Icons.refresh),
                     label: Text(s.search.state.error.isEmpty ? 'Load more results' : 'Retry more results')),
             ]));
       });

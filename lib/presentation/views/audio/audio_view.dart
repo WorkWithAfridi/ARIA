@@ -43,7 +43,7 @@ class EqualizerPage extends StatelessWidget {
                           title: Text(s.preset),
                           subtitle: const Text(
                               'Choose a sound or save your own curve'),
-                          trailing: const Icon(Icons.expand_more),
+                          trailing: PhosphorAssetIcon.fromMaterialIcon(Icons.expand_more),
                           onTap: () => openScreen(context, PresetsPage(s: s))),
                       const SizedBox(height: 16),
                       Semantics(
@@ -96,7 +96,7 @@ class EqualizerPage extends StatelessWidget {
                       Wrap(spacing: 12, runSpacing: 8, children: [
                         OutlinedButton.icon(
                             onPressed: s.equalizer.reset,
-                            icon: const Icon(Icons.restart_alt),
+                            icon: PhosphorAssetIcon.fromMaterialIcon(Icons.restart_alt),
                             label: const Text('Reset')),
                         TextButton.icon(
                             onPressed: () {
@@ -105,14 +105,14 @@ class EqualizerPage extends StatelessWidget {
                                   const SnackBar(
                                       content: Text('Custom preset saved')));
                             },
-                            icon: const Icon(Icons.bookmark_border),
+                            icon: PhosphorAssetIcon.fromMaterialIcon(Icons.bookmark_border),
                             label: const Text('Save preset')),
                         TextButton.icon(
                             onPressed: () => showDialog<void>(
                                 context: context,
                                 builder: (_) =>
                                     _SaveEqualizerPresetDialog(s: s)),
-                            icon: const Icon(Icons.add),
+                            icon: PhosphorAssetIcon.fromMaterialIcon(Icons.add),
                             label: const Text('Save as…')),
                       ]),
                       const SizedBox(height: 24),
@@ -141,7 +141,7 @@ class _EqualizerBandControl extends StatelessWidget {
             onPressed: s.eq && gain > -12
                 ? () => s.adjustBand(index, gain - .5)
                 : null,
-            icon: const Icon(Icons.remove)),
+            icon: PhosphorAssetIcon.fromMaterialIcon(Icons.remove)),
         Expanded(
             child: Slider(
                 value: gain,
@@ -157,7 +157,7 @@ class _EqualizerBandControl extends StatelessWidget {
             tooltip: 'Increase $frequency',
             onPressed:
                 s.eq && gain < 12 ? () => s.adjustBand(index, gain + .5) : null,
-            icon: const Icon(Icons.add)),
+            icon: PhosphorAssetIcon.fromMaterialIcon(Icons.add)),
       ]),
     ]);
   }
@@ -273,7 +273,7 @@ class PresetsPage extends StatelessWidget {
             for (final name in [...EqualizerViewModel.presets.keys, 'Custom'])
               ListTile(
                   title: Text(name),
-                  trailing: s.preset == name ? const Icon(Icons.check) : null,
+                  trailing: s.preset == name ? PhosphorAssetIcon.fromMaterialIcon(Icons.check) : null,
                   onTap: () {
                     s.selectPreset(name);
                     Navigator.pop(context);
@@ -290,10 +290,10 @@ class PresetsPage extends StatelessWidget {
                       Navigator.pop(context);
                     },
                     trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-                      if (s.preset == name) const Icon(Icons.check),
+                      if (s.preset == name) PhosphorAssetIcon.fromMaterialIcon(Icons.check),
                       IconButton(
                           tooltip: 'Delete preset $name',
-                          icon: const Icon(Icons.delete_outline),
+                          icon: PhosphorAssetIcon.fromMaterialIcon(Icons.delete_outline),
                           onPressed: () async {
                             final confirmed = await showDialog<bool>(
                                 context: context,
@@ -343,13 +343,13 @@ class DevicesPage extends StatelessWidget {
               ]
             ])
               ListTile(
-                  leading: Icon(d == 'This device'
+                  leading: PhosphorAssetIcon.fromMaterialIcon(d == 'This device'
                       ? Icons.phone_android
                       : d == 'Bluetooth headphones'
                           ? Icons.headphones
                           : Icons.speaker_outlined),
                   title: Text(d),
-                  trailing: s.device == d ? const Icon(Icons.check) : null,
+                  trailing: s.device == d ? PhosphorAssetIcon.fromMaterialIcon(Icons.check) : null,
                   onTap: () => s.selectDevice(d)),
             const SizedBox(height: 20),
             Text(

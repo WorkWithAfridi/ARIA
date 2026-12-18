@@ -86,12 +86,12 @@ class ArtistProfileStrip extends StatelessWidget {
                 child: Column(children: [
                   ClipOval(
                     child: artist.artworkUrl == null
-                        ? const SizedBox(
+                        ? SizedBox(
                             width: 88,
                             height: 88,
                             child: ColoredBox(
                                 color: Color(0xFF24373B),
-                                child: Icon(Icons.person,
+                                child: PhosphorAssetIcon.fromMaterialIcon(Icons.person,
                                     color: Colors.white, size: 38)))
                         : Image(
                             image: ResizeImage(
@@ -106,10 +106,10 @@ class ArtistProfileStrip extends StatelessWidget {
                             width: 88,
                             height: 88,
                             fit: BoxFit.cover,
-                            errorBuilder: (_, __, ___) => const SizedBox(
+                            errorBuilder: (_, __, ___) => SizedBox(
                                 width: 88,
                                 height: 88,
-                                child: ColoredBox(color: Color(0xFF24373B), child: Icon(Icons.person, color: Colors.white, size: 38)))),
+                                child: ColoredBox(color: Color(0xFF24373B), child: PhosphorAssetIcon.fromMaterialIcon(Icons.person, color: Colors.white, size: 38)))),
                   ),
                   const SizedBox(height: 8),
                   Text(artist.title,
@@ -196,11 +196,10 @@ class HomePage extends StatelessWidget {
           if (index == quickPickIndex) addQuickPicks();
         }
         if (quickPickIndex < 0) addQuickPicks();
-        return _HomeTypography(
-            child: Page(
-                title: 'Home',
-                animateEntrance: false,
-                child: MediaQuery(
+        return Page(
+            title: 'Home',
+            animateEntrance: false,
+            child: MediaQuery(
                 // Suppress shared motion primitives in lazily built Home items,
                 // including artwork and cards first built during scrolling.
                 data: MediaQuery.of(context).copyWith(disableAnimations: true),
@@ -279,24 +278,8 @@ class HomePage extends StatelessWidget {
                             slideNavigation: false),
                       ],
                       const SizedBox(height: 24),
-                    ])))));
+                    ]))));
       });
-}
-
-class _HomeTypography extends StatelessWidget {
-  const _HomeTypography({required this.child});
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Theme(
-        data: theme.copyWith(
-            textTheme: theme.textTheme.apply(fontFamily: 'Manrope'),
-            primaryTextTheme:
-                theme.primaryTextTheme.apply(fontFamily: 'Manrope')),
-        child: child);
-  }
 }
 
 class _CuratedPlaylistCarousel extends StatelessWidget {

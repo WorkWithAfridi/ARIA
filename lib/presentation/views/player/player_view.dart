@@ -50,27 +50,27 @@ class _NowPlayingState extends State<NowPlaying> {
       builder: (sheet) => SafeArea(
               child: Column(mainAxisSize: MainAxisSize.min, children: [
             ListTile(
-                leading: const Icon(Icons.queue_music),
+                leading: PhosphorAssetIcon.fromMaterialIcon(Icons.queue_music),
                 title: const Text('Queue'),
                 onTap: () {
                   Navigator.pop(sheet);
                   openScreen(context, QueuePage(s: s));
                 }),
             ListTile(
-                leading: Icon(s.repeat ? Icons.repeat_one : Icons.repeat),
+                leading: PhosphorAssetIcon.fromMaterialIcon(s.repeat ? Icons.repeat_one : Icons.repeat),
                 title: Text(s.repeat ? 'Repeat track is on' : 'Repeat track'),
                 trailing: Switch(
                     value: s.repeat, onChanged: (value) => s.setRepeat(value)),
                 onTap: () => s.setRepeat(!s.repeat)),
             ListTile(
-                leading: const Icon(Icons.tune),
+                leading: PhosphorAssetIcon.fromMaterialIcon(Icons.tune),
                 title: const Text('Equalizer'),
                 onTap: () {
                   Navigator.pop(sheet);
                   openScreen(context, EqualizerPage(s: s));
                 }),
             ListTile(
-                leading: const Icon(Icons.lyrics_outlined),
+                leading: PhosphorAssetIcon.fromMaterialIcon(Icons.lyrics_outlined),
                 title: Text(_lyricsMode ? 'Show player' : 'Full-screen lyrics'),
                 onTap: () {
                   Navigator.pop(sheet);
@@ -99,7 +99,7 @@ class _NowPlayingState extends State<NowPlaying> {
                       onTap: downloaded ? null : () => s.download(song));
                 }),
             ListTile(
-                leading: const Icon(Icons.more_horiz),
+                leading: PhosphorAssetIcon.fromMaterialIcon(Icons.more_horiz),
                 title: const Text('Track actions'),
                 onTap: () {
                   Navigator.pop(sheet);
@@ -149,13 +149,13 @@ class _NowPlayingState extends State<NowPlaying> {
                                     tooltip:
                                         s.liked ? 'Unlike track' : 'Like track',
                                     onPressed: () => s.like(s.current),
-                                    icon: Icon(s.liked
+                                    icon: PhosphorAssetIcon.fromMaterialIcon(s.liked
                                         ? Icons.favorite
                                         : Icons.favorite_border)),
                                 IconButton(
                                     tooltip: 'Player options',
                                     onPressed: _showPlayerOptions,
-                                    icon: const Icon(Icons.more_horiz)),
+                                    icon: PhosphorAssetIcon.fromMaterialIcon(Icons.more_horiz)),
                               ]),
                           if (_lyricsMode) ...[
                             SliverFillRemaining(
@@ -547,7 +547,7 @@ class MiniPlaybackDock extends StatelessWidget {
                         IconButton(
                             tooltip: 'Previous',
                             onPressed: () => s.next(-1),
-                            icon: const Icon(Icons.skip_previous)),
+                            icon: PhosphorAssetIcon.fromMaterialIcon(Icons.skip_previous)),
                         IconButton.filled(
                             tooltip: s.playing ? 'Pause' : 'Play',
                             onPressed: s.busy ? null : s.toggle,
@@ -555,7 +555,7 @@ class MiniPlaybackDock extends StatelessWidget {
                         IconButton(
                             tooltip: 'Next',
                             onPressed: () => s.next(),
-                            icon: const Icon(Icons.skip_next)),
+                            icon: PhosphorAssetIcon.fromMaterialIcon(Icons.skip_next)),
                       ]),
                     ])));
           }));
@@ -584,7 +584,7 @@ class LyricsPanel extends StatelessWidget {
               child: Padding(
                   padding: const EdgeInsets.all(32),
                   child: Column(mainAxisSize: MainAxisSize.min, children: [
-                    Icon(Icons.lyrics_outlined,
+                    PhosphorAssetIcon.fromMaterialIcon(Icons.lyrics_outlined,
                         size: 34,
                         color: Theme.of(context).colorScheme.secondary),
                     const SizedBox(height: 12),
@@ -780,14 +780,14 @@ class _PlaybackControlsState extends State<PlaybackControls> {
                   onPressed: () {
                     s.setShuffle(!s.shuffle);
                   },
-                  icon: Icon(Icons.shuffle,
+                  icon: PhosphorAssetIcon.fromMaterialIcon(Icons.shuffle,
                       color: s.shuffle
                           ? Theme.of(context).colorScheme.secondary
                           : null)),
               IconButton(
                   tooltip: 'Previous',
                   onPressed: () => s.next(-1),
-                  icon: const Icon(Icons.skip_previous)),
+                  icon: PhosphorAssetIcon.fromMaterialIcon(Icons.skip_previous)),
               IconButton.filled(
                   tooltip: s.busy
                       ? 'Loading'
@@ -815,12 +815,12 @@ class _PlaybackControlsState extends State<PlaybackControls> {
               IconButton(
                   tooltip: 'Next',
                   onPressed: () => s.next(),
-                  icon: const Icon(Icons.skip_next)),
+                  icon: PhosphorAssetIcon.fromMaterialIcon(Icons.skip_next)),
               IconButton(
                   tooltip: s.repeat ? 'Turn repeat off' : 'Repeat track',
                   isSelected: s.repeat,
                   onPressed: () => s.setRepeat(!s.repeat),
-                  icon: Icon(s.repeat ? Icons.repeat_one : Icons.repeat,
+                  icon: PhosphorAssetIcon.fromMaterialIcon(s.repeat ? Icons.repeat_one : Icons.repeat,
                       color: s.repeat
                           ? Theme.of(context).colorScheme.secondary
                           : null))
@@ -902,9 +902,9 @@ class QueuePage extends StatelessWidget {
                                 ]),
                         ReorderableDragStartListener(
                             index: i,
-                            child: const Padding(
+                            child: Padding(
                                 padding: EdgeInsets.all(8),
-                                child: Icon(Icons.drag_handle)))
+                                child: PhosphorAssetIcon.fromMaterialIcon(Icons.drag_handle)))
                       ]));
                 }));
       });

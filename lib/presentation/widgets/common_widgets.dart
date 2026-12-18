@@ -189,7 +189,7 @@ class EmptyView extends StatelessWidget {
       padding: const EdgeInsets.symmetric(vertical: 32, horizontal: 16),
       child: Column(mainAxisSize: MainAxisSize.min, children: [
         illustration ??
-            Icon(icon,
+            PhosphorAssetIcon.fromMaterialIcon(icon,
                 size: 36,
                 color: Theme.of(context).colorScheme.onSurfaceVariant),
         const SizedBox(height: 16),
@@ -214,12 +214,6 @@ class AppNavigation extends StatelessWidget {
   }
 
   static const labels = ['Home', 'Search', 'Library', 'Settings'];
-  static const railIcons = [
-    Icons.home_outlined,
-    Icons.search,
-    Icons.library_music_outlined,
-    Icons.settings_outlined
-  ];
   static const icons = ['house', 'magnifying-glass', 'music-notes', 'gear-six'];
   @override
   Widget build(BuildContext context) => rail
@@ -230,7 +224,7 @@ class AppNavigation extends StatelessWidget {
           destinations: List.generate(
               4,
               (i) => NavigationRailDestination(
-                  icon: Icon(railIcons[i]),
+                  icon: PhosphorAssetIcon(name: icons[i]),
                   label: Text(labels[i]))))
       : MediaQuery.removePadding(
           context: context,
@@ -273,21 +267,101 @@ class AppNavigation extends StatelessWidget {
 class PhosphorAssetIcon extends StatelessWidget {
   const PhosphorAssetIcon(
       {super.key, required this.name, this.size = 24, this.color});
+  factory PhosphorAssetIcon.fromMaterialIcon(IconData icon,
+          {Key? key, double size = 24, Color? color}) =>
+      PhosphorAssetIcon(
+          key: key,
+          name: _phosphorNamesByMaterialCodePoint[icon.codePoint] ??
+              'musicNotes',
+          size: size,
+          color: color);
   final String name;
   final double size;
   final Color? color;
 
   @override
-  Widget build(BuildContext context) => SvgPicture.asset(
-      'assets/icons/phosphor/light/$name.svg',
+  Widget build(BuildContext context) {
+    final assetName = name.replaceAllMapped(
+        RegExp('[A-Z]'), (match) => '-${match.group(0)!.toLowerCase()}');
+    return SvgPicture.asset(
+      'assets/icons/phosphor/light/$assetName.svg',
       width: size,
       height: size,
+      excludeFromSemantics: true,
       colorFilter: ColorFilter.mode(
           color ??
               IconTheme.of(context).color ??
               Theme.of(context).colorScheme.onSurfaceVariant,
           BlendMode.srcIn));
+  }
 }
+
+final _phosphorNamesByMaterialCodePoint = <int, String>{
+  Icons.add.codePoint: 'plus',
+  Icons.album.codePoint: 'vinylRecord',
+  Icons.album_outlined.codePoint: 'vinylRecord',
+  Icons.arrow_back.codePoint: 'arrowLeft',
+  Icons.auto_awesome_outlined.codePoint: 'sparkle',
+  Icons.bookmark_add_outlined.codePoint: 'bookmarkSimple',
+  Icons.bookmark_border.codePoint: 'bookmarkSimple',
+  Icons.check.codePoint: 'check',
+  Icons.check_circle.codePoint: 'checkCircle',
+  Icons.chevron_right.codePoint: 'caretRight',
+  Icons.circle.codePoint: 'circle',
+  Icons.circle_outlined.codePoint: 'circle',
+  Icons.close.codePoint: 'x',
+  Icons.cloud_off_outlined.codePoint: 'cloudSlash',
+  Icons.delete_outline.codePoint: 'trash',
+  Icons.download_done.codePoint: 'downloadSimple',
+  Icons.download_outlined.codePoint: 'downloadSimple',
+  Icons.drag_handle.codePoint: 'dotsSixVertical',
+  Icons.equalizer.codePoint: 'equalizer',
+  Icons.error_outline.codePoint: 'warningCircle',
+  Icons.expand_more.codePoint: 'caretDown',
+  Icons.favorite.codePoint: 'heart',
+  Icons.favorite_border.codePoint: 'heart',
+  Icons.folder_outlined.codePoint: 'folderSimple',
+  Icons.graphic_eq.codePoint: 'waveform',
+  Icons.headphones.codePoint: 'headphones',
+  Icons.history.codePoint: 'clockCounterClockwise',
+  Icons.home_outlined.codePoint: 'house',
+  Icons.info_outline.codePoint: 'info',
+  Icons.library_music_outlined.codePoint: 'musicNotes',
+  Icons.lyrics_outlined.codePoint: 'textAa',
+  Icons.more_horiz.codePoint: 'dotsThree',
+  Icons.music_note.codePoint: 'musicNote',
+  Icons.nightlight.codePoint: 'moon',
+  Icons.nightlight_round.codePoint: 'moon',
+  Icons.north_west.codePoint: 'arrowUpLeft',
+  Icons.offline_pin_outlined.codePoint: 'cloudCheck',
+  Icons.pause.codePoint: 'pause',
+  Icons.palette_outlined.codePoint: 'palette',
+  Icons.person.codePoint: 'user',
+  Icons.person_outline.codePoint: 'user',
+  Icons.phone_android.codePoint: 'deviceMobile',
+  Icons.play_arrow_rounded.codePoint: 'play',
+  Icons.play_circle_outline.codePoint: 'playCircle',
+  Icons.queue_music.codePoint: 'queue',
+  Icons.radio_button_unchecked.codePoint: 'circle',
+  Icons.refresh.codePoint: 'arrowClockwise',
+  Icons.remove.codePoint: 'minus',
+  Icons.remove_circle_outline.codePoint: 'minusCircle',
+  Icons.repeat.codePoint: 'repeat',
+  Icons.repeat_one.codePoint: 'repeatOnce',
+  Icons.restart_alt.codePoint: 'arrowCounterClockwise',
+  Icons.search.codePoint: 'magnifyingGlass',
+  Icons.search_off.codePoint: 'magnifyingGlassMinus',
+  Icons.settings_outlined.codePoint: 'gearSix',
+  Icons.shuffle.codePoint: 'shuffle',
+  Icons.skip_next.codePoint: 'skipForward',
+  Icons.skip_previous.codePoint: 'skipBack',
+  Icons.sort_by_alpha.codePoint: 'sortAscending',
+  Icons.speaker_outlined.codePoint: 'speakerHigh',
+  Icons.tune.codePoint: 'slidersHorizontal',
+  Icons.waves.codePoint: 'waves',
+  Icons.wifi_off.codePoint: 'wifiSlash',
+  Icons.wifi_outlined.codePoint: 'wifiHigh',
+};
 
 class DetailFrame extends StatelessWidget {
   const DetailFrame(
@@ -476,7 +550,7 @@ class TrackRow extends StatelessWidget {
                               style: IconButton.styleFrom(
                                   shape: const CircleBorder()),
                               onPressed: onPlay ?? () => s.play(song),
-                              icon: Icon(active && s.playing
+                              icon: PhosphorAssetIcon.fromMaterialIcon(active && s.playing
                                   ? Icons.pause
                                   : Icons.play_arrow_rounded))
                         ])))));
@@ -501,7 +575,7 @@ class _DownloadMotionIcon extends StatelessWidget {
       child: MotionSwitcher(
           duration: 240,
           child: progress == null
-              ? Icon(downloaded ? Icons.download_done : Icons.download_outlined,
+              ? PhosphorAssetIcon.fromMaterialIcon(downloaded ? Icons.download_done : Icons.download_outlined,
                   key: ValueKey(downloaded), size: size)
               : TweenAnimationBuilder<double>(
                   key: const ValueKey('progress'),
@@ -517,7 +591,7 @@ class _DownloadMotionIcon extends StatelessWidget {
                                 backgroundColor: Theme.of(context)
                                     .colorScheme
                                     .outlineVariant),
-                            if (showCancel) Icon(Icons.close, size: size * .56),
+                            if (showCancel) PhosphorAssetIcon.fromMaterialIcon(Icons.close, size: size * .56),
                           ]))));
 }
 
@@ -678,7 +752,7 @@ void showPlaylistPicker(BuildContext context, MusicSession s, Song song) {
                         .showSnackBar(SnackBar(content: Text('Added to $p')));
                   }),
             ListTile(
-                leading: const Icon(Icons.add),
+                leading: PhosphorAssetIcon.fromMaterialIcon(Icons.add),
                 title: const Text('Create playlist'),
                 onTap: () async {
                   Navigator.pop(c);
@@ -899,7 +973,7 @@ class _MiniPlayerState extends State<MiniPlayer> {
                             IconButton(
                               tooltip: 'Next track',
                               onPressed: () => s.next(),
-                              icon: const Icon(Icons.skip_next),
+                              icon: PhosphorAssetIcon.fromMaterialIcon(Icons.skip_next),
                             ),
                         ]),
                       ),

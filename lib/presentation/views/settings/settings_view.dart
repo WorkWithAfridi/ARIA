@@ -18,53 +18,53 @@ class SettingsPage extends StatelessWidget {
             final experience =
                 _FlatSettingsSection(title: 'Your experience', children: [
               ListTile(
-                  leading: const Icon(Icons.palette_outlined),
+                  leading: PhosphorAssetIcon.fromMaterialIcon(Icons.palette_outlined),
                   title: const Text('Appearance'),
                   subtitle: Text(
                       '${s.dynamicTheme ? 'Track colors · ' : ''}${s.theme.name[0].toUpperCase()}${s.theme.name.substring(1)} theme'),
-                  trailing: const Icon(Icons.chevron_right),
+                  trailing: PhosphorAssetIcon.fromMaterialIcon(Icons.chevron_right),
                   onTap: () => openScreen(context, AppearancePage(s: s))),
               ListTile(
-                  leading: const Icon(Icons.play_circle_outline),
+                  leading: PhosphorAssetIcon.fromMaterialIcon(Icons.play_circle_outline),
                   title: const Text('Playback preferences'),
                   subtitle: const Text('Quality, shuffle and repeat'),
-                  trailing: const Icon(Icons.chevron_right),
+                  trailing: PhosphorAssetIcon.fromMaterialIcon(Icons.chevron_right),
                   onTap: () => openScreen(context, PlaybackPreferences(s: s))),
               ListTile(
-                  leading: const Icon(Icons.tune),
+                  leading: PhosphorAssetIcon.fromMaterialIcon(Icons.tune),
                   title: const Text('Equalizer'),
                   subtitle: Text(s.eq ? s.preset : 'Off'),
-                  trailing: const Icon(Icons.chevron_right),
+                  trailing: PhosphorAssetIcon.fromMaterialIcon(Icons.chevron_right),
                   onTap: () => openScreen(context, EqualizerPage(s: s))),
               ListTile(
-                  leading: const Icon(Icons.speaker_outlined),
+                  leading: PhosphorAssetIcon.fromMaterialIcon(Icons.speaker_outlined),
                   title: const Text('Audio output'),
                   subtitle: Text(s.device),
-                  trailing: const Icon(Icons.chevron_right),
+                  trailing: PhosphorAssetIcon.fromMaterialIcon(Icons.chevron_right),
                   onTap: () => openScreen(context, DevicesPage(s: s))),
             ]);
             final connection = _FlatSettingsSection(
                 title: 'Downloads & connection',
                 children: [
                   SwitchListTile(
-                      secondary: const Icon(Icons.cloud_off_outlined),
+                      secondary: PhosphorAssetIcon.fromMaterialIcon(Icons.cloud_off_outlined),
                       contentPadding: EdgeInsets.zero,
                       title: const Text('Offline mode'),
                       subtitle: const Text('Browse downloaded music only'),
                       value: s.offline,
                       onChanged: s.setOffline),
                   SwitchListTile(
-                      secondary: const Icon(Icons.wifi_outlined),
+                      secondary: PhosphorAssetIcon.fromMaterialIcon(Icons.wifi_outlined),
                       contentPadding: EdgeInsets.zero,
                       title: const Text('Wi-Fi downloads only'),
                       value: s.wifiOnly,
                       onChanged: s.setWifiOnly),
                   ListTile(
-                      leading: const Icon(Icons.download_outlined),
+                      leading: PhosphorAssetIcon.fromMaterialIcon(Icons.download_outlined),
                       title: const Text('Downloads'),
                       subtitle: Text(
                           '${s.downloaded.length} saved · ${s.downloading.length} in progress'),
-                      trailing: const Icon(Icons.chevron_right),
+                      trailing: PhosphorAssetIcon.fromMaterialIcon(Icons.chevron_right),
                       onTap: () => openScreen(
                           context,
                           CollectionPage(
@@ -73,9 +73,9 @@ class SettingsPage extends StatelessWidget {
                               items: const [],
                               kind: 'Downloads'))),
                   ListTile(
-                      leading: const Icon(Icons.offline_pin_outlined),
+                      leading: PhosphorAssetIcon.fromMaterialIcon(Icons.offline_pin_outlined),
                       title: const Text('Offline library'),
-                      trailing: const Icon(Icons.chevron_right),
+                      trailing: PhosphorAssetIcon.fromMaterialIcon(Icons.chevron_right),
                       onTap: () => openScreen(
                           context,
                           CollectionPage(
@@ -84,10 +84,10 @@ class SettingsPage extends StatelessWidget {
                               items: const [],
                               kind: 'Offline library'))),
                   ListTile(
-                      leading: const Icon(Icons.info_outline),
+                      leading: PhosphorAssetIcon.fromMaterialIcon(Icons.info_outline),
                       title: const Text('System status'),
                       subtitle: const Text('Connection and audio support'),
-                      trailing: const Icon(Icons.chevron_right),
+                      trailing: PhosphorAssetIcon.fromMaterialIcon(Icons.chevron_right),
                       onTap: () => openScreen(context, StatusPage(s: s))),
                 ]);
             return ListTileTheme(
@@ -115,11 +115,11 @@ class SettingsPage extends StatelessWidget {
                       const SizedBox(height: 28),
                       _FlatSettingsSection(title: 'Make it yours', children: [
                         ListTile(
-                            leading: const Icon(Icons.auto_awesome_outlined),
+                            leading: PhosphorAssetIcon.fromMaterialIcon(Icons.auto_awesome_outlined),
                             title: const Text('Replay introduction'),
                             subtitle: const Text(
                                 'Revisit the introduction and choose a starting song'),
-                            trailing: const Icon(Icons.chevron_right),
+                            trailing: PhosphorAssetIcon.fromMaterialIcon(Icons.chevron_right),
                             onTap: () {
                               s.intro.replay();
                               Navigator.of(context)
@@ -179,7 +179,7 @@ class AppearancePage extends StatelessWidget {
                   subtitle: mode == ThemeMode.system
                       ? const Text('Follow your device appearance')
                       : null,
-                  trailing: s.theme == mode ? const Icon(Icons.check) : null,
+                  trailing: s.theme == mode ? PhosphorAssetIcon.fromMaterialIcon(Icons.check) : null,
                   onTap: () => s.setTheme(mode))
           ])));
 }
@@ -229,13 +229,13 @@ class StatusPage extends StatelessWidget {
       transport: false,
       child: ListView(padding: pagePadding, children: [
         ListTile(
-            leading: const Icon(Icons.wifi_off),
+            leading: PhosphorAssetIcon.fromMaterialIcon(Icons.wifi_off),
             title: const Text('No internet'),
             subtitle: const Text('View connection recovery'),
             onTap: () => openScreen(
                 context, SystemStatePage(s: s, type: 'No internet'))),
         ListTile(
-            leading: const Icon(Icons.error_outline),
+            leading: PhosphorAssetIcon.fromMaterialIcon(Icons.error_outline),
             title: const Text('Playback failed'),
             subtitle: const Text('View playback recovery'),
             onTap: () {
@@ -243,7 +243,7 @@ class StatusPage extends StatelessWidget {
               openPlayer(context, s);
             }),
         ListTile(
-            leading: const Icon(Icons.tune),
+            leading: PhosphorAssetIcon.fromMaterialIcon(Icons.tune),
             title: const Text('Audio processing'),
             subtitle: const Text('View unsupported audio output'),
             onTap: () => openScreen(
@@ -306,7 +306,7 @@ class StatePanel extends StatelessWidget {
     final content = Padding(
         padding: const EdgeInsets.all(8),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Icon(icon, color: Theme.of(context).colorScheme.onSurfaceVariant),
+          PhosphorAssetIcon.fromMaterialIcon(icon, color: Theme.of(context).colorScheme.onSurfaceVariant),
           const SizedBox(height: 20),
           Text(title, style: Theme.of(context).textTheme.titleLarge),
           const SizedBox(height: 8),
