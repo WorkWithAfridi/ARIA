@@ -214,12 +214,7 @@ class AppNavigation extends StatelessWidget {
   }
 
   static const labels = ['Home', 'Search', 'Library', 'Settings'];
-  static const icons = [
-    Icons.home_outlined,
-    Icons.search,
-    Icons.library_music_outlined,
-    Icons.settings_outlined
-  ];
+  static const icons = ['house', 'magnifying-glass', 'music-notes', 'gear-six'];
   @override
   Widget build(BuildContext context) => rail
       ? NavigationRail(
@@ -229,7 +224,8 @@ class AppNavigation extends StatelessWidget {
           destinations: List.generate(
               4,
               (i) => NavigationRailDestination(
-                  icon: Icon(icons[i]), label: Text(labels[i]))))
+                  icon: PhosphorAssetIcon(name: icons[i]),
+                  label: Text(labels[i]))))
       : MediaQuery.removePadding(
           context: context,
           removeTop: true,
@@ -244,7 +240,8 @@ class AppNavigation extends StatelessWidget {
                     destinations: List.generate(
                         labels.length,
                         (i) => NavigationDestination(
-                            icon: Icon(icons[i]), label: labels[i]))),
+                            icon: PhosphorAssetIcon(name: icons[i]),
+                            label: labels[i]))),
                 IgnorePointer(
                     child: AnimatedAlign(
                         duration: motionDuration(context, 300),
@@ -265,6 +262,25 @@ class AppNavigation extends StatelessWidget {
                                         borderRadius:
                                             BorderRadius.circular(2))))))),
               ])));
+}
+
+class PhosphorAssetIcon extends StatelessWidget {
+  const PhosphorAssetIcon(
+      {super.key, required this.name, this.size = 24, this.color});
+  final String name;
+  final double size;
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context) => SvgPicture.asset(
+      'assets/icons/phosphor/light/$name.svg',
+      width: size,
+      height: size,
+      colorFilter: ColorFilter.mode(
+          color ??
+              IconTheme.of(context).color ??
+              Theme.of(context).colorScheme.onSurfaceVariant,
+          BlendMode.srcIn));
 }
 
 class DetailFrame extends StatelessWidget {

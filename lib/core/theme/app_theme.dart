@@ -96,7 +96,7 @@ ThemeData stillwaveTheme(Brightness brightness,
               color: states.contains(WidgetState.selected) ? accent : secondary,
               size: 24)),
           labelTextStyle: WidgetStateProperty.resolveWith((states) => TextStyle(
-              fontFamily: 'Inter',
+              fontFamily: 'Manrope',
               fontSize: 12,
               fontWeight: states.contains(WidgetState.selected)
                   ? FontWeight.w700
@@ -106,9 +106,9 @@ ThemeData stillwaveTheme(Brightness brightness,
           backgroundColor: surface,
           indicatorColor: container,
           selectedIconTheme: IconThemeData(color: accent),
-          selectedLabelTextStyle: TextStyle(color: fg, fontFamily: 'Inter'),
+          selectedLabelTextStyle: TextStyle(color: fg, fontFamily: 'Manrope'),
           unselectedLabelTextStyle:
-              TextStyle(color: secondary, fontFamily: 'Inter')),
+              TextStyle(color: secondary, fontFamily: 'Manrope')),
       bottomSheetTheme: BottomSheetThemeData(
           backgroundColor: surface,
           showDragHandle: true,

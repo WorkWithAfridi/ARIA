@@ -196,10 +196,11 @@ class HomePage extends StatelessWidget {
           if (index == quickPickIndex) addQuickPicks();
         }
         if (quickPickIndex < 0) addQuickPicks();
-        return Page(
-            title: 'Home',
-            animateEntrance: false,
-            child: MediaQuery(
+        return _HomeTypography(
+            child: Page(
+                title: 'Home',
+                animateEntrance: false,
+                child: MediaQuery(
                 // Suppress shared motion primitives in lazily built Home items,
                 // including artwork and cards first built during scrolling.
                 data: MediaQuery.of(context).copyWith(disableAnimations: true),
@@ -219,7 +220,8 @@ class HomePage extends StatelessWidget {
                             padding: const EdgeInsets.only(bottom: 12),
                             child: Surface(
                                 child: Row(children: [
-                              const Icon(Icons.cloud_off_outlined, size: 20),
+                              const PhosphorAssetIcon(
+                                  name: 'cloud-slash', size: 20),
                               const SizedBox(width: 10),
                               Expanded(child: Text(s.catalog.state.error)),
                               TextButton(
@@ -231,7 +233,8 @@ class HomePage extends StatelessWidget {
                             padding: const EdgeInsets.only(bottom: 16),
                             child: Surface(
                                 child: Row(children: [
-                              const Icon(Icons.offline_pin_outlined, size: 20),
+                              const PhosphorAssetIcon(
+                                  name: 'music-notes', size: 20),
                               const SizedBox(width: 8),
                               const Expanded(child: Text('Offline library')),
                               TextButton(
@@ -250,9 +253,9 @@ class HomePage extends StatelessWidget {
                             message: s.offline
                                 ? 'Turn off offline mode and download a few favorites.'
                                 : 'Search for a song or artist. Your home will adapt as you listen and like tracks.',
-                            icon: s.offline
-                                ? Icons.wifi_off
-                                : Icons.headphones_outlined,
+                            illustration: PhosphorAssetIcon(
+                                name: s.offline ? 'wifi-slash' : 'headphones',
+                                size: 36),
                             action: TextButton(
                                 onPressed: () => s.offline
                                     ? s.setOffline(false)
@@ -276,8 +279,24 @@ class HomePage extends StatelessWidget {
                             slideNavigation: false),
                       ],
                       const SizedBox(height: 24),
-                    ]))));
+                    ])))));
       });
+}
+
+class _HomeTypography extends StatelessWidget {
+  const _HomeTypography({required this.child});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Theme(
+        data: theme.copyWith(
+            textTheme: theme.textTheme.apply(fontFamily: 'Manrope'),
+            primaryTextTheme:
+                theme.primaryTextTheme.apply(fontFamily: 'Manrope')),
+        child: child);
+  }
 }
 
 class _CuratedPlaylistCarousel extends StatelessWidget {
@@ -419,13 +438,13 @@ class _CuratedPlaylistCard extends StatelessWidget {
                                   visualDensity: VisualDensity.compact,
                                   onPressed: () => s.playFromCollection(
                                       shelf.tracks.first, shelf.tracks),
-                                  icon: const Icon(Icons.play_arrow_rounded)),
+                                  icon: const PhosphorAssetIcon(name: 'play')),
                               IconButton(
                                   tooltip: 'Save as a playlist',
                                   visualDensity: VisualDensity.compact,
                                   onPressed: () => _save(context),
-                                  icon: const Icon(
-                                      Icons.bookmark_add_outlined)),
+                                  icon: const PhosphorAssetIcon(
+                                      name: 'bookmark-simple')),
                             ]),
                           ]))),
             ])));
@@ -585,9 +604,10 @@ class _QuickPickTile extends StatelessWidget {
                               color: foreground.withValues(alpha: .72)))
                     ])),
                 const SizedBox(width: 4),
-                Icon(Icons.play_arrow_rounded,
+                PhosphorAssetIcon(
+                    name: 'play',
                     size: 20,
-                    color: foreground.withValues(alpha: .78))
+                    color: foreground)
               ]))));
         });
   }
