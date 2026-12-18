@@ -368,9 +368,10 @@ class _CoverPlayerContent extends StatelessWidget {
                               centered: true)),
                       const SizedBox(height: 12),
                       SizedBox(
-                          height: 112,
+                          height: 176,
                           child: _PlayerLyricsPreview(
                               s: s, lyrics: lyrics, trackId: s.current.id)),
+                      const SizedBox(height: 12),
                       if (s.playbackError)
                         StatePanel(
                             title: 'Playback failed',
@@ -452,26 +453,41 @@ class _PlayerLyricsPreview extends StatelessWidget {
                   for (var offset = 0;
                       offset < 3 && first + offset < data.lines.length;
                       offset++)
-                    Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 4),
-                        child: Text(data.lines[first + offset].text,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            textAlign: TextAlign.center,
-                            style: Theme.of(context)
-                                .textTheme
-                                .bodyLarge
-                                ?.copyWith(
-                                    color: Theme.of(context)
-                                        .colorScheme
-                                        .onSurface
-                                        .withValues(
-                                            alpha: first + offset == active
-                                                ? 1
-                                                : .36),
-                                    fontWeight: first + offset == active
-                                        ? FontWeight.w600
-                                        : FontWeight.w400))),
+                    SizedBox(
+                        height: 56,
+                        child: Center(
+                            child: AnimatedSwitcher(
+                                duration: motionDuration(context, 300),
+                                switchInCurve: Curves.easeOutCubic,
+                                switchOutCurve: Curves.easeInCubic,
+                                transitionBuilder: (child, animation) =>
+                                    FadeTransition(
+                                        opacity: animation,
+                                        child: SlideTransition(
+                                            position: Tween<Offset>(
+                                                    begin: const Offset(0, .2),
+                                                    end: Offset.zero)
+                                                .animate(animation),
+                                            child: child)),
+                                child: Text(data.lines[first + offset].text,
+                                    key: ValueKey(first + offset),
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                    textAlign: TextAlign.center,
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .bodyLarge
+                                        ?.copyWith(
+                                            color: Theme.of(context)
+                                                .colorScheme
+                                                .onSurface
+                                                .withValues(
+                                                    alpha: first + offset == active
+                                                        ? 1
+                                                        : .36),
+                                            fontWeight: first + offset == active
+                                                ? FontWeight.w600
+                                                : FontWeight.w400))))),
                 ]);
           }));
 }
