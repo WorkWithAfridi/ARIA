@@ -54,13 +54,16 @@ void openArtist(BuildContext context, MusicSession s, Song song) => openScreen(
         lookupArtist: song.isStream));
 
 class Brand extends StatelessWidget {
-  const Brand({super.key});
+  const Brand({super.key, this.showMark = true});
+  final bool showMark;
   @override
   Widget build(BuildContext context) =>
-      const Row(mainAxisSize: MainAxisSize.min, children: [
-        WaveMark(size: 26),
-        SizedBox(width: 8),
-        Flexible(
+      Row(mainAxisSize: MainAxisSize.min, children: [
+        if (showMark) ...[
+          const WaveMark(size: 26),
+          const SizedBox(width: 8),
+        ],
+        const Flexible(
             child: Text('Stillwave',
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
@@ -95,7 +98,7 @@ class Page extends StatelessWidget {
                           style: Theme.of(context).textTheme.headlineLarge)),
                   if (action != null) action!,
                   const SizedBox(width: 12),
-                  const Brand(),
+                  const Brand(showMark: false),
                 ])),
             Expanded(child: animateEntrance ? Entrance(child: child) : child)
           ])));
@@ -303,7 +306,7 @@ class DetailFrame extends StatelessWidget {
                             child: Text(title,
                                 maxLines: 1, overflow: TextOverflow.ellipsis)),
                         const SizedBox(width: 12),
-                        const Brand(),
+                        const Brand(showMark: false),
                       ]),
                       actions: actions),
               body: SafeArea(
