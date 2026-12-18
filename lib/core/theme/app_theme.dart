@@ -106,9 +106,9 @@ ThemeData stillwaveTheme(Brightness brightness,
           backgroundColor: surface,
           indicatorColor: container,
           selectedIconTheme: IconThemeData(color: accent),
-          selectedLabelTextStyle: TextStyle(color: fg, fontFamily: 'Manrope'),
+          selectedLabelTextStyle: TextStyle(color: fg, fontFamily: 'Inter'),
           unselectedLabelTextStyle:
-              TextStyle(color: secondary, fontFamily: 'Manrope')),
+              TextStyle(color: secondary, fontFamily: 'Inter')),
       bottomSheetTheme: BottomSheetThemeData(
           backgroundColor: surface,
           showDragHandle: true,

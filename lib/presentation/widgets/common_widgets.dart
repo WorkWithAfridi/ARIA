@@ -214,6 +214,12 @@ class AppNavigation extends StatelessWidget {
   }
 
   static const labels = ['Home', 'Search', 'Library', 'Settings'];
+  static const railIcons = [
+    Icons.home_outlined,
+    Icons.search,
+    Icons.library_music_outlined,
+    Icons.settings_outlined
+  ];
   static const icons = ['house', 'magnifying-glass', 'music-notes', 'gear-six'];
   @override
   Widget build(BuildContext context) => rail
@@ -224,7 +230,7 @@ class AppNavigation extends StatelessWidget {
           destinations: List.generate(
               4,
               (i) => NavigationRailDestination(
-                  icon: PhosphorAssetIcon(name: icons[i]),
+                  icon: Icon(railIcons[i]),
                   label: Text(labels[i]))))
       : MediaQuery.removePadding(
           context: context,
