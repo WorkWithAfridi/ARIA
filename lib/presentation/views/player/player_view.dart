@@ -33,7 +33,9 @@ class _NowPlayingState extends State<NowPlaying> {
     final key = LyricsRepository.metadataKey(s.current);
     if (_lyricsKey == key && !retry) return;
     _lyricsKey = key;
-    setState(() => _loaded = _lyrics.forSong(s.current));
+    setState(() {
+      _loaded = _lyrics.forSong(s.current);
+    });
   }
 
   @override
@@ -307,6 +309,7 @@ class _CoverPlayerContent extends StatelessWidget {
     final screen = MediaQuery.sizeOf(context);
     final width = min(screen.width - 48, 760.0);
     final artSize = min(width * .64, 250.0).clamp(190.0, 250.0).toDouble();
+    final upcoming = s.queue.where((song) => song.id != s.current.id).toList();
     final theme = Theme.of(context);
     return Center(
         child: ConstrainedBox(
@@ -382,6 +385,19 @@ class _CoverPlayerContent extends StatelessWidget {
                             })
                       else
                         PlaybackControls(key: ValueKey(s.current.id), s: s),
+                      if (upcoming.isNotEmpty) ...[
+                        const SizedBox(height: 24),
+                        Row(children: [
+                          const Expanded(child: SectionTitle('Up next')),
+                          TextButton(
+                              onPressed: () =>
+                                  openScreen(context, QueuePage(s: s)),
+                              child: const Text('View queue')),
+                        ]),
+                        const SizedBox(height: 4),
+                        ...upcoming.map((song) =>
+                            TrackRow(key: ValueKey(song.id), song: song, s: s)),
+                      ],
                     ]))));
   }
 }
@@ -796,9 +812,13 @@ class _PlaybackControlsState extends State<PlaybackControls> {
                   onPressed: () => s.next(),
                   icon: const Icon(Icons.skip_next)),
               IconButton(
-                  tooltip: 'Queue',
-                  onPressed: () => openScreen(context, QueuePage(s: s)),
-                  icon: const Icon(Icons.queue_music_outlined))
+                  tooltip: s.repeat ? 'Turn repeat off' : 'Repeat track',
+                  isSelected: s.repeat,
+                  onPressed: () => s.setRepeat(!s.repeat),
+                  icon: Icon(s.repeat ? Icons.repeat_one : Icons.repeat,
+                      color: s.repeat
+                          ? Theme.of(context).colorScheme.secondary
+                          : null))
             ])
           ]));
 }
