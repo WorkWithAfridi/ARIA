@@ -486,7 +486,6 @@ class _CollectionPageState extends State<CollectionPage> {
                       ..._buildArtistSections(context, list)
                     else
                       ...list.indexed.map((entry) => Row(children: [
-                            if (!downloads && kind != 'Favorites' && kind != 'Recently played') _TrackNumber(entry.$1 + 1),
                             Expanded(
                                 child: TrackRow(
                                     song: entry.$2,
@@ -533,7 +532,6 @@ class _CollectionPageState extends State<CollectionPage> {
         for (final entry in songs.indexed) {
           displayed.add(entry.$2.id);
           music.add(Row(children: [
-            _TrackNumber(entry.$1 + 1),
             Expanded(child: TrackRow(song: entry.$2, s: s, showDownload: true, onPlay: () => s.playFromCollection(entry.$2, songs))),
           ]));
         }
@@ -570,7 +568,6 @@ class _CollectionPageState extends State<CollectionPage> {
       music.add(SectionTitle(displayed.isEmpty ? 'Top songs' : 'More top tracks'));
       for (final entry in more.indexed) {
         music.add(Row(children: [
-          _TrackNumber(entry.$1 + 1),
           Expanded(child: TrackRow(song: entry.$2, s: s, showDownload: true, onPlay: () => s.playFromCollection(entry.$2, allTracks))),
         ]));
       }
@@ -840,12 +837,4 @@ class _CollectionDescriptionState extends State<CollectionDescription> {
             style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant)),
         if (widget.text.length > 150) TextButton(onPressed: () => setState(() => _expanded = !_expanded), child: Text(_expanded ? 'Show less' : 'Read more')),
       ]);
-}
-
-class _TrackNumber extends StatelessWidget {
-  const _TrackNumber(this.number);
-  final int number;
-  @override
-  Widget build(BuildContext context) =>
-      ExcludeSemantics(child: SizedBox(width: 28, child: Text('$number', textAlign: TextAlign.center, style: Theme.of(context).textTheme.bodySmall)));
 }

@@ -404,6 +404,7 @@ class TrackRow extends StatelessWidget {
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(fontSize: 12)),
                 onTap: onPlay ?? () => s.play(song),
+                onLongPress: () => showTrackActions(context, s, song),
                 trailing: Row(mainAxisSize: MainAxisSize.min, children: [
                   if (showDownload)
                     IconButton(
@@ -418,10 +419,6 @@ class TrackRow extends StatelessWidget {
                             showCancel: true),
                         onPressed: () =>
                             requestTrackDownload(context, s, song)),
-                  IconButton(
-                      tooltip: 'Actions for ${song.title}',
-                      icon: const Icon(Icons.more_vert, size: 20),
-                      onPressed: () => showTrackActions(context, s, song)),
                   IconButton.filledTonal(
                       tooltip: active && s.playing
                           ? 'Pause ${song.title}'
