@@ -31,6 +31,8 @@ iOS/macOS use just_audio's native implementation. Linux/Windows use just_audio_m
 
 Android playback now runs in a service-owned Media3 player/session, with lock-screen and notification transport controls while the Flutter activity is backgrounded. Direct and SABR candidates include provider playback metadata. Casting, authenticated library sync, and durable offline audio are still outstanding. iOS/macOS/Linux/Windows still use Stillwave's previous resolver and local playback engines. Live audio follows system routing. Offline downloads remain an explicitly simulated demo feature.
 
+The Android full-screen player can render a live waveform by measuring short-time amplitude from decoded PCM in Media3's audio processor. This reads the playback stream and does not use microphone capture. The waveform shows a rolling window of audio that has just played; unplayed sections are not available from a live stream. Other platform engines do not currently expose decoded PCM and continue to use a standard seek slider.
+
 Browser extraction/playback may be blocked by CORS and autoplay policies. Use Android for real streaming verification; demo mode remains fully offline across UI targets.
 
 Future provider adapters should implement MusicRepository and PlaybackResolver, and can reuse AudioEngine. Background playback and durable audio download storage should be separate transport/storage additions, preserving ViewModel state ownership.

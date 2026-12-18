@@ -764,51 +764,80 @@ class _PlaybackControlsState extends State<PlaybackControls> {
             Builder(builder: (context) {
               final theme = Theme.of(context);
               final duration = s.duration.toDouble();
-              final position =
-                  (_scrubPosition ?? s.position.toDouble()).clamp(0, duration);
+              final position = (_scrubPosition ?? s.position.toDouble())
+                  .clamp(0, duration)
+                  .toDouble();
               final progress = duration <= 0 ? 0.0 : position / duration;
               final canScrub = !s.busy && duration > 0;
               return LayoutBuilder(builder: (context, constraints) {
                 void update(Offset offset) =>
                     _updateScrubPosition(offset.dx, constraints.maxWidth);
                 return Semantics(
-                    label: 'Track progress',
-                    value: '${fmt(position.round())} of ${fmt(s.duration)}',
-                    slider: true,
-                    onIncrease: canScrub
-                        ? () => s.seek((s.position + 5).clamp(0, s.duration))
+                  label: 'Track progress',
+                  value: '${fmt(position.round())} of ${fmt(s.duration)}',
+                  slider: true,
+                  onIncrease: canScrub
+                      ? () => s.seek((s.position + 5).clamp(0, s.duration))
+                      : null,
+                  onDecrease: canScrub
+                      ? () => s.seek((s.position - 5).clamp(0, s.duration))
+                      : null,
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTapDown: canScrub && s.hasLiveWaveform
+                        ? (details) => update(details.localPosition)
                         : null,
-                    onDecrease: canScrub
-                        ? () => s.seek((s.position - 5).clamp(0, s.duration))
+                    onTapUp: canScrub && s.hasLiveWaveform
+                        ? (_) => _finishScrub()
                         : null,
-                    child: GestureDetector(
-                        behavior: HitTestBehavior.opaque,
-                        onTapDown: canScrub
-                            ? (details) => update(details.localPosition)
-                            : null,
-                        onTapUp: canScrub ? (_) => _finishScrub() : null,
-                        onTapCancel: () =>
-                            setState(() => _scrubPosition = null),
-                        onHorizontalDragStart: canScrub
-                            ? (details) => update(details.localPosition)
-                            : null,
-                        onHorizontalDragUpdate: canScrub
-                            ? (details) => update(details.localPosition)
-                            : null,
-                        onHorizontalDragEnd:
-                            canScrub ? (_) => _finishScrub() : null,
-                        onHorizontalDragCancel: () =>
-                            setState(() => _scrubPosition = null),
-                        child: SizedBox(
-                            height: 44,
-                            width: double.infinity,
-                            child: CustomPaint(
+                    onTapCancel: s.hasLiveWaveform
+                        ? () => setState(() => _scrubPosition = null)
+                        : null,
+                    onHorizontalDragStart: canScrub && s.hasLiveWaveform
+                        ? (details) => update(details.localPosition)
+                        : null,
+                    onHorizontalDragUpdate: canScrub && s.hasLiveWaveform
+                        ? (details) => update(details.localPosition)
+                        : null,
+                    onHorizontalDragEnd: canScrub && s.hasLiveWaveform
+                        ? (_) => _finishScrub()
+                        : null,
+                    onHorizontalDragCancel: s.hasLiveWaveform
+                        ? () => setState(() => _scrubPosition = null)
+                        : null,
+                    child: SizedBox(
+                      height: 44,
+                      width: double.infinity,
+                      child: s.hasLiveWaveform
+                          ? StreamBuilder<List<double>>(
+                              stream: s.waveformLevels,
+                              initialData: const [],
+                              builder: (context, snapshot) => CustomPaint(
                                 painter: _TrackWaveformPainter(
-                                    trackId: s.current.id,
-                                    progress: progress,
-                                    playedColor: theme.colorScheme.primary,
-                                    unplayedColor: theme.colorScheme.onSurface
-                                        .withValues(alpha: .78))))));
+                                  levels: snapshot.data ?? const [],
+                                  progress: progress,
+                                  playedColor: theme.colorScheme.primary,
+                                  unplayedColor: theme.colorScheme.onSurface,
+                                ),
+                              ),
+                            )
+                          : Slider(
+                              value: position,
+                              max: duration,
+                              onChanged: canScrub
+                                  ? (value) =>
+                                      setState(() => _scrubPosition = value)
+                                  : null,
+                              onChangeEnd: canScrub
+                                  ? (value) {
+                                      s.seek(value.round());
+                                      setState(() => _scrubPosition = null);
+                                    }
+                                  : null,
+                            ),
+                    ),
+                  ),
+                );
               });
             }),
             Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
@@ -875,45 +904,15 @@ class _PlaybackControlsState extends State<PlaybackControls> {
 
 class _TrackWaveformPainter extends CustomPainter {
   _TrackWaveformPainter(
-      {required this.trackId,
+      {required this.levels,
       required this.progress,
       required this.playedColor,
-      required this.unplayedColor})
-      : amplitudes = _amplitudesFor(trackId);
+      required this.unplayedColor});
 
-  final String trackId;
+  final List<double> levels;
   final double progress;
   final Color playedColor;
   final Color unplayedColor;
-  final List<double> amplitudes;
-
-  static final Map<String, List<double>> _waveformCache = {};
-
-  static List<double> _amplitudesFor(String trackId) {
-    final cached = _waveformCache.remove(trackId);
-    if (cached != null) {
-      _waveformCache[trackId] = cached;
-      return cached;
-    }
-
-    var seed = 0x811c9dc5;
-    for (final unit in trackId.codeUnits) {
-      seed = ((seed ^ unit) * 0x01000193) & 0x7fffffff;
-    }
-    final phase = (seed % 628) / 100;
-    final amplitudes = List<double>.generate(68, (index) {
-      seed = (seed * 1103515245 + 12345) & 0x7fffffff;
-      final noise = (seed & 0x7fffff) / 0x7fffff;
-      final envelope =
-          .22 + .78 * (.5 + .5 * sin(index / 67 * pi * 2.8 + phase));
-      return (.12 + noise * .88) * envelope;
-    }, growable: false);
-    _waveformCache[trackId] = amplitudes;
-    if (_waveformCache.length > 32) {
-      _waveformCache.remove(_waveformCache.keys.first);
-    }
-    return amplitudes;
-  }
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -921,25 +920,42 @@ class _TrackWaveformPainter extends CustomPainter {
     final horizontalInset = 4.0;
     final availableWidth = max(0.0, size.width - horizontalInset * 2);
     final spacing =
-        amplitudes.length < 2 ? 0.0 : availableWidth / (amplitudes.length - 1);
-    final playedUntil = progress.clamp(0.0, 1.0) * size.width;
+        levels.length < 2 ? 0.0 : availableWidth / (levels.length - 1);
     final maxHeight = size.height * .88;
 
-    for (var index = 0; index < amplitudes.length; index++) {
+    for (var index = 0; index < levels.length; index++) {
       final x = horizontalInset + spacing * index;
-      final barHeight = 3 + amplitudes[index] * (maxHeight - 3);
+      final amplitude = levels[index].clamp(0.0, 1.0);
+      final barHeight = 2 + amplitude * (maxHeight - 2);
       final paint = Paint()
-        ..color = x <= playedUntil ? playedColor : unplayedColor
+        ..color = Color.lerp(unplayedColor, playedColor, .35 + amplitude * .65)!
         ..strokeWidth = 2
         ..strokeCap = StrokeCap.round;
       canvas.drawLine(Offset(x, center - barHeight / 2),
           Offset(x, center + barHeight / 2), paint);
     }
+
+    final progressY = size.height - 1;
+    canvas.drawLine(
+        Offset(horizontalInset, progressY),
+        Offset(size.width - horizontalInset, progressY),
+        Paint()
+          ..color = unplayedColor.withValues(alpha: .32)
+          ..strokeWidth = 1.5
+          ..strokeCap = StrokeCap.round);
+    canvas.drawLine(
+        Offset(horizontalInset, progressY),
+        Offset(horizontalInset + availableWidth * progress.clamp(0.0, 1.0),
+            progressY),
+        Paint()
+          ..color = playedColor
+          ..strokeWidth = 1.5
+          ..strokeCap = StrokeCap.round);
   }
 
   @override
   bool shouldRepaint(covariant _TrackWaveformPainter oldDelegate) =>
-      oldDelegate.trackId != trackId ||
+      !listEquals(oldDelegate.levels, levels) ||
       oldDelegate.progress != progress ||
       oldDelegate.playedColor != playedColor ||
       oldDelegate.unplayedColor != unplayedColor;
