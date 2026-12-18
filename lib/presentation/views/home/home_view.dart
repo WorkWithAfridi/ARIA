@@ -287,13 +287,13 @@ class _CuratedPlaylistCarousel extends StatelessWidget {
       const SectionTitle('Curated & trending'),
       const SizedBox(height: 8),
       SizedBox(
-          height: 184,
+          height: 210,
           child: ListView.separated(
               scrollDirection: Axis.horizontal,
               itemCount: shelves.length,
               separatorBuilder: (_, __) => const SizedBox(width: 12),
               itemBuilder: (context, index) => SizedBox(
-                  width: 310,
+                  width: 350,
                   child: _CuratedPlaylistCard(
                       s: s, shelf: shelves[index])))),
     ]);
@@ -321,67 +321,73 @@ class _CuratedPlaylistCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final cover = shelf.tracks.first;
-    final surface = theme.colorScheme.surfaceContainerHigh;
-    return ClipRRect(
+    final coverColor = Color.lerp(
+            cover.color, theme.colorScheme.surfaceContainerHigh, .28) ??
+        theme.colorScheme.surfaceContainerHigh;
+    final foreground = ThemeData.estimateBrightnessForColor(coverColor) ==
+            Brightness.dark
+        ? Colors.white
+        : Colors.black;
+    return Material(
+        color: coverColor,
         borderRadius: BorderRadius.circular(20),
-        child: Stack(fit: StackFit.expand, children: [
-          ColoredBox(color: surface),
-          Positioned(
-              top: 0,
-              right: 0,
-              bottom: 0,
-              width: 138,
-              child: Art(song: cover, size: 138)),
-          Positioned.fill(
-              child: DecoratedBox(
-                  decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                          begin: Alignment.centerLeft,
-                          end: Alignment.centerRight,
-                          stops: const [0, .58, 1],
-                          colors: [
-                            surface,
-                            surface.withValues(alpha: .94),
-                            surface.withValues(alpha: .05),
-                          ])))),
-          Padding(
-              padding: const EdgeInsets.fromLTRB(16, 14, 8, 10),
-              child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('PERSONALIZED',
-                        style: theme.textTheme.labelSmall?.copyWith(
-                            letterSpacing: 1.1,
-                            color: theme.colorScheme.onSurfaceVariant)),
-                    const SizedBox(height: 4),
-                    Text(shelf.title,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.titleMedium
-                            ?.copyWith(fontWeight: FontWeight.w700)),
-                    const SizedBox(height: 2),
-                    Expanded(
-                        child: Align(
-                            alignment: Alignment.topLeft,
-                            child: Text(shelf.hint,
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+            onTap: () => openScreen(
+                context,
+                CollectionPage(
+                    s: s, title: shelf.title, items: shelf.tracks, kind: 'Mix'),
+                slide: false),
+            child: Row(children: [
+              SizedBox(
+                  width: 210,
+                  height: 210,
+                  child: Art(song: cover, size: 210)),
+              Expanded(
+                  child: Padding(
+                      padding: const EdgeInsets.fromLTRB(12, 12, 8, 8),
+                      child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text('PERSONALIZED',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: theme.textTheme.labelSmall?.copyWith(
+                                    letterSpacing: .7,
+                                    color: foreground.withValues(alpha: .72))),
+                            const SizedBox(height: 4),
+                            Text(shelf.title,
                                 maxLines: 2,
                                 overflow: TextOverflow.ellipsis,
-                                style: theme.textTheme.bodySmall))),
-                    Row(children: [
-                      IconButton.filledTonal(
-                          tooltip: 'Play ${shelf.title}',
-                          visualDensity: VisualDensity.compact,
-                          onPressed: () => s.playFromCollection(
-                              shelf.tracks.first, shelf.tracks),
-                          icon: const Icon(Icons.play_arrow_rounded)),
-                      IconButton(
-                          tooltip: 'Save as a playlist',
-                          visualDensity: VisualDensity.compact,
-                          onPressed: () => _save(context),
-                          icon: const Icon(Icons.bookmark_add_outlined)),
-                    ]),
-                  ])),
-        ]));
+                                style: theme.textTheme.titleSmall?.copyWith(
+                                    color: foreground,
+                                    fontWeight: FontWeight.w700)),
+                            Expanded(
+                                child: Align(
+                                    alignment: Alignment.topLeft,
+                                    child: Text(shelf.hint,
+                                        maxLines: 2,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: theme.textTheme.bodySmall
+                                            ?.copyWith(
+                                                color: foreground.withValues(
+                                                    alpha: .78))))),
+                            Row(children: [
+                              IconButton.filledTonal(
+                                  tooltip: 'Play ${shelf.title}',
+                                  visualDensity: VisualDensity.compact,
+                                  onPressed: () => s.playFromCollection(
+                                      shelf.tracks.first, shelf.tracks),
+                                  icon: const Icon(Icons.play_arrow_rounded)),
+                              IconButton(
+                                  tooltip: 'Save as a playlist',
+                                  visualDensity: VisualDensity.compact,
+                                  onPressed: () => _save(context),
+                                  icon: const Icon(
+                                      Icons.bookmark_add_outlined)),
+                            ]),
+                          ]))),
+            ])));
   }
 }
 
