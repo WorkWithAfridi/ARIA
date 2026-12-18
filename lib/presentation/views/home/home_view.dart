@@ -190,7 +190,7 @@ class HomePage extends StatelessWidget {
                                   child: const Text('Go online')),
                             ]))),
                       if (feed.mix.isNotEmpty) ...[
-                        _HomeMixCard(s: s, feed: feed),
+                        _CuratedPlaylistCarousel(s: s, feed: feed),
                         const SizedBox(height: 24),
                         SectionHeading(
                             title: 'Quick picks',
@@ -263,78 +263,125 @@ class HomePage extends StatelessWidget {
       });
 }
 
-class _HomeMixCard extends StatelessWidget {
-  const _HomeMixCard({required this.s, required this.feed});
+class _CuratedPlaylistCarousel extends StatelessWidget {
+  const _CuratedPlaylistCarousel({required this.s, required this.feed});
   final MusicSession s;
   final HomeFeed feed;
 
   @override
   Widget build(BuildContext context) {
+    const personalShelfTitles = {
+      'Jump back in',
+      'From artists you return to',
+      'Discover something new',
+      'More from your library',
+    };
+    final shelves = feed.shelves
+        .where((shelf) =>
+            personalShelfTitles.contains(shelf.title) ||
+            shelf.title.startsWith('More like '))
+        .where((shelf) => shelf.tracks.isNotEmpty)
+        .toList();
+    if (shelves.isEmpty) return const SizedBox.shrink();
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      const SectionTitle('Curated & trending'),
+      const SizedBox(height: 8),
+      SizedBox(
+          height: 184,
+          child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              itemCount: shelves.length,
+              separatorBuilder: (_, __) => const SizedBox(width: 12),
+              itemBuilder: (context, index) => SizedBox(
+                  width: 310,
+                  child: _CuratedPlaylistCard(
+                      s: s, shelf: shelves[index])))),
+    ]);
+  }
+}
+
+class _CuratedPlaylistCard extends StatelessWidget {
+  const _CuratedPlaylistCard({required this.s, required this.shelf});
+  final MusicSession s;
+  final HomeShelf shelf;
+
+  Future<void> _save(BuildContext context) async {
+    final name = await playlistNameDialog(context, s);
+    if (name == null) return;
+    for (final song in shelf.tracks) {
+      s.addPlaylistTrack(name, song);
+    }
+    if (context.mounted) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text('Saved to $name')));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final startingSongOnly = s.tasteSeed != null &&
-        s.playCounts.isEmpty &&
-        s.recentlyPlayed.isEmpty &&
-        s.likes.isEmpty;
-    final title = s.offline
-        ? 'Your offline mix'
-        : feed.personalized
-            ? 'Your mix'
-            : 'Find your sound';
-    final description = startingSongOnly
-        ? 'Your starting song, with new music to explore.'
-        : feed.personalized && feed.discoveries.isNotEmpty && !s.offline
-            ? 'The music you come back to, with a few new directions.'
-            : feed.personalized
-                ? 'A mix of music you have listened to and liked.'
-                : 'Play a little. Like what moves you. We’ll take it from there.';
-    void openPlaylist() => openScreen(
-        context,
-        CollectionPage(
-            s: s, title: title, items: feed.mix, generated: true, kind: 'Mix'),
-        slide: false);
-    return Surface(
-        child: InkWell(
-            onTap: openPlaylist,
-            borderRadius: BorderRadius.circular(12),
-            child: Padding(
-                padding: const EdgeInsets.all(8),
-                child: Row(children: [
-                  Art(song: feed.mix.first, size: 56),
-                  const SizedBox(width: 12),
-                  Expanded(
-                      child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                        Text(
-                            s.offline
-                                ? 'ON YOUR DEVICE'
-                                : startingSongOnly
-                                    ? 'INSPIRED BY YOUR SONG'
-                                    : feed.personalized
-                                        ? 'MADE FROM YOUR LISTENING'
-                                        : 'A PLACE TO START',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: theme.textTheme.labelSmall),
-                        const SizedBox(height: 2),
-                        Text(title,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: theme.textTheme.titleMedium
-                                ?.copyWith(fontWeight: FontWeight.w700)),
-                        Text(description,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: theme.textTheme.bodySmall?.copyWith(
-                                color: theme.colorScheme.onSurfaceVariant)),
-                      ])),
-                  const SizedBox(width: 4),
-                  IconButton(
-                      tooltip: 'View playlist',
-                      onPressed: openPlaylist,
-                      icon: const Icon(Icons.queue_music_outlined)),
-                ]))));
+    final cover = shelf.tracks.first;
+    final surface = theme.colorScheme.surfaceContainerHigh;
+    return ClipRRect(
+        borderRadius: BorderRadius.circular(20),
+        child: Stack(fit: StackFit.expand, children: [
+          ColoredBox(color: surface),
+          Positioned(
+              top: 0,
+              right: 0,
+              bottom: 0,
+              width: 138,
+              child: Art(song: cover, size: 138)),
+          Positioned.fill(
+              child: DecoratedBox(
+                  decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                          begin: Alignment.centerLeft,
+                          end: Alignment.centerRight,
+                          stops: const [0, .58, 1],
+                          colors: [
+                            surface,
+                            surface.withValues(alpha: .94),
+                            surface.withValues(alpha: .05),
+                          ])))),
+          Padding(
+              padding: const EdgeInsets.fromLTRB(16, 14, 8, 10),
+              child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('PERSONALIZED',
+                        style: theme.textTheme.labelSmall?.copyWith(
+                            letterSpacing: 1.1,
+                            color: theme.colorScheme.onSurfaceVariant)),
+                    const SizedBox(height: 4),
+                    Text(shelf.title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.titleMedium
+                            ?.copyWith(fontWeight: FontWeight.w700)),
+                    const SizedBox(height: 2),
+                    Expanded(
+                        child: Align(
+                            alignment: Alignment.topLeft,
+                            child: Text(shelf.hint,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: theme.textTheme.bodySmall))),
+                    Row(children: [
+                      IconButton.filledTonal(
+                          tooltip: 'Play ${shelf.title}',
+                          visualDensity: VisualDensity.compact,
+                          onPressed: () => s.playFromCollection(
+                              shelf.tracks.first, shelf.tracks),
+                          icon: const Icon(Icons.play_arrow_rounded)),
+                      IconButton(
+                          tooltip: 'Save as a playlist',
+                          visualDensity: VisualDensity.compact,
+                          onPressed: () => _save(context),
+                          icon: const Icon(Icons.bookmark_add_outlined)),
+                    ]),
+                  ])),
+        ]));
   }
 }
 
