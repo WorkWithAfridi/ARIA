@@ -31,9 +31,13 @@ flutter:
     - assets/artwork/
     - assets/brand/
     - assets/fonts/Manrope-OFL.txt
+    - assets/fonts/Allura-OFL.txt
     - assets/icons/phosphor/LICENSE.txt
     - assets/icons/phosphor/light/
   fonts:
     - family: Manrope
       fonts:
         - asset: assets/fonts/ManropeVariable.ttf
+    - family: Allura
+      fonts:
+        - asset: assets/fonts/Allura-Regular.ttf

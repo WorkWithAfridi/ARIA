@@ -71,8 +71,10 @@ class Brand extends StatelessWidget {
             child: Text('Stillwave',
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style:
-                    TextStyle(fontSize: fontSize, fontWeight: FontWeight.w700)))
+                style: TextStyle(
+                    fontFamily: 'Allura',
+                    fontSize: fontSize * 1.2,
+                    fontWeight: FontWeight.w400)))
       ]);
 }
 
