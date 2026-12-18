@@ -87,7 +87,9 @@ class ArtistProfileStrip extends StatelessWidget {
                         kind: 'Artist',
                         providerId: artist.id)),
                 child: Column(children: [
-                  ClipOval(
+                  collectionArtworkFrame(
+                    kind: 'Artist',
+                    variant: index,
                     child: artist.artworkUrl == null
                         ? SizedBox(
                             width: 88,

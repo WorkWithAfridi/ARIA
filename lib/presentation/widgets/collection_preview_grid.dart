@@ -42,6 +42,7 @@ class CollectionPreviewGrid extends StatelessWidget {
                   s: s,
                   item: item,
                   artSize: artSize,
+                  variant: index,
                   slideNavigation: slideNavigation);
             });
       });
@@ -53,10 +54,12 @@ class _CollectionPreviewTile extends StatefulWidget {
       required this.s,
       required this.item,
       required this.artSize,
+      required this.variant,
       required this.slideNavigation});
   final MusicSession s;
   final CollectionPreview item;
   final double artSize;
+  final int variant;
   final bool slideNavigation;
 
   @override
@@ -136,12 +139,18 @@ class _CollectionPreviewTileState extends State<_CollectionPreviewTile> {
                           child: _artworkHero(
                               context,
                               artworkTag,
-                              ClipRRect(
-                                  borderRadius: BorderRadius.circular(artist
-                                      ? artSize
-                                      : min(artworkCornerRadius, artSize * .2)),
-                                  child: SizedBox.square(
-                                      dimension: artSize, child: image)))),
+                              const ['Artist', 'Album', 'Playlist', 'Mix']
+                                      .contains(item.kind)
+                                  ? collectionArtworkFrame(
+                                      kind: item.kind,
+                                      variant: widget.variant,
+                                      child: SizedBox.square(
+                                          dimension: artSize, child: image))
+                                  : ClipRRect(
+                                      borderRadius: BorderRadius.circular(
+                                          min(artworkCornerRadius, artSize * .2)),
+                                      child: SizedBox.square(
+                                          dimension: artSize, child: image)))),
                       const SizedBox(height: 10),
                       Text(item.title,
                           maxLines: 2,

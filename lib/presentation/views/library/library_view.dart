@@ -149,13 +149,17 @@ class PlaylistRow extends StatelessWidget {
         minTileHeight: 82,
         contentPadding: const EdgeInsets.symmetric(horizontal: 8),
         leading: tracks.isEmpty
-            ? Container(
-                width: 64,
-                height: 64,
-                decoration: BoxDecoration(color: Theme.of(context).colorScheme.surfaceContainerHighest, borderRadius: BorderRadius.circular(artworkCornerRadius)),
-                child: PhosphorAssetIcon.fromMaterialIcon(Icons.queue_music))
+            ? collectionArtworkFrame(
+                kind: 'Playlist',
+                child: SizedBox(
+                    width: 64,
+                    height: 64,
+                    child: ColoredBox(color: Theme.of(context).colorScheme.surfaceContainerHighest,
+                        child: PhosphorAssetIcon.fromMaterialIcon(Icons.queue_music))))
             : SizedBox.square(
-                dimension: 64, child: Art(song: tracks.first, size: 64)),
+                dimension: 64,
+                child: collectionArtworkFrame(kind: 'Playlist', variant: collectionArtworkVariant(name),
+                    child: Art(song: tracks.first, size: 64))),
         title: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis),
         subtitle: Text(tracks.isEmpty
             ? '0 Songs'
@@ -603,6 +607,7 @@ class _CollectionPageState extends State<CollectionPage> {
                 song: entries[i],
                 order: i,
                 artist: kind == 'Artists',
+                collectionKind: kind == 'Artists' ? 'Artist' : 'Album',
                 artworkTag: kind == 'Albums' ? artworkTag : null,
                 onTap: () => kind == 'Artists'
                     ? openArtist(context, s, entries[i])
@@ -810,20 +815,26 @@ class CollectionArtwork extends StatelessWidget {
     }
 
     final pixels = (size * MediaQuery.devicePixelRatioOf(context)).round();
+    final art = SizedBox.square(
+        dimension: size,
+        child: url?.trim().isNotEmpty == true
+            ? Image(
+                image: ResizeImage(artworkImageProvider(sizedArtworkUrl(url, pixels)!), width: pixels, height: pixels),
+                fit: BoxFit.cover,
+                errorBuilder: (_, __, ___) => fallback())
+            : fallback());
+    final framedArt = const ['Artist', 'Album', 'Playlist', 'Mix'].contains(kind)
+        ? collectionArtworkFrame(
+            kind: kind,
+            variant: collectionArtworkVariant(tracks.isNotEmpty ? tracks.first.id : url ?? kind),
+            child: art)
+        : ClipRRect(
+            borderRadius: BorderRadius.circular(min(artworkCornerRadius, size * .2)),
+            child: art);
     return Semantics(
         image: true,
         label: artist ? 'Artist portrait' : 'Collection artwork',
-        child: ClipRRect(
-            borderRadius: BorderRadius.circular(
-                artist ? size : min(artworkCornerRadius, size * .2)),
-            child: SizedBox.square(
-                dimension: size,
-                child: url?.trim().isNotEmpty == true
-                    ? Image(
-                        image: ResizeImage(artworkImageProvider(sizedArtworkUrl(url, pixels)!), width: pixels, height: pixels),
-                        fit: BoxFit.cover,
-                        errorBuilder: (_, __, ___) => fallback())
-                    : fallback())));
+        child: framedArt);
   }
 }
 

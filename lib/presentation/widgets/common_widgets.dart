@@ -4,6 +4,86 @@ const pagePadding = EdgeInsets.fromLTRB(16, 8, 16, 16);
 const contentWidth = 1120.0;
 const artworkCornerRadius = 14.0;
 
+Widget collectionArtworkFrame({required String kind, required Widget child, int variant = 0}) =>
+    ClipPath(clipper: _CollectionArtworkClipper(kind: kind, variant: variant), child: child);
+
+int collectionArtworkVariant(String value) => value.codeUnits.fold(0, (hash, unit) => (hash * 31 + unit) & 0x7fffffff);
+
+class _CollectionArtworkClipper extends CustomClipper<Path> {
+  const _CollectionArtworkClipper({required this.kind, required this.variant});
+  final String kind;
+  final int variant;
+
+  @override
+  Path getClip(Size size) {
+    final w = size.width;
+    final h = size.height;
+    final path = Path();
+    final offset = switch (kind) {
+      'Artist' => 4,
+      'Playlist' || 'Mix' => 2,
+      _ => 0,
+    };
+    switch ((variant.abs() + offset) % 6) {
+      case 0: // M3 rounded / squircle family
+        final r = w * .23;
+        path..moveTo(r, 0)..lineTo(w - r, 0)
+          ..cubicTo(w - r * .25, 0, w, r * .25, w, r)..lineTo(w, h - r)
+          ..cubicTo(w, h - r * .25, w - r * .25, h, w - r, h)..lineTo(r, h)
+          ..cubicTo(r * .25, h, 0, h - r * .25, 0, h - r)..lineTo(0, r)
+          ..cubicTo(0, r * .25, r * .25, 0, r, 0)..close();
+        break;
+      case 1: // Circle
+        path.addOval(Offset.zero & size);
+        break;
+      case 2: // Soft diamond
+        path..moveTo(w * .5, 0)
+          ..cubicTo(w * .68, h * .04, w * .94, h * .32, w, h * .5)
+          ..cubicTo(w * .94, h * .68, w * .68, h * .96, w * .5, h)
+          ..cubicTo(w * .32, h * .96, w * .06, h * .68, 0, h * .5)
+          ..cubicTo(w * .06, h * .32, w * .32, h * .04, w * .5, 0)..close();
+        break;
+      case 3: // Irregular portrait blob
+        final shift = (variant % 3) * .035;
+        path..moveTo(w * (.47 + shift), 0)
+          ..cubicTo(w * .74, h * .02, w * .96, h * .10, w, h * .39)
+          ..cubicTo(w * 1.04, h * .67, w * .85, h * .91, w * .58, h)
+          ..cubicTo(w * .31, h * 1.04, w * .05, h * .86, 0, h * .59)
+          ..cubicTo(w * -.06, h * .31, w * .16, h * .03, w * (.47 + shift), 0)..close();
+        break;
+      case 4: // Soft burst, a recognizable expressive M3 silhouette
+        const points = <Offset>[
+          Offset(.5, 0), Offset(.62, .30), Offset(.85, .15), Offset(.72, .42),
+          Offset(1, .5), Offset(.72, .58), Offset(.85, .85), Offset(.62, .70),
+          Offset(.5, 1), Offset(.38, .70), Offset(.15, .85), Offset(.28, .58),
+          Offset(0, .5), Offset(.28, .42), Offset(.15, .15), Offset(.38, .30),
+        ];
+        final last = points.last;
+        final first = points.first;
+        path.moveTo((last.dx + first.dx) * w / 2, (last.dy + first.dy) * h / 2);
+        for (var i = 0; i < points.length; i++) {
+          final point = points[i];
+          final next = points[(i + 1) % points.length];
+          path.quadraticBezierTo(point.dx * w, point.dy * h,
+              (point.dx + next.dx) * w / 2, (point.dy + next.dy) * h / 2);
+        }
+        path.close();
+        break;
+      default: // Four-petal clover
+        path..moveTo(w * .5, 0)
+          ..cubicTo(w * .72, 0, w * .70, h * .22, w, h * .5)
+          ..cubicTo(w, h * .72, w * .78, h * .70, w * .5, h)
+          ..cubicTo(w * .28, h, w * .30, h * .78, 0, h * .5)
+          ..cubicTo(0, h * .28, w * .22, h * .30, w * .5, 0)..close();
+        break;
+    }
+    return path;
+  }
+
+  @override
+  bool shouldReclip(covariant _CollectionArtworkClipper oldClipper) => oldClipper.kind != kind || oldClipper.variant != variant;
+}
+
 void openScreen(BuildContext context, Widget screen, {bool slide = true}) =>
     Navigator.of(context).push(PageRouteBuilder<void>(
         pageBuilder: (_, __, ___) => screen,
@@ -873,6 +953,7 @@ class ArtworkCard extends StatelessWidget {
       this.title,
       this.artist = false,
       this.order = 0,
+      this.collectionKind,
       this.artworkTag,
       this.animateEntrance = true});
   final Song song;
@@ -880,6 +961,7 @@ class ArtworkCard extends StatelessWidget {
   final String? title;
   final bool artist;
   final int order;
+  final String? collectionKind;
   final Object? artworkTag;
   final bool animateEntrance;
   @override
@@ -895,10 +977,14 @@ class ArtworkCard extends StatelessWidget {
                   child: _artworkHero(
                       context,
                       artworkTag,
-                      ClipRRect(
-                          borderRadius:
-                              BorderRadius.circular(artworkCornerRadius),
-                          child: Art(song: song, size: double.infinity)))),
+                      collectionKind == null
+                          ? ClipRRect(
+                              borderRadius: BorderRadius.circular(artworkCornerRadius),
+                              child: Art(song: song, size: double.infinity))
+                          : collectionArtworkFrame(
+                              kind: collectionKind!,
+                              variant: order,
+                              child: Art(song: song, size: double.infinity)))),
               const SizedBox(height: 6),
               Text(title ?? (artist ? song.artist : song.album),
                   maxLines: 1,
