@@ -30,6 +30,8 @@ internal class StillwaveMedia3Bridge(
                     "position" to intent.getLongExtra(StillwavePlaybackService.EXTRA_POSITION, 0L),
                     "duration" to intent.getLongExtra(StillwavePlaybackService.EXTRA_DURATION, 0L),
                     "generation" to intent.getLongExtra(StillwavePlaybackService.EXTRA_GENERATION, 0L),
+                    "waveformOnly" to intent.getBooleanExtra(StillwavePlaybackService.EXTRA_WAVEFORM_ONLY, false),
+                    "waveform" to intent.getFloatArrayExtra(StillwavePlaybackService.EXTRA_WAVEFORM)?.map { it.toDouble() },
                     "errorCode" to intent.getIntExtra(StillwavePlaybackService.EXTRA_ERROR_CODE, 0),
                     "httpStatus" to intent.getIntExtra(StillwavePlaybackService.EXTRA_HTTP_STATUS, 0).takeIf { it > 0 },
                 ),

@@ -131,6 +131,11 @@ abstract interface class PositionedAudioEngine implements AudioEngine {
   });
 }
 
+/// Optional stream of short-time amplitude levels read from decoded playback PCM.
+abstract interface class PlaybackWaveformAudioEngine implements AudioEngine {
+  Stream<List<double>> get waveformLevels;
+}
+
 bool _isAac(String codec) {
   final c = codec.toLowerCase();
   return c.contains('mp4a') || c.contains('aac');

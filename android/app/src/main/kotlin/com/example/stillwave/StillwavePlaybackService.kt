@@ -28,6 +28,8 @@ import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.datasource.HttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.DefaultRenderersFactory
+import androidx.media3.exoplayer.audio.DefaultAudioSink
 import androidx.media3.exoplayer.source.ProgressiveMediaSource
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
@@ -38,6 +40,7 @@ import com.example.stillwave.sabr.StillwaveSabrResources
 /** Service-owned Media3 player and session for playback that survives the Flutter UI. */
 class StillwavePlaybackService : MediaSessionService() {
     private lateinit var player: ExoPlayer
+    private lateinit var waveformProcessor: PlaybackWaveformAudioProcessor
     private lateinit var session: MediaSession
     private lateinit var sessionPlayer: QueueTransportPlayer
     private var transitioning = false
@@ -50,10 +53,30 @@ class StillwavePlaybackService : MediaSessionService() {
             if (::player.isInitialized && player.isPlaying) handler.postDelayed(this, 500)
         }
     }
+    private val waveformTick = object : Runnable {
+        override fun run() {
+            if (::player.isInitialized && player.isPlaying) {
+                publishWaveform()
+                handler.postDelayed(this, WAVEFORM_UPDATE_MS)
+            }
+        }
+    }
 
     override fun onCreate() {
         super.onCreate()
-        player = ExoPlayer.Builder(this).setWakeMode(C.WAKE_MODE_NETWORK).build()
+        waveformProcessor = PlaybackWaveformAudioProcessor()
+        val renderersFactory = object : DefaultRenderersFactory(this) {
+            override fun buildAudioSink(
+                context: android.content.Context,
+                enableFloatOutput: Boolean,
+                enableAudioOutputPlaybackParams: Boolean,
+            ) = DefaultAudioSink.Builder(context)
+                .setEnableFloatOutput(enableFloatOutput)
+                .setEnableAudioOutputPlaybackParameters(enableAudioOutputPlaybackParams)
+                .setAudioProcessors(arrayOf(waveformProcessor))
+                .build()
+        }
+        player = ExoPlayer.Builder(this, renderersFactory).setWakeMode(C.WAKE_MODE_NETWORK).build()
         setMediaNotificationProvider(DefaultMediaNotificationProvider.Builder(this)
             .setNotificationId(MEDIA_NOTIFICATION_ID)
             .setChannelId(BOOTSTRAP_CHANNEL_ID)
@@ -62,7 +85,11 @@ class StillwavePlaybackService : MediaSessionService() {
         player.setHandleAudioBecomingNoisy(true)
         player.addListener(object : Player.Listener {
             override fun onAudioSessionIdChanged(audioSessionId: Int) { applyEqualizer() }
-            override fun onIsPlayingChanged(isPlaying: Boolean) = scheduleState()
+            override fun onIsPlayingChanged(isPlaying: Boolean) {
+                scheduleState()
+                handler.removeCallbacks(waveformTick)
+                if (isPlaying) handler.post(waveformTick)
+            }
             override fun onPlaybackStateChanged(playbackState: Int) = scheduleState()
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) = scheduleState()
             override fun onPlayerError(error: PlaybackException) {
@@ -109,6 +136,7 @@ class StillwavePlaybackService : MediaSessionService() {
         when (intent?.action) {
             ACTION_PLAY -> play(intent)
             ACTION_TRANSITION -> {
+                handler.removeCallbacks(waveformTick)
                 transitioning = true
                 player.pause()
                 player.stop()
@@ -117,10 +145,18 @@ class StillwavePlaybackService : MediaSessionService() {
                 // source. The controller bounds this period and stops on failure.
                 publishState(status = "loading")
             }
-            ACTION_PAUSE -> player.pause()
+            ACTION_PAUSE -> {
+                handler.removeCallbacks(waveformTick)
+                player.pause()
+            }
             ACTION_RESUME -> player.play()
-            ACTION_SEEK -> player.seekTo(intent.getLongExtra(EXTRA_POSITION, 0L))
+            ACTION_SEEK -> {
+                waveformProcessor.clearHistory()
+                player.seekTo(intent.getLongExtra(EXTRA_POSITION, 0L))
+                publishWaveform()
+            }
             ACTION_STOP -> {
+                handler.removeCallbacks(waveformTick)
                 transitioning = false
                 player.stop()
                 StillwaveSabrResources.release(activeSabrId)
@@ -172,6 +208,8 @@ class StillwavePlaybackService : MediaSessionService() {
     private fun play(intent: Intent) {
         val url = intent.getStringExtra(EXTRA_URL) ?: return
         transitioning = false
+        waveformProcessor.clearHistory()
+        publishWaveform()
         configureEqualizer(intent)
         configureTransport(intent.getBooleanExtra(EXTRA_CAN_NEXT, false), intent.getBooleanExtra(EXTRA_CAN_PREVIOUS, false))
         val headers = intent.getStringArrayListExtra(EXTRA_HEADER_KEYS).orEmpty()
@@ -339,6 +377,15 @@ class StillwavePlaybackService : MediaSessionService() {
         handler.post(progressTick)
     }
 
+    private fun publishWaveform() {
+        if (!::player.isInitialized) return
+        sendBroadcast(Intent(ACTION_STATE).setPackage(packageName).apply {
+            putExtra(EXTRA_WAVEFORM_ONLY, true)
+            putExtra(EXTRA_WAVEFORM, waveformProcessor.snapshot())
+            putExtra(EXTRA_GENERATION, generation)
+        })
+    }
+
     internal fun publishState(status: String? = null, errorCode: Int? = null, httpStatus: Int? = null) {
         if (!::player.isInitialized) return
         activeSabrId?.let { id -> StillwaveSabrResources.get(id)?.stream?.updatePlaybackPosition(player.currentPosition) }
@@ -412,5 +459,8 @@ class StillwavePlaybackService : MediaSessionService() {
         const val EXTRA_HEADER_KEYS = "headerKeys"
         const val EXTRA_HEADER_VALUES = "headerValues"
         const val EXTRA_GENERATION = "generation"
+        const val EXTRA_WAVEFORM = "waveform"
+        const val EXTRA_WAVEFORM_ONLY = "waveformOnly"
+        private const val WAVEFORM_UPDATE_MS = 50L
     }
 }

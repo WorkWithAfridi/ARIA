@@ -8,7 +8,8 @@ class NativeMedia3AudioEngine
         PositionedAudioEngine,
         EqualizerAudioEngine,
         RemoteTransportAudioEngine,
-        TransitionAudioEngine {
+        TransitionAudioEngine,
+        PlaybackWaveformAudioEngine {
   static const _methods = MethodChannel('stillwave/media3');
   static const _events = EventChannel('stillwave/media3/events');
 
@@ -21,6 +22,8 @@ class NativeMedia3AudioEngine
 
   final StreamController<PlaybackSnapshot> _snapshots =
       StreamController<PlaybackSnapshot>.broadcast();
+  final StreamController<List<double>> _waveformLevels =
+      StreamController<List<double>>.broadcast();
   late final StreamSubscription<Object?> _subscription;
   List<AudioSourceCandidate> _sources = const [];
   int _generation = 0;
@@ -88,6 +91,9 @@ class NativeMedia3AudioEngine
   Stream<PlaybackSnapshot> get snapshots => _snapshots.stream;
 
   @override
+  Stream<List<double>> get waveformLevels => _waveformLevels.stream;
+
+  @override
   Future<void> play(
     List<AudioSourceCandidate> sources, {
     required int generation,
@@ -139,6 +145,14 @@ class NativeMedia3AudioEngine
     if (_closed || raw is! Map<Object?, Object?>) return;
     final generation = (raw['generation'] as num?)?.toInt();
     if (generation != null && generation != _generation) return;
+    final waveform = raw['waveform'];
+    if (waveform is List) {
+      _waveformLevels.add(waveform
+          .whereType<num>()
+          .map((value) => value.toDouble())
+          .toList(growable: false));
+    }
+    if (raw['waveformOnly'] == true) return;
     final command = raw['command'];
     if (command == 'next' || command == 'previous') {
       _remoteCommands.add(command == 'next'
@@ -256,6 +270,7 @@ class NativeMedia3AudioEngine
     await stop();
     _closed = true;
     await _subscription.cancel();
+    await _waveformLevels.close();
     await _snapshots.close();
     await _eqStatuses.close();
     await _remoteCommands.close();
