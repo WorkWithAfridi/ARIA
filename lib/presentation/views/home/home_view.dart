@@ -338,14 +338,20 @@ class _CuratedPlaylistCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final cover = shelf.tracks.first;
-    final coverColor = Color.lerp(
-            cover.color, theme.colorScheme.surfaceContainerHigh, .28) ??
-        theme.colorScheme.surfaceContainerHigh;
-    final foreground = ThemeData.estimateBrightnessForColor(coverColor) ==
-            Brightness.dark
-        ? Colors.white
-        : Colors.black;
-    return Material(
+    return FutureBuilder<Color?>(
+        future: _ArtworkColorCache.forSong(cover),
+        builder: (context, snapshot) {
+          final coverColor = Color.lerp(
+                  snapshot.data ?? cover.color,
+                  theme.colorScheme.surfaceContainerHigh,
+                  .28) ??
+              theme.colorScheme.surfaceContainerHigh;
+          final foreground =
+              ThemeData.estimateBrightnessForColor(coverColor) ==
+                      Brightness.dark
+                  ? Colors.white
+                  : Colors.black;
+          return Material(
         color: coverColor,
         borderRadius: BorderRadius.circular(20),
         clipBehavior: Clip.antiAlias,
@@ -423,6 +429,7 @@ class _CuratedPlaylistCard extends StatelessWidget {
                             ]),
                           ]))),
             ])));
+        });
   }
 }
 
