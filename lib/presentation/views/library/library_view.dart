@@ -742,30 +742,21 @@ class CollectionHeader extends StatelessWidget {
         CollectionDescription(text: description),
         const SizedBox(height: 12),
       ],
-      Row(spacing: 12, children: [
-        if (onAddTracks != null) TextButton.icon(onPressed: onAddTracks, icon: const Icon(Icons.add), label: const Text('Add tracks')),
-        if (onSave != null && !isSaved)
-          IconButton(tooltip: 'Save to library', onPressed: onSave, icon: const Icon(Icons.bookmark_add_outlined)),
-        if (onDelete != null && isSaved)
-          IconButton(
-              tooltip: 'Remove from saved',
-              onPressed: onDelete,
-              icon: const Icon(Icons.delete_outline)),
-        if (onDownload != null) _downloadButton(),
-        Spacer(),
-        IconButton(
-          onPressed: tracks.isEmpty ? null : () => s.playCollection(tracks, shuffled: true),
-          icon: const Icon(Icons.shuffle),
-        ),
-        IconButton(
-          onPressed: tracks.isEmpty ? null : () => s.playCollection(tracks),
-          icon: Container(
-            decoration: BoxDecoration(color: s._tasteSeed?.color, borderRadius: BorderRadius.circular(24)),
-            padding: const EdgeInsets.all(12),
-            child: const Icon(Icons.play_arrow_rounded),
-          ),
-        ),
-      ]),
+      if (onAddTracks != null ||
+          (onSave != null && !isSaved) ||
+          (onDelete != null && isSaved) ||
+          onDownload != null)
+        Row(spacing: 12, children: [
+          if (onAddTracks != null) TextButton.icon(onPressed: onAddTracks, icon: const Icon(Icons.add), label: const Text('Add tracks')),
+          if (onSave != null && !isSaved)
+            IconButton(tooltip: 'Save to library', onPressed: onSave, icon: const Icon(Icons.bookmark_add_outlined)),
+          if (onDelete != null && isSaved)
+            IconButton(
+                tooltip: 'Remove from saved',
+                onPressed: onDelete,
+                icon: const Icon(Icons.delete_outline)),
+          if (onDownload != null) _downloadButton(),
+        ]),
       const SizedBox(height: 24),
     ]);
   }
