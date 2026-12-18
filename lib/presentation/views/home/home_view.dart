@@ -148,7 +148,11 @@ class HomePage extends StatelessWidget {
         return Page(
             title: 'Home',
             animateEntrance: false,
-            child: RefreshIndicator(
+            child: MediaQuery(
+                // Suppress shared motion primitives in lazily built Home items,
+                // including artwork and cards first built during scrolling.
+                data: MediaQuery.of(context).copyWith(disableAnimations: true),
+                child: RefreshIndicator(
                 onRefresh: s.refreshHome,
                 child: ListView(
                     key: const PageStorageKey('home-scroll'),
@@ -253,7 +257,7 @@ class HomePage extends StatelessWidget {
                             slideNavigation: false),
                       ],
                       const SizedBox(height: 24),
-                    ])));
+                    ]))));
       });
 }
 
