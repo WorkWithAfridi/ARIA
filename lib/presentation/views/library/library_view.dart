@@ -749,13 +749,23 @@ class CollectionHeader extends StatelessWidget {
         Row(spacing: 12, children: [
           if (onAddTracks != null) TextButton.icon(onPressed: onAddTracks, icon: const Icon(Icons.add), label: const Text('Add tracks')),
           if (onSave != null && !isSaved)
-            IconButton(tooltip: 'Save to library', onPressed: onSave, icon: const Icon(Icons.bookmark_add_outlined)),
+            FilledButton.tonalIcon(
+                onPressed: onSave,
+                style: FilledButton.styleFrom(
+                    shape: RoundedRectangleBorder(
+                        borderRadius:
+                            BorderRadius.circular(artworkCornerRadius))),
+                icon: const Icon(Icons.bookmark_add_outlined),
+                label: const Text('Save')),
           if (onDelete != null && isSaved)
             IconButton(
                 tooltip: 'Remove from saved',
                 onPressed: onDelete,
                 icon: const Icon(Icons.delete_outline)),
-          if (onDownload != null) _downloadButton(),
+          if (onDownload != null) ...[
+            const Spacer(),
+            _downloadButton(),
+          ],
         ]),
       const SizedBox(height: 24),
     ]);
