@@ -34,6 +34,10 @@ ThemeData stillwaveTheme(Brightness brightness,
       brightness: brightness,
       fontFamily: 'Manrope',
       colorScheme: scheme,
+      shadowColor: Colors.transparent,
+      splashFactory: NoSplash.splashFactory,
+      splashColor: Colors.transparent,
+      highlightColor: Colors.transparent,
       scaffoldBackgroundColor: surface,
       dividerColor: scheme.outline.withValues(alpha: .55),
       focusColor: accent.withValues(alpha: .18),
@@ -65,17 +69,33 @@ ThemeData stillwaveTheme(Brightness brightness,
       filledButtonTheme: FilledButtonThemeData(
           style: FilledButton.styleFrom(
               shape: radius,
+              elevation: 0,
+              shadowColor: Colors.transparent,
+              overlayColor: Colors.transparent,
               minimumSize: const Size(48, 44),
               padding: const EdgeInsets.symmetric(horizontal: 16),
               textStyle: const TextStyle(
                   fontFamily: 'Manrope',
                   fontSize: 16,
                   fontWeight: FontWeight.w500))),
+      elevatedButtonTheme: ElevatedButtonThemeData(
+          style: ElevatedButton.styleFrom(
+              elevation: 0,
+              shadowColor: Colors.transparent,
+              overlayColor: Colors.transparent)),
+      outlinedButtonTheme: OutlinedButtonThemeData(
+          style: OutlinedButton.styleFrom(
+              shadowColor: Colors.transparent,
+              overlayColor: Colors.transparent)),
       textButtonTheme: TextButtonThemeData(
           style: TextButton.styleFrom(
-              foregroundColor: fg, minimumSize: const Size(48, 44))),
+              foregroundColor: fg,
+              overlayColor: Colors.transparent,
+              minimumSize: const Size(48, 44))),
       iconButtonTheme: IconButtonThemeData(
-          style: IconButton.styleFrom(minimumSize: const Size(48, 48))),
+          style: IconButton.styleFrom(
+              overlayColor: Colors.transparent,
+              minimumSize: const Size(48, 48))),
       sliderTheme: SliderThemeData(
           activeTrackColor: accent,
           thumbColor: fg,
