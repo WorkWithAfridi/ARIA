@@ -263,7 +263,9 @@ class AppNavigation extends StatelessWidget {
                         duration: motionDuration(context, 300),
                         curve: Curves.easeInOutCubicEmphasized,
                         alignment: AlignmentDirectional(
-                            2 * (s.tab + .5) / (labels.length + 1) - 1, 1),
+                            (2 * s.tab + 1 - (labels.length + 1)) /
+                                labels.length,
+                            1),
                         child: FractionallySizedBox(
                             widthFactor: 1 / (labels.length + 1),
                             child: Center(
