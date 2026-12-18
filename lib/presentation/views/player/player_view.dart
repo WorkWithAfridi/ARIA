@@ -350,7 +350,8 @@ class _CoverPlayerContent extends StatelessWidget {
                           child: _PlayerArtistLink(
                               session: s,
                               song: s.current,
-                              style: theme.textTheme.titleSmall)),
+                              style: theme.textTheme.titleSmall,
+                              centered: true)),
                       const SizedBox(height: 12),
                       SizedBox(
                           height: 112,
@@ -450,10 +451,14 @@ class _PlayerLyricsPreview extends StatelessWidget {
 
 class _PlayerArtistLink extends StatelessWidget {
   const _PlayerArtistLink(
-      {required this.session, required this.song, required this.style});
+      {required this.session,
+      required this.song,
+      required this.style,
+      this.centered = false});
   final MusicSession session;
   final Song song;
   final TextStyle? style;
+  final bool centered;
 
   @override
   Widget build(BuildContext context) => Semantics(
@@ -465,10 +470,13 @@ class _PlayerArtistLink extends StatelessWidget {
               onTap: () => openArtist(context, session, song),
               child: Container(
                   constraints: const BoxConstraints(minHeight: 44),
-                  alignment: AlignmentDirectional.centerStart,
+                  alignment: centered
+                      ? Alignment.center
+                      : AlignmentDirectional.centerStart,
                   child: Text(song.artist,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
+                      textAlign: centered ? TextAlign.center : TextAlign.start,
                       style: style?.copyWith(
                           color: Theme.of(context)
                               .colorScheme
