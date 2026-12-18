@@ -289,7 +289,9 @@ class DetailFrame extends StatelessWidget {
       builder: (context) => AnnotatedRegion<SystemUiOverlayStyle>(
           value: SystemUiOverlayStyle.light.copyWith(
               statusBarColor: Colors.transparent,
-              systemNavigationBarColor: Colors.black),
+              systemNavigationBarColor: Colors.transparent,
+              systemNavigationBarDividerColor: Colors.transparent,
+              systemNavigationBarContrastEnforced: false),
           child: Scaffold(
               extendBodyBehindAppBar: !section,
               backgroundColor: Colors.transparent,
@@ -310,11 +312,11 @@ class DetailFrame extends StatelessWidget {
                         const Brand(showMark: false),
                       ]),
                       actions: actions),
-              body: SafeArea(
+              body: Stack(children: [
+                Positioned.fill(child: TrackBackdrop(song: s.current)),
+                SafeArea(
                   top: false,
-                  child: Stack(children: [
-                    Positioned.fill(child: TrackBackdrop(song: s.current)),
-                    Padding(
+                  child: Padding(
                         padding: EdgeInsets.only(
                             top: section
                                 ? 0
@@ -343,8 +345,9 @@ class DetailFrame extends StatelessWidget {
                                 MediaQuery.sizeOf(context).width < 760)
                               AppNavigation(s: s, nested: true)
                           ]))
-                        ]))
-                  ])))));
+                        ])),
+                )
+              ]))));
 }
 
 class TrackRow extends StatelessWidget {
