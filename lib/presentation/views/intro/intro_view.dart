@@ -371,7 +371,8 @@ class IntroArtwork extends StatelessWidget {
             Material(
                 elevation: 6,
                 shadowColor: Colors.black.withValues(alpha: .14),
-                borderRadius: BorderRadius.circular(8),
+                borderRadius: BorderRadius.circular(
+                    min(artworkCornerRadius, size * .2)),
                 child: Art(song: songs[index], size: size * .84)),
             Positioned(
                 right: 0,

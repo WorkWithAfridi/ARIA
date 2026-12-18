@@ -50,7 +50,9 @@ class Art extends StatelessWidget {
                       fit: BoxFit.cover,
                       semanticLabel: '${song.album} artwork');
           return ClipRRect(
-              borderRadius: BorderRadius.circular(8), child: image);
+              borderRadius:
+                  BorderRadius.circular(min(artworkCornerRadius, logicalSize * .2)),
+              child: image);
         },
       );
 }

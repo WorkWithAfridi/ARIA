@@ -327,13 +327,18 @@ class _CoverPlayerContent extends StatelessWidget {
                               child: Tooltip(
                                   message: 'View album',
                                   child: InkWell(
-                                      customBorder: const CircleBorder(),
+                                      customBorder: RoundedRectangleBorder(
+                                          borderRadius: BorderRadius.circular(
+                                              artworkCornerRadius)),
                                       onTap: () =>
                                           openAlbum(context, s, s.current),
                                       child: _artworkHero(
                                           context,
                                           artworkTag,
-                                          ClipOval(
+                                          ClipRRect(
+                                              borderRadius:
+                                                  BorderRadius.circular(
+                                                      artworkCornerRadius),
                                               child: SizedBox.square(
                                                   dimension: artSize,
                                                   child: _PlayerCoverImage(

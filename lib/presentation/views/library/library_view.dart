@@ -146,17 +146,26 @@ class PlaylistRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final tracks = s.tracksForPlaylist(name);
     return ListTile(
+        minTileHeight: 82,
         contentPadding: const EdgeInsets.symmetric(horizontal: 8),
         leading: tracks.isEmpty
             ? Container(
-                width: 48,
-                height: 48,
-                decoration: BoxDecoration(color: Theme.of(context).colorScheme.surfaceContainerHighest, borderRadius: BorderRadius.circular(8)),
+                width: 64,
+                height: 64,
+                decoration: BoxDecoration(color: Theme.of(context).colorScheme.surfaceContainerHighest, borderRadius: BorderRadius.circular(artworkCornerRadius)),
                 child: const Icon(Icons.queue_music))
-            : Art(song: tracks.first, size: 48),
+            : Art(song: tracks.first, size: 64),
         title: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis),
-        subtitle: Text('${tracks.length} tracks'),
-        onTap: () => openScreen(context, CollectionPage(s: s, title: name, items: tracks, kind: 'Playlist')));
+        subtitle: Text(tracks.isEmpty
+            ? '0 Songs'
+            : 'By ${tracks.first.artist} · ${tracks.length} Songs'),
+        onTap: () => openScreen(context, CollectionPage(s: s, title: name, items: tracks, kind: 'Playlist')),
+        trailing: IconButton.filledTonal(
+            tooltip: 'Play $name',
+            onPressed: tracks.isEmpty
+                ? null
+                : () => s.playFromCollection(tracks.first, tracks),
+            icon: const Icon(Icons.play_arrow_rounded)));
   }
 }
 
@@ -801,7 +810,8 @@ class CollectionArtwork extends StatelessWidget {
         image: true,
         label: artist ? 'Artist portrait' : 'Collection artwork',
         child: ClipRRect(
-            borderRadius: BorderRadius.circular(artist ? size : 12),
+            borderRadius: BorderRadius.circular(
+                artist ? size : min(artworkCornerRadius, size * .2)),
             child: SizedBox.square(
                 dimension: size,
                 child: url?.trim().isNotEmpty == true

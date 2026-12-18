@@ -2,6 +2,7 @@ part of '../../app/app.dart';
 
 const pagePadding = EdgeInsets.fromLTRB(16, 8, 16, 16);
 const contentWidth = 1120.0;
+const artworkCornerRadius = 14.0;
 
 void openScreen(BuildContext context, Widget screen, {bool slide = true}) =>
     Navigator.of(context).push(PageRouteBuilder<void>(
@@ -367,7 +368,7 @@ class TrackRow extends StatelessWidget {
         return AnimatedContainer(
             duration: motionDuration(context, 160),
             decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(8),
+                borderRadius: BorderRadius.circular(16),
                 border: Border.all(
                     color: active
                         ? Theme.of(context)
@@ -376,10 +377,10 @@ class TrackRow extends StatelessWidget {
                             .withValues(alpha: .35)
                         : Colors.transparent)),
             child: ListTile(
-                minTileHeight: 56,
-                contentPadding: const EdgeInsets.symmetric(horizontal: 4),
-                minVerticalPadding: 4,
-                leading: Art(song: song, size: 40),
+                minTileHeight: 80,
+                contentPadding: const EdgeInsets.symmetric(horizontal: 8),
+                minVerticalPadding: 8,
+                leading: Art(song: song, size: 64),
                 title: Text(song.title,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
@@ -398,7 +399,7 @@ class TrackRow extends StatelessWidget {
                                 value: progress,
                                 color: Theme.of(context).colorScheme.primary)
                           ])
-                    : Text(s.downloads.state.errors[song.id] ?? song.artist,
+                    : Text(s.downloads.state.errors[song.id] ?? 'By ${song.artist}',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(fontSize: 12)),
@@ -420,7 +421,15 @@ class TrackRow extends StatelessWidget {
                   IconButton(
                       tooltip: 'Actions for ${song.title}',
                       icon: const Icon(Icons.more_vert, size: 20),
-                      onPressed: () => showTrackActions(context, s, song))
+                      onPressed: () => showTrackActions(context, s, song)),
+                  IconButton.filledTonal(
+                      tooltip: active && s.playing
+                          ? 'Pause ${song.title}'
+                          : 'Play ${song.title}',
+                      onPressed: onPlay ?? () => s.play(song),
+                      icon: Icon(active && s.playing
+                          ? Icons.pause
+                          : Icons.play_arrow_rounded))
                 ])));
       });
 }
@@ -661,7 +670,8 @@ class ArtworkCard extends StatelessWidget {
                       context,
                       artworkTag,
                       ClipRRect(
-                          borderRadius: BorderRadius.circular(8),
+                          borderRadius:
+                              BorderRadius.circular(artworkCornerRadius),
                           child: Art(song: song, size: double.infinity)))),
               const SizedBox(height: 6),
               Text(title ?? (artist ? song.artist : song.album),

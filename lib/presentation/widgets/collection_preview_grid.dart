@@ -104,7 +104,7 @@ class _CollectionPreviewTileState extends State<_CollectionPreviewTile> {
             : placeholder;
     return Material(
         color: Colors.transparent,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(artworkCornerRadius),
         clipBehavior: Clip.antiAlias,
         child: _PressMotion(
             onTap: () => openScreen(
@@ -137,8 +137,9 @@ class _CollectionPreviewTileState extends State<_CollectionPreviewTile> {
                               context,
                               artworkTag,
                               ClipRRect(
-                                  borderRadius: BorderRadius.circular(
-                                      artist ? artSize : 12),
+                                  borderRadius: BorderRadius.circular(artist
+                                      ? artSize
+                                      : min(artworkCornerRadius, artSize * .2)),
                                   child: SizedBox.square(
                                       dimension: artSize, child: image)))),
                       const SizedBox(height: 10),

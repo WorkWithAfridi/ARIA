@@ -307,7 +307,9 @@ Widget _searchHitTile(BuildContext context, SearchHit hit, {VoidCallback? onTap}
   return ListTile(
     contentPadding: EdgeInsets.zero,
     leading: ClipRRect(
-      borderRadius: BorderRadius.circular(hit.kind == 'artist' || hit.kind == 'profile' ? 32 : 8),
+      borderRadius: BorderRadius.circular(hit.kind == 'artist' || hit.kind == 'profile'
+          ? 32
+          : min(artworkCornerRadius, 48 * .2)),
       child: artwork == null
           ? const SizedBox(width: 48, height: 48, child: ColoredBox(color: Color(0xFF24373B), child: Center(child: WaveMark(size: 24))))
           : Image(
