@@ -55,8 +55,9 @@ void openArtist(BuildContext context, MusicSession s, Song song) => openScreen(
         lookupArtist: song.isStream));
 
 class Brand extends StatelessWidget {
-  const Brand({super.key, this.showMark = true});
+  const Brand({super.key, this.showMark = true, this.fontSize = 16});
   final bool showMark;
+  final double fontSize;
   @override
   Widget build(BuildContext context) =>
       Row(mainAxisSize: MainAxisSize.min, children: [
@@ -64,11 +65,12 @@ class Brand extends StatelessWidget {
           const WaveMark(size: 26),
           const SizedBox(width: 8),
         ],
-        const Flexible(
+        Flexible(
             child: Text('Stillwave',
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)))
+                style:
+                    TextStyle(fontSize: fontSize, fontWeight: FontWeight.w700)))
       ]);
 }
 
@@ -914,6 +916,7 @@ class _MiniPlayerState extends State<MiniPlayer> {
                                   key: ValueKey(song.id),
                                   song: song,
                                   size: double.infinity,
+                                  showFallbackMark: false,
                                 ),
                               ),
                             ),
@@ -932,31 +935,12 @@ class _MiniPlayerState extends State<MiniPlayer> {
                                         maxLines: 1,
                                         overflow: TextOverflow.ellipsis,
                                         style: const TextStyle(fontSize: 15)),
-                                    Row(children: [
-                                      AnimatedSize(
-                                        duration: motionDuration(context, 210),
-                                        curve: Curves.easeOutCubic,
-                                        child: s.playing
-                                            ? const Padding(
-                                                padding:
-                                                    EdgeInsetsDirectional.only(
-                                                        end: 4),
-                                                child: ExcludeSemantics(
-                                                  child: WaveMark(
-                                                      size: 13, animated: true),
-                                                ),
-                                              )
-                                            : const SizedBox.shrink(),
-                                      ),
-                                      Flexible(
-                                        child: Text(
-                                            s.playbackError
-                                                ? 'Playback failed'
-                                                : song.artist,
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis),
-                                      ),
-                                    ]),
+                                    Text(
+                                        s.playbackError
+                                            ? 'Playback failed'
+                                            : song.artist,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis),
                                   ],
                                 ),
                               ),

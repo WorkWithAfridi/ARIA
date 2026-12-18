@@ -1,9 +1,14 @@
 part of '../../../app/app.dart';
 
 class Art extends StatelessWidget {
-  const Art({super.key, required this.song, this.size = 64});
+  const Art(
+      {super.key,
+      required this.song,
+      this.size = 64,
+      this.showFallbackMark = true});
   final Song song;
   final double size;
+  final bool showFallbackMark;
   @override
   Widget build(BuildContext context) => LayoutBuilder(
         builder: (context, constraints) {
@@ -19,6 +24,14 @@ class Art extends StatelessWidget {
                   .round()
                   .clamp(1, 640)
                   .toInt();
+          final fallback = SizedBox(
+              width: logicalSize,
+              height: logicalSize,
+              child: ColoredBox(
+                  color: const Color(0xFF24373B),
+                  child: showFallbackMark
+                      ? const Center(child: WaveMark(size: 26))
+                      : const SizedBox.shrink()));
           final image = song.artworkUrl != null
               ? Image(
                   image: ResizeImage(
@@ -31,19 +44,9 @@ class Art extends StatelessWidget {
                   fit: BoxFit.cover,
                   filterQuality: FilterQuality.medium,
                   semanticLabel: '${song.album} artwork',
-                  errorBuilder: (_, __, ___) => SizedBox(
-                      width: logicalSize,
-                      height: logicalSize,
-                      child: const ColoredBox(
-                          color: Color(0xFF24373B),
-                          child: Center(child: WaveMark(size: 26)))))
+                  errorBuilder: (_, __, ___) => fallback)
               : song.isStream
-                  ? SizedBox(
-                      width: logicalSize,
-                      height: logicalSize,
-                      child: const ColoredBox(
-                          color: Color(0xFF24373B),
-                          child: Center(child: WaveMark(size: 26))))
+                  ? fallback
                   : Image.asset('assets/artwork/${song.artworkId}.png',
                       width: logicalSize,
                       height: logicalSize,

@@ -48,7 +48,7 @@ class SplashPage extends StatelessWidget {
             body: Stack(fit: StackFit.expand, children: [
               if (hasSavedTrack)
                 TrackBackdrop(song: s.current, surfaceColor: Colors.black),
-              const Center(child: WaveMark(size: 64, animated: true))
+              const Center(child: Brand(showMark: false, fontSize: 24))
             ]));
       });
 }
