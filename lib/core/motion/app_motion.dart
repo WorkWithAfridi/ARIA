@@ -179,17 +179,23 @@ class AnimatedTabStack extends StatefulWidget {
 class _AnimatedTabStackState extends State<AnimatedTabStack>
     with SingleTickerProviderStateMixin {
   late final AnimationController _controller = AnimationController(
-      vsync: this, duration: const Duration(milliseconds: 180), value: 1);
+      vsync: this, duration: const Duration(milliseconds: 320), value: 1);
+  late int _previousIndex = widget.index;
+  double _direction = 1;
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    _controller.duration = motionDuration(context, 180);
+    _controller.duration = motionDuration(context, 320);
   }
 
   @override
   void didUpdateWidget(covariant AnimatedTabStack old) {
     super.didUpdateWidget(old);
-    if (old.index != widget.index) _controller.forward(from: 0);
+    if (old.index != widget.index) {
+      _previousIndex = old.index;
+      _direction = widget.index > old.index ? 1 : -1;
+      _controller.forward(from: 0);
+    }
   }
 
   @override
@@ -199,19 +205,37 @@ class _AnimatedTabStackState extends State<AnimatedTabStack>
   }
 
   @override
-  Widget build(BuildContext context) => FadeTransition(
-      opacity: CurvedAnimation(parent: _controller, curve: Curves.easeOutCubic),
-      child: SlideTransition(
-          position:
-              Tween<Offset>(begin: const Offset(0, .012), end: Offset.zero)
-                  .animate(_controller),
-          child: IndexedStack(
-              index: widget.index,
-              children: List.generate(
-                  widget.children.length,
-                  (i) => TickerMode(
-                      enabled: i == widget.index,
-                      child: widget.children[i])))));
+  Widget build(BuildContext context) => AnimatedBuilder(
+      animation: _controller,
+      builder: (context, _) {
+        final progress = Curves.easeInOutCubicEmphasized.transform(_controller.value);
+        final transitioning = _previousIndex != widget.index && progress < 1;
+        final width = MediaQuery.sizeOf(context).width;
+        return Stack(clipBehavior: Clip.hardEdge, children: [
+          for (var i = 0; i < widget.children.length; i++)
+            if (i == widget.index)
+              Positioned.fill(
+                  child: Transform.translate(
+                      offset: transitioning
+                          ? Offset(_direction * width * (1 - progress), 0)
+                          : Offset.zero,
+                      child: TickerMode(
+                          enabled: true, child: widget.children[i])))
+            else if (transitioning && i == _previousIndex)
+              Positioned.fill(
+                  child: IgnorePointer(
+                      child: Transform.translate(
+                          offset: Offset(-_direction * width * progress, 0),
+                          child: TickerMode(
+                              enabled: false, child: widget.children[i]))))
+            else
+              Positioned.fill(
+                  child: Offstage(
+                      offstage: true,
+                      child: TickerMode(
+                          enabled: false, child: widget.children[i])))
+        ]);
+      });
 }
 
 class WaveMark extends StatelessWidget {
