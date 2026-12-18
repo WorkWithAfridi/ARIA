@@ -234,6 +234,8 @@ class AppNavigation extends StatelessWidget {
               child: Stack(fit: StackFit.expand, children: [
                 NavigationBar(
                     height: 64,
+                    labelBehavior:
+                        NavigationDestinationLabelBehavior.alwaysHide,
                     animationDuration: motionDuration(context, 260),
                     selectedIndex: s.tab,
                     onDestinationSelected: (i) => select(context, i),
