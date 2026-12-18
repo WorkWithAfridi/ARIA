@@ -147,6 +147,55 @@ class HomePage extends StatelessWidget {
       ],
       builder: (context) {
         final feed = s.homeFeed;
+        final jumpBackIndex =
+            feed.shelves.indexWhere((shelf) => shelf.title == 'Jump back in');
+        final quickPickIndex = jumpBackIndex >= 0
+            ? jumpBackIndex
+            : (feed.shelves.isEmpty ? -1 : 0);
+        final shelfWidgets = <Widget>[];
+        void addQuickPicks() {
+          if (feed.quickPicks.isEmpty) return;
+          shelfWidgets.addAll([
+            SectionHeading(
+                title: 'Quick picks',
+                action: 'View all',
+                onAction: () => openScreen(
+                    context,
+                    CollectionPage(
+                        s: s,
+                        title: 'Quick picks',
+                        items: feed.quickPickPlaylist,
+                        generated: true,
+                        kind: 'Mix'),
+                    slide: false)),
+            const SizedBox(height: 2),
+            QuickPickGrid(s: s, tracks: feed.quickPicks),
+            const SizedBox(height: 24),
+          ]);
+        }
+
+        for (var index = 0; index < feed.shelves.length; index++) {
+          final shelf = feed.shelves[index];
+          shelfWidgets.addAll([
+            SectionHeading(
+                title: shelf.title,
+                action: 'View all',
+                onAction: () => openScreen(
+                    context,
+                    CollectionPage(
+                        s: s,
+                        title: shelf.title,
+                        items: shelf.tracks,
+                        generated: true,
+                        kind: 'Mix'),
+                    slide: false)),
+            const SizedBox(height: 2),
+            HomeTrackStrip(s: s, tracks: shelf.tracks.take(8).toList()),
+            const SizedBox(height: 24),
+          ]);
+          if (index == quickPickIndex) addQuickPicks();
+        }
+        if (quickPickIndex < 0) addQuickPicks();
         return Page(
             title: 'Home',
             animateEntrance: false,
@@ -192,39 +241,7 @@ class HomePage extends StatelessWidget {
                       if (feed.mix.isNotEmpty) ...[
                         _CuratedPlaylistCarousel(s: s, feed: feed),
                         const SizedBox(height: 24),
-                        SectionHeading(
-                            title: 'Quick picks',
-                            action: 'View all',
-                            onAction: () => openScreen(
-                                context,
-                                CollectionPage(
-                                    s: s,
-                                    title: 'Quick picks',
-                                    items: feed.quickPickPlaylist,
-                                    generated: true,
-                                    kind: 'Mix'),
-                                slide: false)),
-                        const SizedBox(height: 2),
-                        QuickPickGrid(s: s, tracks: feed.quickPicks),
-                        const SizedBox(height: 24),
-                        for (final shelf in feed.shelves) ...[
-                          SectionHeading(
-                              title: shelf.title,
-                              action: 'View all',
-                              onAction: () => openScreen(
-                                  context,
-                                  CollectionPage(
-                                      s: s,
-                                      title: shelf.title,
-                                      items: shelf.tracks,
-                                      generated: true,
-                                      kind: 'Mix'),
-                                  slide: false)),
-                          const SizedBox(height: 2),
-                          HomeTrackStrip(
-                              s: s, tracks: shelf.tracks.take(8).toList()),
-                          const SizedBox(height: 24),
-                        ],
+                        ...shelfWidgets,
                       ] else if (!s.catalog.state.loading || s.offline)
                         EmptyView(
                             title: s.offline
@@ -463,8 +480,16 @@ class _QuickPickTile extends StatelessWidget {
   final List<Song> collection;
 
   @override
-  Widget build(BuildContext context) => Material(
-      color: Theme.of(context).colorScheme.surfaceContainerHighest,
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final background = Color.lerp(
+        song.color, theme.colorScheme.surfaceContainerHighest, .42)!;
+    final foreground = ThemeData.estimateBrightnessForColor(background) ==
+            Brightness.dark
+        ? Colors.white
+        : Colors.black;
+    return Material(
+      color: background,
       borderRadius: BorderRadius.circular(16),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
@@ -482,20 +507,22 @@ class _QuickPickTile extends StatelessWidget {
                       Text(song.title,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: Theme.of(context)
-                              .textTheme
-                              .bodyMedium
-                              ?.copyWith(fontWeight: FontWeight.w600)),
+                          style: theme.textTheme.bodyMedium
+                              ?.copyWith(
+                                  fontWeight: FontWeight.w600,
+                                  color: foreground)),
                       Text(song.artist,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: Theme.of(context).textTheme.bodySmall)
+                          style: theme.textTheme.bodySmall?.copyWith(
+                              color: foreground.withValues(alpha: .72)))
                     ])),
                 const SizedBox(width: 4),
                 Icon(Icons.play_arrow_rounded,
                     size: 20,
-                    color: Theme.of(context).colorScheme.onSurfaceVariant)
+                    color: foreground.withValues(alpha: .78))
               ]))));
+  }
 }
 
 class HomeTrackStrip extends StatelessWidget {
