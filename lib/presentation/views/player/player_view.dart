@@ -133,6 +133,12 @@ class _NowPlayingState extends State<NowPlaying> {
                           SliverAppBar(
                               expandedHeight: expandedHeight,
                               pinned: true,
+                              leading: IconButton(
+                                  tooltip: 'Close player',
+                                  onPressed: () =>
+                                      Navigator.of(context).maybePop(),
+                                  icon: PhosphorAssetIcon.fromMaterialIcon(
+                                      Icons.expand_more)),
                               title: const Text('Now Playing'),
                               centerTitle: true,
                               foregroundColor: Colors.white,
