@@ -376,58 +376,85 @@ class TrackRow extends StatelessWidget {
                             .secondary
                             .withValues(alpha: .35)
                         : Colors.transparent)),
-            child: ListTile(
-                minTileHeight: 80,
-                contentPadding: const EdgeInsets.symmetric(horizontal: 8),
-                minVerticalPadding: 8,
-                leading: Art(song: song, size: 64),
-                title: Text(song.title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                        fontSize: 15,
-                        fontWeight:
-                            active ? FontWeight.w600 : FontWeight.w400)),
-                subtitle: progress != null
-                    ? Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                            Text(
-                                '${s.downloads.state.stages[song.id] == 'converting' ? 'Converting to MP3' : 'Downloading'} ${(progress * 100).round()}%',
-                                style: const TextStyle(fontSize: 12)),
-                            LinearProgressIndicator(
-                                value: progress,
-                                color: Theme.of(context).colorScheme.primary)
-                          ])
-                    : Text(s.downloads.state.errors[song.id] ?? 'By ${song.artist}',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontSize: 12)),
-                onTap: onPlay ?? () => s.play(song),
-                onLongPress: () => showTrackActions(context, s, song),
-                trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-                  if (showDownload)
-                    IconButton(
-                        tooltip: progress != null
-                            ? 'Cancel download'
-                            : s.downloaded.contains(song.id)
-                                ? 'Delete downloaded file'
-                                : 'Download ${song.title}',
-                        icon: _DownloadMotionIcon(
-                            downloaded: s.downloaded.contains(song.id),
-                            progress: progress,
-                            showCancel: true),
-                        onPressed: () =>
-                            requestTrackDownload(context, s, song)),
-                  IconButton.filledTonal(
-                      tooltip: active && s.playing
-                          ? 'Pause ${song.title}'
-                          : 'Play ${song.title}',
-                      onPressed: onPlay ?? () => s.play(song),
-                      icon: Icon(active && s.playing
-                          ? Icons.pause
-                          : Icons.play_arrow_rounded))
-                ])));
+            child: Material(
+                color: Colors.transparent,
+                borderRadius: BorderRadius.circular(16),
+                clipBehavior: Clip.antiAlias,
+                child: InkWell(
+                    borderRadius: BorderRadius.circular(16),
+                    onTap: onPlay ?? () => s.play(song),
+                    onLongPress: () => showTrackActions(context, s, song),
+                    child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 8, vertical: 8),
+                        child: Row(children: [
+                          SizedBox.square(
+                              dimension: 64,
+                              child: Art(song: song, size: 64)),
+                          const SizedBox(width: 12),
+                          Expanded(
+                              child: Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                Text(song.title,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                        fontSize: 15,
+                                        fontWeight: active
+                                            ? FontWeight.w600
+                                            : FontWeight.w400)),
+                                const SizedBox(height: 3),
+                                if (progress != null) ...[
+                                  Text(
+                                      '${s.downloads.state.stages[song.id] == 'converting' ? 'Converting to MP3' : 'Downloading'} ${(progress * 100).round()}%',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(fontSize: 12)),
+                                  const SizedBox(height: 4),
+                                  LinearProgressIndicator(
+                                      value: progress,
+                                      color:
+                                          Theme.of(context).colorScheme.primary)
+                                ] else
+                                  Text(
+                                      s.downloads.state.errors[song.id] ??
+                                          'By ${song.artist}',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(fontSize: 12)),
+                              ])),
+                          if (showDownload)
+                            IconButton(
+                                tooltip: progress != null
+                                    ? 'Cancel download'
+                                    : s.downloaded.contains(song.id)
+                                        ? 'Delete downloaded file'
+                                        : 'Download ${song.title}',
+                                constraints: const BoxConstraints.tightFor(
+                                    width: 44, height: 44),
+                                padding: EdgeInsets.zero,
+                                icon: _DownloadMotionIcon(
+                                    downloaded: s.downloaded.contains(song.id),
+                                    progress: progress,
+                                    showCancel: true),
+                                onPressed: () =>
+                                    requestTrackDownload(context, s, song)),
+                          IconButton.filledTonal(
+                              tooltip: active && s.playing
+                                  ? 'Pause ${song.title}'
+                                  : 'Play ${song.title}',
+                              constraints: const BoxConstraints.tightFor(
+                                  width: 48, height: 48),
+                              padding: EdgeInsets.zero,
+                              style: IconButton.styleFrom(
+                                  shape: const CircleBorder()),
+                              onPressed: onPlay ?? () => s.play(song),
+                              icon: Icon(active && s.playing
+                                  ? Icons.pause
+                                  : Icons.play_arrow_rounded))
+                        ])))));
       });
 }
 

@@ -154,13 +154,15 @@ class PlaylistRow extends StatelessWidget {
                 height: 64,
                 decoration: BoxDecoration(color: Theme.of(context).colorScheme.surfaceContainerHighest, borderRadius: BorderRadius.circular(artworkCornerRadius)),
                 child: const Icon(Icons.queue_music))
-            : Art(song: tracks.first, size: 64),
+            : SizedBox.square(
+                dimension: 64, child: Art(song: tracks.first, size: 64)),
         title: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis),
         subtitle: Text(tracks.isEmpty
             ? '0 Songs'
             : 'By ${tracks.first.artist} · ${tracks.length} Songs'),
         onTap: () => openScreen(context, CollectionPage(s: s, title: name, items: tracks, kind: 'Playlist')),
         trailing: IconButton.filledTonal(
+            style: IconButton.styleFrom(shape: const CircleBorder()),
             tooltip: 'Play $name',
             onPressed: tracks.isEmpty
                 ? null
