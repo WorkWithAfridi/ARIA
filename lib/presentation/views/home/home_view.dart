@@ -342,7 +342,20 @@ class _CuratedPlaylistCard extends StatelessWidget {
               SizedBox(
                   width: 210,
                   height: 210,
-                  child: Art(song: cover, size: 210)),
+                  child: Stack(fit: StackFit.expand, children: [
+                    Art(song: cover, size: 210),
+                    DecoratedBox(
+                        decoration: BoxDecoration(
+                            gradient: LinearGradient(
+                                begin: Alignment.centerLeft,
+                                end: Alignment.centerRight,
+                                stops: const [0, .55, 1],
+                                colors: [
+                                  coverColor.withValues(alpha: 0),
+                                  coverColor.withValues(alpha: .72),
+                                  coverColor,
+                                ]))),
+                  ])),
               Expanded(
                   child: Padding(
                       padding: const EdgeInsets.fromLTRB(12, 12, 8, 8),
