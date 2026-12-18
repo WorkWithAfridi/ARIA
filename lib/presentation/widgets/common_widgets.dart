@@ -26,9 +26,11 @@ Future<void> openPlayer(BuildContext context, MusicSession s,
         pageBuilder: (_, __, ___) => NowPlaying(s: s, artworkTag: artworkTag),
         transitionDuration: motionDuration(context, 420),
         reverseTransitionDuration: motionDuration(context, 340),
-        transitionsBuilder: (context, animation, _, child) => FadeTransition(
-            opacity: animation.drive(CurveTween(
-                curve: const Interval(0, .75, curve: Curves.easeOutCubic))),
+        transitionsBuilder: (context, animation, _, child) => SlideTransition(
+            position: Tween<Offset>(
+                    begin: const Offset(0, 1), end: Offset.zero)
+                .animate(CurvedAnimation(
+                    parent: animation, curve: Curves.easeOutCubic)),
             child: child)));
 void openAlbum(BuildContext context, MusicSession s, Song song,
         {Object? artworkTag}) =>
@@ -211,6 +213,10 @@ class AppNavigation extends StatelessWidget {
   final MusicSession s;
   final bool rail, nested;
   void select(BuildContext c, int i) {
+    if (i == 4) {
+      if (s.hasCurrent) openPlayer(c, s);
+      return;
+    }
     s.selectTab(i);
     if (nested) Navigator.of(c).popUntil((r) => r.isFirst);
   }
@@ -241,19 +247,25 @@ class AppNavigation extends StatelessWidget {
                     animationDuration: motionDuration(context, 260),
                     selectedIndex: s.tab,
                     onDestinationSelected: (i) => select(context, i),
-                    destinations: List.generate(
-                        labels.length,
-                        (i) => NavigationDestination(
-                            icon: PhosphorAssetIcon(name: icons[i]),
-                            label: labels[i]))),
+                    destinations: [
+                      ...List.generate(
+                          labels.length,
+                          (i) => NavigationDestination(
+                              icon: PhosphorAssetIcon(name: icons[i]),
+                              label: labels[i])),
+                      NavigationDestination(
+                          icon: SpinningRecordIcon(
+                              song: s.current, playing: s.playing),
+                          label: 'Player'),
+                    ]),
                 IgnorePointer(
                     child: AnimatedAlign(
                         duration: motionDuration(context, 300),
                         curve: Curves.easeInOutCubicEmphasized,
                         alignment: AlignmentDirectional(
-                            2 * s.tab / (labels.length - 1) - 1, 1),
+                            2 * (s.tab + .5) / (labels.length + 1) - 1, 1),
                         child: FractionallySizedBox(
-                            widthFactor: 1 / labels.length,
+                            widthFactor: 1 / (labels.length + 1),
                             child: Center(
                                 heightFactor: 1,
                                 child: Container(
@@ -266,6 +278,93 @@ class AppNavigation extends StatelessWidget {
                                         borderRadius:
                                             BorderRadius.circular(2))))))),
               ])));
+}
+
+class SpinningRecordIcon extends StatefulWidget {
+  const SpinningRecordIcon(
+      {super.key, required this.song, required this.playing, this.size = 40});
+  final Song song;
+  final bool playing;
+  final double size;
+
+  @override
+  State<SpinningRecordIcon> createState() => _SpinningRecordIconState();
+}
+
+class _SpinningRecordIconState extends State<SpinningRecordIcon>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _rotation = AnimationController(
+      vsync: this, duration: const Duration(milliseconds: 4200));
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.playing) _rotation.repeat();
+  }
+
+  @override
+  void didUpdateWidget(covariant SpinningRecordIcon oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.playing && !_rotation.isAnimating) {
+      _rotation.repeat();
+    } else if (!widget.playing && _rotation.isAnimating) {
+      _rotation.stop();
+    }
+  }
+
+  @override
+  void dispose() {
+    _rotation.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => SizedBox.square(
+        dimension: widget.size,
+        child: RotationTransition(
+          turns: _rotation,
+          child: DecoratedBox(
+            decoration: const BoxDecoration(
+              shape: BoxShape.circle,
+              gradient: RadialGradient(colors: [
+                Color(0xFF44464B),
+                Color(0xFF17181B),
+                Color(0xFF08090B),
+              ]),
+            ),
+            child: Stack(alignment: Alignment.center, children: [
+              for (final inset in [3.0, 6.0, 9.0])
+                Positioned.fill(
+                  child: Padding(
+                    padding: EdgeInsets.all(inset),
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        border: Border.all(
+                            color: const Color(0x40FFFFFF), width: .5),
+                      ),
+                    ),
+                  ),
+                ),
+              SizedBox.square(
+                dimension: widget.size * .47,
+                child: ClipOval(
+                  child: _PlayerCoverImage(song: widget.song, pixels: 64),
+                ),
+              ),
+              Container(
+                width: max(3, widget.size * .085),
+                height: max(3, widget.size * .085),
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: Theme.of(context).colorScheme.surface,
+                  border: Border.all(color: const Color(0xCCFFFFFF), width: .6),
+                ),
+              ),
+            ]),
+          ),
+        ),
+      );
 }
 
 class PhosphorAssetIcon extends StatelessWidget {
@@ -436,11 +535,6 @@ class DetailFrame extends StatelessWidget {
                                         child: section
                                             ? Page(title: title, child: child)
                                             : Entrance(child: child)))),
-                            if (transport && s.hasCurrent)
-                              Padding(
-                                  padding:
-                                      const EdgeInsets.fromLTRB(12, 0, 12, 8),
-                                  child: MiniPlayer(s: s)),
                             if (transport &&
                                 MediaQuery.sizeOf(context).width < 760)
                               AppNavigation(s: s, nested: true)

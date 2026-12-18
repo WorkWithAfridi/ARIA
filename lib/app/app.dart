@@ -177,11 +177,6 @@ class Shell extends StatelessWidget {
                                 ],
                               ),
                             ),
-                            if (state.hasCurrent)
-                              Padding(
-                                padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
-                                child: MiniPlayer(s: state),
-                              ),
                             if (!wide) AppNavigation(s: state),
                           ],
                         ),
