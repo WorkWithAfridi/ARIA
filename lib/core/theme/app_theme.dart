@@ -13,15 +13,7 @@ ThemeData stillwaveTheme(Brightness brightness,
   final accent = scheme.primary;
   final radius =
       RoundedRectangleBorder(borderRadius: BorderRadius.circular(12));
-  return ThemeData(
-      useMaterial3: true,
-      brightness: brightness,
-      fontFamily: 'Inter',
-      colorScheme: scheme,
-      scaffoldBackgroundColor: surface,
-      dividerColor: scheme.outline.withValues(alpha: .55),
-      focusColor: accent.withValues(alpha: .18),
-      textTheme: TextTheme(
+  final textTheme = TextTheme(
           headlineLarge: TextStyle(
               fontSize: 28,
               height: 1.15,
@@ -35,7 +27,17 @@ ThemeData stillwaveTheme(Brightness brightness,
               color: fg),
           bodyLarge: TextStyle(fontSize: 16, color: fg),
           bodyMedium: TextStyle(fontSize: 14, height: 1.35, color: fg),
-          bodySmall: TextStyle(fontSize: 12, color: secondary)),
+          bodySmall: TextStyle(fontSize: 12, color: secondary))
+      .apply(fontFamily: 'Manrope');
+  return ThemeData(
+      useMaterial3: true,
+      brightness: brightness,
+      fontFamily: 'Manrope',
+      colorScheme: scheme,
+      scaffoldBackgroundColor: surface,
+      dividerColor: scheme.outline.withValues(alpha: .55),
+      focusColor: accent.withValues(alpha: .18),
+      textTheme: textTheme,
       appBarTheme: AppBarTheme(
           backgroundColor: Colors.transparent,
           foregroundColor: fg,
@@ -46,7 +48,7 @@ ThemeData stillwaveTheme(Brightness brightness,
           scrolledUnderElevation: 0,
           shadowColor: Colors.transparent,
           titleTextStyle: TextStyle(
-              fontFamily: 'Inter',
+              fontFamily: 'Manrope',
               fontSize: 18,
               fontWeight: FontWeight.w600,
               color: fg)),
@@ -59,14 +61,14 @@ ThemeData stillwaveTheme(Brightness brightness,
           horizontalTitleGap: 12,
           textColor: fg,
           subtitleTextStyle:
-              TextStyle(fontFamily: 'Inter', fontSize: 13, color: secondary)),
+              TextStyle(fontFamily: 'Manrope', fontSize: 13, color: secondary)),
       filledButtonTheme: FilledButtonThemeData(
           style: FilledButton.styleFrom(
               shape: radius,
               minimumSize: const Size(48, 44),
               padding: const EdgeInsets.symmetric(horizontal: 16),
               textStyle: const TextStyle(
-                  fontFamily: 'Inter',
+                  fontFamily: 'Manrope',
                   fontSize: 16,
                   fontWeight: FontWeight.w500))),
       textButtonTheme: TextButtonThemeData(
@@ -106,9 +108,9 @@ ThemeData stillwaveTheme(Brightness brightness,
           backgroundColor: surface,
           indicatorColor: container,
           selectedIconTheme: IconThemeData(color: accent),
-          selectedLabelTextStyle: TextStyle(color: fg, fontFamily: 'Inter'),
+          selectedLabelTextStyle: TextStyle(color: fg, fontFamily: 'Manrope'),
           unselectedLabelTextStyle:
-              TextStyle(color: secondary, fontFamily: 'Inter')),
+              TextStyle(color: secondary, fontFamily: 'Manrope')),
       bottomSheetTheme: BottomSheetThemeData(
           backgroundColor: surface,
           showDragHandle: true,

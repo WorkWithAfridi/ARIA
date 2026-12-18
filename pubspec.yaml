@@ -34,9 +34,6 @@ flutter:
     - assets/icons/phosphor/LICENSE.txt
     - assets/icons/phosphor/light/
   fonts:
-    - family: Inter
-      fonts:
-        - asset: assets/fonts/InterVariable.ttf
     - family: Manrope
       fonts:
         - asset: assets/fonts/ManropeVariable.ttf
