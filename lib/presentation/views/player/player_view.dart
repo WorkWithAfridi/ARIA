@@ -55,6 +55,19 @@ class _NowPlayingState extends State<NowPlaying> {
                   openScreen(context, QueuePage(s: s));
                 }),
             ListTile(
+                leading: Icon(s.repeat ? Icons.repeat_one : Icons.repeat),
+                title: Text(s.repeat ? 'Repeat track is on' : 'Repeat track'),
+                trailing: Switch(
+                    value: s.repeat, onChanged: (value) => s.setRepeat(value)),
+                onTap: () => s.setRepeat(!s.repeat)),
+            ListTile(
+                leading: const Icon(Icons.tune),
+                title: const Text('Equalizer'),
+                onTap: () {
+                  Navigator.pop(sheet);
+                  openScreen(context, EqualizerPage(s: s));
+                }),
+            ListTile(
                 leading: const Icon(Icons.lyrics_outlined),
                 title: Text(_lyricsMode ? 'Show player' : 'Full-screen lyrics'),
                 onTap: () {
@@ -118,6 +131,8 @@ class _NowPlayingState extends State<NowPlaying> {
                           SliverAppBar(
                               expandedHeight: expandedHeight,
                               pinned: true,
+                              title: const Text('Now Playing'),
+                              centerTitle: true,
                               foregroundColor: Colors.white,
                               backgroundColor: Colors.transparent,
                               surfaceTintColor: Colors.transparent,
@@ -129,10 +144,12 @@ class _NowPlayingState extends State<NowPlaying> {
                                   child: SizedBox.expand()),
                               actions: [
                                 IconButton(
-                                    tooltip: 'Equalizer',
-                                    onPressed: () => openScreen(
-                                        context, EqualizerPage(s: s)),
-                                    icon: const Icon(Icons.tune)),
+                                    tooltip:
+                                        s.liked ? 'Unlike track' : 'Like track',
+                                    onPressed: () => s.like(s.current),
+                                    icon: Icon(s.liked
+                                        ? Icons.favorite
+                                        : Icons.favorite_border)),
                                 IconButton(
                                     tooltip: 'Player options',
                                     onPressed: _showPlayerOptions,
@@ -287,105 +304,58 @@ class _CoverPlayerContent extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final screen = MediaQuery.sizeOf(context);
+    final width = min(screen.width - 48, 760.0);
+    final artSize = min(width * .64, 250.0).clamp(190.0, 250.0).toDouble();
     final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    final upcoming = s.queue.where((song) => song.id != s.current.id).toList();
     return Center(
         child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 760),
             child: Padding(
-                padding: const EdgeInsets.fromLTRB(24, 0, 24, 44),
+                padding: const EdgeInsets.fromLTRB(24, 12, 24, 24),
                 child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Entrance(
-                          child: _CoverLyricsWindow(
+                      const SizedBox(height: 12),
+                      Center(
+                          child: Semantics(
+                              button: true,
+                              label: 'Open album ${s.current.album}',
+                              child: Tooltip(
+                                  message: 'View album',
+                                  child: InkWell(
+                                      customBorder: const CircleBorder(),
+                                      onTap: () =>
+                                          openAlbum(context, s, s.current),
+                                      child: _artworkHero(
+                                          context,
+                                          artworkTag,
+                                          ClipOval(
+                                              child: SizedBox.square(
+                                                  dimension: artSize,
+                                                  child: _PlayerCoverImage(
+                                                      song: s.current,
+                                                      slide: s.playback.state
+                                                              .trackSlide *
+                                                          .18)))))))),
+                      const SizedBox(height: 22),
+                      Text(s.current.title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          textAlign: TextAlign.center,
+                          style: theme.textTheme.headlineSmall
+                              ?.copyWith(fontWeight: FontWeight.w600)),
+                      const SizedBox(height: 2),
+                      Center(
+                          child: _PlayerArtistLink(
+                              session: s,
+                              song: s.current,
+                              style: theme.textTheme.titleSmall)),
+                      const SizedBox(height: 12),
+                      SizedBox(
+                          height: 112,
+                          child: _PlayerLyricsPreview(
                               s: s, lyrics: lyrics, trackId: s.current.id)),
-                      const SizedBox(height: 32),
-                      Row(children: [
-                        Semantics(
-                            button: true,
-                            label: 'Open album ${s.current.album}',
-                            child: Tooltip(
-                                message: 'View album',
-                                child: _PlayerDismissSwipe(
-                                    child: _artworkHero(
-                                        context,
-                                        artworkTag,
-                                        ClipRRect(
-                                            borderRadius:
-                                                BorderRadius.circular(16),
-                                            child: SizedBox.square(
-                                                dimension: 68,
-                                                child: Stack(
-                                                    fit: StackFit.expand,
-                                                    children: [
-                                                      _PlayerCoverImage(
-                                                          song: s.current,
-                                                          slide: s
-                                                                  .playback
-                                                                  .state
-                                                                  .trackSlide *
-                                                              .18),
-                                                      Material(
-                                                          color: Colors
-                                                              .transparent,
-                                                          child: InkWell(
-                                                              onTap: () =>
-                                                                  openAlbum(
-                                                                      context,
-                                                                      s,
-                                                                      s.current))),
-                                                    ]))))))),
-                        const SizedBox(width: 10),
-                        Expanded(
-                            child: ClipRect(
-                                child: MotionSwitcher(
-                                    duration: 300,
-                                    slide: s.playback.state.trackSlide * .08,
-                                    child: SizedBox(
-                                        key: ValueKey(s.current.id),
-                                        width: double.infinity,
-                                        child: Column(
-                                            crossAxisAlignment:
-                                                CrossAxisAlignment.start,
-                                            children: [
-                                              Text(s.current.title,
-                                                  maxLines: 2,
-                                                  overflow:
-                                                      TextOverflow.ellipsis,
-                                                  style: theme
-                                                      .textTheme.headlineSmall
-                                                      ?.copyWith(
-                                                          fontWeight:
-                                                              FontWeight.w700)),
-                                              _PlayerArtistLink(
-                                                  session: s,
-                                                  song: s.current,
-                                                  style: theme
-                                                      .textTheme.titleMedium),
-                                            ]))))),
-                        IconButton(
-                          tooltip: s.liked ? 'Unlike track' : 'Like track',
-                          onPressed: () => s.like(s.current),
-                          icon: TweenAnimationBuilder<double>(
-                              tween: Tween(end: s.liked ? 1.0 : 0.0),
-                              duration: motionDuration(context, 330),
-                              curve: Curves.easeOutCubic,
-                              builder: (context, value, _) => Transform.scale(
-                                  scale: 1 + sin(value * pi) * .19,
-                                  child: Stack(
-                                      alignment: Alignment.center,
-                                      children: [
-                                        Icon(Icons.favorite_border,
-                                            color: scheme.onSurfaceVariant),
-                                        Icon(Icons.favorite,
-                                            color: scheme.primary
-                                                .withValues(alpha: value)),
-                                      ]))),
-                        ),
-                      ]),
-                      const SizedBox(height: 24),
                       if (s.playbackError)
                         StatePanel(
                             title: 'Playback failed',
@@ -409,25 +379,14 @@ class _CoverPlayerContent extends StatelessWidget {
                                 s.play(s.current);
                               }
                             })
-                      else ...[
-                        Entrance(
-                            order: 2,
-                            child: PlaybackControls(
-                                key: ValueKey(s.current.id), s: s)),
-                      ],
-                      if (upcoming.isNotEmpty) ...[
-                        const SizedBox(height: 32),
-                        const SectionTitle('Up next'),
-                        const SizedBox(height: 4),
-                        ...upcoming.map((song) =>
-                            TrackRow(key: ValueKey(song.id), song: song, s: s)),
-                      ],
+                      else
+                        PlaybackControls(key: ValueKey(s.current.id), s: s),
                     ]))));
   }
 }
 
-class _CoverLyricsWindow extends StatelessWidget {
-  const _CoverLyricsWindow(
+class _PlayerLyricsPreview extends StatelessWidget {
+  const _PlayerLyricsPreview(
       {required this.s, required this.lyrics, required this.trackId});
   final MusicSession s;
   final Future<TrackLyrics?> lyrics;
@@ -437,46 +396,56 @@ class _CoverLyricsWindow extends StatelessWidget {
   Widget build(BuildContext context) => SessionView(
       session: s,
       aspects: const [SessionAspect.progress],
-      builder: (context) {
-        final height = (MediaQuery.sizeOf(context).height * .35)
-            .clamp(190.0, 360.0)
-            .toDouble();
-        return SizedBox(
-            height: height,
-            child: FutureBuilder<TrackLyrics?>(
-                key: ValueKey(trackId),
-                future: lyrics,
-                builder: (context, snapshot) {
-                  final data = snapshot.data;
-                  if (data == null || data.lines.isEmpty) {
-                    if (snapshot.connectionState == ConnectionState.waiting) {
-                      return const Center(
-                          child: SizedBox.square(
-                              dimension: 24,
-                              child:
-                                  CircularProgressIndicator(strokeWidth: 2)));
-                    }
-                    return Center(
-                        child:
-                            Column(mainAxisSize: MainAxisSize.min, children: [
-                      const Text('🐱', style: TextStyle(fontSize: 36)),
-                      const SizedBox(height: 8),
-                      Text('No lyrics available',
-                          style: Theme.of(context)
-                              .textTheme
-                              .titleMedium
-                              ?.copyWith(
-                                  color: Theme.of(context)
-                                      .colorScheme
-                                      .onSurfaceVariant)),
-                    ]));
-                  }
-                  return LyricsPanel(
-                      lyrics: lyrics,
-                      position: s.position,
-                      positionMilliseconds: s.positionMilliseconds);
-                }));
-      });
+      builder: (context) => FutureBuilder<TrackLyrics?>(
+          key: ValueKey(trackId),
+          future: lyrics,
+          builder: (context, snapshot) {
+            final data = snapshot.data;
+            if (data == null || data.lines.isEmpty) {
+              return Center(
+                  child: Text(
+                      snapshot.connectionState == ConnectionState.waiting
+                          ? ' '
+                          : 'Lyrics aren’t available',
+                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                          color:
+                              Theme.of(context).colorScheme.onSurfaceVariant)));
+            }
+            final active = data.synced
+                ? max(
+                    0,
+                    data.lines.lastIndexWhere((line) =>
+                        line.at.inMilliseconds <= s.positionMilliseconds))
+                : 0;
+            final first = max(0, min(active - 1, data.lines.length - 3));
+            return Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  for (var offset = 0;
+                      offset < 3 && first + offset < data.lines.length;
+                      offset++)
+                    Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 4),
+                        child: Text(data.lines[first + offset].text,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            textAlign: TextAlign.center,
+                            style: Theme.of(context)
+                                .textTheme
+                                .bodyLarge
+                                ?.copyWith(
+                                    color: Theme.of(context)
+                                        .colorScheme
+                                        .onSurface
+                                        .withValues(
+                                            alpha: first + offset == active
+                                                ? 1
+                                                : .36),
+                                    fontWeight: first + offset == active
+                                        ? FontWeight.w600
+                                        : FontWeight.w400))),
+                ]);
+          }));
 }
 
 class _PlayerArtistLink extends StatelessWidget {
@@ -751,9 +720,7 @@ class _PlaybackControlsState extends State<PlaybackControls> {
       builder: (context) => Column(mainAxisSize: MainAxisSize.min, children: [
             SliderTheme(
                 data: SliderTheme.of(context).copyWith(
-                    showValueIndicator: motionDuration(context) == Duration.zero
-                        ? ShowValueIndicator.never
-                        : ShowValueIndicator.always),
+                    showValueIndicator: ShowValueIndicator.never),
                 child: Slider(
                     label:
                         fmt((_scrubPosition ?? s.position.toDouble()).round()),
@@ -811,21 +778,19 @@ class _PlaybackControlsState extends State<PlaybackControls> {
                                           .colorScheme
                                           .onPrimary))))
                       : TransportIcon(playing: s.playing),
-                  iconSize: 36),
+                  style: IconButton.styleFrom(
+                      minimumSize: const Size(68, 68),
+                      maximumSize: const Size(68, 68),
+                      shape: const CircleBorder()),
+                  iconSize: 32),
               IconButton(
                   tooltip: 'Next',
                   onPressed: () => s.next(),
                   icon: const Icon(Icons.skip_next)),
               IconButton(
-                  tooltip: 'Repeat track',
-                  isSelected: s.repeat,
-                  onPressed: () {
-                    s.setRepeat(!s.repeat);
-                  },
-                  icon: Icon(Icons.repeat,
-                      color: s.repeat
-                          ? Theme.of(context).colorScheme.secondary
-                          : null))
+                  tooltip: 'Queue',
+                  onPressed: () => openScreen(context, QueuePage(s: s)),
+                  icon: const Icon(Icons.queue_music_outlined))
             ])
           ]));
 }
