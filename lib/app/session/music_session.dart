@@ -169,11 +169,6 @@ class MusicSession {
   int get index => queue.indexOf(current);
   int get position => playback.state.position;
   int get positionMilliseconds => playback.state.positionMilliseconds;
-  Stream<List<double>> get waveformLevels =>
-      _engine is PlaybackWaveformAudioEngine
-          ? (_engine as PlaybackWaveformAudioEngine).waveformLevels
-          : const Stream<List<double>>.empty();
-  bool get hasLiveWaveform => _engine is PlaybackWaveformAudioEngine;
   int get duration => max(1,
       playback.state.duration > 0 ? playback.state.duration : current.duration);
   bool get busy => playback.state.busy;
