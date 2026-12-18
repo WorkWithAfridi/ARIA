@@ -72,9 +72,10 @@ class Brand extends StatelessWidget {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
-                    fontFamily: 'Allura',
-                    fontSize: fontSize * 1.2,
-                    fontWeight: FontWeight.w400)))
+                    fontFamily: 'SpaceGrotesk',
+                    fontSize: fontSize * 1.05,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: -.35)))
       ]);
 }
 

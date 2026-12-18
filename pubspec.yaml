@@ -31,13 +31,13 @@ flutter:
     - assets/artwork/
     - assets/brand/
     - assets/fonts/Manrope-OFL.txt
-    - assets/fonts/Allura-OFL.txt
+    - assets/fonts/SpaceGrotesk-OFL.txt
     - assets/icons/phosphor/LICENSE.txt
     - assets/icons/phosphor/light/
   fonts:
     - family: Manrope
       fonts:
         - asset: assets/fonts/ManropeVariable.ttf
-    - family: Allura
+    - family: SpaceGrotesk
       fonts:
-        - asset: assets/fonts/Allura-Regular.ttf
+        - asset: assets/fonts/SpaceGrotesk-Variable.ttf
