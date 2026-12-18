@@ -287,7 +287,7 @@ class _CuratedPlaylistCarousel extends StatelessWidget {
       const SectionTitle('Curated & trending'),
       const SizedBox(height: 8),
       SizedBox(
-          height: 210,
+          height: 196,
           child: ListView.separated(
               scrollDirection: Axis.horizontal,
               itemCount: shelves.length,
@@ -341,9 +341,14 @@ class _CuratedPlaylistCard extends StatelessWidget {
             child: Row(children: [
               SizedBox(
                   width: 210,
-                  height: 210,
+                  height: 196,
                   child: Stack(fit: StackFit.expand, children: [
-                    Art(song: cover, size: 210),
+                    ClipRect(
+                        child: FittedBox(
+                            fit: BoxFit.cover,
+                            child: SizedBox.square(
+                                dimension: 210,
+                                child: Art(song: cover, size: 210)))),
                     DecoratedBox(
                         decoration: BoxDecoration(
                             gradient: LinearGradient(
