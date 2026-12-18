@@ -758,10 +758,14 @@ class CollectionHeader extends StatelessWidget {
                 icon: const Icon(Icons.bookmark_add_outlined),
                 label: const Text('Save')),
           if (onDelete != null && isSaved)
-            IconButton(
-                tooltip: 'Remove from saved',
+            FilledButton.tonalIcon(
                 onPressed: onDelete,
-                icon: const Icon(Icons.delete_outline)),
+                style: FilledButton.styleFrom(
+                    shape: RoundedRectangleBorder(
+                        borderRadius:
+                            BorderRadius.circular(artworkCornerRadius))),
+                icon: const Icon(Icons.check),
+                label: const Text('Added to library')),
           if (onDownload != null) ...[
             const Spacer(),
             _downloadButton(),
