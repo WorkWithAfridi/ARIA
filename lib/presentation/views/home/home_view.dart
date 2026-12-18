@@ -426,6 +426,60 @@ class _CuratedPlaylistCard extends StatelessWidget {
   }
 }
 
+class _ArtworkColorCache {
+  static final Map<String, Future<Color?>> _colors = {};
+
+  static Future<Color?> forSong(Song song) {
+    final key = song.artworkUrl ?? 'asset:${song.artworkId}';
+    final color = _colors.putIfAbsent(key, () => _extract(song));
+    while (_colors.length > 64) {
+      _colors.remove(_colors.keys.first);
+    }
+    return color;
+  }
+
+  static Future<Color?> _extract(Song song) async {
+    final url = song.artworkUrl;
+    final ImageProvider<Object> source = url?.trim().isNotEmpty == true
+        ? artworkImageProvider(sizedArtworkUrl(url, 96)!)
+        : AssetImage('assets/artwork/${song.artworkId}.png');
+    final provider = ResizeImage(source, width: 96, height: 96);
+    final completer = Completer<Color?>();
+    late final ImageStream stream;
+    late final ImageStreamListener listener;
+    listener = ImageStreamListener((info, _) {
+      unawaited(() async {
+        try {
+          final data =
+              await info.image.toByteData(format: ui.ImageByteFormat.rawRgba);
+          final pixels = data?.buffer.asUint8List().toList();
+          if (!completer.isCompleted && pixels != null) {
+            completer.complete(
+                Color(await compute(_seedFromArtworkPixels, pixels)));
+          }
+        } catch (_) {
+          if (!completer.isCompleted) completer.complete(null);
+        } finally {
+          info.dispose();
+          stream.removeListener(listener);
+        }
+      }());
+    }, onError: (Object _, StackTrace? __) {
+      if (!completer.isCompleted) completer.complete(null);
+      stream.removeListener(listener);
+    });
+    stream = provider.resolve(const ImageConfiguration());
+    stream.addListener(listener);
+    try {
+      return await completer.future.timeout(const Duration(seconds: 12));
+    } catch (_) {
+      return null;
+    } finally {
+      stream.removeListener(listener);
+    }
+  }
+}
+
 class QuickPickGrid extends StatelessWidget {
   const QuickPickGrid({super.key, required this.s, required this.tracks});
   final MusicSession s;
@@ -482,13 +536,19 @@ class _QuickPickTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final background = Color.lerp(
-        song.color, theme.colorScheme.surfaceContainerHighest, .42)!;
-    final foreground = ThemeData.estimateBrightnessForColor(background) ==
-            Brightness.dark
-        ? Colors.white
-        : Colors.black;
-    return Material(
+    return FutureBuilder<Color?>(
+        future: _ArtworkColorCache.forSong(song),
+        builder: (context, snapshot) {
+          final background = Color.lerp(
+              snapshot.data ?? song.color,
+              theme.colorScheme.surfaceContainerHighest,
+              .42)!;
+          final foreground =
+              ThemeData.estimateBrightnessForColor(background) ==
+                      Brightness.dark
+                  ? Colors.white
+                  : Colors.black;
+          return Material(
       color: background,
       borderRadius: BorderRadius.circular(16),
       clipBehavior: Clip.antiAlias,
@@ -522,6 +582,7 @@ class _QuickPickTile extends StatelessWidget {
                     size: 20,
                     color: foreground.withValues(alpha: .78))
               ]))));
+        });
   }
 }
 
