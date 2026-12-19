@@ -1,6 +1,18 @@
 # Home and recommendations: current state and improvement plan
 
-Status: written 2026-12-19. **Phases 1 and 2 are implemented** (see "Implemented" below). Sections 1 and 2 describe the code *before* those phases; Phases 3–5 are still a plan.
+Status: written 2026-12-19. **Phases 1, 2 and most of 3 are implemented** (see "Implemented" below). Sections 1 and 2 describe the code *before* those phases; Phases 3–5 are still a plan.
+
+## Implemented (Phase 3: provider recommendations, Android)
+
+Checked against the pinned InnerTubeX (`1956379e…`): it provides `home(params)` with `BrowsePage.chips`, `charts()`, `browsePage(id)` and a `WatchQueue.relatedBrowseId`. It has no dedicated new-releases call. **The Kotlin compiles, but the response shapes of these endpoints have not been run against YouTube on a device yet**; every call is time-bounded and falls back to the previous behaviour.
+
+- **Related page.** The bridge call `relatedPage(videoId)` does one watch-queue request and returns the radio songs plus the sections of the song's Related page (similar songs, artists, playlists). `MusicSession` interleaves radio and similar songs into the seed's related list. It also keeps the similar artists and recommended albums/playlists per seed (`relatedExtras`, saved, trimmed with the related cache). Similar artists get a +16 discovery boost (the older "artist seen in related songs" boost stays at +12), and both feed the *Artists for you* and *Albums & playlists* grids. If the page fails, the plain radio (`relatedTracks`) and then a search are used as before.
+- **Provider shelves.** `home` now returns `{sections, chips}`. Charts (`charts()`, up to two song sections, ids `charts-N`) replace the "Trending worldwide" and "Sounds around the world" keyword searches; the old trending search remains as a fallback only when charts return nothing. Shelf artists *and* albums/playlists (`DiscoverySection.collections`) now reach the Home grids.
+- **Chips.** `HomeChipViewModel` holds the provider's mood/activity chips, the selected one and its shelves (10-minute cache, generation-guarded against stale responses, 30 s timeout). Home shows a chip row; choosing a chip **replaces the Home body in place** with that chip's shelves, and *All* (or the chip again) returns to the personal feed. `MusicSession.chipPage` filters hidden/disliked music and orders songs by artist fit (provider order is the tiebreak). Chips never touch taste, plays or the personal feed. Pull to refresh reloads the open chip; going offline leaves it. Chips are saved (`homeChips`) so the row shows at launch.
+- **Region.** InnerTube already uses the device locale; charts follow it. A separate "content region" setting was not built.
+- **Hidden artists** are now also removed from the Home artist grid (previously only tracks were filtered there).
+
+Not built: *New releases from your artists* (the library only exposes an album year, not a date).
 
 ## Implemented (Phases 1 and 2)
 

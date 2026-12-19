@@ -41,6 +41,7 @@ The current migration keeps these files in one Dart library assembled by `app/ap
 | SearchViewModel | Debounced query, loading/results/errors, result category, search history |
 | CatalogViewModel | Discovered metadata, Home shelves, loading and recovery |
 | TrackThemeViewModel | Current artwork palette, bounded seed cache and stale-extraction guards |
+| HomeChipViewModel | Provider mood/activity chips on Home, the selected chip and its shelves |
 | NavigationViewModel | Active primary tab |
 | IntroViewModel | First-launch routing, intro pages, isolated song search/selection, setup progress, completion and replay |
 | PlaylistFormViewModel | Create/rename validation feedback |
