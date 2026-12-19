@@ -377,10 +377,10 @@ List<Widget> _chipContent(BuildContext context, MusicSession s) {
       const SizedBox(height: 24),
     ],
     if (!state.loading && state.error.isEmpty && page.isEmpty)
-      const EmptyView(
+      EmptyView(
           title: 'Nothing here yet',
-          message: 'Try another mood, or go back to All.',
-          illustration: PhosphorAssetIcon(name: 'headphones', size: 36)),
+          message: page.emptyMessage,
+          illustration: const PhosphorAssetIcon(name: 'headphones', size: 36)),
   ];
 }
 

@@ -43,20 +43,75 @@ class HomeChipPage {
   HomeChipPage(
       {Iterable<HomeShelf> shelves = const [],
       Iterable<CollectionPreview> artists = const [],
-      Iterable<CollectionPreview> collections = const []})
+      Iterable<CollectionPreview> collections = const [],
+      this.emptyMessage = 'Try another mood, or go back to All.'})
       : shelves = List.unmodifiable(shelves),
         artists = List.unmodifiable(artists),
         collections = List.unmodifiable(collections);
   final List<HomeShelf> shelves;
   final List<CollectionPreview> artists, collections;
+
+  /// Shown when nothing survives; explains whether taste filtering was why.
+  final String emptyMessage;
   bool get isEmpty =>
       shelves.isEmpty && artists.isEmpty && collections.isEmpty;
 }
 
+/// Splits "A, B & C feat. D" into lowercase artist names, plus the whole.
+List<String> homeArtistParts(String artist) {
+  final whole = artist.trim().toLowerCase();
+  if (whole.isEmpty) return const [];
+  final parts = whole
+      .split(RegExp(r'\s*(?:,|;|&|\bfeat\.?\s|\bft\.?\s|\bx\b)\s*'))
+      .map((part) => part.trim())
+      .where((part) => part.isNotEmpty);
+  return {whole, ...parts}.toList();
+}
+
 extension HomeFeedSession on MusicSession {
-  /// Orders a chip's songs by how well their artists fit this listener and
-  /// drops hidden and disliked music. Sections keep the provider's order, and
-  /// songs the listener has no signal on keep theirs.
+  /// Songs for a chip built from the listener's own taste: their top artists'
+  /// songs for that mood (a search such as "<artist> relax"), keeping only
+  /// results that really are by that artist.
+  Future<List<DiscoverySection>> _tasteChipSections(HomeChip chip) async {
+    if (offline || !repository.isOnline) return const [];
+    final profile = _listeningProfile(_clock());
+    final hidden = library.state.hiddenArtists.keys.toSet();
+    final names = {
+      for (final song in catalog.state.tracks) homeArtistKey(song): song.artist
+    };
+    final artists = profile
+        .rankedArtists()
+        .where((key) => !hidden.contains(key) && key.length >= 2)
+        .take(3)
+        .toList();
+    final sections = await Future.wait(artists.map((key) async {
+      try {
+        final results = await repository
+            .search('$key ${chip.title}')
+            .timeout(const Duration(seconds: 12));
+        final wanted = homeArtistParts(key).toSet();
+        final seen = <String>{};
+        final songs = results
+            .where((song) =>
+                song.isStream &&
+                homeArtistParts(song.artist).any(wanted.contains) &&
+                seen.add(song.videoId ?? song.id))
+            .take(12)
+            .toList();
+        if (songs.length < 3) return null;
+        return DiscoverySection('taste-chip-${chip.params}-$key',
+            '${chip.title} · ${names[key] ?? key}', songs);
+      } catch (_) {
+        return null;
+      }
+    }));
+    return sections.whereType<DiscoverySection>().toList();
+  }
+
+  /// Keeps only what fits this listener. Songs must be by an artist they play,
+  /// a similar artist the provider names, or an artist from related music of
+  /// what they play; they are ordered familiar first. Provider order breaks
+  /// ties. A listener with no history yet sees the provider's page unfiltered.
   HomeChipPage _computeChipPage(List<DiscoverySection> sections, DateTime now) {
     final profile = _listeningProfile(now);
     final hiddenTrackIds = library.state.hiddenTracks.keys.toSet();
@@ -68,50 +123,120 @@ extension HomeFeedSession on MusicSession {
         hiddenTrackIds.contains(song.id) ||
         hiddenArtistKeys.contains(homeArtistKey(song)) ||
         profile.isDisliked(song.id);
+    // Taste: artists played (strongest), then similar artists, then artists
+    // found in related music of the listener's top songs.
+    final played = <String, double>{};
+    for (final key in profile.rankedArtists().take(40)) {
+      for (final part in homeArtistParts(key)) {
+        played[part] = max(played[part] ?? 0, profile.artistAffinity(key));
+      }
+    }
+    final topSeeds = profile.rankedTrackIds().take(8).toList();
+    final similar = <String>{
+      for (final id in topSeeds)
+        for (final hit in _relatedArtistsBySeed[id] ?? const <SearchHit>[])
+          ...homeArtistParts(hit.title)
+    };
+    final relatedSongIds = <String>{
+      for (final id in topSeeds)
+        for (final song in _relatedTracksBySeed[id] ?? const <Song>[]) song.id
+    };
+    final relatedArtists = <String>{
+      for (final id in topSeeds)
+        for (final song in _relatedTracksBySeed[id] ?? const <Song>[])
+          ...homeArtistParts(homeArtistKey(song))
+    };
+    final hasTaste = played.isNotEmpty || similar.isNotEmpty;
+    // 3 = an artist the listener plays, 2 = a similar artist, 1 = related
+    // music, 0 = no connection to their listening.
+    int tier(String artist, {String? songId}) {
+      final parts = homeArtistParts(artist);
+      if (parts.any((part) => (played[part] ?? 0) > 0)) return 3;
+      if (parts.any(similar.contains)) return 2;
+      if ((songId != null && relatedSongIds.contains(songId)) ||
+          parts.any(relatedArtists.contains)) return 1;
+      return 0;
+    }
+
     double fit(Song song) =>
-        min(profile.artistAffinity(homeArtistKey(song)), 40) * 2 -
+        tier(song.artist, songId: song.id) * 100 +
+        homeArtistParts(homeArtistKey(song))
+            .map((part) => played[part] ?? 0)
+            .fold<double>(0, max)
+            .clamp(0, 40) -
         min(40.0, 10 * max(0.0, profile.skipPressure(homeArtistKey(song)) - 1));
     final shelves = <HomeShelf>[];
     final artists = <String, CollectionPreview>{};
     final collections = <String, CollectionPreview>{};
+    final tasteNames = [
+      ...played.keys.where((name) => name.length >= 3),
+      ...similar.where((name) => name.length >= 3)
+    ];
+    bool mentionsTaste(String text) {
+      final lower = text.toLowerCase();
+      return tasteNames.any(lower.contains);
+    }
+
+    var dropped = 0;
     for (final section in sections) {
+      // Sections built from the listener's own artists are already theirs.
+      final own = section.id.startsWith('taste-chip-');
       final seen = <String>{};
-      final tracks = section.tracks
-          .where((song) =>
-              song.id.trim().isNotEmpty &&
-              song.title.trim().isNotEmpty &&
-              !blocked(song) &&
-              seen.add(identity(song)))
-          .toList();
+      final tracks = <Song>[];
+      for (final song in section.tracks) {
+        if (song.id.trim().isEmpty ||
+            song.title.trim().isEmpty ||
+            blocked(song) ||
+            !seen.add(identity(song))) continue;
+        if (hasTaste && !own && tier(song.artist, songId: song.id) == 0) {
+          dropped++;
+          continue;
+        }
+        tracks.add(song);
+      }
       final order = {for (var i = 0; i < tracks.length; i++) tracks[i].id: i};
-      tracks.sort((a, b) {
-        final comparison = fit(b).compareTo(fit(a));
-        return comparison != 0
-            ? comparison
-            : order[a.id]!.compareTo(order[b.id]!);
-      });
+      if (!own) {
+        tracks.sort((a, b) {
+          final comparison = fit(b).compareTo(fit(a));
+          return comparison != 0
+              ? comparison
+              : order[a.id]!.compareTo(order[b.id]!);
+        });
+      }
       if (tracks.isNotEmpty) {
-        shelves.add(HomeShelf(section.title,
-            'From YouTube Music, with your familiar artists first.',
+        shelves.add(HomeShelf(
+            section.title,
+            own
+                ? 'Songs by artists you play, for this mood.'
+                : hasTaste
+                    ? 'Only songs that fit what you listen to.'
+                    : 'From YouTube Music.',
             tracks.take(30)));
       }
       for (final hit in section.artists) {
         final key = hit.title.trim().toLowerCase();
         if (key.isEmpty || hiddenArtistKeys.contains(key)) continue;
+        final match = tier(hit.title);
+        if (hasTaste && match == 0) continue;
         artists.putIfAbsent(
             key,
             () => CollectionPreview(
                 id: 'artist:$key',
                 kind: 'Artist',
                 title: hit.title,
-                hint: profile.artistAffinity(key) > 0
+                hint: match == 3
                     ? 'From your listening & likes'
-                    : 'To explore',
-                familiar: profile.artistAffinity(key) > 0,
+                    : hasTaste
+                        ? 'Similar to your music'
+                        : 'To explore',
+                familiar: match == 3,
                 providerId: hit.id,
                 artworkUrl: hit.artworkUrl));
       }
       for (final hit in section.collections) {
+        if (hasTaste &&
+            !mentionsTaste(hit.title) &&
+            !mentionsTaste(hit.subtitle)) continue;
         final key = '${hit.kind}:${hit.id}';
         collections.putIfAbsent(
             key,
@@ -119,7 +244,7 @@ extension HomeFeedSession on MusicSession {
                 id: key,
                 kind: hit.kind == 'album' ? 'Album' : 'Playlist',
                 title: hit.title,
-                hint: 'To explore',
+                hint: hasTaste ? 'Matches your artists' : 'To explore',
                 familiar: false,
                 providerId: hit.id,
                 artworkUrl: hit.artworkUrl));
@@ -128,7 +253,10 @@ extension HomeFeedSession on MusicSession {
     return HomeChipPage(
         shelves: shelves,
         artists: artists.values.take(12),
-        collections: collections.values.take(12));
+        collections: collections.values.take(12),
+        emptyMessage: hasTaste && dropped > 0
+            ? 'Nothing in this mood matches your listening yet. Play a few more songs and it will.'
+            : 'Try another mood, or go back to All.');
   }
 
   /// Pure projection of listening evidence at [now]; see [MusicSession.homeFeed]

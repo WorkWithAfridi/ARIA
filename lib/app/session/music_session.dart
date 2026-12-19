@@ -9,7 +9,8 @@ class MusicSession {
       DateTime Function()? clock})
       : _clock = clock ?? DateTime.now {
     catalog = CatalogViewModel(repository);
-    homeChips = HomeChipViewModel(repository, clock: _clock);
+    homeChips = HomeChipViewModel(repository,
+        clock: _clock, tasteSections: _tasteChipSections);
     search = SearchViewModel(
         repository: repository,
         register: catalog.register,

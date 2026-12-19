@@ -26,11 +26,16 @@ class HomeChipState {
 /// Owns the Home chip row. A chip swaps the Home body for that chip's shelves;
 /// it never writes taste, plays or the personal feed.
 class HomeChipViewModel extends Cubit<HomeChipState> {
-  HomeChipViewModel(this.repository, {DateTime Function()? clock})
+  HomeChipViewModel(this.repository,
+      {DateTime Function()? clock, this.tasteSections})
       : _clock = clock ?? DateTime.now,
         super(HomeChipState());
 
   final MusicRepository repository;
+
+  /// Extra shelves built from the listener's own taste for a chip. They load
+  /// beside the provider's page and lead it; their failure is never an error.
+  final Future<List<DiscoverySection>> Function(HomeChip chip)? tasteSections;
   final DateTime Function() _clock;
   int _generation = 0;
   final _cache = <String, (DateTime, List<DiscoverySection>)>{};
@@ -97,28 +102,31 @@ class HomeChipViewModel extends Cubit<HomeChipState> {
 
   Future<void> _load(
       HomeChipsRepository repo, HomeChip chip, int generation) async {
-    try {
-      final sections = await repo.homeChipSections(chip).timeout(loadTimeout);
-      if (isClosed || generation != _generation) return;
-      if (sections.isEmpty) {
-        emit(HomeChipState(
-            chips: state.chips,
-            selected: chip,
-            error: 'Nothing to show for ${chip.title} right now.'));
-        return;
-      }
-      _cache[chip.params] = (_clock(), sections);
-      emit(HomeChipState(
-          chips: state.chips, selected: chip, sections: sections));
-    } catch (_) {
-      if (isClosed || generation != _generation) return;
+    var providerFailed = false;
+    final provider =
+        repo.homeChipSections(chip).timeout(loadTimeout).catchError((Object _) {
+      providerFailed = true;
+      return <DiscoverySection>[];
+    });
+    final own =
+        (tasteSections?.call(chip) ?? Future.value(const <DiscoverySection>[]))
+            .timeout(const Duration(seconds: 20))
+            .catchError((Object _) => <DiscoverySection>[]);
+    final results = await Future.wait([own, provider]);
+    if (isClosed || generation != _generation) return;
+    final sections = [...results[0], ...results[1]];
+    if (sections.isEmpty) {
       emit(HomeChipState(
           chips: state.chips,
           selected: chip,
           sections: state.sections,
-          error:
-              'Could not load ${chip.title}. Check your connection and retry.'));
+          error: providerFailed
+              ? 'Could not load ${chip.title}. Check your connection and retry.'
+              : 'Nothing to show for ${chip.title} right now.'));
+      return;
     }
+    _cache[chip.params] = (_clock(), sections);
+    emit(HomeChipState(chips: state.chips, selected: chip, sections: sections));
   }
 
   void restore(Map<String, dynamic> data) {

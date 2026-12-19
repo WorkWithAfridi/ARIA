@@ -13,8 +13,8 @@ Song _t(String id, String artist) =>
         videoId: id);
 SearchHit _artist(String id, String name) =>
     SearchHit(kind: 'artist', id: id, title: name);
-SearchHit _album(String id, String name) =>
-    SearchHit(kind: 'album', id: id, title: name);
+SearchHit _album(String id, String name, {String by = ''}) =>
+    SearchHit(kind: 'album', id: id, title: name, subtitle: by);
 SearchHit _playlist(String id, String name) =>
     SearchHit(kind: 'playlist', id: id, title: name);
 
@@ -41,8 +41,14 @@ class _Provider
   bool get isOnline => true;
   @override
   List<Song> get tracks => [];
+  final searches = <String>[];
+  final searchResults = <String, List<Song>>{};
   @override
-  Future<List<Song>> search(String query) async => [];
+  Future<List<Song>> search(String query) async {
+    searches.add(query);
+    return searchResults[query] ?? [];
+  }
+
   @override
   Future<List<DiscoverySection>> homeSections(
           {String query = '', bool personalized = false}) async =>
@@ -237,8 +243,10 @@ void main() {
             _artist('UC2', 'Loved Artist'),
             _artist('UC3', 'Stranger'),
           ], collections: [
-            _album('MPRE1', 'Soft Album'),
+            _album('MPRE1', 'Soft Album', by: 'Loved Artist'),
+            _album('MPRE2', 'Foreign Album', by: 'Somebody Else'),
             _playlist('PL1', 'Soft Playlist'),
+            _playlist('PL2', 'This Is Loved Artist'),
           ])
         ];
       final s = await _session(repo, () => day, catalog: [
@@ -254,17 +262,145 @@ void main() {
       await s.refreshHome();
       await s.homeChips.select(relax);
       final page = s.chipPage;
-      expect(page.shelves.single.tracks.map((song) => song.id),
-          [fave.id, other.id],
-          reason: 'familiar artist first; blocked and hidden songs removed');
-      expect(
-          page.artists.map((card) => card.title), ['Loved Artist', 'Stranger']);
-      expect(page.artists.first.familiar, true);
-      expect(page.artists.last.hint, 'To explore');
-      expect(page.collections.map((card) => card.kind), ['Album', 'Playlist']);
+      expect(page.shelves.single.tracks.map((song) => song.id), [fave.id],
+          reason: 'only the listener\'s artists; strangers, blocked and '
+              'hidden songs are gone');
+      expect(page.artists.map((card) => card.title), ['Loved Artist']);
+      expect(page.artists.single.familiar, true);
+      expect(page.collections.map((card) => card.title),
+          ['Soft Album', 'This Is Loved Artist']);
       expect(page.collections.first.providerId, 'MPRE1');
       expect(identical(s.chipPage, page), true);
       await s.close();
+    });
+  });
+
+  group('chips match the listener\'s taste', () {
+    final fave = _t('fave', 'Loved Artist');
+    final collab = _t('collab', 'Someone, Loved Artist');
+    final similar = _t('similar', 'Cousin Band');
+    final relatedOnly = _t('rel', 'Radio Band');
+    final stranger = _t('stranger', 'Stranger');
+
+    Future<MusicSession> listener(_Provider repo,
+            {Map<String, Object?> extra = const {}}) =>
+        _session(repo, () => day, catalog: [
+          fave
+        ], playCounts: {
+          fave.id: 4
+        }, recent: [
+          fave
+        ], extra: {
+          'relatedTracks': {
+            fave.id: [relatedOnly.toJson()]
+          },
+          'relatedFetchedAt': {fave.id: day.millisecondsSinceEpoch},
+          'relatedExtras': {
+            fave.id: {
+              'artists': [
+                {'kind': 'artist', 'id': 'UC7', 'title': 'Cousin Band'}
+              ],
+              'collections': [],
+            }
+          },
+          ...extra,
+        });
+
+    test('songs by played, similar and related artists stay, strangers go',
+        () async {
+      final repo = _Provider(chips: [relax])
+        ..chipSections['p-relax'] = [
+          shelf('c1', 'Calm', [stranger, relatedOnly, similar, fave, collab])
+        ];
+      final s = await listener(repo);
+      await s.refreshHome();
+      await s.homeChips.select(relax);
+      expect(s.chipPage.shelves.single.tracks.map((song) => song.id),
+          [fave.id, collab.id, similar.id, relatedOnly.id],
+          reason: 'played, collaboration, similar, then related');
+      await s.close();
+    });
+
+    test('a mood nothing in matches says so instead of showing strangers',
+        () async {
+      final repo = _Provider(chips: [relax])
+        ..chipSections['p-relax'] = [
+          shelf('c1', 'Calm', [stranger])
+        ];
+      final s = await listener(repo);
+      await s.refreshHome();
+      await s.homeChips.select(relax);
+      final page = s.chipPage;
+      expect(page.shelves, isEmpty);
+      expect(page.emptyMessage, contains('matches your listening'));
+      await s.close();
+    });
+
+    test('a listener with no history sees the provider page unfiltered',
+        () async {
+      final repo = _Provider(chips: [relax])
+        ..chipSections['p-relax'] = [
+          shelf('c1', 'Calm', [stranger])
+        ];
+      final s = await _session(repo, () => day);
+      await s.refreshHome();
+      await s.homeChips.select(relax);
+      expect(s.chipPage.shelves.single.tracks, [stranger]);
+      await s.close();
+    });
+
+    test('mood searches over the top artists lead the page', () async {
+      final calm = [for (var i = 0; i < 3; i++) _t('calm$i', 'Loved Artist')];
+      final wrong = _t('wrong', 'Not Them');
+      final repo = _Provider(chips: [relax])
+        ..searchResults['loved artist Relax'] = [
+          calm[0],
+          wrong,
+          ...calm.skip(1)
+        ]
+        ..chipSections['p-relax'] = [
+          shelf('c1', 'Calm', [fave])
+        ];
+      final s = await listener(repo);
+      await s.refreshHome();
+      await s.homeChips.select(relax);
+      expect(repo.searches, contains('loved artist Relax'));
+      final shelves = s.chipPage.shelves;
+      expect(shelves.first.title, 'Relax · Loved Artist');
+      expect(shelves.first.tracks.map((song) => song.id),
+          calm.map((song) => song.id).toList(),
+          reason: 'only songs actually by the searched artist');
+      expect(shelves.last.title, 'Calm');
+      await s.close();
+    });
+
+    test('taste shelves still show when the provider page fails', () async {
+      final calm = [for (var i = 0; i < 3; i++) _t('c$i', 'Loved Artist')];
+      final repo = _Provider(chips: [relax])
+        ..searchResults['loved artist Relax'] = calm
+        ..chipFailures.add('p-relax');
+      final s = await listener(repo);
+      await s.refreshHome();
+      await s.homeChips.select(relax);
+      expect(s.homeChips.state.error, isEmpty);
+      expect(s.chipPage.shelves.single.tracks.length, 3);
+      await s.close();
+    });
+
+    test('hidden artists are never searched for', () async {
+      final repo = _Provider(chips: [relax]);
+      final s = await listener(repo, extra: {
+        'hiddenArtists': {'loved artist': 'Loved Artist'}
+      });
+      await s.refreshHome();
+      await s.homeChips.select(relax);
+      expect(repo.searches.where((query) => query.endsWith('Relax')), isEmpty);
+      await s.close();
+    });
+
+    test('homeArtistParts splits collaborations', () {
+      expect(homeArtistParts('A, B & C feat. D'),
+          containsAll(['a', 'b', 'c', 'd', 'a, b & c feat. d']));
     });
   });
 
