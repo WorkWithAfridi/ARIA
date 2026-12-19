@@ -9,6 +9,7 @@ The long-form docs are the source of truth. Read the relevant one before a non-t
 - `docs/STREAMING.md`: provider strategy, playback boundaries, EQ, background playback, pagination, Android downloads.
 - `docs/RESEARCH.md`: background research notes.
 - `docs/HOME_RECOMMENDATIONS.md`: how Home ranking works today, known weaknesses, and the phased improvement plan. Read it before touching `home_feed.dart` or discovery.
+- `docs/SEARCH_LIBRARY.md`: how Search and Library work today, their gaps, and the phased plan (S1–S2, L1–L3). Read it before changing the search or library views, view models or `library_feed.dart`.
 - `.github/agents/*.agent.md`: focused guardrails for playback, discovery/catalog and Flutter UI work. Follow the one that matches the task.
 
 ## Non-obvious structure (read this first)
