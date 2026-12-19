@@ -1,5 +1,6 @@
 // ignore_for_file: deprecated_member_use
 import 'dart:async';
+import 'dart:collection' show UnmodifiableListView, UnmodifiableMapView;
 import 'dart:convert';
 import 'dart:math';
 import 'dart:ui' as ui;
@@ -59,6 +60,7 @@ part '../presentation/widgets/session_scope.dart';
 part 'playback/streaming_controller.dart';
 part 'session/home_feed.dart';
 part 'session/library_feed.dart';
+part 'session/listening_profile.dart';
 part 'session/music_session.dart';
 
 /// Artwork is fetched once and reused across screens and app launches.

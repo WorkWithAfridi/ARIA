@@ -5,7 +5,9 @@ class MusicSession {
   MusicSession(
       {this.persist = true,
       this.repository = const MockMusicRepository(),
-      AudioEngine? audioEngine}) {
+      AudioEngine? audioEngine,
+      DateTime Function()? clock})
+      : _clock = clock ?? DateTime.now {
     catalog = CatalogViewModel(repository);
     search = SearchViewModel(
         repository: repository,
@@ -27,6 +29,7 @@ class MusicSession {
                     repository as PlaybackResolver, downloads, () => offline),
                 audioEngine),
         initialQueue: repository.isOnline ? [] : null,
+        clock: _clock,
         canPlay: (song) =>
             (!repository.isOnline || song.isStream) &&
             (!preferences.state.offline ||
@@ -65,8 +68,12 @@ class MusicSession {
         search.stream,
         catalog.stream
       ]) {
-        _subscriptions.add(stream.listen((_) {
+        _subscriptions.add(stream.listen((event) {
           if (_restoring || _closed) return;
+          // Position ticks change nothing that is persisted; skip the encode.
+          if (event is PlaybackState && !_persistedPlaybackChanged(event)) {
+            return;
+          }
           final json = jsonEncode(_payload);
           if (json == _lastScheduled) return;
           _lastScheduled = json;
@@ -78,7 +85,25 @@ class MusicSession {
     }
   }
   final bool persist;
+  final DateTime Function() _clock;
   final MusicRepository repository;
+  PlaybackState? _lastPersistedPlayback;
+
+  /// True when playback state changed in a way that is saved to disk.
+  bool _persistedPlaybackChanged(PlaybackState next) {
+    final previous = _lastPersistedPlayback;
+    _lastPersistedPlayback = next;
+    return previous == null ||
+        !identical(previous.queue, next.queue) ||
+        !identical(previous.recentlyPlayed, next.recentlyPlayed) ||
+        !identical(previous.playCounts, next.playCounts) ||
+        !identical(previous.events, next.events) ||
+        previous.current.id != next.current.id ||
+        previous.shuffle != next.shuffle ||
+        previous.repeat != next.repeat ||
+        previous.device != next.device;
+  }
+
   late final LibraryViewModel library;
   late final SearchViewModel search;
   late final CatalogViewModel catalog;
@@ -111,19 +136,47 @@ class MusicSession {
     }
   }
 
+  static const relatedRefreshAge = Duration(days: 3);
+  static const maxWarmedSeeds = 8;
+  static const maxRelatedSeeds = 30;
+
+  bool _relatedIsFresh(String seedId) {
+    final fetched = _relatedFetchedAt[seedId];
+    return _relatedTracksBySeed[seedId]?.isNotEmpty == true &&
+        fetched != null &&
+        _clock().millisecondsSinceEpoch - fetched <
+            relatedRefreshAge.inMilliseconds;
+  }
+
   Future<void> _warmRelatedTracks() async {
     if (_closed || offline) return;
-    final frequent = playCounts.entries.toList()
-      ..sort((a, b) => b.value.compareTo(a.value));
+    final profile = _listeningProfile(_clock());
+    final hiddenArtists = library.state.hiddenArtists.keys.toSet();
+    final hiddenTracks = library.state.hiddenTracks.keys.toSet();
+    final representative = <String>[];
+    for (final key in profile.rankedArtists().take(3)) {
+      for (final id in profile.rankedTrackIds()) {
+        final song = catalog.lookup(id);
+        if (song != null && homeArtistKey(song) == key) {
+          representative.add(id);
+          break;
+        }
+      }
+    }
     final seedIds = <String>{
       if (tasteSeed != null) tasteSeed!.id,
       ...recentlyPlayed.take(3),
-      ...frequent.take(3).map((entry) => entry.key),
-      ...likes.take(3),
-    };
-    await Future.wait(seedIds.take(5).map((id) async {
+      ...profile.rankedTrackIds().take(3),
+      ...representative.take(2),
+      ...likes.take(2),
+    }.where((id) {
+      if (hiddenTracks.contains(id)) return false;
+      final song = catalog.lookup(id);
+      return song == null || !hiddenArtists.contains(homeArtistKey(song));
+    });
+    await Future.wait(seedIds.take(maxWarmedSeeds).map((id) async {
       final seed = catalog.lookup(id);
-      if (seed != null && !_relatedTracksBySeed.containsKey(id)) {
+      if (seed != null && !_relatedIsFresh(id)) {
         await _learnRelatedTracks(seed, register: false);
       }
     }));
@@ -132,6 +185,95 @@ class MusicSession {
         .toList();
     if (!_closed && warmedTracks.isNotEmpty) catalog.register(warmedTracks);
   }
+
+  ListeningProfile _listeningProfile(DateTime now) {
+    final artists = {
+      for (final song in catalog.state.tracks) song.id: homeArtistKey(song)
+    };
+    return ListeningProfile(
+        events: playback.state.events,
+        playCounts: playCounts,
+        recentlyPlayed: recentlyPlayed,
+        likes: likes,
+        seedId: tasteSeed?.id,
+        now: now,
+        artistOf: (id) {
+          final known = artists[id];
+          if (known != null) return known;
+          final song = catalog.lookup(id);
+          return song == null ? null : homeArtistKey(song);
+        });
+  }
+
+  // Songs shown on Home during the three days before today, by identity.
+  final Map<String, List<String>> _shownByDay = {};
+  Map<String, int> _recentShownCounts(DateTime now) {
+    final counts = <String, int>{};
+    for (var back = 1; back <= 3; back++) {
+      final day = homeDayKey(DateTime(now.year, now.month, now.day - back));
+      for (final id in _shownByDay[day] ?? const <String>[]) {
+        counts.update(id, (value) => value + 1, ifAbsent: () => 1);
+      }
+    }
+    return counts;
+  }
+
+  List<Object?>? _homeFeedKey;
+  HomeFeed? _homeFeedCache;
+
+  /// Home's projection, recomputed only when its inputs change: plays,
+  /// skips, likes, hides, catalog, related music, downloads, offline mode or
+  /// the calendar day. Position ticks and typing in Search never rebuild it.
+  HomeFeed get homeFeed {
+    final now = _clock();
+    final today = homeDayKey(now);
+    final key = <Object?>[
+      catalog.state,
+      playback.state.playCounts,
+      playback.state.recentlyPlayed,
+      playback.state.events,
+      playback.state.queue,
+      library.state,
+      downloads.state.completed,
+      offline,
+      _tasteSeed,
+      _relatedVersion,
+      today,
+    ];
+    final cached = _homeFeedCache;
+    final previous = _homeFeedKey;
+    if (cached != null && previous != null) {
+      var same = true;
+      for (var i = 0; i < key.length && same; i++) {
+        same = previous[i] == key[i];
+      }
+      if (same) return cached;
+    }
+    final feed = _computeHomeFeed(now);
+    _homeFeedKey = key;
+    _homeFeedCache = feed;
+    // Today's list is overwritten on each recompute; only earlier days are
+    // read for rotation, so the feed cannot penalise itself within a day.
+    _shownByDay[today] = feed.shown.toList();
+    final keep = {
+      for (var back = 0; back <= 3; back++)
+        homeDayKey(DateTime(now.year, now.month, now.day - back))
+    };
+    _shownByDay.removeWhere((day, _) => !keep.contains(day));
+    return feed;
+  }
+
+  void hideTrack(Song song) {
+    library.hideTrack(song);
+    _relatedVersion++;
+  }
+
+  void hideArtist(Song song) {
+    if (library.hideArtist(song)) _relatedVersion++;
+  }
+
+  void unhideTrack(String id) => library.unhideTrack(id);
+  void unhideArtist(String key) => library.unhideArtist(key);
 
   final downloads = DownloadsViewModel(),
       preferences = PreferencesViewModel(),
@@ -159,6 +301,8 @@ class MusicSession {
   String? _lastScheduled;
   String? _lastRelatedSeedId;
   final Map<String, List<Song>> _relatedTracksBySeed = {};
+  final Map<String, int> _relatedFetchedAt = {};
+  int _relatedVersion = 0;
   final Set<String> _relatedFetches = {};
   Future<void> _writes = Future<void>.value();
   Song get current => playback.state.current;
@@ -355,7 +499,8 @@ class MusicSession {
       final cached = _relatedTracksBySeed[seed.id];
       if (cached?.isNotEmpty == true) {
         if (register) catalog.register(cached!);
-        return;
+        // A stale list is shown now and refreshed below; a fresh one is done.
+        if (_relatedIsFresh(seed.id)) return;
       }
       List<Song> usable(Iterable<Song> tracks) {
         final unique = <String, Song>{};
@@ -394,11 +539,28 @@ class MusicSession {
       }
       if (_closed || offline || tracks.isEmpty) return;
       _relatedTracksBySeed[seed.id] = tracks;
+      _relatedFetchedAt[seed.id] = _clock().millisecondsSinceEpoch;
+      _relatedVersion++;
+      _trimRelatedCache();
       if (register) catalog.register(tracks);
     } catch (_) {
       // Related music is optional; keep the cached feed usable on failure.
     } finally {
       _relatedFetches.remove(seed.id);
+    }
+  }
+
+  /// Keeps the newest [maxRelatedSeeds] related lists so the cache (and the
+  /// saved snapshot) cannot grow with every song ever played.
+  void _trimRelatedCache() {
+    if (_relatedTracksBySeed.length <= maxRelatedSeeds) return;
+    final oldest = _relatedTracksBySeed.keys.toList()
+      ..sort((a, b) =>
+          (_relatedFetchedAt[a] ?? 0).compareTo(_relatedFetchedAt[b] ?? 0));
+    for (final id
+        in oldest.take(_relatedTracksBySeed.length - maxRelatedSeeds)) {
+      _relatedTracksBySeed.remove(id);
+      _relatedFetchedAt.remove(id);
     }
   }
 
@@ -516,11 +678,40 @@ class MusicSession {
   void rememberSearch(String text) => search.remember(text);
   void clearHistory() => search.clearHistory();
   void removeRecent(String value) => search.removeRecent(value);
+  static const maxPersistedCatalog = 600;
+
+  /// Streamed tracks the app still has a reason to know: anything the
+  /// listener played, liked, saved, queued or downloaded, plus what Home is
+  /// showing, plus the newest others. Old search results age out.
+  List<Song> _persistedCatalog() {
+    final referenced = <String>{
+      ...playCounts.keys,
+      ...recentlyPlayed,
+      ...likes,
+      ...downloaded,
+      ...playlistTracks.values.expand((ids) => ids),
+      ...queue.map((song) => song.id),
+      current.id,
+      ...homeSections.expand((section) => section.tracks).map((s) => s.id),
+      ...playback.state.events.map((event) => event.songId),
+      if (tasteSeed != null) tasteSeed!.id,
+    };
+    final streamed = knownTracks.where((s) => s.isStream).toList();
+    final recentOthers = streamed
+        .where((s) => !referenced.contains(s.id))
+        .toList()
+        .reversed
+        .take(maxPersistedCatalog)
+        .toList()
+        .reversed;
+    final keep = {...recentOthers.map((s) => s.id)};
+    return streamed
+        .where((s) => referenced.contains(s.id) || keep.contains(s.id))
+        .toList();
+  }
+
   Map<String, Object> get _payload => {
-        'catalog': knownTracks
-            .where((s) => s.isStream)
-            .map((s) => s.toJson())
-            .toList(),
+        'catalog': _persistedCatalog().map((s) => s.toJson()).toList(),
         'homeSections': homeSections
             .take(12)
             .map((section) => {
@@ -552,6 +743,12 @@ class MusicSession {
         'recent': recent,
         'recentlyPlayed': recentlyPlayed,
         'playCounts': playCounts,
+        'listeningEvents':
+            playback.state.events.map((event) => event.toJson()).toList(),
+        'hiddenTracks': library.state.hiddenTracks,
+        'hiddenArtists': library.state.hiddenArtists,
+        'relatedFetchedAt': _relatedFetchedAt,
+        'shownHistory': _shownByDay,
         if (hasCurrent) 'playbackCurrent': current.toJson(),
         'playbackQueue': queue.map((song) => song.toJson()).toList(),
         'relatedTracks': _relatedTracksBySeed.map((seed, tracks) =>
@@ -612,6 +809,25 @@ class MusicSession {
         _relatedTracksBySeed[entry.key.toString()] = tracks;
         catalog.register(tracks);
       }
+      final fetched = data['relatedFetchedAt'];
+      if (fetched is Map) {
+        for (final entry in fetched.entries) {
+          if (entry.value is num) {
+            _relatedFetchedAt[entry.key.toString()] =
+                (entry.value as num).toInt();
+          }
+        }
+      }
+      final shown = data['shownHistory'];
+      if (shown is Map) {
+        for (final entry in shown.entries) {
+          if (entry.value is List) {
+            _shownByDay[entry.key.toString()] =
+                List<String>.from((entry.value as List).whereType<String>());
+          }
+        }
+      }
+      _relatedVersion++;
       library.restore(data);
       await downloads.restore(data);
       preferences.restore(data);

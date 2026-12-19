@@ -18,22 +18,30 @@ class HomeFeed {
     required Iterable<HomeShelf> shelves,
     Iterable<CollectionPreview> artists = const [],
     Iterable<CollectionPreview> collections = const [],
+    Iterable<String> shown = const [],
   })  : quickPicks = List.unmodifiable(quickPicks),
         quickPickPlaylist = List.unmodifiable(quickPickPlaylist ?? quickPicks),
         mix = List.unmodifiable(mix),
         discoveries = List.unmodifiable(discoveries),
         shelves = List.unmodifiable(shelves),
         artists = List.unmodifiable(artists),
-        collections = List.unmodifiable(collections);
+        collections = List.unmodifiable(collections),
+        shown = List.unmodifiable(shown);
 
   final bool personalized;
   final List<Song> quickPicks, quickPickPlaylist, mix, discoveries;
   final List<HomeShelf> shelves;
   final List<CollectionPreview> artists, collections;
+
+  /// Identities of the songs this feed puts on screen (Quick picks and the
+  /// first of each shelf). Used to rotate tomorrow's feed away from repeats.
+  final List<String> shown;
 }
 
 extension HomeFeedSession on MusicSession {
-  HomeFeed get homeFeed {
+  /// Pure projection of listening evidence at [now]; see [MusicSession.homeFeed]
+  /// for the memoised accessor.
+  HomeFeed _computeHomeFeed(DateTime now) {
     final startingSongOnly = tasteSeed != null &&
         playCounts.isEmpty &&
         recentlyPlayed.isEmpty &&
@@ -50,18 +58,45 @@ extension HomeFeedSession on MusicSession {
     String identity(Song song) => song.videoId?.trim().isNotEmpty == true
         ? song.videoId!.trim()
         : song.id;
-    String artist(Song song) =>
-        (song.artist.trim().isEmpty ? song.providerArtistId ?? '' : song.artist)
-            .trim()
-            .toLowerCase();
+    String artist(Song song) => homeArtistKey(song);
+    final profile = _listeningProfile(now);
+    final hiddenTrackIds = library.state.hiddenTracks.keys.toSet();
+    final hiddenArtistKeys = library.state.hiddenArtists.keys.toSet();
+    final today = homeDayKey(now);
+    final shownBefore = _recentShownCounts(now);
+    int shownPenalty(Song song) => shownBefore[identity(song)] ?? 0;
+    int dailyHash(Song song) => stableHash('$today|${identity(song)}');
+    // Home draws candidates only from real evidence and typed sources, never
+    // from the whole catalog: old search results must not become "discoveries".
+    final poolIds = <String>{
+      ...playCounts.keys,
+      ...recentlyPlayed,
+      ...likes,
+      ...downloaded,
+      ...playlistTracks.values.expand((ids) => ids),
+      ...queue.map((song) => song.id),
+      if (tasteSeed != null) tasteSeed!.id,
+      // The repository's own starting catalog (the demo library, for example).
+      ...repository.tracks.map((song) => song.id),
+      ...homeSections.expand((section) => section.tracks).map((s) => s.id),
+      ..._relatedTracksBySeed.values
+          .expand((tracks) => tracks)
+          .map((s) => s.id),
+    };
     bool hasEvidence(Song song) =>
         song.id == tasteSeed?.id ||
         (playCounts[song.id] ?? 0) > 0 ||
         recentlyPlayed.contains(song.id) ||
         likes.contains(song.id);
+    bool blocked(Song song) =>
+        hiddenTrackIds.contains(song.id) ||
+        hiddenArtistKeys.contains(artist(song)) ||
+        profile.isDisliked(song.id);
     final unique = <String, Song>{};
     for (final song in availableTracks) {
+      if (!poolIds.contains(song.id)) continue;
       if (startingSongOnly && !seedCandidates.contains(song.id)) continue;
+      if (blocked(song)) continue;
       if (song.id.trim().isEmpty ||
           song.title.trim().isEmpty ||
           offline && song.isStream) continue;
@@ -79,22 +114,30 @@ extension HomeFeedSession on MusicSession {
         (playCounts[song.id] ?? 0) > 0 ||
         recentRank.containsKey(song.id) ||
         likes.contains(song.id);
-    int familiarity(Song song) =>
-        (song.id == tasteSeed?.id ? 24 : 0) +
-        min(playCounts[song.id] ?? 0, 20) * 3 +
-        (likes.contains(song.id) ? 8 : 0) +
-        (recentRank.containsKey(song.id)
-            ? max(0, 12 - recentRank[song.id]!) * 2
-            : 0);
-    List<Song> ranked(Iterable<Song> tracks, int Function(Song) score) {
+    // Decayed taste, nudged toward what the listener plays at this time of day.
+    double familiarity(Song song) =>
+        profile.trackScore(song.id) * (1 + profile.daypartBoost(artist(song)));
+    // Ties fall back to source order, or to a stable per-day shuffle when
+    // [rotate] is set so near-equal songs change from one day to the next.
+    List<Song> ranked(Iterable<Song> tracks, num Function(Song) score,
+        {bool rotate = false}) {
       final list = tracks.toList();
       final order = {for (var i = 0; i < list.length; i++) list[i].id: i};
+      final scores = {for (final song in list) song.id: score(song)};
       return list
         ..sort((a, b) {
-          final comparison = score(b).compareTo(score(a));
-          return comparison != 0
-              ? comparison
-              : order[a.id]!.compareTo(order[b.id]!);
+          if (rotate) {
+            final band = (scores[b.id]! * 2)
+                .round()
+                .compareTo((scores[a.id]! * 2).round());
+            if (band != 0) return band;
+            final hash = dailyHash(a).compareTo(dailyHash(b));
+            if (hash != 0) return hash;
+          } else {
+            final comparison = scores[b.id]!.compareTo(scores[a.id]!);
+            if (comparison != 0) return comparison;
+          }
+          return order[a.id]!.compareTo(order[b.id]!);
         });
     }
 
@@ -114,28 +157,42 @@ extension HomeFeedSession on MusicSession {
     }
 
     final familiarTracks = ranked(available.where(familiar), familiarity);
-    final affinity = <String, int>{};
+    // Quick picks lean on the last week, then fall back to long-term taste.
+    final quickFamiliar = ranked(
+        familiarTracks,
+        (song) =>
+            familiarity(song) +
+            1.5 * profile.weekScore(song.id) -
+            3 * shownPenalty(song),
+        rotate: true);
+    final affinity = <String, double>{};
     for (final song in familiarTracks) {
-      if (artist(song).isEmpty) continue;
-      affinity.update(artist(song), (value) => value + familiarity(song),
-          ifAbsent: () => familiarity(song));
+      final key = artist(song);
+      if (key.isEmpty || affinity.containsKey(key)) continue;
+      affinity[key] = profile.artistAffinity(key);
     }
     final relatedScores = <String, int>{};
     final relatedArtists = <String>{};
     for (final seed in familiarTracks.take(5)) {
-      final weight = 12 + (familiarity(seed) / 4).round();
+      final weight = 12 + max(0, familiarity(seed) / 4).round();
       for (final song in _relatedTracksBySeed[seed.id] ?? const <Song>[]) {
         relatedScores.update(identity(song), (value) => value + weight,
             ifAbsent: () => weight);
         if (artist(song).isNotEmpty) relatedArtists.add(artist(song));
       }
     }
-    int discoveryScore(Song song) =>
+    // Repeatedly skipped artists fade out of discovery for a while.
+    double skipPenalty(Song song) =>
+        min(40.0, 10 * max(0.0, profile.skipPressure(artist(song)) - 1));
+    double discoveryScore(Song song) =>
         (relatedScores[identity(song)] ?? 0) * 3 +
         (relatedArtists.contains(artist(song)) ? 12 : 0) +
-        min(affinity[artist(song)] ?? 0, 40);
-    final rankedDiscoveries =
-        ranked(available.where((song) => !familiar(song)), discoveryScore);
+        min(affinity[artist(song)] ?? 0, 40) -
+        4 * shownPenalty(song) -
+        skipPenalty(song);
+    final rankedDiscoveries = ranked(
+        available.where((song) => !familiar(song)), discoveryScore,
+        rotate: true);
     final discoveries = [...diverse(rankedDiscoveries, 30)];
     final discoveryIds = discoveries.map(identity).toSet();
     discoveries.addAll(
@@ -154,9 +211,9 @@ extension HomeFeedSession on MusicSession {
     // Give new songs space immediately, even when a listener has lots of history.
     final candidates = [
       for (var i = 0;
-          i < max(familiarTracks.length, recommended.length);
+          i < max(quickFamiliar.length, recommended.length);
           i++) ...[
-        if (i < familiarTracks.length) familiarTracks[i],
+        if (i < quickFamiliar.length) quickFamiliar[i],
         if (i < recommended.length) recommended[i],
       ]
     ];
@@ -193,11 +250,14 @@ extension HomeFeedSession on MusicSession {
     shelf('Jump back in', 'Your recent listening, ready when you are.',
         recentTracks.where((song) => available.contains(song)),
         limit: 30);
-    int relevance(Song song) =>
+    double relevance(Song song) =>
         min(affinity[artist(song)] ?? 0, 40) * 2 +
         (relatedScores[identity(song)] ?? 0) +
-        (relatedArtists.contains(artist(song)) ? 12 : 0);
-    final playable = availableTracks.map(identity).toSet();
+        (relatedArtists.contains(artist(song)) ? 12 : 0) -
+        2 * shownPenalty(song) -
+        skipPenalty(song);
+    final playable =
+        availableTracks.where((song) => !blocked(song)).map(identity).toSet();
     List<Song> providerTracks(DiscoverySection section) => ranked(
         section.tracks.where((song) =>
             song.title.trim().isNotEmpty && playable.contains(identity(song))),
@@ -273,14 +333,26 @@ extension HomeFeedSession on MusicSession {
                 ? 'Find a favorite. Your home will grow with your listening.'
                 : 'Unplayed tracks, ranked by your artists and related music.',
         discoveries);
+    // Loved songs that have been quiet for a month or more.
+    final forgotten = familiarTracks.where((song) =>
+        song.id != tasteSeed?.id &&
+        !recentRank.containsKey(song.id) &&
+        (likes.contains(song.id) || (playCounts[song.id] ?? 0) >= 2) &&
+        (profile.lastPlayedAgeDays(song.id) ?? double.infinity) >= 30);
+    shelf(
+        'Forgotten favorites',
+        'Songs you loved a while ago.',
+        ranked(forgotten,
+            (song) => profile.lifetimeScore(song.id) - 2 * shownPenalty(song),
+            rotate: true));
     shelf('More from your library',
         'Favorites and familiar tracks worth another listen.', familiarTracks);
     if (!offline) {
       final rest =
           provider.where((section) => !priority.contains(section)).toList();
-      int sectionScore(DiscoverySection section) => providerTracks(section)
+      double sectionScore(DiscoverySection section) => providerTracks(section)
           .take(6)
-          .fold<int>(0, (sum, song) => sum + relevance(song));
+          .fold<double>(0, (sum, song) => sum + relevance(song));
       final sourceOrder = {for (var i = 0; i < rest.length; i++) rest[i].id: i};
       final sectionScores = {
         for (final section in rest) section.id: sectionScore(section)
@@ -320,7 +392,11 @@ extension HomeFeedSession on MusicSession {
         discoveries: discoveries,
         shelves: shelves,
         artists: browse.$1,
-        collections: browse.$2);
+        collections: browse.$2,
+        shown: {
+          ...picks.map(identity),
+          for (final shelf in shelves) ...shelf.tracks.take(8).map(identity),
+        });
   }
 
   (List<CollectionPreview>, List<CollectionPreview>) _homeBrowseItems(

@@ -113,7 +113,9 @@ void main() {
     await _playAndWait(s, _history.first, _fresh.first.id);
     await _playAndWait(s, _history[1], _next.first.id);
     expect(s.quickPicks.first, _history[1]);
-    expect(s.quickPicks, contains(_next.first));
+    // Equal-scored discoveries rotate daily, so assert the new seed's
+    // recommendations appear rather than one specific song.
+    expect(s.quickPicks.any(_next.contains), true);
     final calls = repository.radioCalls;
     for (var i = 0; i < 20; i++) s.playback.tick();
     s.play(_history[1]);

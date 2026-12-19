@@ -91,7 +91,8 @@ class SessionView extends StatelessWidget {
             bloc: s.playback,
             buildWhen: (previous, current) =>
                 !mapEquals(previous.playCounts, current.playCounts) ||
-                !listEquals(previous.recentlyPlayed, current.recentlyPlayed),
+                !listEquals(previous.recentlyPlayed, current.recentlyPlayed) ||
+                !identical(previous.events, current.events),
             builder: (c, _) => _build(c, depth + 1));
       case SessionAspect.progress:
         return BlocBuilder<PlaybackViewModel, PlaybackState>(

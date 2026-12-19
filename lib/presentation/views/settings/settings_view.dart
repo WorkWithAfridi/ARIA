@@ -10,6 +10,7 @@ class SettingsPage extends StatelessWidget {
         SessionAspect.preferences,
         SessionAspect.downloads,
         SessionAspect.track,
+        SessionAspect.library,
         SessionAspect.equalizer
       ],
       builder: (context) => Page(
@@ -125,10 +126,68 @@ class SettingsPage extends StatelessWidget {
                               Navigator.of(context)
                                   .popUntil((route) => route.isFirst);
                             }),
+                        ListTile(
+                            leading: PhosphorAssetIcon.fromMaterialIcon(
+                                Icons.visibility_off_outlined),
+                            title: const Text('Hidden from Home'),
+                            subtitle: Text(() {
+                              final count = s.library.state.hiddenTracks.length +
+                                  s.library.state.hiddenArtists.length;
+                              return count == 0
+                                  ? 'Songs and artists you asked not to see'
+                                  : '$count hidden';
+                            }()),
+                            trailing: PhosphorAssetIcon.fromMaterialIcon(
+                                Icons.chevron_right),
+                            onTap: () => openScreen(
+                                context, HiddenRecommendationsPage(s: s))),
                       ]),
                       const SizedBox(height: 16),
                     ]));
           })));
+}
+
+/// Lists songs and artists hidden from Home so each can be restored.
+class HiddenRecommendationsPage extends StatelessWidget {
+  const HiddenRecommendationsPage({super.key, required this.s});
+  final MusicSession s;
+  @override
+  Widget build(BuildContext context) => SessionView(
+      session: s,
+      aspects: const [SessionAspect.library],
+      builder: (context) {
+        final library = s.library.state;
+        final rows = <Widget>[
+          for (final entry in library.hiddenArtists.entries)
+            ListTile(
+                key: ValueKey('hidden-artist-${entry.key}'),
+                contentPadding: EdgeInsets.zero,
+                title: Text(entry.value),
+                subtitle: const Text('Artist'),
+                trailing: TextButton(
+                    onPressed: () => s.unhideArtist(entry.key),
+                    child: const Text('Restore'))),
+          for (final entry in library.hiddenTracks.entries)
+            ListTile(
+                key: ValueKey('hidden-track-${entry.key}'),
+                contentPadding: EdgeInsets.zero,
+                title: Text(entry.value),
+                subtitle: const Text('Song'),
+                trailing: TextButton(
+                    onPressed: () => s.unhideTrack(entry.key),
+                    child: const Text('Restore'))),
+        ];
+        return Page(
+            title: 'Hidden from Home',
+            child: rows.isEmpty
+                ? const EmptyView(
+                    title: 'Nothing hidden',
+                    message:
+                        'Songs and artists you mark "Not interested" appear here so you can bring them back.',
+                    illustration:
+                        PhosphorAssetIcon(name: 'headphones', size: 36))
+                : ListView(padding: pagePadding, children: rows));
+      });
 }
 
 class _FlatSettingsSection extends StatelessWidget {

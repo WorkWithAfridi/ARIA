@@ -800,6 +800,15 @@ Future<void> requestTrackDownload(
   s.download(song);
 }
 
+void _showHideUndo(BuildContext context, String message, VoidCallback undo) {
+  final messenger = ScaffoldMessenger.maybeOf(context);
+  messenger
+    ?..hideCurrentSnackBar()
+    ..showSnackBar(SnackBar(
+        content: Text(message),
+        action: SnackBarAction(label: 'Undo', onPressed: undo)));
+}
+
 void showTrackActions(BuildContext context, MusicSession s, Song song) {
   showModalBottomSheet<void>(
       context: context,
@@ -824,6 +833,9 @@ void showTrackActions(BuildContext context, MusicSession s, Song song) {
                           s.likes.contains(song.id) ? 'Unfavorite' : 'Favorite',
                           'Go to artist',
                           'Go to album',
+                          'Not interested',
+                          if (homeArtistKey(song).isNotEmpty)
+                            'Don\'t recommend this artist',
                           if (s.downloaded.contains(song.id))
                             'Share audio file',
                           s.downloading.containsKey(song.id)
@@ -865,6 +877,21 @@ void showTrackActions(BuildContext context, MusicSession s, Song song) {
                                     break;
                                   case 'Add to playlist':
                                     showPlaylistPicker(context, s, song);
+                                    break;
+                                  case 'Not interested':
+                                    s.hideTrack(song);
+                                    _showHideUndo(
+                                        context,
+                                        'Hidden from Home recommendations',
+                                        () => s.unhideTrack(song.id));
+                                    break;
+                                  case 'Don\'t recommend this artist':
+                                    s.hideArtist(song);
+                                    _showHideUndo(
+                                        context,
+                                        '${song.artist} hidden from Home',
+                                        () => s.unhideArtist(
+                                            homeArtistKey(song)));
                                     break;
                                   default:
                                     requestTrackDownload(context, s, song);

@@ -148,7 +148,6 @@ class HomePage extends StatelessWidget {
         SessionAspect.library,
         SessionAspect.downloads,
         SessionAspect.preferences,
-        SessionAspect.search,
       ],
       builder: (context) {
         final feed = s.homeFeed;
@@ -298,6 +297,7 @@ class _CuratedPlaylistCarousel extends StatelessWidget {
       'Jump back in',
       'From artists you return to',
       'Discover something new',
+      'Forgotten favorites',
       'More from your library',
     };
     final shelves = feed.shelves

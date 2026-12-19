@@ -10,10 +10,10 @@ String? sizedArtworkUrl(String? url, int pixels) => url?.replaceFirst(
       '=w${pixels.clamp(96, 640)}-h${pixels.clamp(96, 640)}-l90-rj',
     );
 
-bool isPlayCountArtist(String value) => RegExp(
-        r'^\s*\d[\d,.]*\s*[MB]\s*(?:plays?|views?|streams?)\s*$',
-        caseSensitive: false)
-    .hasMatch(value);
+bool isPlayCountArtist(String value) =>
+    RegExp(r'^\s*\d[\d,.]*\s*[MB]\s*(?:plays?|views?|streams?)\s*$',
+            caseSensitive: false)
+        .hasMatch(value);
 
 class Song {
   const Song(this.id, this.title, this.artist, this.album, this.color,
@@ -92,6 +92,69 @@ class Song {
   String get artistId =>
       providerArtistId ?? artist.toLowerCase().replaceAll(' ', '-');
 }
+
+/// How a listen ended, used to learn from skips as well as full plays.
+enum ListeningOutcome { completed, partial, skipped }
+
+/// One finished listen. Events carry the artist key so scoring never has to
+/// resolve a track that has since left the catalog.
+@immutable
+class ListeningEvent {
+  const ListeningEvent({
+    required this.songId,
+    required this.artistKey,
+    required this.startedAt,
+    required this.listenedMs,
+    required this.durationMs,
+    required this.outcome,
+  });
+
+  final String songId, artistKey;
+
+  /// Milliseconds since the Unix epoch when playback began.
+  final int startedAt;
+  final int listenedMs, durationMs;
+  final ListeningOutcome outcome;
+
+  /// Completed and partial listens count as real plays; skips do not.
+  bool get qualified => outcome != ListeningOutcome.skipped;
+
+  Map<String, dynamic> toJson() => {
+        'id': songId,
+        'artist': artistKey,
+        'at': startedAt,
+        'ms': listenedMs,
+        'dur': durationMs,
+        'o': outcome.index,
+      };
+
+  static ListeningEvent? tryParse(Object? value) {
+    if (value is! Map) return null;
+    final id = value['id'], artist = value['artist'], at = value['at'];
+    final outcome = value['o'];
+    if (id is! String ||
+        id.isEmpty ||
+        artist is! String ||
+        at is! num ||
+        outcome is! int ||
+        outcome < 0 ||
+        outcome >= ListeningOutcome.values.length) return null;
+    return ListeningEvent(
+        songId: id,
+        artistKey: artist,
+        startedAt: at.toInt(),
+        listenedMs: (value['ms'] as num?)?.toInt() ?? 0,
+        durationMs: (value['dur'] as num?)?.toInt() ?? 0,
+        outcome: ListeningOutcome.values[outcome]);
+  }
+}
+
+/// Stable lowercase artist identity shared by listening events, hidden
+/// artists and Home ranking. Empty when the provider gave no artist.
+String homeArtistKey(Song song) =>
+    (song.artist.trim().isEmpty ? song.providerArtistId ?? '' : song.artist)
+        .trim()
+        .toLowerCase();
 
 const songs = <Song>[
   Song('glass', 'Glass Tides', 'Nora Vale', 'Glass Tides', Color(0xFFBED9D2),
