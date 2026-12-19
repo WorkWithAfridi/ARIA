@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -34,11 +35,56 @@ class _Repo implements MusicRepository {
   void close() {}
 }
 
+class _TypedRepo extends _Repo implements TypedMusicSearchRepository {
+  _TypedRepo(this.hits);
+  final List<SearchHit> hits;
+  @override
+  Future<SearchItemsPage> searchItems(String query, String category) async =>
+      SearchItemsPage(items: hits);
+  @override
+  Future<SearchItemsPage> searchMore(String pageToken) async =>
+      const SearchItemsPage();
+  @override
+  Future<SearchSuggestionData> searchSuggestions(String query) async =>
+      const SearchSuggestionData();
+}
+
+class _MoodRepo extends _Repo implements MoodsRepository {
+  _MoodRepo({this.fail = false});
+  final bool fail;
+  final searches = <String>[];
+  final searchResults = <String, List<Song>>{};
+  List<MoodGroup> groups = const [
+    MoodGroup('Moods',
+        [MoodTile('Chill', 'FEmood', params: 'p1', color: 0xff3366aa)]),
+    MoodGroup('Genres', [MoodTile('Jazz', 'FEgenre', params: 'p2')]),
+  ];
+  List<DiscoverySection> sections = const [];
+  @override
+  Future<List<Song>> search(String query) async {
+    searches.add(query);
+    return searchResults[query] ?? [];
+  }
+
+  @override
+  Future<List<MoodGroup>> moodGroups() async {
+    if (fail) throw StateError('x');
+    return groups;
+  }
+
+  @override
+  Future<List<DiscoverySection>> moodSections(MoodTile tile) async {
+    if (fail) throw StateError('x');
+    return sections;
+  }
+}
+
 Future<MusicSession> _session(
     {List<Song> catalog = const [],
     Set<String> likes = const {},
     Map<String, int> playCounts = const {},
-    Map<String, Object?> extra = const {}}) async {
+    Map<String, Object?> extra = const {},
+    MusicRepository? repository}) async {
   SharedPreferences.setMockInitialValues({
     'stillwave': jsonEncode({
       'catalog': [for (final song in catalog) song.toJson()],
@@ -52,7 +98,7 @@ Future<MusicSession> _session(
   });
   final s = MusicSession(
       persist: false,
-      repository: _Repo(),
+      repository: repository ?? _Repo(),
       clock: () => DateTime(2026, 12, 19, 9));
   await s.ready;
   await s.restore();
@@ -774,6 +820,266 @@ void main() {
       await tester.tap(find.text('Restore'));
       await tester.pumpAndSettle();
       expect(find.text('That is not a Stillwave backup.'), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+      s.dispose();
+    });
+  });
+
+  group('top result', () {
+    SearchHit artist(String name) =>
+        SearchHit(kind: 'artist', id: 'UC-$name', title: name);
+    SearchHit album(String name) =>
+        SearchHit(kind: 'album', id: 'MP-$name', title: name, subtitle: 'X');
+    final song = _t('s', 'Travis', 'Someone');
+
+    test('an exactly named artist beats a same-named song', () {
+      final best = bestSearchMatch('Travis Scott', [
+        _songHit(_t('x', 'Travis Scott', 'Other')),
+        artist('Travis Scott'),
+        album('Astroworld'),
+      ]);
+      expect(best!.kind, 'artist');
+    });
+
+    test('the provider pick wins; videos and unrelated hits never do', () {
+      final picked = SearchHit(
+          kind: 'album', id: 'MPx', title: 'Whatever', topResult: true);
+      expect(bestSearchMatch('anything', [artist('anything'), picked]), picked);
+      expect(
+          bestSearchMatch('anything',
+              [_songHit(_t('v', 'anything', 'A'), section: 'Videos')]),
+          isNull);
+      expect(bestSearchMatch('zzz', [artist('Band'), album('Record')]), isNull);
+      expect(
+          bestSearchMatch('band',
+              [const SearchHit(kind: 'profile', id: 'UCp', title: 'Band')]),
+          isNull,
+          reason: 'user channels are not best matches');
+      expect(bestSearchMatch('   ', [artist('Band')]), isNull);
+      expect(bestSearchMatch('travis', [_songHit(song)])!.song, song,
+          reason: 'prefix match');
+    });
+
+    test('punctuation and case do not matter; collaboration songs match', () {
+      final collab = _songHit(_t('c', 'Sicko Mode', 'Travis Scott, Drake'));
+      expect(bestSearchMatch('SICKO-mode!', [collab]), collab);
+      expect(bestSearchMatch('sicko drake', [collab]), collab);
+    });
+
+    testWidgets('the card shows above the lists and removes the duplicate',
+        (tester) async {
+      tester.view.physicalSize = const Size(900, 1800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final s = MusicSession(persist: false);
+      await tester.runAsync(() => s.ready);
+      await tester.pumpWidget(MaterialApp(
+          theme: stillwaveTheme(Brightness.dark),
+          home: Scaffold(body: SearchPage(s: s))));
+      await tester.runAsync(() => s.search.submit('Nora Vale'));
+      await tester.pump();
+      expect(s.search.state.items, isNotEmpty);
+      expect(find.text('Top result'), findsOneWidget);
+      expect(find.byKey(const ValueKey('top-result')), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+      s.dispose();
+    });
+  });
+
+  group('structured All results', () {
+    SearchHit collection(String kind, String id, String title,
+            [String section = '']) =>
+        SearchHit(
+            kind: kind,
+            id: id,
+            title: title,
+            subtitle: 'sub',
+            sectionTitle: section);
+
+    testWidgets('songs, artists, albums and playlists each get a section',
+        (tester) async {
+      tester.view.physicalSize = const Size(900, 3200);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final owned = _t('owned', 'Owned Neon Song', 'Neon Band');
+      final hits = [
+        for (var i = 0; i < 7; i++)
+          _songHit(_t('n$i', 'Neon Song $i', 'Neon Band'), section: 'Songs'),
+        collection('album', 'alb', 'Neon Album', 'Albums'),
+        collection('artist', 'art', 'Neon Band', 'Artists'),
+        for (var i = 0; i < 6; i++)
+          collection('playlist', 'pl$i', 'Neon Mix $i', 'Playlists'),
+        _songHit(_t('vid', 'Neon Video', 'Neon Band'), section: 'Videos'),
+      ];
+      final s = await _session(
+          catalog: [owned],
+          likes: {owned.id},
+          repository: _TypedRepo(hits));
+      await tester.pumpWidget(MaterialApp(
+          theme: stillwaveTheme(Brightness.dark),
+          home: Scaffold(body: SearchPage(s: s))));
+      await tester.runAsync(() => s.search.submit('neon'));
+      await tester.pump();
+      for (final heading in ['Songs', 'Artists', 'Albums', 'Playlists', 'Videos']) {
+        expect(find.text(heading), findsWidgets, reason: heading);
+      }
+      // Songs lead: the first song row sits above the Albums heading.
+      expect(tester.getTopLeft(find.text('Neon Song 3')).dy,
+          lessThan(tester.getTopLeft(find.text('Albums').last).dy));
+      // Library matches come after the provider results, never before.
+      final library = find.text('In your library');
+      if (library.evaluate().isNotEmpty) {
+        expect(tester.getTopLeft(library).dy,
+            greaterThan(tester.getTopLeft(find.text('Playlists').last).dy));
+      }
+      // Capped sections link to their category.
+      expect(find.text('See all'), findsWidgets);
+      await tester.pumpWidget(const SizedBox());
+      s.dispose();
+    });
+  });
+
+  group('moods and genres', () {
+    test('groups load; failures and offline give nothing', () async {
+      final repo = _MoodRepo();
+      final s = await _session(repository: repo);
+      expect(s.supportsMoods, true);
+      expect(
+          (await s.loadMoodGroups()).map((g) => g.title), ['Moods', 'Genres']);
+      await s.close();
+      final bad = await _session(repository: _MoodRepo(fail: true));
+      expect(await bad.loadMoodGroups(), isEmpty);
+      await bad.close();
+      final plain = await _session();
+      expect(plain.supportsMoods, false);
+      expect(await plain.loadMoodGroups(), isEmpty);
+      await plain.close();
+    });
+
+    test('a mood page leads with taste searches and filters the provider page',
+        () async {
+      final fave = _t('fave', 'F', 'Loved Artist');
+      final stranger = _t('stranger', 'S', 'Stranger');
+      final chill = [
+        for (var i = 0; i < 3; i++) _t('c$i', 'C$i', 'Loved Artist')
+      ];
+      final repo = _MoodRepo()
+        ..searchResults['loved artist Chill'] = chill
+        ..sections = [
+          DiscoverySection('m1', 'Relaxing', [stranger, fave])
+        ];
+      final s = await _session(
+          catalog: [fave],
+          likes: {fave.id},
+          playCounts: {fave.id: 4},
+          repository: repo);
+      final page =
+          await s.moodPage(const MoodTile('Chill', 'FEmood', params: 'p1'));
+      expect(page.shelves.first.title, 'Chill · Loved Artist');
+      expect(page.shelves.last.tracks.map((song) => song.id), [fave.id],
+          reason: 'strangers are filtered out');
+      await s.close();
+    });
+
+    test('a failing provider with no taste shelves throws', () async {
+      final s = await _session(repository: _MoodRepo(fail: true));
+      expect(() => s.moodPage(const MoodTile('Chill', 'FEmood')),
+          throwsStateError);
+      await s.close();
+    });
+
+    test('platform bridge parses tiles and mood pages', () async {
+      const channel = MethodChannel('stillwave/metrolist');
+      final previous = debugDefaultTargetPlatformOverride;
+      debugDefaultTargetPlatformOverride = TargetPlatform.android;
+      addTearDown(() {
+        debugDefaultTargetPlatformOverride = previous;
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(channel, null);
+      });
+      final calls = <MethodCall>[];
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, (call) async {
+        calls.add(call);
+        if (call.method == 'moods') {
+          return {
+            'groups': [
+              {
+                'title': 'Moods',
+                'tiles': [
+                  {
+                    'title': 'Chill',
+                    'browseId': 'FEmood',
+                    'params': 'p',
+                    'color': 4281000000
+                  },
+                  {'title': '', 'browseId': 'FEx'},
+                  {'title': 'No id', 'browseId': ''},
+                ]
+              },
+              {'title': 'Empty', 'tiles': []},
+            ]
+          };
+        }
+        return {
+          'sections': [
+            {
+              'id': 'mood-1',
+              'title': 'Calm',
+              'tracks': [
+                {
+                  'kind': 'song',
+                  'id': 'a',
+                  'videoId': 'a',
+                  'title': 'a',
+                  'artist': 'X',
+                  'duration': 1
+                }
+              ],
+              'artists': [],
+              'collections': [],
+            }
+          ]
+        };
+      });
+      final groups = await MetrolistPlatform.moods();
+      expect(groups.length, 1);
+      expect(groups.single.tiles.single.title, 'Chill');
+      expect(groups.single.tiles.single.params, 'p');
+      final sections =
+          await MetrolistPlatform.moodPage(groups.single.tiles.single);
+      expect(sections.single.title, 'Calm');
+      expect(calls.last.arguments, {'browseId': 'FEmood', 'params': 'p'});
+    });
+
+    testWidgets('Browse all shows tiles that open a mood page', (tester) async {
+      tester.view.physicalSize = const Size(900, 1800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final repo = _MoodRepo()
+        ..sections = [
+          DiscoverySection(
+              'm1', 'Relaxing', [_t('x', 'Calm Song', 'Calm Artist')])
+        ];
+      final s = MusicSession(persist: false, repository: repo);
+      await tester.runAsync(() => s.ready);
+      await tester.pumpWidget(MaterialApp(
+          theme: stillwaveTheme(Brightness.dark),
+          home: Scaffold(body: SearchPage(s: s))));
+      await tester.pump();
+      await tester.pump();
+      expect(find.text('Browse all'), findsOneWidget);
+      expect(find.text('Chill'), findsOneWidget);
+      await tester.tap(find.text('Chill'));
+      await tester.pump();
+      await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 50)));
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.byType(MoodPage), findsOneWidget);
+      expect(find.text('Relaxing'), findsOneWidget);
       await tester.pumpWidget(const SizedBox());
       s.dispose();
     });

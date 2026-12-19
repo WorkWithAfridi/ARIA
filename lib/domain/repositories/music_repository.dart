@@ -79,6 +79,30 @@ class HomeChip {
   int get hashCode => Object.hash(title, params);
 }
 
+/// A mood or genre tile from the provider's Explore page.
+@immutable
+class MoodTile {
+  const MoodTile(this.title, this.browseId, {this.params, this.color});
+  final String title, browseId;
+  final String? params;
+
+  /// ARGB colour hint from the provider, when present.
+  final int? color;
+}
+
+/// A titled group of mood and genre tiles ("Moods & moments", "Genres").
+@immutable
+class MoodGroup {
+  const MoodGroup(this.title, this.tiles);
+  final String title;
+  final List<MoodTile> tiles;
+}
+
+abstract interface class MoodsRepository {
+  Future<List<MoodGroup>> moodGroups();
+  Future<List<DiscoverySection>> moodSections(MoodTile tile);
+}
+
 abstract interface class HomeDiscoveryRepository {
   Future<List<DiscoverySection>> homeSections(
       {String query = '', bool personalized = false});

@@ -329,7 +329,15 @@ class _HomeChipRow extends StatelessWidget {
 /// The selected chip's shelves, ordered for this listener.
 List<Widget> _chipContent(BuildContext context, MusicSession s) {
   final state = s.homeChips.state;
-  final page = s.chipPage;
+  return _chipPageWidgets(context, s, s.chipPage,
+      loading: state.loading, error: state.error, onRetry: s.homeChips.reload);
+}
+
+/// Shelves, artists and collections of a taste-filtered provider page. Used
+/// by Home chips and by Search mood pages.
+List<Widget> _chipPageWidgets(
+    BuildContext context, MusicSession s, HomeChipPage page,
+    {bool loading = false, String error = '', VoidCallback? onRetry}) {
   void openShelf(HomeShelf shelf) => openScreen(
       context,
       CollectionPage(
@@ -340,19 +348,20 @@ List<Widget> _chipContent(BuildContext context, MusicSession s) {
           kind: 'Mix'),
       slide: false);
   return [
-    if (state.loading)
+    if (loading)
       const Padding(
           padding: EdgeInsets.only(bottom: 12),
           child: LinearProgressIndicator(minHeight: 2)),
-    if (state.error.isNotEmpty)
+    if (error.isNotEmpty)
       Padding(
           padding: const EdgeInsets.only(bottom: 12),
           child: Surface(
               child: Row(children: [
             const PhosphorAssetIcon(name: 'cloud-slash', size: 20),
             const SizedBox(width: 10),
-            Expanded(child: Text(state.error)),
-            TextButton(onPressed: s.homeChips.reload, child: const Text('Retry')),
+            Expanded(child: Text(error)),
+            if (onRetry != null)
+              TextButton(onPressed: onRetry, child: const Text('Retry')),
           ]))),
     for (final shelf in page.shelves) ...[
       SectionHeading(
@@ -376,7 +385,7 @@ List<Widget> _chipContent(BuildContext context, MusicSession s) {
           s: s, items: page.collections, slideNavigation: false),
       const SizedBox(height: 24),
     ],
-    if (!state.loading && state.error.isEmpty && page.isEmpty)
+    if (!loading && error.isEmpty && page.isEmpty)
       EmptyView(
           title: 'Nothing here yet',
           message: page.emptyMessage,

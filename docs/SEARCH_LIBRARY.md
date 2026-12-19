@@ -63,6 +63,8 @@ Checked in the `innertubex-android` API jar:
 
 ## 5. Plan
 
+> **Status: all phases implemented** on `feat/search-library`. Deviations from the plan are listed in section 8.
+
 Each phase is shippable on its own. Phases S1 and L1 are Dart only and work in demo mode; they're the best value for the effort.
 
 ### Phase S1: Search that knows you (Dart only)
@@ -119,3 +121,12 @@ Recommended start: **S1 + L1**, then **S2** (after checking the unfiltered searc
 - All new persistence fields are optional, and older snapshots must restore unchanged.
 - No work on playback progress ticks; smart collections are memoised like `homeFeed`.
 - Update `docs/ARCHITECTURE.md` (ViewModel ownership, persistence) and `docs/STREAMING.md` (new bridge methods) with each phase.
+
+## 8. As built (deviations and decisions)
+
+- **Search "All" page.** The provider's unfiltered `searchPage(query)` is *not* used. On device (InnerTubeX `1956379e…`) it returned mostly artists, playlists and a profile, no songs or albums, and blank section titles. "All" keeps the per-category fan-out. The **Top result** is chosen client-side by `bestSearchMatch` (exact title beats prefix beats contains; artists edge out same-named songs; videos, podcasts, episodes and profiles are never chosen), and a provider `topResult` flag wins if one ever appears.
+- **"All" layout** (`_allResults` in `search_view.dart`): Top result, then **Songs (5)**, **Artists** (avatar strip, 8), **Albums (4)**, **Playlists (4)**, **Videos (3)**, each with a *See all* that switches to that category chip. "In your library" is shown **last** and only holds items the provider results did not already show (`withoutProviderHits`). It is the main answer only when the provider returns nothing (offline, error). Non-"All" categories show just their own results. There is no paging in "All"; use a category for more.
+- **Playlist metadata** is stored as a `playlistMeta` map (description, cover song, created/updated) keyed by the existing stable playlist id, not an id-keyed `LocalPlaylist` model. That avoids a risky storage migration; old snapshots restore unchanged.
+- **Backup** is clipboard text (Settings → Back up your library). There is no share or file-picker plugin in the project. Import merges and never removes.
+- **Browse all** uses bridge methods `moods` and `moodPage`. Mood pages lead with searches over the listener's own artists and filter provider shelves to music that fits their taste.
+- **Persistence added** (all optional): `recentItems`, `libraryAddedAt`, `playlistMeta`, `libraryView`.

@@ -134,6 +134,38 @@ class MetrolistPlatform {
         sections: _sections(response?['sections']));
   }
 
+  static Future<List<MoodGroup>> moods() async {
+    if (!available) return const [];
+    final response =
+        await _channel.invokeMapMethod<Object?, Object?>('moods');
+    final groups = <MoodGroup>[];
+    for (final group in (response?['groups'] as List? ?? const [])
+        .whereType<Map<Object?, Object?>>()) {
+      final tiles = <MoodTile>[];
+      for (final row in (group['tiles'] as List? ?? const [])
+          .whereType<Map<Object?, Object?>>()) {
+        final title = (row['title'] as String? ?? '').trim();
+        final browseId = (row['browseId'] as String? ?? '').trim();
+        if (title.isEmpty || browseId.isEmpty) continue;
+        final params = (row['params'] as String?)?.trim();
+        tiles.add(MoodTile(title, browseId,
+            params: params == null || params.isEmpty ? null : params,
+            color: (row['color'] as num?)?.toInt()));
+      }
+      if (tiles.isNotEmpty) {
+        groups.add(MoodGroup((group['title'] as String? ?? '').trim(), tiles));
+      }
+    }
+    return groups;
+  }
+
+  static Future<List<DiscoverySection>> moodPage(MoodTile tile) async {
+    if (!available) return const [];
+    final response = await _channel.invokeMapMethod<Object?, Object?>(
+        'moodPage', {'browseId': tile.browseId, 'params': tile.params});
+    return _sections(response?['sections']);
+  }
+
   static Future<RecommendationPage> recommendations(String videoId,
       {String? pageToken}) async {
     if (!available || videoId.isEmpty) return RecommendationPage(const []);

@@ -38,13 +38,16 @@ The current migration keeps these files in one Dart library assembled by `app/ap
 | DownloadsViewModel | Completed downloads, progress, cancellable simulation timers |
 | PreferencesViewModel | Theme, quality, offline mode, Wi-Fi download preference |
 | EqualizerViewModel | Enabled state, live processing status, band curves, named presets, preamp and automatic headroom |
-| SearchViewModel | Debounced query, loading/results/errors, result category, search history |
+| SearchViewModel | Debounced query, loading/results/errors, result category, search history and recently opened items (`recentItems`) |
+| LibraryBrowseViewModel | Library filter, sort, grid/list layout and text query; filter, sort and layout persist as `libraryView` |
 | CatalogViewModel | Discovered metadata, Home shelves, loading and recovery |
 | TrackThemeViewModel | Current artwork palette, bounded seed cache and stale-extraction guards |
 | HomeChipViewModel | Provider mood/activity chips on Home, the selected chip and its shelves |
 | NavigationViewModel | Active primary tab |
 | IntroViewModel | First-launch routing, intro pages, isolated song search/selection, setup progress, completion and replay |
 | PlaylistFormViewModel | Create/rename validation feedback |
+
+`LibraryViewModel` also keeps `libraryAddedAt` (when likes and saved collections were added) and `playlistMeta` (playlist description, cover song, timestamps); both are optional in old snapshots. Search and Library projections live in `lib/app/session/search_feed.dart` and `library_feed.dart`; see `docs/SEARCH_LIBRARY.md`.
 
 State collections are unmodifiable, including nested playlist lists. Actions create new snapshots; the UI cannot mutate feature state directly.
 
@@ -75,6 +78,8 @@ The YouTube repository attaches authoritative album/playlist context to collecti
 `shared_preferences` retains the `stillwave` JSON key so existing likes, playlists, downloads, history, EQ, and settings survive the migration. Writes are debounced and serialized. Position, in-progress download percentages, and transient navigation/query state are not written on every tick. Intro completion uses `intro_version`, with the old welcome flag retained for compatibility. Corrupted stored data cannot block startup.
 
 ## UI and motion
+
+The visual rules live in `docs/DESIGN_SYSTEM.md`; read it before any UI change.
 
 - Material 3 Expressive palettes adapt to current-track artwork; Manrope typography (Space Grotesk wordmark), Phosphor light icons and shared compact components retain Stillwave's visual identity.
 - All app bars use transparent backgrounds, zero scrolled-under elevation and no surface tint; shared detail headers force material transparency so scrolling never adds an opaque/tinted band. The player shares Home’s blurred current-artwork backdrop in cover and lyrics modes, with a transparent pinned header and transport controls pinned in lyrics mode.

@@ -218,11 +218,15 @@ class SearchHit {
     this.sectionTitle = '',
     this.artworkUrl,
     this.song,
+    this.topResult = false,
   });
 
   final String kind, id, title, subtitle, sectionTitle;
   final String? artworkUrl;
   final Song? song;
+
+  /// The provider marked this as the best match for the query.
+  final bool topResult;
 
   factory SearchHit.fromMap(Map<Object?, Object?> row) {
     final category = (row['searchCategory'] as String? ?? '').toLowerCase();
@@ -241,6 +245,7 @@ class SearchHit {
           '',
       artworkUrl: row['artworkUrl'] as String?,
       song: song,
+      topResult: row['topResult'] == true,
     );
   }
 }

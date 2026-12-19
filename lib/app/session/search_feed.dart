@@ -22,6 +22,83 @@ bool searchTextMatches(String text, String query) {
   return words.isNotEmpty && words.every(haystack.contains);
 }
 
+final _nonWord = RegExp(r'[^\p{L}\p{N}]+', unicode: true);
+String _normalizeSearchText(String value) =>
+    value.toLowerCase().replaceAll(_nonWord, ' ').trim();
+
+/// The single best match for [query] among provider [hits], shown as a
+/// "Top result" card. The provider's own pick wins; otherwise the hit whose
+/// title best matches the query (artists edge out same-named songs). Videos,
+/// podcasts and episodes are never chosen. Null when nothing matches well.
+SearchHit? bestSearchMatch(String query, Iterable<SearchHit> hits) {
+  final q = _normalizeSearchText(query);
+  if (q.isEmpty) return null;
+  SearchHit? best;
+  var bestScore = 0;
+  for (final hit in hits) {
+    const kinds = {'artist', 'album', 'playlist', 'song'};
+    if (!kinds.contains(hit.kind) || hit.id.trim().isEmpty) continue;
+    if (hit.kind == 'song' && hit.song == null) continue;
+    if (hit.sectionTitle.toLowerCase().contains('video')) continue;
+    var score = 0;
+    if (hit.topResult) {
+      score = 1000;
+    } else {
+      final title = _normalizeSearchText(hit.title);
+      if (title == q) {
+        score = 100;
+      } else if (title.startsWith(q)) {
+        score = 70;
+      } else if (title.contains(q)) {
+        score = 50;
+      } else if (hit.kind == 'song' &&
+          searchTextMatches(_normalizeSearchText('${hit.title} ${hit.subtitle}'), q)) {
+        score = 40;
+      }
+      if (score == 0) continue;
+      score += switch (hit.kind) {
+        'artist' => 12,
+        'album' => 4,
+        'song' => 2,
+        _ => 0,
+      };
+    }
+    if (score > bestScore) {
+      bestScore = score;
+      best = hit;
+    }
+  }
+  return best;
+}
+
+/// [mine] without what the provider results already show: songs by id and
+/// collections by kind and title, so nothing appears twice on the page.
+SearchLibraryMatches withoutProviderHits(
+    SearchLibraryMatches mine, Iterable<SearchHit> hits) {
+  final songIds = <String>{
+    for (final hit in hits)
+      if (hit.song != null) hit.song!.id,
+  };
+  String key(String kind, String title) =>
+      '$kind:${_normalizeSearchText(title)}';
+  final shown = <String>{
+    for (final hit in hits)
+      if (hit.song == null)
+        key(
+            switch (hit.kind) {
+              'artist' || 'profile' => 'Artist',
+              'album' => 'Album',
+              'playlist' => 'Playlist',
+              _ => hit.kind,
+            },
+            hit.title),
+  };
+  return SearchLibraryMatches(
+      songs: mine.songs.where((song) => !songIds.contains(song.id)),
+      collections: mine.collections
+          .where((item) => !shown.contains(key(item.kind, item.title))));
+}
+
 extension SearchFeedSession on MusicSession {
   bool _playableForSearch(Song song) =>
       (!repository.isOnline || song.isStream) &&
@@ -65,12 +142,14 @@ extension SearchFeedSession on MusicSession {
       });
     final feed = libraryFeed;
     final collections = <String, CollectionPreview>{};
+    final seenTitles = <String>{};
     for (final item in [...feed.collections, ...feed.saved]) {
       if (item.kind == 'Artist' &&
           hiddenArtists.contains(item.title.trim().toLowerCase())) {
         continue;
       }
-      if (searchTextMatches('${item.title} ${item.hint}', text)) {
+      if (searchTextMatches('${item.title} ${item.hint}', text) &&
+          seenTitles.add('${item.kind}:${item.title.trim().toLowerCase()}')) {
         collections.putIfAbsent(item.id, () => item);
       }
     }
@@ -211,4 +290,50 @@ extension SearchFeedSession on MusicSession {
     }
     return out;
   }
+
+  bool get supportsMoods => repository is MoodsRepository;
+
+  /// Mood and genre tiles for the Search empty state; empty offline or when
+  /// the provider offers none. Failures are swallowed: this is optional.
+  Future<List<MoodGroup>> loadMoodGroups() async {
+    final repo = repository;
+    if (repo is! MoodsRepository || offline) return const [];
+    try {
+      return await (repo as MoodsRepository)
+          .moodGroups()
+          .timeout(const Duration(seconds: 25));
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  /// The shelves behind a mood tile, filtered and ordered like Home chips:
+  /// mood searches over your top artists lead, and provider songs stay only
+  /// when they fit what you play. Throws when nothing can be loaded.
+  Future<HomeChipPage> moodPage(MoodTile tile) async {
+    final repo = repository;
+    if (repo is! MoodsRepository || offline) throw StateError('offline');
+    var providerFailed = false;
+    final results = await Future.wait([
+      (repo as MoodsRepository)
+          .moodSections(tile)
+          .timeout(const Duration(seconds: 30))
+          .catchError((Object _) {
+        providerFailed = true;
+        return <DiscoverySection>[];
+      }),
+      _tasteChipSections(HomeChip(tile.title, tile.params ?? tile.browseId))
+          .timeout(const Duration(seconds: 20))
+          .catchError((Object _) => <DiscoverySection>[]),
+    ]);
+    final sections = [...results[1], ...results[0]];
+    if (sections.isEmpty) {
+      throw StateError(providerFailed ? 'unavailable' : 'empty');
+    }
+    return _computeChipPage(sections, _clock());
+  }
+
+  /// Chart shelves already loaded for Home ("Top songs", "Trending").
+  List<DiscoverySection> get chartSections =>
+      homeSections.where((section) => section.id.startsWith('charts-')).toList();
 }

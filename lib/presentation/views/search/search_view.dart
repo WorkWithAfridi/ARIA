@@ -24,7 +24,7 @@ class _SearchPageState extends State<SearchPage> {
   void _loadMoreWhenNearEnd() {
     if (!scrollController.hasClients) return;
     final state = widget.s.search.state;
-    if (state.submitted && state.nextPageToken != null && !state.loadingMore && state.error.isEmpty && scrollController.position.extentAfter < 360) {
+    if (state.submitted && state.category != 'All' && state.nextPageToken != null && !state.loadingMore && state.error.isEmpty && scrollController.position.extentAfter < 360) {
       unawaited(widget.s.search.loadMore());
     }
   }
@@ -87,7 +87,17 @@ class _SearchPageState extends State<SearchPage> {
           if (id != null) providerPlaylistGroups.putIfAbsent(id, () => []).add(song);
         }
         final empty = hits.isEmpty;
-        final mine = q.isEmpty || s.offline ? SearchLibraryMatches.empty : s.libraryMatches(q);
+        final top = category == 'All' && q.isNotEmpty && s.search.state.submitted && !s.search.state.loading ? bestSearchMatch(q, hits) : null;
+        final listHits = top == null ? hits : hits.where((hit) => !identical(hit, top)).toList();
+        final submittedResults = s.search.state.submitted && !s.search.state.loading;
+        // Owned music is a footnote under real results, but the main answer
+        // when the provider has nothing (offline, errors, no hits).
+        final mineAll = q.isEmpty || s.offline ? SearchLibraryMatches.empty : s.libraryMatches(q);
+        final mine = !s.search.state.submitted || hits.isEmpty
+            ? mineAll
+            : category == 'All'
+                ? withoutProviderHits(mineAll, hits)
+                : SearchLibraryMatches.empty;
         return Page(
             title: 'Search',
             child: ListView(controller: scrollController, padding: pagePadding, children: [
@@ -122,7 +132,11 @@ class _SearchPageState extends State<SearchPage> {
                       const SizedBox(width: 8),
                       const Expanded(child: Text('Searching your offline library'))
                     ])),
-              if (q.isNotEmpty && !mine.isEmpty) ..._libraryMatchesBlock(context, s, mine, all: _allMine, onToggle: () => setState(() => _allMine = !_allMine)),
+              if (top != null) ...[
+                const SectionTitle('Top result'),
+                _TopResultCard(s: s, hit: top, found: found, onOpened: () => s.rememberSearch(ctrl.text)),
+                const SizedBox(height: 16),
+              ],
               if (q.isEmpty) ...[
                 if (s.search.state.recentItems.isNotEmpty) ...[
                   const SectionTitle('Recently opened'),
@@ -161,7 +175,7 @@ class _SearchPageState extends State<SearchPage> {
                 ],
                 Row(children: [
                   const Expanded(child: SectionTitle('Recent searches')),
-                  if (s.recent.isNotEmpty)
+                  if (s.recent.isNotEmpty || s.search.state.recentItems.isNotEmpty)
                     TextButton(
                         onPressed: () {
                           s.clearHistory();
@@ -181,6 +195,10 @@ class _SearchPageState extends State<SearchPage> {
                         },
                         icon: PhosphorAssetIcon.fromMaterialIcon(Icons.close, size: 18)))),
                 const SizedBox(height: 12),
+                if (s.supportsMoods && !s.offline) ...[
+                  _MoodBrowse(s: s),
+                  const SizedBox(height: 16),
+                ],
                 if (!s.hasListeningTaste) const SectionTitle('Explore your sound'),
                 if (!s.hasListeningTaste)
                 Wrap(
@@ -244,119 +262,180 @@ class _SearchPageState extends State<SearchPage> {
                 EmptyView(
                     title: 'No results', message: 'Try another song, album, or artist${s.offline ? ' or turn off offline mode' : ''}.', icon: Icons.search_off),
               if (s.search.state.submitted && !empty && !s.search.state.loading) ...[
-                SectionTitle(q.isEmpty ? 'Browse $category' : category),
-                if (category == 'Songs')
-                  ..._groupedSearchHits(hits, (hit) {
-                    final song = hit.song;
-                    if (song == null) return const SizedBox.shrink();
-                    return TrackRow(
-                        song: song,
-                        s: s,
-                        onPlay: () {
-                          s.rememberSearch(ctrl.text);
-                          s.rememberSearchSong(song);
-                          s.playFromCollection(song, found);
-                        });
-                  })
-                else if (category == 'Albums')
-                  ..._groupedSearchHits(
-                      albumResults,
-                      (hit) => _searchHitTile(
-                            context,
-                            hit,
-                            onTap: () {
-                              s.rememberSearch(ctrl.text);
-                              s.rememberSearchHit(hit);
-                              openScreen(context, CollectionPage(s: s, title: hit.title, items: const [], kind: 'Album', providerId: hit.id));
-                            },
-                          ))
-                else if (category == 'Artists')
-                  ..._groupedSearchHits(
-                      artistResults,
-                      (hit) => _searchHitTile(
-                            context,
-                            hit,
-                            onTap: () {
-                              s.rememberSearch(ctrl.text);
-                              s.rememberSearchHit(hit);
-                              openScreen(context, CollectionPage(s: s, title: hit.title, items: const [], kind: 'Artist', providerId: hit.id));
-                            },
-                          ))
-                else if (category == 'Profiles')
-                  ..._groupedSearchHits(
-                      hits,
-                      (hit) => _searchHitTile(context, hit,
-                          onTap: () => openScreen(context, CollectionPage(s: s, title: hit.title, items: const [], kind: 'Artist', providerId: hit.id))))
-                else if (playlistHits.isNotEmpty)
-                  ..._groupedSearchHits(
-                      playlistHits,
-                      (hit) => _searchHitTile(
-                            context,
-                            hit,
-                            onTap: () {
-                              s.rememberSearch(ctrl.text);
-                              s.rememberSearchHit(hit);
-                              openScreen(context, CollectionPage(s: s, title: hit.title, items: const [], kind: 'Playlist', providerId: hit.id));
-                            },
-                          ))
-                else if (playlistResults.isNotEmpty)
-                  ...playlistResults.map((p) => ListTile(
-                      leading: PhosphorAssetIcon.fromMaterialIcon(Icons.queue_music),
-                      title: Text(p),
-                      subtitle: Text('${s.playlistTracks[p]?.length ?? 0} tracks'),
-                      onTap: () {
-                        s.rememberSearch(ctrl.text);
-                        openScreen(context, CollectionPage(s: s, title: p, items: const [], kind: 'Playlist'));
-                      }))
-                else if (category == 'Playlists')
-                  ...providerPlaylistGroups.entries.map((entry) {
-                    final playlistTracks = entry.value;
-                    final sample = playlistTracks.first;
-                    return ListTile(
-                      leading: Art(song: sample, size: 48),
-                      title: Text(sample.providerPlaylistName ?? sample.title),
-                      subtitle: Text('${playlistTracks.length} tracks · YouTube Music'),
-                      onTap: () {
-                        s.rememberSearch(ctrl.text);
-                        openScreen(
-                          context,
-                          CollectionPage(
-                            s: s,
-                            title: sample.providerPlaylistName ?? sample.title,
-                            items: playlistTracks,
-                            kind: 'Playlist',
-                            providerId: entry.key,
-                          ),
-                        );
-                      },
-                    );
-                  })
-                else
-                  ..._groupedSearchHits(
-                      hits,
-                      (hit) => hit.song != null
-                          ? TrackRow(
-                              song: hit.song!,
-                              s: s,
-                              onPlay: () {
-                                s.rememberSearch(ctrl.text);
-                                s.rememberSearchSong(hit.song!);
-                                s.playFromCollection(hit.song!, found);
-                              })
-                          : _searchHitTile(context, hit, onTap: () => _openSearchHit(context, s, hit)))
+                if (category == 'All' && q.isNotEmpty)
+                  ..._allResults(context, s, listHits)
+                else ...[
+                  SectionTitle(q.isEmpty ? 'Browse $category' : category),
+                  if (category == 'Songs')
+                    ..._groupedSearchHits(hits, (hit) {
+                      final song = hit.song;
+                      if (song == null) return const SizedBox.shrink();
+                      return TrackRow(
+                          song: song,
+                          s: s,
+                          onPlay: () {
+                            s.rememberSearch(ctrl.text);
+                            s.rememberSearchSong(song);
+                            s.playFromCollection(song, found);
+                          });
+                    })
+                  else if (category == 'Albums' || category == 'Artists' || category == 'Profiles' || category == 'Playlists' || category == 'Community Playlists')
+                    ..._browseHits(context, s, category == 'Albums' ? albumResults : category == 'Artists' ? artistResults : category == 'Profiles' ? hits : playlistHits,
+                        category: category, providerGroups: providerPlaylistGroups, localPlaylists: playlistResults)
+                  else
+                    ..._groupedSearchHits(
+                        listHits,
+                        (hit) => hit.song != null
+                            ? TrackRow(
+                                song: hit.song!,
+                                s: s,
+                                onPlay: () {
+                                  s.rememberSearch(ctrl.text);
+                                  s.rememberSearchSong(hit.song!);
+                                  s.playFromCollection(hit.song!, found);
+                                })
+                            : _searchHitTile(context, hit, onTap: () => _openSearchHit(context, s, hit)))
+                ],
               ],
+              if (q.isNotEmpty && !mine.isEmpty && (s.search.state.submitted ? submittedResults : true))
+                ..._libraryMatchesBlock(context, s, mine, all: _allMine, onToggle: () => setState(() => _allMine = !_allMine)),
               if (s.search.state.loadingMore) const Padding(padding: EdgeInsets.all(20), child: Center(child: CircularProgressIndicator())),
-              if (!s.search.state.loadingMore && s.search.state.nextPageToken != null)
+              if (!s.search.state.loadingMore && s.search.state.nextPageToken != null && category != 'All')
                 TextButton.icon(
                     onPressed: s.search.loadMore,
                     icon: PhosphorAssetIcon.fromMaterialIcon(s.search.state.error.isEmpty ? Icons.expand_more : Icons.refresh),
                     label: Text(s.search.state.error.isEmpty ? 'Load more results' : 'Retry more results')),
             ]));
       });
+
+  void _seeAll(String name) => widget.s.search.category(name);
+
+  Widget _sectionHeader(String title, {VoidCallback? onSeeAll}) => Row(children: [
+        Expanded(child: SectionTitle(title)),
+        if (onSeeAll != null) TextButton(onPressed: onSeeAll, child: const Text('See all')),
+      ]);
+
+  void _openHit(BuildContext context, MusicSession s, SearchHit hit) {
+    s.rememberSearch(ctrl.text);
+    _openSearchHit(context, s, hit);
+  }
+
+  /// The "All" page: Songs, Artists, Albums, Playlists, then Videos, each a
+  /// short preview of its own category with a See all link.
+  List<Widget> _allResults(BuildContext context, MusicSession s, List<SearchHit> hits) {
+    bool isVideo(SearchHit hit) => hit.sectionTitle.toLowerCase().contains('video');
+    final songHits = hits.where((hit) => hit.song != null && !isVideo(hit)).toList();
+    final videoHits = hits.where((hit) => hit.song != null && isVideo(hit)).toList();
+    final artists = hits.where((hit) => hit.kind == 'artist').toList();
+    final albums = hits.where((hit) => hit.kind == 'album').toList();
+    final playlists = hits.where((hit) => hit.kind == 'playlist').toList();
+    final songs = songHits.map((hit) => hit.song!).toList();
+    Widget track(Song song, List<Song> queue) => TrackRow(
+        song: song,
+        s: s,
+        onPlay: () {
+          s.rememberSearch(ctrl.text);
+          s.rememberSearchSong(song);
+          s.playFromCollection(song, queue);
+        });
+    const songCap = 5, artistCap = 8, rowCap = 4, videoCap = 3;
+    return [
+      if (songs.isNotEmpty) ...[
+        _sectionHeader('Songs', onSeeAll: songs.length > songCap ? () => _seeAll('Songs') : null),
+        ...songs.take(songCap).map((song) => track(song, songs)),
+        const SizedBox(height: 16),
+      ],
+      if (artists.isNotEmpty) ...[
+        _sectionHeader('Artists', onSeeAll: artists.length > artistCap ? () => _seeAll('Artists') : null),
+        SizedBox(
+            height: 112,
+            child: ListView(scrollDirection: Axis.horizontal, children: [
+              for (final hit in artists.take(artistCap))
+                Padding(
+                    padding: const EdgeInsets.only(right: 16),
+                    child: InkWell(
+                        borderRadius: BorderRadius.circular(40),
+                        onTap: () => _openHit(context, s, hit),
+                        child: SizedBox(
+                            width: 80,
+                            child: Column(children: [
+                              ClipOval(child: SizedBox.square(dimension: 72, child: _hitImage(context, hit, 72))),
+                              const SizedBox(height: 6),
+                              Text(hit.title, maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: Theme.of(context).textTheme.bodySmall),
+                            ])))),
+            ])),
+        const SizedBox(height: 16),
+      ],
+      if (albums.isNotEmpty) ...[
+        _sectionHeader('Albums', onSeeAll: albums.length > rowCap ? () => _seeAll('Albums') : null),
+        ...albums.take(rowCap).map((hit) => _searchHitTile(context, hit, onTap: () => _openHit(context, s, hit))),
+        const SizedBox(height: 16),
+      ],
+      if (playlists.isNotEmpty) ...[
+        _sectionHeader('Playlists', onSeeAll: playlists.length > rowCap ? () => _seeAll('Playlists') : null),
+        ...playlists.take(rowCap).map((hit) => _searchHitTile(context, hit, onTap: () => _openHit(context, s, hit))),
+        const SizedBox(height: 16),
+      ],
+      if (videoHits.isNotEmpty) ...[
+        _sectionHeader('Videos', onSeeAll: videoHits.length > videoCap ? () => _seeAll('Videos') : null),
+        ...videoHits.take(videoCap).map((hit) => track(hit.song!, videoHits.map((v) => v.song!).toList())),
+        const SizedBox(height: 16),
+      ],
+    ];
+  }
+
+  /// Results of one non-song category as plain rows.
+  List<Widget> _browseHits(BuildContext context, MusicSession s, List<SearchHit> hits,
+      {required String category, required Map<String, List<Song>> providerGroups, required List<String> localPlaylists}) {
+    final playlistCategory = category == 'Playlists' || category == 'Community Playlists';
+    if (hits.isNotEmpty) {
+      return _groupedSearchHits(hits, (hit) => _searchHitTile(context, hit, onTap: () => _openHit(context, s, hit)));
+    }
+    if (!playlistCategory) return const [];
+    if (localPlaylists.isNotEmpty) {
+      return localPlaylists
+          .map((p) => ListTile(
+              leading: PhosphorAssetIcon.fromMaterialIcon(Icons.queue_music),
+              title: Text(p),
+              subtitle: Text('${s.playlistTracks[p]?.length ?? 0} tracks'),
+              onTap: () {
+                s.rememberSearch(ctrl.text);
+                openScreen(context, CollectionPage(s: s, title: p, items: const [], kind: 'Playlist'));
+              }))
+          .toList();
+    }
+    return providerGroups.entries.map((entry) {
+      final tracks = entry.value, sample = tracks.first;
+      return ListTile(
+        leading: Art(song: sample, size: 48),
+        title: Text(sample.providerPlaylistName ?? sample.title),
+        subtitle: Text('${tracks.length} tracks · YouTube Music'),
+        onTap: () {
+          s.rememberSearch(ctrl.text);
+          openScreen(context, CollectionPage(s: s, title: sample.providerPlaylistName ?? sample.title, items: tracks, kind: 'Playlist', providerId: entry.key));
+        },
+      );
+    }).toList();
+  }
 }
 
-Widget _searchHitTile(BuildContext context, SearchHit hit, {VoidCallback? onTap}) {
-  final artwork = hit.artworkUrl;
+/// Provider artwork at [size], or the wave mark when there is none.
+Widget _hitImage(BuildContext context, SearchHit hit, double size) {
+  final url = hit.artworkUrl;
+  const placeholderColor = Color(0xFF24373B);
+  if (url == null) {
+    return ColoredBox(color: placeholderColor, child: Center(child: WaveMark(size: size / 2)));
+  }
+  final pixels = (size * MediaQuery.devicePixelRatioOf(context)).round();
+  return Image(
+      image: ResizeImage(artworkImageProvider(sizedArtworkUrl(url, pixels)!), width: pixels, height: pixels),
+      width: size,
+      height: size,
+      fit: BoxFit.cover,
+      errorBuilder: (_, __, ___) => ColoredBox(color: placeholderColor, child: Center(child: WaveMark(size: size / 2))));
+}
+
+Widget _searchHitTile(BuildContext context, SearchHit hit, {VoidCallback? onTap, Widget? trailing}) {
   return ListTile(
     contentPadding: EdgeInsets.zero,
     leading: collectionArtworkFrame(
@@ -366,19 +445,12 @@ Widget _searchHitTile(BuildContext context, SearchHit hit, {VoidCallback? onTap}
         _ => 'Album',
       },
       variant: collectionArtworkVariant(hit.id),
-      child: artwork == null
-          ? const SizedBox(width: 48, height: 48, child: ColoredBox(color: Color(0xFF24373B), child: Center(child: WaveMark(size: 24))))
-          : Image(
-              image: ResizeImage(artworkImageProvider(sizedArtworkUrl(artwork, (48 * MediaQuery.devicePixelRatioOf(context)).round())!),
-                  width: (48 * MediaQuery.devicePixelRatioOf(context)).round(), height: (48 * MediaQuery.devicePixelRatioOf(context)).round()),
-              width: 48,
-              height: 48,
-              fit: BoxFit.cover,
-              errorBuilder: (_, __, ___) => const SizedBox(width: 48, height: 48, child: Center(child: WaveMark(size: 24)))),
+      child: SizedBox.square(dimension: 48, child: _hitImage(context, hit, 48)),
     ),
     title: Text(hit.title, maxLines: 1, overflow: TextOverflow.ellipsis),
     subtitle: Text(hit.subtitle.isEmpty ? hit.kind : hit.subtitle, maxLines: 1, overflow: TextOverflow.ellipsis),
     onTap: onTap,
+    trailing: trailing,
   );
 }
 
@@ -419,7 +491,9 @@ Widget _recentItemTile(BuildContext context, MusicSession s, SearchHit hit) {
         onTap: () => s.playFromCollection(song, [song]),
         trailing: IconButton(tooltip: 'Remove from recently opened', onPressed: () => s.search.removeRecentItem(hit), icon: PhosphorAssetIcon.fromMaterialIcon(Icons.close, size: 18)));
   }
-  return _searchHitTile(context, hit, onTap: () => _openSearchHit(context, s, hit));
+  return _searchHitTile(context, hit,
+      onTap: () => _openSearchHit(context, s, hit),
+      trailing: IconButton(tooltip: 'Remove from recently opened', onPressed: () => s.search.removeRecentItem(hit), icon: PhosphorAssetIcon.fromMaterialIcon(Icons.close, size: 18)));
 }
 
 List<Widget> _libraryMatchesBlock(BuildContext context, MusicSession s, SearchLibraryMatches mine, {required bool all, required VoidCallback onToggle}) {
@@ -445,8 +519,240 @@ List<Widget> _libraryMatchesBlock(BuildContext context, MusicSession s, SearchLi
                 ? Art(song: item.tracks.first, size: 48)
                 : const SizedBox(width: 48, height: 48, child: ColoredBox(color: Color(0xFF24373B), child: Center(child: WaveMark(size: 24))))),
         title: Text(item.title, maxLines: 1, overflow: TextOverflow.ellipsis),
-        subtitle: Text('${item.kind} · ${item.hint}', maxLines: 1, overflow: TextOverflow.ellipsis),
+        subtitle: Text(item.hint.trim().isEmpty ? item.kind : '${item.kind} · ${item.hint}', maxLines: 1, overflow: TextOverflow.ellipsis),
         onTap: () => openCollectionPreview(context, s, item))),
     const SizedBox(height: 16),
   ];
+}
+
+/// Compact variant of the theme's filled buttons for use inside cards.
+final _cardButton = FilledButton.styleFrom(
+    minimumSize: const Size(0, 40), padding: const EdgeInsets.symmetric(horizontal: 14), textStyle: const TextStyle(fontFamily: 'Manrope', fontSize: 14, fontWeight: FontWeight.w600));
+
+/// The best match for the query: large artwork, its kind, and quick actions.
+/// Flat, like [TrackRow]; only the buttons carry fill.
+class _TopResultCard extends StatelessWidget {
+  const _TopResultCard({required this.s, required this.hit, required this.found, required this.onOpened});
+  final MusicSession s;
+  final SearchHit hit;
+  final List<Song> found;
+  final VoidCallback onOpened;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final song = hit.song;
+    final artist = hit.kind == 'artist' || hit.kind == 'profile';
+    final kindLabel = switch (hit.kind) {
+      'artist' || 'profile' => 'Artist',
+      'album' => 'Album',
+      'playlist' => 'Playlist',
+      _ => 'Song',
+    };
+    void open() {
+      onOpened();
+      if (song != null) {
+        s.rememberSearchSong(song);
+        s.playFromCollection(song, found);
+      } else {
+        _openSearchHit(context, s, hit);
+      }
+    }
+
+    final art = song != null
+        ? Art(song: song, size: 96)
+        : SizedBox.square(
+            dimension: 96,
+            child: collectionArtworkFrame(
+                kind: artist ? 'Artist' : kindLabel,
+                variant: collectionArtworkVariant(hit.id),
+                child: hit.artworkUrl == null
+                    ? const ColoredBox(color: Color(0xFF24373B), child: Center(child: WaveMark(size: 32)))
+                    : Image(
+                        image: ResizeImage(artworkImageProvider(sizedArtworkUrl(hit.artworkUrl, 192)!), width: 192, height: 192),
+                        fit: BoxFit.cover,
+                        errorBuilder: (_, __, ___) => const Center(child: WaveMark(size: 32)))));
+    final id = hit.id;
+    final followed = artist && s.library.hasSavedCollection('Artist', id);
+    // Flat like TrackRow: no filled card over the shared artwork backdrop.
+    return Material(
+        color: Colors.transparent,
+        borderRadius: BorderRadius.circular(16),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+            key: const ValueKey('top-result'),
+            borderRadius: BorderRadius.circular(16),
+            onTap: open,
+            child: Padding(
+                padding: const EdgeInsets.all(8),
+                child: Row(children: [
+                  ClipRRect(borderRadius: BorderRadius.circular(artist ? 48 : 12), child: art),
+                  const SizedBox(width: 16),
+                  Expanded(
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(hit.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: theme.textTheme.titleLarge),
+                    const SizedBox(height: 4),
+                    Text(_topResultSubtitle(kindLabel, hit.subtitle),
+                        maxLines: 1, overflow: TextOverflow.ellipsis, style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
+                    const SizedBox(height: 10),
+                    Wrap(spacing: 8, runSpacing: 8, children: [
+                      FilledButton.icon(
+                          style: _cardButton,
+                          onPressed: open,
+                          icon: PhosphorAssetIcon.fromMaterialIcon(song != null ? Icons.play_arrow_rounded : switch (hit.kind) { 'artist' || 'profile' => Icons.person, 'album' => Icons.album, _ => Icons.queue_music }, size: 20),
+                          label: Text(song != null ? 'Play' : 'Open')),
+                      if (song != null)
+                        FilledButton.tonalIcon(
+                            style: _cardButton,
+                            onPressed: () => s.addToQueue(song),
+                            icon: PhosphorAssetIcon.fromMaterialIcon(Icons.queue_music, size: 20),
+                            label: const Text('Queue')),
+                      if (artist && !followed)
+                        FilledButton.tonalIcon(
+                            style: _cardButton,
+                            onPressed: () => s.library.saveCollection(SavedCollection(kind: 'Artist', providerId: id, title: hit.title, artworkUrl: hit.artworkUrl)),
+                            icon: PhosphorAssetIcon.fromMaterialIcon(Icons.bookmark_add_outlined, size: 20),
+                            label: const Text('Follow')),
+                      if (artist && followed)
+                        FilledButton.tonalIcon(
+                            style: _cardButton,
+                            onPressed: () => s.library.removeSavedCollection('Artist', id),
+                            icon: PhosphorAssetIcon.fromMaterialIcon(Icons.check, size: 20),
+                            label: const Text('Following')),
+                    ]),
+                  ])),
+                ]))));
+  }
+}
+
+/// "Browse all": the provider's mood and genre tiles plus a charts tile.
+class _MoodBrowse extends StatefulWidget {
+  const _MoodBrowse({required this.s});
+  final MusicSession s;
+  @override
+  State<_MoodBrowse> createState() => _MoodBrowseState();
+}
+
+class _MoodBrowseState extends State<_MoodBrowse> {
+  List<MoodGroup> _groups = const [];
+  bool _loaded = false;
+  @override
+  void initState() {
+    super.initState();
+    unawaited(widget.s.loadMoodGroups().then((groups) {
+      if (mounted) setState(() {
+            _groups = groups;
+            _loaded = true;
+          });
+    }));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = widget.s;
+    final charts = s.chartSections;
+    if (_groups.isEmpty && charts.isEmpty) {
+      return _loaded ? const SizedBox.shrink() : const Padding(padding: EdgeInsets.symmetric(vertical: 8), child: LinearProgressIndicator(minHeight: 2));
+    }
+    Widget tile(String title, VoidCallback onTap, {int? color}) {
+      final base = color != null ? Color(color | 0xFF000000) : Theme.of(context).colorScheme.secondaryContainer;
+      return Material(
+          color: base.withValues(alpha: .35),
+          borderRadius: BorderRadius.circular(14),
+          child: InkWell(
+              borderRadius: BorderRadius.circular(14),
+              onTap: onTap,
+              child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                  child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600)))));
+    }
+
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      const SectionTitle('Browse all'),
+      LayoutBuilder(builder: (context, box) {
+        final columns = box.maxWidth >= 720 ? 4 : box.maxWidth >= 480 ? 3 : 2;
+        final width = (box.maxWidth - (columns - 1) * 10) / columns;
+        return Wrap(spacing: 10, runSpacing: 10, children: [
+          if (charts.isNotEmpty)
+            SizedBox(
+                width: width,
+                child: tile('Top charts', () {
+                  final tracks = <String, Song>{for (final section in charts) for (final song in section.tracks) song.id: song}.values.toList();
+                  openScreen(context, CollectionPage(s: s, title: 'Top charts', items: tracks, kind: 'Mix'));
+                })),
+          for (final group in _groups)
+            for (final mood in group.tiles.take(_groups.length == 1 ? 40 : 14))
+              SizedBox(width: width, child: tile(mood.title, () => openScreen(context, MoodPage(s: s, tile: mood)), color: mood.color)),
+        ]);
+      }),
+    ]);
+  }
+}
+
+/// One mood or genre: the provider's shelves, led by searches over your
+/// artists and limited to music that fits what you play.
+class MoodPage extends StatefulWidget {
+  const MoodPage({super.key, required this.s, required this.tile});
+  final MusicSession s;
+  final MoodTile tile;
+  @override
+  State<MoodPage> createState() => _MoodPageState();
+}
+
+class _MoodPageState extends State<MoodPage> {
+  HomeChipPage? _page;
+  String _error = '';
+  bool _loading = true;
+  int _generation = 0;
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_load());
+  }
+
+  @override
+  void dispose() {
+    _generation++;
+    super.dispose();
+  }
+
+  Future<void> _load() async {
+    final generation = ++_generation;
+    setState(() {
+      _loading = true;
+      _error = '';
+    });
+    try {
+      final page = await widget.s.moodPage(widget.tile);
+      if (!mounted || generation != _generation) return;
+      setState(() {
+        _page = page;
+        _loading = false;
+      });
+    } catch (error) {
+      if (!mounted || generation != _generation) return;
+      setState(() {
+        _loading = false;
+        _error = error.toString().contains('empty') ? 'Nothing to show for ${widget.tile.title} right now.' : 'Could not load ${widget.tile.title}. Check your connection.';
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => DetailFrame(
+      s: widget.s,
+      title: widget.tile.title,
+      child: ListView(padding: pagePadding, children: [
+        ..._chipPageWidgets(context, widget.s, _page ?? HomeChipPage(), loading: _loading, error: _error, onRetry: _load),
+        const SizedBox(height: 16),
+      ]));
+}
+
+/// "Artist · 124m monthly audience": the provider's subtitle often already
+/// starts with the kind, so the label is not repeated.
+String _topResultSubtitle(String kindLabel, String subtitle) {
+  final cleaned = subtitle
+      .replaceFirst(RegExp(r'^\s*(artist|album|playlist|song|single|ep|video)\s*[•·\-]\s*', caseSensitive: false), '')
+      .trim();
+  return cleaned.isEmpty || cleaned.toLowerCase() == kindLabel.toLowerCase() ? kindLabel : '$kindLabel · $cleaned';
 }

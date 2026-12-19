@@ -31,6 +31,7 @@ import com.metrolist.innertubex.pages.Section
 import com.metrolist.innertubex.pages.browsePage
 import com.metrolist.innertubex.pages.charts
 import com.metrolist.innertubex.pages.home
+import com.metrolist.innertubex.pages.moodsAndGenres
 import com.metrolist.innertubex.pages.watchQueue
 import com.metrolist.innertubex.pages.searchPage
 import com.metrolist.innertubex.pages.albumPage
@@ -159,6 +160,8 @@ internal class MetrolistBridge(context: Context, engine: FlutterEngine) : AutoCl
                 } else {
                     launch(result) {
                         if (category.equals("all", ignoreCase = true)) {
+                            // The provider's unfiltered "All" page lacks songs and albums in
+                            // this library version, so each category is searched separately.
                             val filters = listOf(
                                 SearchFilter.SONGS, SearchFilter.VIDEOS, SearchFilter.ALBUMS,
                                 SearchFilter.ARTISTS, SearchFilter.FEATURED_PLAYLISTS,
@@ -334,6 +337,18 @@ internal class MetrolistBridge(context: Context, engine: FlutterEngine) : AutoCl
                             .map { it.toMap() }
                             .toList()
                     }
+                }
+            }
+
+            "moods" -> launch(result) { loadMoods() }
+
+            "moodPage" -> {
+                val browseId = call.argument<String>("browseId")?.trim().orEmpty()
+                val params = call.argument<String>("params")?.takeIf { it.isNotBlank() }
+                if (browseId.isEmpty()) {
+                    result.success(mapOf("sections" to emptyList<Map<String, Any?>>()))
+                } else {
+                    launch(result) { loadMoodPage(browseId, params) }
                 }
             }
 
@@ -667,6 +682,33 @@ internal class MetrolistBridge(context: Context, engine: FlutterEngine) : AutoCl
             "sections" to browseSectionMaps(page.sections, "chip-${params.hashCode()}", expand = true),
             "chips" to chipMaps(page.chips),
         )
+    }
+
+    /** Mood and genre tiles from the Explore page, grouped by section. */
+    private suspend fun loadMoods(): Map<String, Any?> {
+        val page = withTimeoutOrNull(REQUEST_TIMEOUT_MS) { innerTube.moodsAndGenres() }
+            ?: error("Moods unavailable")
+        val groups = page.sections.mapNotNull { section ->
+            val tiles = section.items.filterIsInstance<BrowseLink>().mapNotNull { link ->
+                val browseId = link.id.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+                val title = link.title.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+                mapOf(
+                    "title" to title,
+                    "browseId" to browseId,
+                    "params" to link.params,
+                    "color" to link.color,
+                )
+            }.distinctBy { it["browseId"].toString() + it["params"] }
+            if (tiles.isEmpty()) null else mapOf("title" to section.title.orEmpty(), "tiles" to tiles.take(40))
+        }
+        return mapOf("groups" to groups)
+    }
+
+    /** The shelves behind one mood or genre tile. */
+    private suspend fun loadMoodPage(browseId: String, params: String?): Map<String, Any?> {
+        val page = withTimeoutOrNull(REQUEST_TIMEOUT_MS) { innerTube.browsePage(browseId, params) }
+            ?: error("Mood page unavailable")
+        return mapOf("sections" to browseSectionMaps(page.sections, "mood-${browseId.hashCode()}-${params.hashCode()}", expand = true))
     }
 
     private fun chipMaps(chips: List<BrowseLink>): List<Map<String, Any?>> =

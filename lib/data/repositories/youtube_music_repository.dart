@@ -31,6 +31,7 @@ class YoutubeMusicRepository
         HomeChipsRepository,
         RelatedTracksRepository,
         RelatedPageRepository,
+        MoodsRepository,
         PaginatedRecommendationsRepository {
   YoutubeMusicRepository({bool? allowWebm})
       : allowWebm = allowWebm ??
@@ -245,6 +246,35 @@ class YoutubeMusicRepository
       _cache[track.id] = track;
     }
     return page.sections;
+  }
+
+  List<MoodGroup>? _moods;
+  DateTime? _moodsAt;
+
+  /// Mood and genre tiles change rarely, so they are cached for a day.
+  @override
+  Future<List<MoodGroup>> moodGroups() async {
+    final at = _moodsAt;
+    if (_moods != null &&
+        at != null &&
+        DateTime.now().difference(at) < const Duration(days: 1)) {
+      return _moods!;
+    }
+    final groups = await MetrolistPlatform.moods();
+    if (groups.isNotEmpty) {
+      _moods = groups;
+      _moodsAt = DateTime.now();
+    }
+    return groups.isEmpty ? (_moods ?? groups) : groups;
+  }
+
+  @override
+  Future<List<DiscoverySection>> moodSections(MoodTile tile) async {
+    final sections = await MetrolistPlatform.moodPage(tile);
+    for (final track in sections.expand((section) => section.tracks)) {
+      _cache[track.id] = track;
+    }
+    return sections;
   }
 
   @override
