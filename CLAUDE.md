@@ -1,0 +1,47 @@
+@AGENTS.md
+
+# Claude Code quick context
+
+Stillwave is a Flutter music player (Bloc/Cubit, MVVM naming) that streams YouTube Music audio. Android is the main target for real streaming. It uses a native Media3 service, InnerTubeX (Metrolist) for search and stream resolution, SABR, and FFmpegKit for MP3 downloads. Other platforms use `just_audio` / `media_kit`, and demo mode is fully offline.
+
+The long-form docs are the source of truth. Read the relevant one before a non-trivial change:
+- `docs/ARCHITECTURE.md`: layers, which ViewModel owns which state, Home/Library feed ranking, persistence, UI/motion rules.
+- `docs/STREAMING.md`: provider strategy, playback boundaries, EQ, background playback, pagination, Android downloads.
+- `docs/RESEARCH.md`: background research notes.
+- `.github/agents/*.agent.md`: focused guardrails for playback, discovery/catalog and Flutter UI work. Follow the one that matches the task.
+
+## Non-obvious structure (read this first)
+
+- **The whole of `lib/` is ONE Dart library.** `lib/app/app.dart` holds every `import` and declares every other file as a `part`. Each file starts with `part of '../../app/app.dart';` (or a similar relative path).
+  - A new Dart file must be added as a `part` in `app/app.dart`, and package imports go only in `app/app.dart`.
+  - Library-private `_names` are visible across all files, so search the whole of `lib/` before renaming or removing one.
+  - `lib/main.dart` only re-exports `app/app.dart`. Tests import `package:stillwave/main.dart` and can reach every public symbol.
+- Entry point: `main()` in `lib/app/app.dart`. `--dart-define=STILLWAVE_DEMO=true` selects `MusicSession()` (mock repo + timer). Otherwise it selects `MusicSession.live()`, which uses `YoutubeMusicRepository`, `NativeMedia3AudioEngine` on Android and `JustAudioEngine` elsewhere. `StillwaveApp()` without a session defaults to demo, and widget tests rely on that.
+- `MusicSession` (`lib/app/session/music_session.dart`) is the coordinator that creates and owns all feature ViewModels, persistence and the engine. Views get ViewModels through `SessionScope` / `SessionView` (`lib/presentation/widgets/session_scope.dart`) and use selectors.
+- ViewModels extend `Cubit`. `*Cubit` typedef aliases exist only for compatibility, so use the `*ViewModel` names in new code. State collections are unmodifiable snapshots.
+- Persistence is one JSON blob under the `shared_preferences` key `stillwave`, with debounced writes. Keep old snapshot fields backward compatible.
+
+## Key files
+
+| Concern | File |
+| --- | --- |
+| Domain contracts | `lib/domain/repositories/music_repository.dart`, `lib/domain/playback/audio_contracts.dart` |
+| Entities | `lib/domain/entities/music_entities.dart` |
+| YouTube repo / discovery | `lib/data/repositories/youtube_music_repository.dart`, `lib/data/datasources/youtube_music_discovery.dart` |
+| Android provider bridge | `lib/data/datasources/metrolist_platform.dart` ↔ `MetrolistBridge.kt` (channel `stillwave/metrolist`) |
+| Android playback | `lib/data/audio/native_media3_audio_engine.dart` ↔ `StillwaveMedia3Bridge.kt` / `StillwavePlaybackService.kt` (channels `stillwave/media3`, `stillwave/media3/events`) |
+| Android downloads | `DownloadsViewModel` ↔ `StillwaveDownloads.kt` / `StillwaveDownloadService.kt` / `StillwaveMp3Encoder.kt` (channel `stillwave/downloads`) |
+| SABR | `android/.../stillwave/sabr/` |
+| Play request lifecycle | `lib/app/playback/streaming_controller.dart` |
+| Home / Library projections | `lib/app/session/home_feed.dart`, `lib/app/session/library_feed.dart` |
+| Theme / motion | `lib/core/theme/app_theme.dart` (Manrope body text, SpaceGrotesk wordmark), `lib/core/motion/app_motion.dart` |
+| Shared widgets | `lib/presentation/widgets/common_widgets.dart` (TrackRow, ArtworkCard, MiniPlayer, PhosphorAssetIcon…) |
+
+The biggest files are `common_widgets.dart`, `player_view.dart`, `library_view.dart`, `music_session.dart` and `home_view.dart`. For these, read targeted ranges instead of the whole file.
+
+## Conventions
+
+- Commit messages use conventional style with a scope: `ui(player): …`, `feat(audio): …`, `fix(nav): …`, `chore(branding): …`, `style(typography): …`. Use one behavior per commit.
+- Icons are Phosphor *light* SVGs in `assets/icons/phosphor/light/`, rendered through `PhosphorAssetIcon`. To add an icon, add its SVG file to that folder.
+- `analysis_options.yaml` ignores `deprecated_member_use` and excludes the platform folders.
+- Run tests in demo mode, which is deterministic and needs no network. UI screenshots: `flutter test test/screen_audit_test.dart --dart-define=CAPTURE_UI=true`.

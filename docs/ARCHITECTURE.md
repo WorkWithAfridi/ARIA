@@ -73,7 +73,7 @@ The YouTube repository attaches authoritative album/playlist context to collecti
 
 ## UI and motion
 
-- Material 3 Expressive palettes adapt to current-track artwork; Inter typography and shared compact components retain Stillwave's visual identity.
+- Material 3 Expressive palettes adapt to current-track artwork; Manrope typography (Space Grotesk wordmark), Phosphor light icons and shared compact components retain Stillwave's visual identity.
 - All app bars use transparent backgrounds, zero scrolled-under elevation and no surface tint; shared detail headers force material transparency so scrolling never adds an opaque/tinted band. The player shares Home’s blurred current-artwork backdrop in cover and lyrics modes, with a transparent pinned header and transport controls pinned in lyrics mode.
 - The mini-player occupies its own row directly above compact navigation (or below content beside a navigation rail), leaving scrollable content unobscured. Compact navigation strips inherited top insets so a detail header cannot add blank space above its tabs.
 - Playlist/mix/album pages use responsive artwork-led headers, compact metadata, numbered tracks and flat Play/Shuffle controls. Mixed playlists can build a collage from four distinct covers when no official artwork exists. Local playlists expose Add tracks alongside playback controls. Artist pages use real portraits or neutral placeholders, keep top songs before release/related-artist cover grids, and place expandable biography text below the music. Track counts/durations reflect available data and pagination.
