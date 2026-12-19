@@ -30,7 +30,10 @@ enum SessionAspect {
   equalizer,
   search,
   chips,
-  navigation
+  navigation,
+
+  /// Queue order and sections, autoplay loading and the sleep timer.
+  queue
 }
 
 /// Explicit subscriptions keep progress ticks local to transport widgets.
@@ -66,7 +69,7 @@ class SessionView extends StatelessWidget {
                   Song,
                   bool,
                   bool,
-                  bool,
+                  QueueRepeat,
                   bool,
                   String,
                   String,
@@ -79,7 +82,7 @@ class SessionView extends StatelessWidget {
                   p.current,
                   p.playing,
                   p.shuffle,
-                  p.repeat,
+                  p.repeatMode,
                   p.error,
                   p.device,
                   p.recentlyPlayed.join('|'),
@@ -117,6 +120,24 @@ class SessionView extends StatelessWidget {
       case SessionAspect.chips:
         return BlocBuilder<HomeChipViewModel, HomeChipState>(
             bloc: s.homeChips, builder: (c, _) => _build(c, depth + 1));
+      case SessionAspect.queue:
+        return BlocBuilder<PlaybackViewModel, PlaybackState>(
+            bloc: s.playback,
+            buildWhen: (a, b) =>
+                !identical(a.queue, b.queue) ||
+                a.current.id != b.current.id ||
+                a.source != b.source ||
+                !identical(a.userQueued, b.userQueued) ||
+                !identical(a.autoplayIds, b.autoplayIds) ||
+                a.autoplay != b.autoplay ||
+                a.repeatMode != b.repeatMode ||
+                a.shuffle != b.shuffle,
+            builder: (c, _) => BlocBuilder<AutoplayViewModel, AutoplayState>(
+                bloc: s.autoplay,
+                builder: (c, _) =>
+                    BlocBuilder<SleepTimerViewModel, SleepTimerState>(
+                        bloc: s.sleepTimer,
+                        builder: (c, _) => _build(c, depth + 1))));
       case SessionAspect.navigation:
         return BlocBuilder<NavigationViewModel, int>(
             bloc: s.navigation, builder: (c, _) => _build(c, depth + 1));

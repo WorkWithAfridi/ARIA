@@ -163,19 +163,19 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Clear'));
     await tester.pumpAndSettle();
-    expect(find.text('You are all caught up'), findsOneWidget);
+    expect(find.text('You’re all caught up'), findsOneWidget);
     session.addToQueue(songs[2]);
     session.addToQueue(songs[1]);
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Queue actions for Afterimage'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Move up'));
+    await tester.tap(find.text('Play next'));
     await tester.pumpAndSettle();
     expect(tester.getTopLeft(find.text('Afterimage')).dy,
         lessThan(tester.getTopLeft(find.text('Lunar Field')).dy));
     await tester.tap(find.byTooltip('Queue actions for Afterimage'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Remove'));
+    await tester.tap(find.text('Remove from queue'));
     await tester.pumpAndSettle();
     expect(find.text('Afterimage'), findsNothing);
     await tester.pumpWidget(const SizedBox());

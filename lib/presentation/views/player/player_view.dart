@@ -56,12 +56,44 @@ class _NowPlayingState extends State<NowPlaying> {
                   Navigator.pop(sheet);
                   openScreen(context, QueuePage(s: s));
                 }),
+            SessionView(
+                session: s,
+                aspects: const [SessionAspect.queue],
+                builder: (context) => Column(mainAxisSize: MainAxisSize.min, children: [
+                      SwitchListTile(
+                          secondary: PhosphorAssetIcon.fromMaterialIcon(Icons.all_inclusive),
+                          title: const Text('Autoplay similar music'),
+                          subtitle: Text(s.repeatMode == QueueRepeat.off
+                              ? 'Keeps playing when your queue ends'
+                              : 'Paused while repeat is on'),
+                          value: s.playback.state.autoplay,
+                          onChanged: s.setAutoplay),
+                      ListTile(
+                          leading: PhosphorAssetIcon.fromMaterialIcon(
+                              s.repeatMode == QueueRepeat.one ? Icons.repeat_one : Icons.repeat),
+                          title: const Text('Repeat'),
+                          trailing: Text(switch (s.repeatMode) {
+                            QueueRepeat.off => 'Off',
+                            QueueRepeat.all => 'Queue',
+                            QueueRepeat.one => 'Track',
+                          }),
+                          onTap: s.cycleRepeat),
+                      ListTile(
+                          leading: PhosphorAssetIcon.fromMaterialIcon(Icons.bedtime_outlined),
+                          title: const Text('Sleep timer'),
+                          trailing: Text(sleepTimerLabel(s.sleepTimer.state) ?? 'Off'),
+                          onTap: () {
+                            Navigator.pop(sheet);
+                            showSleepTimerSheet(context, s);
+                          }),
+                    ])),
             ListTile(
-                leading: PhosphorAssetIcon.fromMaterialIcon(s.repeat ? Icons.repeat_one : Icons.repeat),
-                title: Text(s.repeat ? 'Repeat track is on' : 'Repeat track'),
-                trailing: Switch(
-                    value: s.repeat, onChanged: (value) => s.setRepeat(value)),
-                onTap: () => s.setRepeat(!s.repeat)),
+                leading: PhosphorAssetIcon.fromMaterialIcon(Icons.sensors),
+                title: const Text('Start radio from this song'),
+                onTap: () {
+                  Navigator.pop(sheet);
+                  s.startRadio(s.current);
+                }),
             ListTile(
                 leading: PhosphorAssetIcon.fromMaterialIcon(Icons.tune),
                 title: const Text('Equalizer'),
@@ -315,7 +347,6 @@ class _CoverPlayerContent extends StatelessWidget {
     final screen = MediaQuery.sizeOf(context);
     final width = min(screen.width - 48, 760.0);
     final artSize = min(width * .64, 250.0).clamp(190.0, 250.0).toDouble();
-    final upcoming = s.queue.where((song) => song.id != s.current.id).toList();
     final theme = Theme.of(context);
     return Center(
         child: ConstrainedBox(
@@ -325,6 +356,7 @@ class _CoverPlayerContent extends StatelessWidget {
                 child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
+                      PlayingFromLabel(s: s),
                       const SizedBox(height: 12),
                       Center(
                           child: Semantics(
@@ -397,19 +429,8 @@ class _CoverPlayerContent extends StatelessWidget {
                             })
                       else
                         PlaybackControls(key: ValueKey(s.current.id), s: s),
-                      if (upcoming.isNotEmpty) ...[
-                        const SizedBox(height: 24),
-                        Row(children: [
-                          const Expanded(child: SectionTitle('Up next')),
-                          TextButton(
-                              onPressed: () =>
-                                  openScreen(context, QueuePage(s: s)),
-                              child: const Text('View queue')),
-                        ]),
-                        const SizedBox(height: 4),
-                        ...upcoming.map((song) =>
-                            TrackRow(key: ValueKey(song.id), song: song, s: s)),
-                      ],
+                      const SizedBox(height: 24),
+                      _UpNextPreview(s: s),
                     ]))));
   }
 }
@@ -884,11 +905,18 @@ class _PlaybackControlsState extends State<PlaybackControls> {
                   onPressed: () => s.next(),
                   icon: PhosphorAssetIcon.fromMaterialIcon(Icons.skip_next)),
               IconButton(
-                  tooltip: s.repeat ? 'Turn repeat off' : 'Repeat track',
-                  isSelected: s.repeat,
-                  onPressed: () => s.setRepeat(!s.repeat),
-                  icon: PhosphorAssetIcon.fromMaterialIcon(s.repeat ? Icons.repeat_one : Icons.repeat,
-                      color: s.repeat
+                  tooltip: switch (s.repeatMode) {
+                    QueueRepeat.off => 'Repeat queue',
+                    QueueRepeat.all => 'Repeat track',
+                    QueueRepeat.one => 'Turn repeat off',
+                  },
+                  isSelected: s.repeatMode != QueueRepeat.off,
+                  onPressed: s.cycleRepeat,
+                  icon: PhosphorAssetIcon.fromMaterialIcon(
+                      s.repeatMode == QueueRepeat.one
+                          ? Icons.repeat_one
+                          : Icons.repeat,
+                      color: s.repeatMode != QueueRepeat.off
                           ? Theme.of(context).colorScheme.secondary
                           : null))
             ])
@@ -967,84 +995,425 @@ class _TrackWaveformPainter extends CustomPainter {
       oldDelegate.unplayedColor != unplayedColor;
 }
 
-class QueuePage extends StatelessWidget {
-  const QueuePage({super.key, required this.s});
+/// "Playing from …" above the cover; opens the source when it is a page.
+class PlayingFromLabel extends StatelessWidget {
+  const PlayingFromLabel({super.key, required this.s});
   final MusicSession s;
+
+  static bool _opensPage(QueueSource source) =>
+      const {'Album', 'Playlist', 'Artist', 'Mix'}.contains(source.kind) &&
+      source.title.trim().isNotEmpty;
+
   @override
   Widget build(BuildContext context) => SessionView(
       session: s,
+      aspects: const [SessionAspect.queue],
       builder: (context) {
-        final upcoming = s.queue.where((x) => x.id != s.current.id).toList();
+        final source = s.queueSource;
+        if (source == null) return const SizedBox.shrink();
+        final theme = Theme.of(context);
+        final label = Column(mainAxisSize: MainAxisSize.min, children: [
+          Text('PLAYING FROM',
+              style: theme.textTheme.bodySmall?.copyWith(letterSpacing: 1.2)),
+          const SizedBox(height: 2),
+          Text(source.label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.center,
+              style: theme.textTheme.bodyMedium
+                  ?.copyWith(fontWeight: FontWeight.w600)),
+        ]);
+        if (!_opensPage(source)) {
+          return Padding(padding: const EdgeInsets.symmetric(vertical: 4), child: label);
+        }
+        return Center(
+            child: InkWell(
+                borderRadius: BorderRadius.circular(16),
+                onTap: () => openScreen(
+                    context,
+                    CollectionPage(
+                        s: s,
+                        title: source.title,
+                        items: const [],
+                        kind: source.kind,
+                        providerId: source.id)),
+                child: Padding(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                    child: label)));
+      });
+}
+
+/// The next few songs under the player controls, with a link to the queue.
+class _UpNextPreview extends StatelessWidget {
+  const _UpNextPreview({required this.s});
+  final MusicSession s;
+
+  @override
+  Widget build(BuildContext context) => SessionView(
+      session: s,
+      aspects: const [SessionAspect.queue],
+      builder: (context) {
+        final sections = QueueSections.of(s.playback.state);
+        final upcoming = sections.all;
+        final loading = s.autoplay.state.loading;
+        if (upcoming.isEmpty && !loading) return const SizedBox.shrink();
+        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Row(children: [
+            const Expanded(child: SectionTitle('Up next')),
+            TextButton(
+                onPressed: () => openScreen(context, QueuePage(s: s)),
+                child: Text(upcoming.length > 3
+                    ? 'View queue (${upcoming.length})'
+                    : 'View queue')),
+          ]),
+          for (final song in upcoming.take(3))
+            QueueSongRow(
+                key: ValueKey('next-${song.id}'),
+                s: s,
+                song: song,
+                autoplay: s.playback.state.autoplayIds.contains(song.id)),
+          if (upcoming.isEmpty && loading) const _QueueStatusRow.loading(),
+        ]);
+      });
+}
+
+/// The upcoming queue split the way it plays: songs the listener queued,
+/// the rest of the list they played from, then autoplay.
+class QueueSections {
+  QueueSections._(this.queued, this.context, this.autoplay);
+  factory QueueSections.of(PlaybackState state) {
+    final index = state.queue.indexWhere((x) => x.id == state.current.id);
+    final upcoming = index < 0 ? state.queue : state.queue.sublist(index + 1);
+    return QueueSections._(
+        [for (final song in upcoming) if (state.userQueued.contains(song.id)) song],
+        [
+          for (final song in upcoming)
+            if (!state.userQueued.contains(song.id) &&
+                !state.autoplayIds.contains(song.id))
+              song
+        ],
+        [
+          for (final song in upcoming)
+            if (!state.userQueued.contains(song.id) &&
+                state.autoplayIds.contains(song.id))
+              song
+        ]);
+  }
+  final List<Song> queued, context, autoplay;
+  List<Song> get all => [...queued, ...context, ...autoplay];
+}
+
+/// A compact queue row: 48 artwork, title and artist; tap plays it.
+class QueueSongRow extends StatelessWidget {
+  const QueueSongRow(
+      {super.key,
+      required this.s,
+      required this.song,
+      this.autoplay = false,
+      this.trailing});
+  final MusicSession s;
+  final Song song;
+  final bool autoplay;
+  final Widget? trailing;
+
+  @override
+  Widget build(BuildContext context) => ListTile(
+      contentPadding: const EdgeInsets.symmetric(horizontal: 8),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      leading: ClipRRect(
+          borderRadius: BorderRadius.circular(10),
+          child: Art(song: song, size: 48)),
+      title: Text(song.title, maxLines: 1, overflow: TextOverflow.ellipsis),
+      subtitle:
+          Text(song.artist, maxLines: 1, overflow: TextOverflow.ellipsis),
+      onTap: () => s.play(song),
+      onLongPress: () => showTrackActions(context, s, song),
+      trailing: trailing);
+}
+
+class _QueueStatusRow extends StatelessWidget {
+  const _QueueStatusRow.loading() : onRetry = null;
+  const _QueueStatusRow.failed(this.onRetry);
+  final VoidCallback? onRetry;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+      padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
+      child: Row(children: [
+        if (onRetry == null) ...[
+          const SizedBox.square(
+              dimension: 20, child: CircularProgressIndicator(strokeWidth: 2)),
+          const SizedBox(width: 12),
+          const Expanded(child: Text('Finding similar music…')),
+        ] else ...[
+          const Expanded(child: Text('Couldn’t load more music.')),
+          TextButton(onPressed: onRetry, child: const Text('Retry')),
+        ]
+      ]));
+}
+
+/// Human label for an active sleep timer, or null when off.
+String? sleepTimerLabel(SleepTimerState state) {
+  if (state.endOfTrack) return 'End of track';
+  final endsAt = state.endsAt;
+  if (endsAt == null) return null;
+  final minutes = max(1, (endsAt.difference(DateTime.now()).inSeconds / 60).ceil());
+  return '$minutes min left';
+}
+
+void showSleepTimerSheet(BuildContext context, MusicSession s) =>
+    showModalBottomSheet<void>(
+        context: context,
+        showDragHandle: true,
+        builder: (sheet) => SafeArea(
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              const Padding(
+                  padding: EdgeInsets.fromLTRB(24, 0, 24, 8),
+                  child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: SectionTitle('Sleep timer'))),
+              for (final duration in SleepTimerViewModel.choices)
+                ListTile(
+                    leading: PhosphorAssetIcon.fromMaterialIcon(Icons.timer_outlined),
+                    title: Text(duration.inMinutes >= 60
+                        ? '1 hour'
+                        : '${duration.inMinutes} minutes'),
+                    onTap: () {
+                      Navigator.pop(sheet);
+                      s.sleepTimer.start(duration);
+                    }),
+              ListTile(
+                  leading: PhosphorAssetIcon.fromMaterialIcon(Icons.bedtime_outlined),
+                  title: const Text('End of track'),
+                  onTap: () {
+                    Navigator.pop(sheet);
+                    s.sleepTimer.endOfTrack();
+                  }),
+              if (s.sleepTimer.state.active)
+                ListTile(
+                    leading: PhosphorAssetIcon.fromMaterialIcon(Icons.close),
+                    title: const Text('Turn off timer'),
+                    onTap: () {
+                      Navigator.pop(sheet);
+                      s.sleepTimer.cancel();
+                    }),
+            ])));
+
+/// The full queue: Now playing, Next in queue, Next from the source, and
+/// Autoplay, which keeps loading similar music as you scroll.
+class QueuePage extends StatefulWidget {
+  const QueuePage({super.key, required this.s});
+  final MusicSession s;
+  @override
+  State<QueuePage> createState() => _QueuePageState();
+}
+
+class _QueuePageState extends State<QueuePage> {
+  final _scroll = ScrollController();
+  MusicSession get s => widget.s;
+
+  @override
+  void initState() {
+    super.initState();
+    _scroll.addListener(_loadNearEnd);
+  }
+
+  void _loadNearEnd() {
+    if (!_scroll.hasClients || _scroll.position.extentAfter > 600) return;
+    final autoplay = s.autoplay.state;
+    if (s.playback.state.autoplay && !autoplay.loading && !autoplay.failed) {
+      unawaited(s.autoplay.loadMore());
+    }
+  }
+
+  @override
+  void dispose() {
+    _scroll
+      ..removeListener(_loadNearEnd)
+      ..dispose();
+    super.dispose();
+  }
+
+  void _remove(Song song) {
+    final before = s.playback.state;
+    final index = before.queue.indexWhere((x) => x.id == song.id);
+    if (index < 0) return;
+    s.removeFromQueue(index);
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(
+          content: Text('Removed ${song.title}'),
+          action: SnackBarAction(
+              label: 'Undo',
+              onPressed: () => s.playback.restoreQueue(before))));
+  }
+
+  Widget _entry(Song song, int index, {required bool reorderable, required bool autoplay}) {
+    final row = QueueSongRow(
+        s: s,
+        song: song,
+        autoplay: autoplay,
+        trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+          PopupMenuButton<String>(
+              tooltip: 'Queue actions for ${song.title}',
+              icon: PhosphorAssetIcon.fromMaterialIcon(Icons.more_horiz),
+              onSelected: (value) {
+                switch (value) {
+                  case 'next':
+                    s.addToQueue(song, next: true);
+                  case 'remove':
+                    _remove(song);
+                  case 'artist':
+                    final key = homeArtistKey(song);
+                    s.hideArtist(song);
+                    s.playback.removeUpcomingWhere((x) => homeArtistKey(x) == key);
+                }
+              },
+              itemBuilder: (_) => [
+                    const PopupMenuItem(value: 'next', child: Text('Play next')),
+                    const PopupMenuItem(value: 'remove', child: Text('Remove from queue')),
+                    if (autoplay && homeArtistKey(song).isNotEmpty)
+                      const PopupMenuItem(value: 'artist', child: Text('Don’t play this artist')),
+                  ]),
+          if (reorderable)
+            ReorderableDragStartListener(
+                index: index,
+                child: Padding(
+                    padding: const EdgeInsets.all(8),
+                    child: Semantics(
+                        label: 'Reorder ${song.title}',
+                        child: PhosphorAssetIcon.fromMaterialIcon(Icons.drag_handle)))),
+        ]));
+    return Dismissible(
+        key: ValueKey('queue-${song.id}'),
+        background: _swipeBackground(context, Icons.queue_play_next, 'Play next', Alignment.centerLeft),
+        secondaryBackground: _swipeBackground(context, Icons.delete_outline, 'Remove', Alignment.centerRight),
+        confirmDismiss: (direction) async {
+          if (direction == DismissDirection.startToEnd) {
+            s.addToQueue(song, next: true);
+          } else {
+            _remove(song);
+          }
+          return false;
+        },
+        child: row);
+  }
+
+  Widget _swipeBackground(BuildContext context, IconData icon, String label, Alignment alignment) =>
+      Container(
+          alignment: alignment,
+          padding: const EdgeInsets.symmetric(horizontal: 20),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            PhosphorAssetIcon.fromMaterialIcon(icon, size: 20),
+            const SizedBox(width: 8),
+            Text(label),
+          ]));
+
+  List<Widget> _section(String title, List<Song> songs,
+      {required bool autoplay, Widget? action}) {
+    if (songs.isEmpty) return const [];
+    return [
+      SliverToBoxAdapter(
+          child: Padding(
+              padding: const EdgeInsets.only(top: 20),
+              child: Row(children: [
+                Expanded(child: SectionTitle(title)),
+                if (action != null) action,
+              ]))),
+      SliverReorderableList(
+          itemCount: songs.length,
+          onReorder: (from, to) {
+            final ids = [for (final song in songs) song.id];
+            if (to > from) to--;
+            ids.insert(to, ids.removeAt(from));
+            s.playback.reorderSection(ids);
+          },
+          itemBuilder: (context, i) => Material(
+              key: ValueKey('section-${songs[i].id}'),
+              color: Colors.transparent,
+              child: _entry(songs[i], i, reorderable: true, autoplay: autoplay))),
+    ];
+  }
+
+  Future<void> _saveAsPlaylist(BuildContext context) async {
+    final songs = [s.current, ...QueueSections.of(s.playback.state).all];
+    final name = s.copyToPlaylist('Queue', songs);
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Saved ${songs.length} songs as "$name"')));
+  }
+
+  @override
+  Widget build(BuildContext context) => SessionView(
+      session: s,
+      aspects: const [SessionAspect.queue],
+      builder: (context) {
+        final state = s.playback.state;
+        final sections = QueueSections.of(state);
+        final autoplay = s.autoplay.state;
+        final seed = autoplay.seed;
+        final contextTitle = state.source == null
+            ? 'Next up'
+            : 'Next from ${state.source!.label}';
         return DetailFrame(
             s: s,
             title: 'Queue',
             transport: false,
-            child: ReorderableListView.builder(
-                padding: pagePadding,
-                header: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const SectionTitle('Now playing'),
-                      TrackRow(song: s.current, s: s),
-                      const SizedBox(height: 20),
-                      Row(children: [
-                        const Expanded(child: SectionTitle('Up next')),
-                        TextButton(
-                            onPressed: upcoming.isEmpty
+            child: CustomScrollView(controller: _scroll, slivers: [
+              SliverPadding(
+                  padding: pagePadding,
+                  sliver: SliverMainAxisGroup(slivers: [
+                    SliverToBoxAdapter(
+                        child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                          const SectionTitle('Now playing'),
+                          TrackRow(song: s.current, s: s),
+                          const SizedBox(height: 12),
+                          Wrap(spacing: 8, runSpacing: 8, children: [
+                            FilledButton.tonalIcon(
+                                onPressed: sections.all.isEmpty
+                                    ? null
+                                    : () => _saveAsPlaylist(context),
+                                icon: PhosphorAssetIcon.fromMaterialIcon(Icons.playlist_add, size: 20),
+                                label: const Text('Save as playlist')),
+                            FilledButton.tonalIcon(
+                                onPressed: () => s.setShuffle(!state.shuffle),
+                                icon: PhosphorAssetIcon.fromMaterialIcon(Icons.shuffle, size: 20),
+                                label: Text(state.shuffle ? 'Shuffle on' : 'Shuffle')),
+                            TextButton(
+                                onPressed: sections.all.isEmpty ? null : s.clearUpcoming,
+                                child: const Text('Clear')),
+                          ]),
+                        ])),
+                    ..._section('Next in queue', sections.queued, autoplay: false),
+                    ..._section(contextTitle, sections.context, autoplay: false),
+                    if (state.autoplay)
+                      ..._section(
+                          seed == null ? 'Autoplay' : 'Autoplay · similar to ${seed.title}',
+                          sections.autoplay,
+                          autoplay: true),
+                    SliverToBoxAdapter(
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                      if (state.autoplay && autoplay.loading)
+                        const _QueueStatusRow.loading()
+                      else if (state.autoplay && autoplay.failed)
+                        _QueueStatusRow.failed(s.autoplay.retry),
+                      if (sections.all.isEmpty && !autoplay.loading)
+                        EmptyView(
+                            title: 'You’re all caught up',
+                            message: state.autoplay
+                                ? 'Similar music will play when this song ends.'
+                                : 'Turn on Autoplay to keep music going, or add songs from a track menu.',
+                            action: state.autoplay
                                 ? null
-                                : () {
-                                    s.clearUpcoming();
-                                  },
-                            child: const Text('Clear'))
-                      ]),
-                      if (upcoming.isEmpty)
-                        const EmptyView(
-                            title: 'You are all caught up',
-                            message:
-                                'Add songs to your queue from a track menu.')
-                    ]),
-                itemCount: upcoming.length,
-                buildDefaultDragHandles: false,
-                onReorder: (a, b) {
-                  s.reorderUpcoming(a, b);
-                },
-                itemBuilder: (context, i) {
-                  final x = upcoming[i];
-                  return ListTile(
-                      key: ValueKey(x.id),
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 8),
-                      leading: Art(song: x, size: 44),
-                      title: Text(x.title,
-                          maxLines: 1, overflow: TextOverflow.ellipsis),
-                      subtitle: Text(x.artist),
-                      onTap: () => s.play(x),
-                      trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-                        PopupMenuButton<String>(
-                            tooltip: 'Queue actions for ${x.title}',
-                            onSelected: (v) {
-                              final at = s.queue.indexOf(x);
-                              if (v == 'Remove') {
-                                s.removeFromQueue(at);
-                              } else {
-                                final move = v == 'Move up' ? -1 : 1;
-                                s.moveInQueue(x, move);
-                              }
-                            },
-                            itemBuilder: (_) => const [
-                                  PopupMenuItem(
-                                      value: 'Move up', child: Text('Move up')),
-                                  PopupMenuItem(
-                                      value: 'Move down',
-                                      child: Text('Move down')),
-                                  PopupMenuItem(
-                                      value: 'Remove', child: Text('Remove'))
-                                ]),
-                        ReorderableDragStartListener(
-                            index: i,
-                            child: Padding(
-                                padding: EdgeInsets.all(8),
-                                child: PhosphorAssetIcon.fromMaterialIcon(Icons.drag_handle)))
-                      ]));
-                }));
+                                : TextButton(
+                                    onPressed: () => s.setAutoplay(true),
+                                    child: const Text('Turn on Autoplay'))),
+                      const SizedBox(height: 24),
+                    ])),
+                  ])),
+            ]));
       });
 }

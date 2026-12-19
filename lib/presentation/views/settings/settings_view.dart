@@ -284,7 +284,15 @@ class PlaybackPreferences extends StatelessWidget {
                 value: s.repeat,
                 onChanged: (v) {
                   s.setRepeat(v);
-                })
+                }),
+            SessionView(
+                session: s,
+                aspects: const [SessionAspect.queue],
+                builder: (context) => SwitchListTile(
+                    title: const Text('Autoplay similar music'),
+                    subtitle: const Text('Keep playing similar songs when your queue ends'),
+                    value: s.playback.state.autoplay,
+                    onChanged: s.setAutoplay))
           ])));
 }
 

@@ -486,6 +486,12 @@ class PhosphorAssetIcon extends StatelessWidget {
 
 final _phosphorNamesByMaterialCodePoint = <int, String>{
   Icons.add.codePoint: 'plus',
+  Icons.all_inclusive.codePoint: 'infinity',
+  Icons.bedtime_outlined.codePoint: 'moon',
+  Icons.sensors.codePoint: 'radio',
+  Icons.playlist_add.codePoint: 'listPlus',
+  Icons.timer_outlined.codePoint: 'timer',
+  Icons.queue_play_next.codePoint: 'arrowBendDownRight',
   Icons.album.codePoint: 'vinylRecord',
   Icons.album_outlined.codePoint: 'vinylRecord',
   Icons.arrow_back.codePoint: 'arrowLeft',
@@ -827,6 +833,8 @@ void showTrackActions(BuildContext context, MusicSession s, Song song) {
                         const SizedBox(height: 8),
                         for (final item in [
                           'Play now',
+                          if (song.isStream || !s.repository.isOnline)
+                            'Start radio',
                           'Play next',
                           'Add to queue',
                           'Add to playlist',
@@ -852,6 +860,9 @@ void showTrackActions(BuildContext context, MusicSession s, Song song) {
                                 switch (item) {
                                   case 'Play now':
                                     s.play(song);
+                                    break;
+                                  case 'Start radio':
+                                    s.startRadio(song);
                                     break;
                                   case 'Play next':
                                     s.addToQueue(song, next: true);
