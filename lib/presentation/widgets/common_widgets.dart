@@ -512,7 +512,7 @@ final _phosphorNamesByMaterialCodePoint = <int, String>{
   Icons.equalizer.codePoint: 'equalizer',
   Icons.error_outline.codePoint: 'warningCircle',
   Icons.expand_more.codePoint: 'caretDown',
-  Icons.favorite.codePoint: 'heart',
+  Icons.favorite.codePoint: 'heartFill',
   Icons.favorite_border.codePoint: 'heart',
   Icons.folder_outlined.codePoint: 'folderSimple',
   Icons.graphic_eq.codePoint: 'waveform',

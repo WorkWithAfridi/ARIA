@@ -358,8 +358,6 @@ class _CoverPlayerContent extends StatelessWidget {
                 child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      PlayingFromLabel(s: s),
-                      const SizedBox(height: 12),
                       Center(
                           child: Semantics(
                               button: true,
@@ -995,55 +993,6 @@ class _TrackWaveformPainter extends CustomPainter {
       oldDelegate.progress != progress ||
       oldDelegate.playedColor != playedColor ||
       oldDelegate.unplayedColor != unplayedColor;
-}
-
-/// "Playing from …" above the cover; opens the source when it is a page.
-class PlayingFromLabel extends StatelessWidget {
-  const PlayingFromLabel({super.key, required this.s});
-  final MusicSession s;
-
-  static bool _opensPage(QueueSource source) =>
-      const {'Album', 'Playlist', 'Artist', 'Mix'}.contains(source.kind) &&
-      source.title.trim().isNotEmpty;
-
-  @override
-  Widget build(BuildContext context) => SessionView(
-      session: s,
-      aspects: const [SessionAspect.queue],
-      builder: (context) {
-        final source = s.queueSource;
-        if (source == null) return const SizedBox.shrink();
-        final theme = Theme.of(context);
-        final label = Column(mainAxisSize: MainAxisSize.min, children: [
-          Text('PLAYING FROM',
-              style: theme.textTheme.bodySmall?.copyWith(letterSpacing: 1.2)),
-          const SizedBox(height: 2),
-          Text(source.label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              textAlign: TextAlign.center,
-              style: theme.textTheme.bodyMedium
-                  ?.copyWith(fontWeight: FontWeight.w600)),
-        ]);
-        if (!_opensPage(source)) {
-          return Padding(padding: const EdgeInsets.symmetric(vertical: 4), child: label);
-        }
-        return Center(
-            child: InkWell(
-                borderRadius: BorderRadius.circular(16),
-                onTap: () => openScreen(
-                    context,
-                    CollectionPage(
-                        s: s,
-                        title: source.title,
-                        items: const [],
-                        kind: source.kind,
-                        providerId: source.id)),
-                child: Padding(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-                    child: label)));
-      });
 }
 
 /// The next few songs under the player controls, with a link to the queue.
