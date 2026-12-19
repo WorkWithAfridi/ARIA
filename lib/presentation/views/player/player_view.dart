@@ -1117,6 +1117,14 @@ class QueueSongRow extends StatelessWidget {
   final bool autoplay;
   final Widget? trailing;
 
+  /// Autoplay songs from a liked seed say why they are here.
+  String get _subtitle {
+    final seed = autoplay ? s.autoplay.seedFor(song.id) : null;
+    return seed != null && s.likes.contains(seed.id)
+        ? '${song.artist} · Because you liked ${seed.title}'
+        : song.artist;
+  }
+
   @override
   Widget build(BuildContext context) => ListTile(
       contentPadding: const EdgeInsets.symmetric(horizontal: 8),
@@ -1125,8 +1133,7 @@ class QueueSongRow extends StatelessWidget {
           borderRadius: BorderRadius.circular(10),
           child: Art(song: song, size: 48)),
       title: Text(song.title, maxLines: 1, overflow: TextOverflow.ellipsis),
-      subtitle:
-          Text(song.artist, maxLines: 1, overflow: TextOverflow.ellipsis),
+      subtitle: Text(_subtitle, maxLines: 1, overflow: TextOverflow.ellipsis),
       onTap: () => s.play(song),
       onLongPress: () => showTrackActions(context, s, song),
       trailing: trailing);

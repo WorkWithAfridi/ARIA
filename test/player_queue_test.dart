@@ -336,5 +336,27 @@ void main() {
       await tester.pumpWidget(const SizedBox());
       s.dispose();
     });
+
+    testWidgets('autoplay rows from a liked seed say why', (tester) async {
+      tester.view.physicalSize = const Size(900, 2400);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final repo = _RadioRepo();
+      late MusicSession s;
+      await tester.runAsync(() async {
+        s = await _session(repo);
+        if (!s.likes.contains(b.id)) s.like(b);
+        s.playFromCollection(a, [a, b]);
+        await _settle();
+      });
+      await tester.pumpWidget(MaterialApp(
+          theme: stillwaveTheme(Brightness.dark), home: QueuePage(s: s)));
+      await tester.pump();
+      expect(s.autoplay.seedFor(s.queue.last.id)?.id, b.id);
+      expect(find.textContaining('Because you liked Song b'), findsWidgets);
+      await tester.pumpWidget(const SizedBox());
+      s.dispose();
+    });
   });
 }

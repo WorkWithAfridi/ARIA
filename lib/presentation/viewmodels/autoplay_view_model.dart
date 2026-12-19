@@ -63,6 +63,10 @@ class AutoplayViewModel extends Cubit<AutoplayState> {
   int _failures = 0;
   int _skipCheckedAt = 0;
 
+  /// The seed each autoplay song came from, to explain it in the queue.
+  final Map<String, Song> _seedOf = {};
+  Song? seedFor(String songId) => _seedOf[songId];
+
   /// Clears the current radio run, for example when a new context starts.
   void reset() {
     _generation++;
@@ -204,6 +208,11 @@ class AutoplayViewModel extends Cubit<AutoplayState> {
       if (candidates.isNotEmpty) register?.call(candidates);
       final picked = _filter(candidates);
       if (picked.isNotEmpty) {
+        final queued = playback.state.autoplayIds;
+        _seedOf.removeWhere((id, _) => !queued.contains(id));
+        for (final song in picked) {
+          _seedOf[song.id] = seed;
+        }
         playback.appendAutoplay(picked);
         return true;
       }
