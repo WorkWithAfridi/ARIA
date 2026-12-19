@@ -38,6 +38,9 @@ class MusicSession {
           audioEngine.equalizerStatuses.listen(equalizer.setProcessingStatus));
     }
     _subscriptions.add(equalizer.stream.listen((_) => _applyEngineEqualizer()));
+    if (audioEngine is OutputAwareAudioEngine) {
+      _subscriptions.add(audioEngine.outputs.listen(equalizer.setOutput));
+    }
     playback = PlaybackViewModel(
         streaming: audioEngine == null
             ? null
@@ -1118,13 +1121,7 @@ class MusicSession {
         'theme': theme.index,
         'appearanceVersion': 1,
         'dynamicTheme': dynamicTheme,
-        'bands': bands,
-        'customBands': customBands,
-        'preset': preset,
-        'eq': eq,
-        'preampDb': equalizer.state.preampDb,
-        'autoHeadroom': equalizer.state.autoHeadroom,
-        'equalizerPresets': equalizer.state.savedPresets,
+        ...equalizer.persisted,
         'device': device,
         'quality': quality,
         'wifiOnly': wifiOnly,

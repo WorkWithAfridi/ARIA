@@ -271,7 +271,11 @@ class MetrolistPlatform {
             final expiresAt = rawExpiry is int
                 ? DateTime.fromMillisecondsSinceEpoch(rawExpiry, isUtc: true)
                 : null;
+            final loudness = row['loudnessDb'];
             return AudioSourceCandidate(
+              loudnessDb: loudness is num && loudness.isFinite
+                  ? loudness.toDouble()
+                  : null,
               uri: Uri.parse(rawUrl),
               container: row['container'] as String? ?? 'audio',
               codec: row['codec'] as String? ?? '',

@@ -22,7 +22,7 @@ void main() {
     expect(restored.likes.contains('after'), true);
     expect(restored.theme, ThemeMode.dark);
     expect(restored.playlistTracks['Night drive'], ['after']);
-    expect(restored.bands, [1, 2, 3, 4, 5]);
+    expect(restored.bands, [1, 2, 3, 4, 5, 0, 0, 0, 0, 0]);
     expect(restored.downloaded.contains('glass'), true);
     s.dispose();
     restored.dispose();

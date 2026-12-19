@@ -17,6 +17,7 @@ class AudioSourceCandidate {
     this.artist,
     this.album,
     this.artworkUrl,
+    this.loudnessDb,
   });
 
   final Uri uri;
@@ -31,6 +32,10 @@ class AudioSourceCandidate {
   final String? videoId;
   final bool? explicit;
   final String? title, artist, album, artworkUrl;
+
+  /// How much louder than YouTube's reference level the track is mastered,
+  /// in dB (positive is louder). Null when the provider did not say.
+  final double? loudnessDb;
 }
 
 enum PlaybackStatus { idle, loading, buffering, playing, paused, ended, error }
@@ -88,9 +93,51 @@ class AudioEqualizerSettings {
       {required this.enabled,
       required Iterable<double> bands,
       this.preampDb = 0,
-      this.autoHeadroom = true})
+      this.autoHeadroom = true,
+      this.normalize = true,
+      this.mono = false})
       : bands = List.unmodifiable(bands);
-  final bool enabled, autoHeadroom;
+
+  /// Band centres in Hz. Older snapshots stored five bands at
+  /// [legacyFrequencies]; [expandBands] maps them onto these.
+  static const frequencies = <double>[
+    31, 62, 125, 250, 500, 1000, 2000, 4000, 8000, 16000
+  ];
+  static const legacyFrequencies = <double>[60, 230, 1000, 4000, 16000];
+  static const maxPreampDb = 6.0;
+
+  /// Gain at [hz], interpolated on a log-frequency scale between the bands.
+  /// Works for either band layout.
+  static double gainAt(List<double> bands, double hz) {
+    if (bands.isEmpty) return 0;
+    final centres =
+        bands.length == legacyFrequencies.length ? legacyFrequencies : frequencies;
+    if (bands.length != centres.length) return 0;
+    if (hz <= centres.first) return bands.first;
+    if (hz >= centres.last) return bands.last;
+    for (var i = 1; i < centres.length; i++) {
+      if (hz > centres[i]) continue;
+      final t = (log(hz) - log(centres[i - 1])) /
+          (log(centres[i]) - log(centres[i - 1]));
+      return bands[i - 1] + (bands[i] - bands[i - 1]) * t;
+    }
+    return bands.last;
+  }
+
+  /// Ten bands from a legacy five-band curve, rounded to 0.5 dB.
+  static List<double> expandBands(List<double> five) => [
+        for (final hz in frequencies)
+          (gainAt(five, hz) * 2).roundToDouble() / 2
+      ];
+
+  /// Volume-only normalization: the gain that brings a track to the
+  /// reference level, limited so quiet tracks are not boosted into noise.
+  static double normalizationGainDb(double? loudnessDb) =>
+      loudnessDb == null || !loudnessDb.isFinite
+          ? 0
+          : (-loudnessDb).clamp(-12.0, maxPreampDb);
+
+  final bool enabled, autoHeadroom, normalize, mono;
   final List<double> bands;
   final double preampDb;
   double get effectivePreampDb => !enabled
@@ -103,7 +150,9 @@ class AudioEqualizerSettings {
         'enabled': enabled,
         'bands': bands,
         'preampDb': preampDb,
-        'autoHeadroom': autoHeadroom
+        'autoHeadroom': autoHeadroom,
+        'normalize': normalize,
+        'mono': mono,
       };
   @override
   bool operator ==(Object other) =>
@@ -111,10 +160,48 @@ class AudioEqualizerSettings {
       enabled == other.enabled &&
       preampDb == other.preampDb &&
       autoHeadroom == other.autoHeadroom &&
+      normalize == other.normalize &&
+      mono == other.mono &&
       listEquals(bands, other.bands);
   @override
-  int get hashCode =>
-      Object.hash(enabled, preampDb, autoHeadroom, Object.hashAll(bands));
+  int get hashCode => Object.hash(enabled, preampDb, autoHeadroom, normalize,
+      mono, Object.hashAll(bands));
+}
+
+/// Where audio is currently going, for per-output EQ presets.
+@immutable
+class AudioOutputDevice {
+  const AudioOutputDevice(this.kind, [this.name = '']);
+
+  /// One of `speaker`, `wired`, `bluetooth`, `usb` or `other`.
+  final String kind;
+  final String name;
+
+  /// Stable id for remembering a preset: Bluetooth and USB devices are told
+  /// apart by name, other outputs by kind.
+  String get key =>
+      (kind == 'bluetooth' || kind == 'usb') && name.isNotEmpty
+          ? '$kind:$name'
+          : kind;
+
+  String get label => switch (kind) {
+        'speaker' => 'This device',
+        'wired' => 'Wired headphones',
+        'bluetooth' => name.isEmpty ? 'Bluetooth' : name,
+        'usb' => name.isEmpty ? 'USB audio' : name,
+        _ => name.isEmpty ? 'Audio output' : name,
+      };
+
+  @override
+  bool operator ==(Object other) =>
+      other is AudioOutputDevice && other.kind == kind && other.name == name;
+  @override
+  int get hashCode => Object.hash(kind, name);
+}
+
+/// An engine that reports the active audio output.
+abstract interface class OutputAwareAudioEngine implements AudioEngine {
+  Stream<AudioOutputDevice> get outputs;
 }
 
 abstract interface class EqualizerAudioEngine implements AudioEngine {

@@ -9,7 +9,8 @@ class NativeMedia3AudioEngine
         EqualizerAudioEngine,
         RemoteTransportAudioEngine,
         TransitionAudioEngine,
-        GaplessAudioEngine {
+        GaplessAudioEngine,
+        OutputAwareAudioEngine {
   static const _methods = MethodChannel('stillwave/media3');
   static const _events = EventChannel('stillwave/media3/events');
 
@@ -36,6 +37,9 @@ class NativeMedia3AudioEngine
   List<AudioSourceCandidate> _nextSources = const [];
   int? _nextGeneration;
   final _autoTransitions = StreamController<int>.broadcast();
+  final _outputs = StreamController<AudioOutputDevice>.broadcast();
+  @override
+  Stream<AudioOutputDevice> get outputs => _outputs.stream;
   @override
   Stream<int> get autoTransitions => _autoTransitions.stream;
 
@@ -47,6 +51,7 @@ class NativeMedia3AudioEngine
         'album': source.album ?? '',
         'artwork': source.artworkUrl,
         'videoId': source.videoId,
+        'loudnessDb': source.loudnessDb,
       };
 
   @override
@@ -176,6 +181,12 @@ class NativeMedia3AudioEngine
 
   void _onEvent(Object? raw) {
     if (_closed || raw is! Map<Object?, Object?>) return;
+    final output = raw['output'];
+    if (output is String) {
+      _outputs.add(
+          AudioOutputDevice(output, raw['outputName'] as String? ?? ''));
+      return;
+    }
     final generation = (raw['generation'] as num?)?.toInt();
     if (raw['transitioned'] == true &&
         generation != null &&
@@ -313,5 +324,6 @@ class NativeMedia3AudioEngine
     await _eqStatuses.close();
     await _remoteCommands.close();
     await _autoTransitions.close();
+    await _outputs.close();
   }
 }

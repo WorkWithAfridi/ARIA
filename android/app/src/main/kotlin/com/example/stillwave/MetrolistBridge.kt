@@ -825,6 +825,7 @@ internal class MetrolistBridge(context: Context, engine: FlutterEngine) : AutoCl
                 "clientName" to clientName,
                 "profileId" to profileId,
                 "videoId" to videoId,
+            "loudnessDb" to loudnessDb,
                 "sabr" to true,
             ))
         }
@@ -839,6 +840,7 @@ internal class MetrolistBridge(context: Context, engine: FlutterEngine) : AutoCl
             "clientName" to clientName,
             "profileId" to profileId,
             "videoId" to videoId,
+            "loudnessDb" to loudnessDb,
             "sabr" to false,
         ))
     }

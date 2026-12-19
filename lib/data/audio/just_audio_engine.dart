@@ -64,16 +64,10 @@ class JustAudioEngine implements PositionedAudioEngine, EqualizerAudioEngine {
         return;
       }
       final parameters = await _equalizer.parameters;
-      const frequencies = [60, 230, 1000, 4000, 16000];
       for (final band in parameters.bands) {
         if (_closed || generation != _eqGeneration) return;
-        var nearest = 0;
-        for (var i = 1; i < frequencies.length; i++) {
-          if ((log(band.centerFrequency / frequencies[i])).abs() <
-              (log(band.centerFrequency / frequencies[nearest])).abs())
-            nearest = i;
-        }
-        await band.setGain(_bands[nearest]
+        await band.setGain(AudioEqualizerSettings.gainAt(
+                _bands, band.centerFrequency.toDouble())
             .clamp(parameters.minDecibels, parameters.maxDecibels)
             .toDouble());
       }
