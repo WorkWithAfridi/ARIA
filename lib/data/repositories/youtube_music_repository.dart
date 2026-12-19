@@ -28,7 +28,9 @@ class YoutubeMusicRepository
         ProviderCollectionRepository,
         RefreshablePlaybackResolver,
         HomeDiscoveryRepository,
+        HomeChipsRepository,
         RelatedTracksRepository,
+        RelatedPageRepository,
         PaginatedRecommendationsRepository {
   YoutubeMusicRepository({bool? allowWebm})
       : allowWebm = allowWebm ??
@@ -219,16 +221,44 @@ class YoutubeMusicRepository
         sections: page.sections);
   }
 
+  List<HomeChip> _chips = const [];
+  @override
+  List<HomeChip> get homeChips => _chips;
+
   @override
   Future<List<DiscoverySection>> homeSections(
       {String query = '', bool personalized = false}) async {
     // Keep the Home feed in YouTube Music's own order and use its quick-pick
     // shelf. Search results are not a substitute for recommendation shelves.
-    final sections = await MetrolistPlatform.homeSections();
-    for (final track in sections.expand((section) => section.tracks)) {
+    final page = await MetrolistPlatform.home();
+    if (page.chips.isNotEmpty) _chips = page.chips;
+    for (final track in page.sections.expand((section) => section.tracks)) {
       _cache[track.id] = track;
     }
-    return sections;
+    return page.sections;
+  }
+
+  @override
+  Future<List<DiscoverySection>> homeChipSections(HomeChip chip) async {
+    final page = await MetrolistPlatform.home(chip: chip.params);
+    for (final track in page.sections.expand((section) => section.tracks)) {
+      _cache[track.id] = track;
+    }
+    return page.sections;
+  }
+
+  @override
+  Future<RelatedPage> relatedPage(Song seed) async {
+    final id = seed.videoId;
+    if (id == null) return RelatedPage(const []);
+    final page = await MetrolistPlatform.relatedPage(id);
+    for (final song in [
+      ...page.tracks,
+      ...page.sections.expand((section) => section.tracks)
+    ]) {
+      _cache[song.id] = song;
+    }
+    return page;
   }
 
   @override

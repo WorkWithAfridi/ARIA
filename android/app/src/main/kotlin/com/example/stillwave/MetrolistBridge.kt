@@ -27,6 +27,9 @@ import com.metrolist.innertubex.pages.SearchFilter
 import com.metrolist.innertubex.pages.SongItem
 import com.metrolist.innertubex.pages.YTItem
 import com.metrolist.innertubex.models.YouTubeClient
+import com.metrolist.innertubex.pages.Section
+import com.metrolist.innertubex.pages.browsePage
+import com.metrolist.innertubex.pages.charts
 import com.metrolist.innertubex.pages.home
 import com.metrolist.innertubex.pages.watchQueue
 import com.metrolist.innertubex.pages.searchPage
@@ -51,6 +54,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.coroutineScope
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
@@ -286,71 +290,9 @@ internal class MetrolistBridge(context: Context, engine: FlutterEngine) : AutoCl
                 }
             }
 
-            "home" -> launch(result) {
-                val globalQueries = listOf(
-                    Triple("Trending worldwide", "global hit songs", SearchFilter.SONGS),
-                    Triple("New music", "new music releases", SearchFilter.SONGS),
-                    Triple("Sounds around the world", "world music hits k-pop afrobeats latin", SearchFilter.SONGS),
-                    Triple("Artists to discover", "popular artists worldwide", SearchFilter.ARTISTS),
-                )
-                val globalSectionsTask = scope.async {
-                    coroutineScope {
-                        globalQueries.map { (title, query, filter) ->
-                            async {
-                                runCatching {
-                                    val items = innerTube.searchPage(query, filter).items
-                                    val tracks = items.filterIsInstance<SongItem>()
-                                        .distinctBy { it.id }
-                                        .take(16)
-                                    val artists = items.filterIsInstance<ArtistItem>()
-                                        .distinctBy { it.id }
-                                        .take(16)
-                                    if (tracks.isEmpty() && artists.isEmpty()) null else mapOf(
-                                        "id" to "global-${title.lowercase().replace(' ', '-')}",
-                                        "title" to title,
-                                        "tracks" to tracks.map { it.toMap() },
-                                        "artists" to artists.map { it.toMap() },
-                                    )
-                                }.getOrNull()
-                            }
-                        }.awaitAll().filterNotNull()
-                    }
-                }
-                val feedSections = innerTube.home().sections.mapIndexedNotNull { index, section ->
-                    // The account home feed can include country-specific shelves. Keep the
-                    // app's default discovery global instead of surfacing a single region.
-                    if (section.title.orEmpty().contains("indian music", ignoreCase = true)) {
-                        return@mapIndexedNotNull null
-                    }
-                    val artists = section.items.filterIsInstance<ArtistItem>().distinctBy { it.id }
-                    val directSongs = section.items.filterIsInstance<SongItem>()
-                    val collections = section.items
-                        .filter { it is AlbumItem || it is PlaylistItem }
-                        .take(if (directSongs.size >= 12) 0 else 1)
-                    val expandedSongs = collections.flatMap { item ->
-                        runCatching {
-                            when (item) {
-                                is AlbumItem -> innerTube.albumPage(item.id)?.songs.orEmpty()
-                                is PlaylistItem -> innerTube.playlistPage(item.playlistId ?: item.id)?.items?.items.orEmpty().filterIsInstance<SongItem>()
-                                is ArtistItem -> innerTube.artistPage(item.id)?.sections.orEmpty().flatMap { it.items.filterIsInstance<SongItem>() }
-                                else -> emptyList()
-                            }
-                        }.getOrDefault(emptyList())
-                    }
-                    val songs = (directSongs + expandedSongs).distinctBy { it.id }
-                    if (songs.isEmpty() && artists.isEmpty()) {
-                        null
-                    } else {
-                        mapOf(
-                            "id" to "metrolist-home-$index",
-                            "title" to section.title.orEmpty(),
-                            "tracks" to songs.map { it.toMap() },
-                            "artists" to artists.map { it.toMap() },
-                        )
-                    }
-                }
-                val globalSections = globalSectionsTask.await()
-                (globalSections + feedSections).distinctBy { it["id"] }
+            "home" -> {
+                val chip = call.argument<String>("chip")?.takeIf { it.isNotBlank() }
+                launch(result) { if (chip == null) loadHome() else loadHomeChip(chip) }
             }
 
             "radio" -> {
@@ -392,6 +334,15 @@ internal class MetrolistBridge(context: Context, engine: FlutterEngine) : AutoCl
                             .map { it.toMap() }
                             .toList()
                     }
+                }
+            }
+
+            "relatedPage" -> {
+                val videoId = call.argument<String>("videoId")?.trim().orEmpty()
+                if (videoId.isEmpty()) {
+                    result.success(mapOf("tracks" to emptyList<Map<String, Any?>>(), "sections" to emptyList<Map<String, Any?>>()))
+                } else {
+                    launch(result) { loadRelatedPage(videoId) }
                 }
             }
 
@@ -655,6 +606,143 @@ internal class MetrolistBridge(context: Context, engine: FlutterEngine) : AutoCl
         return collectionResult("", "", "", null, items, next)
     }
 
+    /** Home: charts and curated searches alongside the account feed, plus the provider's chips. */
+    private suspend fun loadHome(): Map<String, Any?> = coroutineScope {
+        val searchQueries = listOf(
+            Triple("New music", "new music releases", SearchFilter.SONGS),
+            Triple("Artists to discover", "popular artists worldwide", SearchFilter.ARTISTS),
+        )
+        val searchTask = async {
+            searchQueries.map { (title, query, filter) ->
+                async {
+                    runCatching {
+                        val items = withTimeoutOrNull(REQUEST_TIMEOUT_MS) { innerTube.searchPage(query, filter).items }.orEmpty()
+                        val tracks = items.filterIsInstance<SongItem>().distinctBy { it.id }.take(16)
+                        val artists = items.filterIsInstance<ArtistItem>().distinctBy { it.id }.take(16)
+                        if (tracks.isEmpty() && artists.isEmpty()) null else mapOf(
+                            "id" to "global-${title.lowercase().replace(' ', '-')}",
+                            "title" to title,
+                            "tracks" to tracks.map { it.toMap() },
+                            "artists" to artists.map { it.toMap() },
+                            "collections" to emptyList<Map<String, Any?>>(),
+                        )
+                    }.getOrNull()
+                }
+            }.awaitAll().filterNotNull()
+        }
+        // Charts follow the device region. When they are unavailable, fall back
+        // to a keyword search so Home never loses its trending shelf.
+        val chartsTask = async {
+            val charts = runCatching {
+                withTimeoutOrNull(REQUEST_TIMEOUT_MS) { innerTube.charts(null) }
+            }.getOrNull()
+            val sections = charts?.sections.orEmpty()
+                .filter { section -> section.items.any { it is SongItem } }
+                .take(2)
+            val mapped = browseSectionMaps(sections, "charts", expand = false)
+            if (mapped.isNotEmpty()) mapped else runCatching {
+                val songs = withTimeoutOrNull(REQUEST_TIMEOUT_MS) {
+                    innerTube.searchPage("global hit songs", SearchFilter.SONGS).items
+                }.orEmpty().filterIsInstance<SongItem>().distinctBy { it.id }.take(16)
+                if (songs.isEmpty()) emptyList() else listOf(mapOf(
+                    "id" to "global-trending-worldwide",
+                    "title" to "Trending worldwide",
+                    "tracks" to songs.map { it.toMap() },
+                    "artists" to emptyList<Map<String, Any?>>(),
+                    "collections" to emptyList<Map<String, Any?>>(),
+                ))
+            }.getOrDefault(emptyList())
+        }
+        val feed = runCatching { withTimeoutOrNull(REQUEST_TIMEOUT_MS) { innerTube.home(null) } }.getOrNull()
+        val feedSections = browseSectionMaps(feed?.sections.orEmpty(), "metrolist-home", expand = true)
+        val sections = (chartsTask.await() + searchTask.await() + feedSections).distinctBy { it["id"] }
+        mapOf("sections" to sections, "chips" to chipMaps(feed?.chips.orEmpty()))
+    }
+
+    /** One chip's shelves (mood or activity). Chips never mix into the personal feed. */
+    private suspend fun loadHomeChip(params: String): Map<String, Any?> {
+        val page = withTimeoutOrNull(REQUEST_TIMEOUT_MS) { innerTube.home(params) }
+            ?: error("Chip page unavailable")
+        return mapOf(
+            "sections" to browseSectionMaps(page.sections, "chip-${params.hashCode()}", expand = true),
+            "chips" to chipMaps(page.chips),
+        )
+    }
+
+    private fun chipMaps(chips: List<BrowseLink>): List<Map<String, Any?>> =
+        chips.mapNotNull { chip ->
+            val params = chip.params?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+            val title = chip.title.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+            mapOf("title" to title, "params" to params)
+        }.distinctBy { it["params"] }.take(16)
+
+    /**
+     * The song's Related tab. [loadRelatedPage] returns the same radio songs as
+     * `relatedTracks` plus the page's similar songs, artists and playlists, using
+     * one watch-queue request for both.
+     */
+    private suspend fun loadRelatedPage(videoId: String): Map<String, Any?> {
+        val queue = withTimeoutOrNull(REQUEST_TIMEOUT_MS) { innerTube.watchQueue(videoId, "RDAMVM$videoId") }
+            ?: error("Related queue unavailable")
+        val songs = queue.items.items
+            .asSequence()
+            .filter { it.id != videoId && it.title.isNotBlank() }
+            .filterNot { it.musicVideoType.orEmpty().contains("podcast", true) }
+            .distinctBy { it.id }
+            .take(30)
+            .map { it.toMap() }
+            .toList()
+        val browseId = queue.relatedBrowseId?.takeIf { it.isNotBlank() }
+        val sections = if (browseId == null) emptyList() else runCatching {
+            withTimeoutOrNull(REQUEST_TIMEOUT_MS) { innerTube.browsePage(browseId) }?.sections.orEmpty()
+        }.getOrDefault(emptyList())
+        return mapOf(
+            "tracks" to songs,
+            "sections" to browseSectionMaps(sections.take(8), "related-$videoId", expand = false),
+        )
+    }
+
+    /**
+     * Maps browse sections to songs, artists and album/playlist cards. With
+     * [expand], a section that has few songs but a collection loads one
+     * collection's songs so the shelf is playable.
+     */
+    private suspend fun browseSectionMaps(
+        sections: List<Section>,
+        idPrefix: String,
+        expand: Boolean,
+    ): List<Map<String, Any?>> = coroutineScope {
+        sections.mapIndexed { index, section ->
+            async {
+                // The account feed can include country-specific shelves. Keep the
+                // app's default discovery global instead of surfacing a single region.
+                if (section.title.orEmpty().contains("indian music", ignoreCase = true)) return@async null
+                val artists = section.items.filterIsInstance<ArtistItem>().distinctBy { it.id }
+                val directSongs = section.items.filterIsInstance<SongItem>()
+                val collectionItems = section.items
+                    .filter { it is AlbumItem || it is PlaylistItem }
+                    .distinctBy { it.id }
+                val expandedSongs = if (!expand || directSongs.size >= 12) emptyList() else collectionItems.take(1).flatMap { item ->
+                    runCatching {
+                        when (item) {
+                            is AlbumItem -> innerTube.albumPage(item.id)?.songs.orEmpty()
+                            is PlaylistItem -> innerTube.playlistPage(item.playlistId ?: item.id)?.items?.items.orEmpty().filterIsInstance<SongItem>()
+                            else -> emptyList()
+                        }
+                    }.getOrDefault(emptyList())
+                }
+                val songs = (directSongs + expandedSongs).distinctBy { it.id }
+                if (songs.isEmpty() && artists.isEmpty() && collectionItems.isEmpty()) null else mapOf(
+                    "id" to "$idPrefix-$index",
+                    "title" to section.title.orEmpty(),
+                    "tracks" to songs.map { it.toMap() },
+                    "artists" to artists.take(16).map { it.toMap() },
+                    "collections" to collectionItems.take(12).map { it.toMap() },
+                )
+            }
+        }.awaitAll().filterNotNull()
+    }
+
     private fun collectionResult(
         title: String,
         description: String,
@@ -677,6 +765,7 @@ internal class MetrolistBridge(context: Context, engine: FlutterEngine) : AutoCl
     private companion object {
         const val CHANNEL = "stillwave/metrolist"
         const val DEFAULT_STREAM_TTL_MS = 5 * 60 * 1000L
+        const val REQUEST_TIMEOUT_MS = 20_000L
     }
 
     private fun ExtractedStream.toChannelMaps(context: Context): List<Map<String, Any?>> = buildList {

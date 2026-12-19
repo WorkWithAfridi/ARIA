@@ -38,7 +38,99 @@ class HomeFeed {
   final List<String> shown;
 }
 
+/// What Home shows while a provider chip (a mood or activity) is selected.
+class HomeChipPage {
+  HomeChipPage(
+      {Iterable<HomeShelf> shelves = const [],
+      Iterable<CollectionPreview> artists = const [],
+      Iterable<CollectionPreview> collections = const []})
+      : shelves = List.unmodifiable(shelves),
+        artists = List.unmodifiable(artists),
+        collections = List.unmodifiable(collections);
+  final List<HomeShelf> shelves;
+  final List<CollectionPreview> artists, collections;
+  bool get isEmpty =>
+      shelves.isEmpty && artists.isEmpty && collections.isEmpty;
+}
+
 extension HomeFeedSession on MusicSession {
+  /// Orders a chip's songs by how well their artists fit this listener and
+  /// drops hidden and disliked music. Sections keep the provider's order, and
+  /// songs the listener has no signal on keep theirs.
+  HomeChipPage _computeChipPage(List<DiscoverySection> sections, DateTime now) {
+    final profile = _listeningProfile(now);
+    final hiddenTrackIds = library.state.hiddenTracks.keys.toSet();
+    final hiddenArtistKeys = library.state.hiddenArtists.keys.toSet();
+    String identity(Song song) => song.videoId?.trim().isNotEmpty == true
+        ? song.videoId!.trim()
+        : song.id;
+    bool blocked(Song song) =>
+        hiddenTrackIds.contains(song.id) ||
+        hiddenArtistKeys.contains(homeArtistKey(song)) ||
+        profile.isDisliked(song.id);
+    double fit(Song song) =>
+        min(profile.artistAffinity(homeArtistKey(song)), 40) * 2 -
+        min(40.0, 10 * max(0.0, profile.skipPressure(homeArtistKey(song)) - 1));
+    final shelves = <HomeShelf>[];
+    final artists = <String, CollectionPreview>{};
+    final collections = <String, CollectionPreview>{};
+    for (final section in sections) {
+      final seen = <String>{};
+      final tracks = section.tracks
+          .where((song) =>
+              song.id.trim().isNotEmpty &&
+              song.title.trim().isNotEmpty &&
+              !blocked(song) &&
+              seen.add(identity(song)))
+          .toList();
+      final order = {for (var i = 0; i < tracks.length; i++) tracks[i].id: i};
+      tracks.sort((a, b) {
+        final comparison = fit(b).compareTo(fit(a));
+        return comparison != 0
+            ? comparison
+            : order[a.id]!.compareTo(order[b.id]!);
+      });
+      if (tracks.isNotEmpty) {
+        shelves.add(HomeShelf(section.title,
+            'From YouTube Music, with your familiar artists first.',
+            tracks.take(30)));
+      }
+      for (final hit in section.artists) {
+        final key = hit.title.trim().toLowerCase();
+        if (key.isEmpty || hiddenArtistKeys.contains(key)) continue;
+        artists.putIfAbsent(
+            key,
+            () => CollectionPreview(
+                id: 'artist:$key',
+                kind: 'Artist',
+                title: hit.title,
+                hint: profile.artistAffinity(key) > 0
+                    ? 'From your listening & likes'
+                    : 'To explore',
+                familiar: profile.artistAffinity(key) > 0,
+                providerId: hit.id,
+                artworkUrl: hit.artworkUrl));
+      }
+      for (final hit in section.collections) {
+        final key = '${hit.kind}:${hit.id}';
+        collections.putIfAbsent(
+            key,
+            () => CollectionPreview(
+                id: key,
+                kind: hit.kind == 'album' ? 'Album' : 'Playlist',
+                title: hit.title,
+                hint: 'To explore',
+                familiar: false,
+                providerId: hit.id,
+                artworkUrl: hit.artworkUrl));
+      }
+    }
+    return HomeChipPage(
+        shelves: shelves,
+        artists: artists.values.take(12),
+        collections: collections.values.take(12));
+  }
+
   /// Pure projection of listening evidence at [now]; see [MusicSession.homeFeed]
   /// for the memoised accessor.
   HomeFeed _computeHomeFeed(DateTime now) {
@@ -181,12 +273,23 @@ extension HomeFeedSession on MusicSession {
         if (artist(song).isNotEmpty) relatedArtists.add(artist(song));
       }
     }
+    // Artists the provider names as similar to what the listener plays.
+    final similarArtists = <String>{
+      for (final seed in familiarTracks.take(5))
+        for (final hit in _relatedArtistsBySeed[seed.id] ?? const <SearchHit>[])
+          hit.title.trim().toLowerCase()
+    }..removeWhere((key) => key.isEmpty || hiddenArtistKeys.contains(key));
+    num relatedArtistBoost(Song song) => similarArtists.contains(artist(song))
+        ? 16
+        : relatedArtists.contains(artist(song))
+            ? 12
+            : 0;
     // Repeatedly skipped artists fade out of discovery for a while.
     double skipPenalty(Song song) =>
         min(40.0, 10 * max(0.0, profile.skipPressure(artist(song)) - 1));
     double discoveryScore(Song song) =>
         (relatedScores[identity(song)] ?? 0) * 3 +
-        (relatedArtists.contains(artist(song)) ? 12 : 0) +
+        relatedArtistBoost(song) +
         min(affinity[artist(song)] ?? 0, 40) -
         4 * shownPenalty(song) -
         skipPenalty(song);
@@ -253,7 +356,7 @@ extension HomeFeedSession on MusicSession {
     double relevance(Song song) =>
         min(affinity[artist(song)] ?? 0, 40) * 2 +
         (relatedScores[identity(song)] ?? 0) +
-        (relatedArtists.contains(artist(song)) ? 12 : 0) -
+        relatedArtistBoost(song) -
         2 * shownPenalty(song) -
         skipPenalty(song);
     final playable =
@@ -263,6 +366,7 @@ extension HomeFeedSession on MusicSession {
             song.title.trim().isNotEmpty && playable.contains(identity(song))),
         relevance);
     bool isTrending(DiscoverySection section) =>
+        section.id.startsWith('charts-') ||
         RegExp(r'trend|chart', caseSensitive: false).hasMatch(section.title);
     bool isNewMusic(DiscoverySection section) =>
         RegExp(r'new music|new release|fresh|new album', caseSensitive: false)
@@ -505,12 +609,24 @@ extension HomeFeedSession on MusicSession {
           tracks: tracks);
     }
     if (!offline) {
+      // Typed search results first, then the provider's own recommendations:
+      // Home shelf artists and playlists, and each familiar song's Related
+      // page (similar artists, albums and playlists).
+      final hiddenArtistKeys = library.state.hiddenArtists.keys.toSet();
       final items = [
         ...catalog.state.discoveryItems,
         ...homeSections.expand((section) => section.artists),
+        ...homeSections.expand((section) => section.collections),
+        for (final seed in familiar.take(5)) ...[
+          ...?_relatedArtistsBySeed[seed.id],
+          ...?_relatedCollectionsBySeed[seed.id],
+        ],
       ];
       for (final item in items) {
         if (validId(item.id) == null || item.title.trim().isEmpty) continue;
+        if (item.kind == 'artist' && hiddenArtistKeys.contains(name(item.title))) {
+          continue;
+        }
         if (item.kind == 'artist') {
           final key = name(item.title);
           final previous = artists[key];

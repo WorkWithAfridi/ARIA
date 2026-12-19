@@ -148,9 +148,13 @@ class HomePage extends StatelessWidget {
         SessionAspect.library,
         SessionAspect.downloads,
         SessionAspect.preferences,
+        SessionAspect.chips,
       ],
       builder: (context) {
         final feed = s.homeFeed;
+        final chipsState = s.homeChips.state;
+        final showChips = !s.offline && chipsState.chips.isNotEmpty;
+        final chipSelected = showChips && chipsState.selected != null;
         final jumpBackIndex =
             feed.shelves.indexWhere((shelf) => shelf.title == 'Jump back in');
         final quickPickIndex = jumpBackIndex >= 0
@@ -244,7 +248,11 @@ class HomePage extends StatelessWidget {
                                   onPressed: () => s.setOffline(false),
                                   child: const Text('Go online')),
                             ]))),
-                      if (feed.mix.isNotEmpty) ...[
+                      if (showChips) _HomeChipRow(s: s),
+                      if (chipSelected) ..._chipContent(context, s),
+                      if (chipSelected)
+                        const SizedBox.shrink()
+                      else if (feed.mix.isNotEmpty) ...[
                         _CuratedPlaylistCarousel(s: s, feed: feed),
                         const SizedBox(height: 24),
                         ...shelfWidgets,
@@ -266,14 +274,14 @@ class HomePage extends StatelessWidget {
                                 child: Text(s.offline
                                     ? 'Browse music'
                                     : 'Search music'))),
-                      if (feed.artists.isNotEmpty) ...[
+                      if (!chipSelected && feed.artists.isNotEmpty) ...[
                         const SectionTitle('Artists for you'),
                         const SizedBox(height: 2),
                         CollectionPreviewGrid(
                             s: s, items: feed.artists, slideNavigation: false),
                         const SizedBox(height: 24),
                       ],
-                      if (feed.collections.isNotEmpty) ...[
+                      if (!chipSelected && feed.collections.isNotEmpty) ...[
                         const SectionTitle('Albums & playlists'),
                         const SizedBox(height: 2),
                         CollectionPreviewGrid(
@@ -284,6 +292,96 @@ class HomePage extends StatelessWidget {
                       const SizedBox(height: 24),
                     ]))));
       });
+}
+
+/// Mood and activity filters. "All" returns to the personal feed.
+class _HomeChipRow extends StatelessWidget {
+  const _HomeChipRow({required this.s});
+  final MusicSession s;
+
+  @override
+  Widget build(BuildContext context) {
+    final state = s.homeChips.state;
+    Widget chip(String label, bool selected, VoidCallback onTap) => Padding(
+        padding: const EdgeInsets.only(right: 8),
+        child: ChoiceChip(
+            label: Text(label),
+            selected: selected,
+            showCheckmark: false,
+            onSelected: (_) => onTap()));
+    return Padding(
+        padding: const EdgeInsets.only(bottom: 16),
+        child: SizedBox(
+            height: 40,
+            child: ListView(
+                key: const PageStorageKey('home-chips'),
+                scrollDirection: Axis.horizontal,
+                children: [
+                  chip('All', state.selected == null,
+                      () => s.homeChips.select(null)),
+                  for (final item in state.chips)
+                    chip(item.title, item == state.selected,
+                        () => s.homeChips.select(item)),
+                ])));
+  }
+}
+
+/// The selected chip's shelves, ordered for this listener.
+List<Widget> _chipContent(BuildContext context, MusicSession s) {
+  final state = s.homeChips.state;
+  final page = s.chipPage;
+  void openShelf(HomeShelf shelf) => openScreen(
+      context,
+      CollectionPage(
+          s: s,
+          title: shelf.title,
+          items: shelf.tracks,
+          generated: true,
+          kind: 'Mix'),
+      slide: false);
+  return [
+    if (state.loading)
+      const Padding(
+          padding: EdgeInsets.only(bottom: 12),
+          child: LinearProgressIndicator(minHeight: 2)),
+    if (state.error.isNotEmpty)
+      Padding(
+          padding: const EdgeInsets.only(bottom: 12),
+          child: Surface(
+              child: Row(children: [
+            const PhosphorAssetIcon(name: 'cloud-slash', size: 20),
+            const SizedBox(width: 10),
+            Expanded(child: Text(state.error)),
+            TextButton(onPressed: s.homeChips.reload, child: const Text('Retry')),
+          ]))),
+    for (final shelf in page.shelves) ...[
+      SectionHeading(
+          title: shelf.title,
+          action: 'View all',
+          onAction: () => openShelf(shelf)),
+      const SizedBox(height: 2),
+      HomeTrackStrip(s: s, tracks: shelf.tracks.take(8).toList()),
+      const SizedBox(height: 24),
+    ],
+    if (page.artists.isNotEmpty) ...[
+      const SectionTitle('Artists'),
+      const SizedBox(height: 2),
+      CollectionPreviewGrid(s: s, items: page.artists, slideNavigation: false),
+      const SizedBox(height: 24),
+    ],
+    if (page.collections.isNotEmpty) ...[
+      const SectionTitle('Albums & playlists'),
+      const SizedBox(height: 2),
+      CollectionPreviewGrid(
+          s: s, items: page.collections, slideNavigation: false),
+      const SizedBox(height: 24),
+    ],
+    if (!state.loading && state.error.isEmpty && page.isEmpty)
+      const EmptyView(
+          title: 'Nothing here yet',
+          message: 'Try another mood, or go back to All.',
+          illustration: PhosphorAssetIcon(name: 'headphones', size: 36)),
+  ];
 }
 
 class _CuratedPlaylistCarousel extends StatelessWidget {

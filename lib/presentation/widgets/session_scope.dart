@@ -14,7 +14,8 @@ class SessionScope extends StatelessWidget {
         BlocProvider.value(value: session.search),
         BlocProvider.value(value: session.navigation),
         BlocProvider.value(value: session.intro),
-        BlocProvider.value(value: session.catalog)
+        BlocProvider.value(value: session.catalog),
+        BlocProvider.value(value: session.homeChips)
       ], child: child);
 }
 
@@ -28,6 +29,7 @@ enum SessionAspect {
   preferences,
   equalizer,
   search,
+  chips,
   navigation
 }
 
@@ -112,6 +114,9 @@ class SessionView extends StatelessWidget {
       case SessionAspect.search:
         return BlocBuilder<SearchViewModel, SearchState>(
             bloc: s.search, builder: (c, _) => _build(c, depth + 1));
+      case SessionAspect.chips:
+        return BlocBuilder<HomeChipViewModel, HomeChipState>(
+            bloc: s.homeChips, builder: (c, _) => _build(c, depth + 1));
       case SessionAspect.navigation:
         return BlocBuilder<NavigationViewModel, int>(
             bloc: s.navigation, builder: (c, _) => _build(c, depth + 1));

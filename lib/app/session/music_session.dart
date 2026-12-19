@@ -9,6 +9,7 @@ class MusicSession {
       DateTime Function()? clock})
       : _clock = clock ?? DateTime.now {
     catalog = CatalogViewModel(repository);
+    homeChips = HomeChipViewModel(repository, clock: _clock);
     search = SearchViewModel(
         repository: repository,
         register: catalog.register,
@@ -107,6 +108,7 @@ class MusicSession {
   late final LibraryViewModel library;
   late final SearchViewModel search;
   late final CatalogViewModel catalog;
+  late final HomeChipViewModel homeChips;
   AudioEngine? _engine;
   (bool, bool)? _transportAvailability;
   AudioEqualizerSettings? _appliedEqualizer;
@@ -263,6 +265,33 @@ class MusicSession {
     return feed;
   }
 
+  List<Object?>? _chipPageKey;
+  HomeChipPage? _chipPageCache;
+
+  /// The active chip's shelves, filtered and ordered for this listener.
+  /// Memoised like [homeFeed] so Home rebuilds don't re-rank it.
+  HomeChipPage get chipPage {
+    final now = _clock();
+    final key = <Object?>[
+      homeChips.state.sections,
+      library.state,
+      playback.state.playCounts,
+      playback.state.events,
+      homeDayKey(now),
+    ];
+    final cached = _chipPageCache, previous = _chipPageKey;
+    if (cached != null && previous != null) {
+      var same = true;
+      for (var i = 0; i < key.length && same; i++) {
+        same = previous[i] == key[i];
+      }
+      if (same) return cached;
+    }
+    final page = _computeChipPage(homeChips.state.sections, now);
+    _chipPageKey = key;
+    return _chipPageCache = page;
+  }
+
   void hideTrack(Song song) {
     library.hideTrack(song);
     _relatedVersion++;
@@ -302,6 +331,11 @@ class MusicSession {
   String? _lastRelatedSeedId;
   final Map<String, List<Song>> _relatedTracksBySeed = {};
   final Map<String, int> _relatedFetchedAt = {};
+
+  /// Provider "similar artists" and recommended albums/playlists from each
+  /// seed's Related page. Kept beside, and trimmed with, the related songs.
+  final Map<String, List<SearchHit>> _relatedArtistsBySeed = {};
+  final Map<String, List<SearchHit>> _relatedCollectionsBySeed = {};
   int _relatedVersion = 0;
   final Set<String> _relatedFetches = {};
   Future<void> _writes = Future<void>.value();
@@ -517,7 +551,38 @@ class MusicSession {
       }
 
       var tracks = <Song>[];
-      if (repository is RelatedTracksRepository) {
+      if (repository is RelatedPageRepository) {
+        try {
+          final page = await (repository as RelatedPageRepository)
+              .relatedPage(seed)
+              .timeout(const Duration(seconds: 15));
+          // Alternate radio songs with the page's curated similar songs.
+          final curated = page.sections.expand((section) => section.tracks).toList();
+          tracks = usable([
+            for (var i = 0; i < max(page.tracks.length, curated.length); i++) ...[
+              if (i < page.tracks.length) page.tracks[i],
+              if (i < curated.length) curated[i],
+            ]
+          ]);
+          List<SearchHit> distinctHits(Iterable<SearchHit> hits) {
+            final seen = <String>{};
+            return hits.where((hit) => seen.add('${hit.kind}:${hit.id}')).take(12).toList();
+          }
+
+          final artists = distinctHits(page.sections.expand((s) => s.artists));
+          final collections =
+              distinctHits(page.sections.expand((s) => s.collections));
+          if (!_closed && !offline) {
+            if (artists.isNotEmpty) _relatedArtistsBySeed[seed.id] = artists;
+            if (collections.isNotEmpty) {
+              _relatedCollectionsBySeed[seed.id] = collections;
+            }
+          }
+        } catch (_) {
+          // Fall back to the plain radio below.
+        }
+      }
+      if (tracks.isEmpty && repository is RelatedTracksRepository) {
         try {
           tracks = usable(await (repository as RelatedTracksRepository)
               .relatedTracks(seed)
@@ -561,16 +626,25 @@ class MusicSession {
         in oldest.take(_relatedTracksBySeed.length - maxRelatedSeeds)) {
       _relatedTracksBySeed.remove(id);
       _relatedFetchedAt.remove(id);
+      _relatedArtistsBySeed.remove(id);
+      _relatedCollectionsBySeed.remove(id);
     }
   }
 
   Future<void> refreshHome() async {
     if (_closed || offline) return;
     await Future.wait([
-      catalog.discover(
-          query: homeDiscoveryQuery,
-          personalized: hasListeningTaste,
-          seeded: tasteSeed != null),
+      catalog
+          .discover(
+              query: homeDiscoveryQuery,
+              personalized: hasListeningTaste,
+              seeded: tasteSeed != null)
+          .then((_) async {
+        if (_closed || offline || !homeChips.supported) return;
+        homeChips.setChips((repository as HomeChipsRepository).homeChips);
+        // Pull to refresh also reloads the shelf the listener is looking at.
+        if (homeChips.state.selected != null) await homeChips.reload();
+      }),
       _warmRelatedTracks(),
       catalog.discoverItems(topTasteArtists.firstOrNull ??
           tasteSeed?.title ??
@@ -658,6 +732,7 @@ class MusicSession {
   void setDynamicTheme(bool value) => preferences.setDynamicTheme(value);
   void setOffline(bool value) {
     preferences.setOffline(value);
+    if (value) unawaited(homeChips.select(null));
     if (value && repository.isOnline) playback.fail();
     if (!value && repository.isOnline) unawaited(refreshHome());
     search.query(search.state.query);
@@ -678,6 +753,14 @@ class MusicSession {
   void rememberSearch(String text) => search.remember(text);
   void clearHistory() => search.clearHistory();
   void removeRecent(String value) => search.removeRecent(value);
+  static Map<String, Object?> _hitJson(SearchHit hit) => {
+        'kind': hit.kind,
+        'id': hit.id,
+        'title': hit.title,
+        'subtitle': hit.subtitle,
+        'artworkUrl': hit.artworkUrl,
+      };
+
   static const maxPersistedCatalog = 600;
 
   /// Streamed tracks the app still has a reason to know: anything the
@@ -748,6 +831,24 @@ class MusicSession {
         'hiddenTracks': library.state.hiddenTracks,
         'hiddenArtists': library.state.hiddenArtists,
         'relatedFetchedAt': _relatedFetchedAt,
+        'relatedExtras': {
+          for (final id in {
+            ..._relatedArtistsBySeed.keys,
+            ..._relatedCollectionsBySeed.keys
+          })
+            id: {
+              'artists': [
+                for (final hit in _relatedArtistsBySeed[id] ?? const <SearchHit>[])
+                  _hitJson(hit)
+              ],
+              'collections': [
+                for (final hit
+                    in _relatedCollectionsBySeed[id] ?? const <SearchHit>[])
+                  _hitJson(hit)
+              ],
+            }
+        },
+        'homeChips': homeChips.toJson(),
         'shownHistory': _shownByDay,
         if (hasCurrent) 'playbackCurrent': current.toJson(),
         'playbackQueue': queue.map((song) => song.toJson()).toList(),
@@ -818,6 +919,26 @@ class MusicSession {
           }
         }
       }
+      final extras = data['relatedExtras'];
+      if (extras is Map) {
+        List<SearchHit> hits(Object? rows) => (rows as List? ?? const [])
+            .whereType<Map>()
+            .map((row) => SearchHit.fromMap(Map<Object?, Object?>.from(row)))
+            .where((hit) => hit.id.isNotEmpty && hit.title.isNotEmpty)
+            .toList();
+        for (final entry in extras.entries) {
+          if (entry.value is! Map) continue;
+          final artists = hits((entry.value as Map)['artists']);
+          final collections = hits((entry.value as Map)['collections']);
+          if (artists.isNotEmpty) {
+            _relatedArtistsBySeed[entry.key.toString()] = artists;
+          }
+          if (collections.isNotEmpty) {
+            _relatedCollectionsBySeed[entry.key.toString()] = collections;
+          }
+        }
+      }
+      homeChips.restore(data);
       final shown = data['shownHistory'];
       if (shown is Map) {
         for (final entry in shown.entries) {
@@ -862,6 +983,7 @@ class MusicSession {
     await search.close();
     await navigation.close();
     await intro.close();
+    await homeChips.close();
     await catalog.close();
     final engine = _engine;
     if (engine != null) await engine.dispose();

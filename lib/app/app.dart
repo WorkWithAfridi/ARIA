@@ -38,6 +38,7 @@ part '../presentation/viewmodels/catalog_view_model.dart';
 part '../presentation/viewmodels/downloads_view_model.dart';
 part '../presentation/viewmodels/equalizer_view_model.dart';
 part '../presentation/viewmodels/generated_playlist_view_model.dart';
+part '../presentation/viewmodels/home_chip_view_model.dart';
 part '../presentation/viewmodels/intro_view_model.dart';
 part '../presentation/viewmodels/library_browse_view_model.dart';
 part '../presentation/viewmodels/library_view_model.dart';

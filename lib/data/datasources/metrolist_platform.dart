@@ -75,36 +75,63 @@ class MetrolistPlatform {
     }
   }
 
-  static Future<List<DiscoverySection>> homeSections() async {
-    if (!available) return const [];
-    try {
-      final rows = await _channel.invokeListMethod<Object?>('home');
-      return (rows ?? const [])
+  /// The provider Home page, or one chip's shelves when [chip] (its `params`)
+  /// is given.
+  static Future<({List<DiscoverySection> sections, List<HomeChip> chips})>
+      home({String? chip}) async {
+    if (!available) return (sections: const <DiscoverySection>[], chips: const <HomeChip>[]);
+    final response = await _channel
+        .invokeMapMethod<Object?, Object?>('home', {'chip': chip});
+    return (
+      sections: _sections(response?['sections']),
+      chips: (response?['chips'] as List<Object?>? ?? const [])
+          .whereType<Map<Object?, Object?>>()
+          .map((row) => HomeChip(
+              (row['title'] as String? ?? '').trim(),
+              (row['params'] as String? ?? '').trim()))
+          .where((chip) => chip.title.isNotEmpty && chip.params.isNotEmpty)
+          .toList(),
+    );
+  }
+
+  static List<DiscoverySection> _sections(Object? rows) =>
+      (rows as List<Object?>? ?? const [])
           .whereType<Map<Object?, Object?>>()
           .map((row) {
-            final tracks = (row['tracks'] as List<Object?>? ?? const [])
-                .whereType<Map<Object?, Object?>>()
-                .map(songFromRow)
-                .whereType<Song>()
-                .toList();
-            final artists = (row['artists'] as List<Object?>? ?? const [])
-                .whereType<Map<Object?, Object?>>()
-                .map(SearchHit.fromMap)
-                .where((hit) => hit.kind == 'artist' && hit.title.isNotEmpty)
-                .toList();
+            List<Map<Object?, Object?>> maps(String key) =>
+                (row[key] as List<Object?>? ?? const [])
+                    .whereType<Map<Object?, Object?>>()
+                    .toList();
             return DiscoverySection(
               row['id'] as String? ?? 'metrolist-home',
               row['title'] as String? ?? 'Music',
-              tracks,
-              artists: artists,
+              maps('tracks').map(songFromRow).whereType<Song>(),
+              artists: maps('artists')
+                  .map(SearchHit.fromMap)
+                  .where((hit) => hit.kind == 'artist' && hit.title.isNotEmpty),
+              collections: maps('collections').map(SearchHit.fromMap).where(
+                  (hit) =>
+                      (hit.kind == 'album' || hit.kind == 'playlist') &&
+                      hit.id.isNotEmpty &&
+                      hit.title.isNotEmpty),
             );
           })
           .where((section) =>
-              section.tracks.isNotEmpty || section.artists.isNotEmpty)
+              section.tracks.isNotEmpty ||
+              section.artists.isNotEmpty ||
+              section.collections.isNotEmpty)
           .toList();
-    } catch (_) {
-      return const [];
-    }
+
+  static Future<RelatedPage> relatedPage(String videoId) async {
+    if (!available || videoId.isEmpty) return RelatedPage(const []);
+    final response = await _channel.invokeMapMethod<Object?, Object?>(
+        'relatedPage', {'videoId': videoId});
+    return RelatedPage(
+        (response?['tracks'] as List<Object?>? ?? const [])
+            .whereType<Map<Object?, Object?>>()
+            .map(songFromRow)
+            .whereType<Song>(),
+        sections: _sections(response?['sections']));
   }
 
   static Future<RecommendationPage> recommendations(String videoId,
