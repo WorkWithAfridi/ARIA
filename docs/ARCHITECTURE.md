@@ -32,12 +32,14 @@ The current migration keeps these files in one Dart library assembled by `app/ap
 
 | ViewModel | Owns |
 | --- | --- |
-| PlaybackViewModel | Current track, engine progress or demo timer, transport, queue, recent playback, play counts and the listening event log (qualified plays and skips) |
+| PlaybackViewModel | Current track, engine progress or demo timer, transport, queue (with its source, user-queued and autoplay sections, play history, shuffle order and repeat mode), resume position, recent playback, play counts and the listening event log (qualified plays and skips, autoplay flagged). Prepares the next song for gapless playback |
+| AutoplayViewModel | Endless queue: pages the seed's radio when fewer than five songs are left, filters and spaces artists, reseeds after skips, remembers each song's seed. See `docs/PLAYER_QUEUE.md` |
+| SleepTimerViewModel | Timed (15–60 min) or end-of-track sleep timer |
 | LibraryViewModel | Likes, playlists, stable playlist IDs, track membership, songs/artists hidden from Home |
 | LibraryBrowseViewModel | Local library query, collection category and title sorting |
 | DownloadsViewModel | Completed downloads, progress, cancellable simulation timers |
 | PreferencesViewModel | Theme, quality, offline mode, Wi-Fi download preference |
-| EqualizerViewModel | Enabled state, live processing status, band curves, named presets, preamp and automatic headroom |
+| EqualizerViewModel | Enabled state, live processing status, ten-band curves, named presets, preamp, automatic headroom, volume normalization, mono, hold-to-compare, current output and per-output presets |
 | SearchViewModel | Debounced query, loading/results/errors, result category, search history and recently opened items (`recentItems`) |
 | LibraryBrowseViewModel | Library filter, sort, grid/list layout and text query; filter, sort and layout persist as `libraryView` |
 | CatalogViewModel | Discovered metadata, Home shelves, loading and recovery |
@@ -76,6 +78,8 @@ The YouTube repository attaches authoritative album/playlist context to collecti
 ## Persistence
 
 `shared_preferences` retains the `stillwave` JSON key so existing likes, playlists, downloads, history, EQ, and settings survive the migration. Writes are debounced and serialized. Position, in-progress download percentages, and transient navigation/query state are not written on every tick. Intro completion uses `intro_version`, with the old welcome flag retained for compatibility. Corrupted stored data cannot block startup.
+
+Queue fields (all optional): `repeatMode` (the old `repeat` bool is still written and read), `autoplay`, `queueSource`, `userQueued`, `autoplayQueued`, `playbackHistory`, `playbackPosition` (resume point). Sound fields: `normalizeVolume`, `monoAudio`, `perOutputEq`, `outputPresets`; `bands` and preset curves are ten values, and five-value snapshots are expanded on restore.
 
 ## UI and motion
 

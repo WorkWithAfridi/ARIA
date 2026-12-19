@@ -8,6 +8,35 @@ sound that is consistent from track to track.
 Read with `docs/STREAMING.md` (playback boundaries), `docs/ARCHITECTURE.md`
 (ViewModel ownership) and `docs/DESIGN_SYSTEM.md` (UI rules).
 
+## Status (December 2026)
+
+Q1 to Q5 are implemented. Sections 1 and 2 describe the app **before** this
+work. Where the implementation differs from the plan below:
+
+- **Queue model:** one flat `queue` list. The sections are sets over it:
+  `userQueued`, `autoplayIds`, plus `history` and `source`. The play order
+  never needs to be stitched back together.
+- **Autoplay is off in demo mode,** and whenever the repository is offline,
+  so demo queues stay deterministic.
+- **Loudness:** YouTube's `loudnessDb` is already relative to its reference
+  level. The gain is therefore `−loudnessDb` (clamped −12…+6 dB), not
+  `−14 − loudnessDb`.
+- **Sleep timer:** pauses at the time or at the end of the track. It has no
+  10 s fade-out.
+- **Gapless:** the next song is queued in ExoPlayer, so there is no gap.
+  There is no crossfade yet.
+- **Skip silence:** not added. The catalog has no podcast or episode content
+  to apply it to.
+- **Q5:** the "Because you liked" label appears only when the autoplay seed
+  is a liked song. Autoplay listens count at 0.6× in `ListeningProfile`
+  (`autoplayWeight`).
+
+Device checks still worth doing by ear:
+- gapless across SABR and HTTP sources;
+- normalization on loud and quiet tracks;
+- `DynamicsProcessing` against the `Equalizer` fallback;
+- output switching with Bluetooth.
+
 ## 1. How it works today
 
 ### Queue

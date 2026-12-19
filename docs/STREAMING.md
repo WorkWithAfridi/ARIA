@@ -39,15 +39,31 @@ Future provider adapters should implement MusicRepository and PlaybackResolver, 
 
 ## Equalizer processing
 
-`EqualizerAudioEngine` carries band gains, master bypass, preamp attenuation and automatic headroom independently of playback snapshots. MusicSession applies changed configurations only; progress and processing-status events do not trigger DSP updates. Preferences retain the legacy Custom curve and add up to 20 named band curves, preamp and headroom settings.
+`EqualizerAudioEngine` carries ten band gains (31 Hz to 16 kHz, `AudioEqualizerSettings.frequencies`), master bypass, preamp (−12 to +6 dB), automatic headroom, volume normalization and mono, independently of playback snapshots. MusicSession applies changed configurations only; progress and processing-status events do not trigger DSP updates. Preferences keep up to 20 named curves; five-band curves from older snapshots are spread over ten bands on a log-frequency scale (`AudioEqualizerSettings.expandBands`).
 
-Android Media3 playback uses a session-scoped `android.media.audiofx.Equalizer` with `MODIFY_AUDIO_SETTINGS`. It recreates and releases effects with audio-session changes, maps the five requested frequencies to device bands, and clamps gains to device limits. EQ updates are coalesced at 50 ms and never start the playback service. Latest settings accompany each play request. Preamp and automatic headroom attenuate player volume; bypass restores unity volume while retaining the curve. Automatic headroom uses the largest requested positive band gain as output attenuation, or the more conservative manual trim.
+Android Media3 playback runs one gain stage: track loudness plus the EQ preamp (minus automatic headroom), so normalization and EQ never stack into clipping.
+- **Android 9+:** a session-scoped `DynamicsProcessing` effect with ten fixed pre-EQ bands (cutoffs halfway between centres), an input gain that can boost, and a limiter at −1 dBFS.
+- **Older devices, or if `DynamicsProcessing` fails:** `android.media.audiofx.Equalizer`, with each device band read off the ten-band curve; the gain can then only cut, through player volume.
+
+Effects are recreated with audio-session changes and released on loss of control. EQ updates are coalesced at 50 ms and never start the playback service. Latest settings accompany each play request.
+
+**Loudness normalization.** InnerTubeX's `ExtractedStream.loudnessDb` (YouTube's `playerConfig.audioConfig.loudnessDb`, the track's level relative to YouTube's reference, positive = louder) is returned by `resolve` as `loudnessDb` and carried on `AudioSourceCandidate`. The service applies `−loudnessDb`, clamped to −12…+6 dB, when "Normalize volume" is on (default). Queued gapless items carry their own loudness, applied at the transition. Tracks without a value play at unity.
+
+**Mono** is a small `AudioProcessor` (`StillwaveMonoAudioProcessor`) in the ExoPlayer audio sink that averages stereo 16-bit PCM; it toggles live.
+
+**Outputs.** `StillwaveMedia3Bridge` registers an `AudioDeviceCallback` while Flutter listens and sends `{output, outputName}` events (speaker, wired, bluetooth, usb, other; Android 13+ asks `getAudioDevicesForAttributes`, older versions prefer Bluetooth, then USB, then wired). `NativeMedia3AudioEngine` exposes them as `OutputAwareAudioEngine.outputs`; `EqualizerViewModel` remembers a preset per output key and switches when the output changes.
 
 Processing status distinguishes ready, active, bypassed and unavailable outputs. Optional effect creation/control failures leave playback running at unity volume and report unavailable. Other platforms retain settings without claiming live processing. The retained JustAudio Android engine implements the same configuration contract. Hardware band ranges and audio routing can vary, so actual sound processing requires an Android device check.
 
 ## Background playback and paginated browsing
 
 Android's `StillwaveApplication` owns the Flutter engine and provider/media bridges. Activity detachment keeps the queue owner and transient source resolver running; re-entering the app reuses the engine. The service explicitly registers its MediaSession with MediaSessionService because Flutter controls it without binding a MediaController. Media3 manages the public MediaStyle notification, artwork, seek state and standard transport actions. A monochrome Stillwave icon identifies status-bar playback. Audio focus, becoming-noisy events and network/CPU wake handling remain native. Active playback or source transitions survive task removal; force-stop and OS process termination are not playback-resumption guarantees.
+
+### Pre-resolve and gapless transitions
+
+About 8 s after a track starts playing, `PlaybackViewModel` asks `StreamingPlaybackController.prepareNext` for the next song (nothing when repeat-one or the end-of-track sleep timer is set; first song again for repeat-all). The controller resolves it once and caches the sources for 20 minutes (or until they expire), so starting it later skips resolution. Queue edits that change the next song re-prepare it.
+
+When the engine is a `GaplessAudioEngine` (Android Media3), the controller also queues the first source in the service through `enqueue` on `stillwave/media3` (and `clearNext` to drop it). The service adds it as a second ExoPlayer media item; on an automatic transition it swaps the playback generation and SABR resource, trims the finished item, and broadcasts a state event with `transitioned: true`. The Dart engine promotes the queued sources before its generation filter, the controller emits on `transitions`, and `PlaybackViewModel` makes the song current without restarting the engine. Queued generations are offset by `1 << 20` from play generations so late events cannot be confused. A `play`, `transition` or `stop` drops anything queued and releases its SABR resource. Crossfade is not implemented.
 
 Remote next/previous commands cross `RemoteTransportAudioEngine` into the existing queue owner, preserving shuffle and previous-track restart behavior. Availability updates only when queue capabilities change. `TransitionAudioEngine` stops the old audio while retaining a buffering service/session during bounded source resolution; explicit stop, disposal or resolution failure tears down the service. Native commands and snapshots are tagged with the playback generation. The latest service state is sent when a bridge listener reconnects.
 
