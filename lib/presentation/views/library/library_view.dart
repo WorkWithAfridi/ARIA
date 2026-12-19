@@ -60,7 +60,7 @@ class _LibraryPageState extends State<LibraryPage> {
                   Wrap(spacing: 12, runSpacing: 4, children: [
                     TextButton.icon(onPressed: _createPlaylist, icon: PhosphorAssetIcon.fromMaterialIcon(Icons.add), label: const Text('Create playlist')),
                     TextButton.icon(
-                        onPressed: feed.liked.isEmpty ? null : () => s.playCollection(feed.liked, shuffled: true),
+                        onPressed: feed.liked.isEmpty ? null : () => s.playCollection(feed.liked, shuffled: true, source: const QueueSource('Liked Songs', '')),
                         icon: PhosphorAssetIcon.fromMaterialIcon(Icons.shuffle),
                         label: const Text('Shuffle likes')),
                   ]),
@@ -196,7 +196,7 @@ class _CollectionRows extends StatelessWidget {
                   ? null
                   : IconButton(
                       tooltip: 'Play ${item.title}',
-                      onPressed: () => s.playFromCollection(item.tracks.first, item.tracks),
+                      onPressed: () => s.playFromCollection(item.tracks.first, item.tracks, source: QueueSource(item.kind, item.title, id: item.providerId)),
                       icon: PhosphorAssetIcon.fromMaterialIcon(Icons.play_arrow_rounded))),
       ]);
 }
@@ -233,7 +233,7 @@ class PlaylistRow extends StatelessWidget {
             tooltip: 'Play $name',
             onPressed: tracks.isEmpty
                 ? null
-                : () => s.playFromCollection(tracks.first, tracks),
+                : () => s.playFromCollection(tracks.first, tracks, source: QueueSource('Playlist', name)),
             icon: PhosphorAssetIcon.fromMaterialIcon(Icons.play_arrow_rounded)));
   }
 }
@@ -440,6 +440,11 @@ class _CollectionPageState extends State<CollectionPage> {
   }
 
   String get kind => widget.kind ?? (s.playlists.contains(title) ? 'Playlist' : title);
+
+  /// "Playing from" for songs started on this page.
+  QueueSource get _queueSource => kind == title
+      ? QueueSource(title, '', id: widget.providerId)
+      : QueueSource(kind, title, id: widget.providerId);
   List<Song> get tracks {
     if (_generated != null) return _generated!.state.tracks;
     if (kind == 'Favorites') {
@@ -670,7 +675,7 @@ class _CollectionPageState extends State<CollectionPage> {
       song: song,
       s: s,
       showDownload: kind == 'Album' || kind == 'Playlist' || kind == 'Artist' || kind == 'Downloads' || kind == 'Offline library',
-      onPlay: () => s.playFromCollection(song, list));
+      onPlay: () => s.playFromCollection(song, list, source: _queueSource));
 
   /// Local playlists reorder by dragging and remove by swiping or the button.
   Widget _playlistRows(BuildContext context, List<Song> list) => ReorderableListView.builder(
@@ -717,11 +722,11 @@ class _CollectionPageState extends State<CollectionPage> {
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Wrap(spacing: 8, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
         FilledButton.icon(
-            onPressed: list.isEmpty ? null : () => s.playFromCollection(list.first, list),
+            onPressed: list.isEmpty ? null : () => s.playFromCollection(list.first, list, source: _queueSource),
             icon: PhosphorAssetIcon.fromMaterialIcon(Icons.play_arrow_rounded),
             label: const Text('Play')),
         FilledButton.tonalIcon(
-            onPressed: list.isEmpty ? null : () => s.playCollection(list, shuffled: true),
+            onPressed: list.isEmpty ? null : () => s.playCollection(list, shuffled: true, source: _queueSource),
             icon: PhosphorAssetIcon.fromMaterialIcon(Icons.shuffle),
             label: const Text('Shuffle')),
         PopupMenuButton<SongSort>(
@@ -970,7 +975,7 @@ class _CollectionPageState extends State<CollectionPage> {
         for (final entry in songs.indexed) {
           displayed.add(entry.$2.id);
           music.add(Row(children: [
-            Expanded(child: TrackRow(song: entry.$2, s: s, showDownload: true, onPlay: () => s.playFromCollection(entry.$2, songs))),
+            Expanded(child: TrackRow(song: entry.$2, s: s, showDownload: true, onPlay: () => s.playFromCollection(entry.$2, songs, source: _queueSource))),
           ]));
         }
         music.add(const SizedBox(height: 20));
@@ -1006,7 +1011,7 @@ class _CollectionPageState extends State<CollectionPage> {
       music.add(SectionTitle(displayed.isEmpty ? 'Top songs' : 'More top tracks'));
       for (final entry in more.indexed) {
         music.add(Row(children: [
-          Expanded(child: TrackRow(song: entry.$2, s: s, showDownload: true, onPlay: () => s.playFromCollection(entry.$2, allTracks))),
+          Expanded(child: TrackRow(song: entry.$2, s: s, showDownload: true, onPlay: () => s.playFromCollection(entry.$2, allTracks, source: _queueSource))),
         ]));
       }
       music.add(const SizedBox(height: 24));

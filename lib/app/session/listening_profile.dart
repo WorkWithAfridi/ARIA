@@ -23,11 +23,14 @@ class ListeningProfile {
     for (final event in events) {
       final age = max(0, nowMs - event.startedAt) / Duration.millisecondsPerDay;
       eventCount++;
-      final weight = switch (event.outcome) {
+      final base = switch (event.outcome) {
         ListeningOutcome.completed => completedWeight,
         ListeningOutcome.partial => partialWeight,
         ListeningOutcome.skipped => skippedWeight,
       };
+      // Songs the app chose (autoplay) say less about taste than chosen ones.
+      final weight =
+          event.autoplay && base > 0 ? base * autoplayWeight : base;
       _observe(event.songId, event.artistKey, age, weight);
       if (event.qualified) {
         qualifiedEvents.update(event.songId, (count) => count + 1,
@@ -96,6 +99,9 @@ class ListeningProfile {
   static const completedWeight = 10.0;
   static const partialWeight = 6.0;
   static const skippedWeight = -6.0;
+
+  /// Positive weight multiplier for listens the app picked (autoplay).
+  static const autoplayWeight = 0.6;
   static const likeBonus = 12.0;
   static const daypartMinimumEvents = 30;
   static const maxDaypartBoost = 0.15;

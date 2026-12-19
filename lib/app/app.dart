@@ -1,6 +1,7 @@
 // ignore_for_file: deprecated_member_use
 import 'dart:async';
-import 'dart:collection' show UnmodifiableListView, UnmodifiableMapView;
+import 'dart:collection'
+    show UnmodifiableListView, UnmodifiableMapView, UnmodifiableSetView;
 import 'dart:convert';
 import 'dart:math';
 import 'dart:ui' as ui;
@@ -34,6 +35,7 @@ part '../data/repositories/youtube_music_repository.dart';
 part '../domain/entities/music_entities.dart';
 part '../domain/playback/audio_contracts.dart';
 part '../domain/repositories/music_repository.dart';
+part '../presentation/viewmodels/autoplay_view_model.dart';
 part '../presentation/viewmodels/catalog_view_model.dart';
 part '../presentation/viewmodels/downloads_view_model.dart';
 part '../presentation/viewmodels/equalizer_view_model.dart';
@@ -47,6 +49,7 @@ part '../presentation/viewmodels/playback_view_model.dart';
 part '../presentation/viewmodels/playlist_form_view_model.dart';
 part '../presentation/viewmodels/preferences_view_model.dart';
 part '../presentation/viewmodels/search_view_model.dart';
+part '../presentation/viewmodels/sleep_timer_view_model.dart';
 part '../presentation/viewmodels/track_theme_view_model.dart';
 part '../presentation/views/audio/audio_view.dart';
 part '../presentation/views/home/home_view.dart';

@@ -532,7 +532,8 @@ class _CuratedPlaylistCard extends StatelessWidget {
                                   tooltip: 'Play ${shelf.title}',
                                   visualDensity: VisualDensity.compact,
                                   onPressed: () => s.playFromCollection(
-                                      shelf.tracks.first, shelf.tracks),
+                                      shelf.tracks.first, shelf.tracks,
+                                      source: QueueSource('Home', shelf.title)),
                                   icon: const PhosphorAssetIcon(name: 'play')),
                               IconButton(
                                   tooltip: 'Save as a playlist',
@@ -674,7 +675,8 @@ class _QuickPickTile extends StatelessWidget {
       borderRadius: BorderRadius.circular(16),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
-          onTap: () => s.playFromCollection(song, collection),
+          onTap: () => s.playFromCollection(song, collection,
+              source: const QueueSource('Home', 'Quick picks')),
           child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 8),
               child: Row(children: [
@@ -727,7 +729,8 @@ class HomeTrackStrip extends StatelessWidget {
                   title: tracks[index].title,
                   order: index,
                   animateEntrance: false,
-                  onTap: () => s.playFromCollection(tracks[index], tracks)))));
+                  onTap: () => s.playFromCollection(tracks[index], tracks,
+                      source: const QueueSource('Home', ''))))));
 }
 
 class SectionHeading extends StatelessWidget {

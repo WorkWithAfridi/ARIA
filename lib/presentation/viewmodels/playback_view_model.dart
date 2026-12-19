@@ -11,12 +11,42 @@ Map<K, V> _frozenMap<K, V>(Map<K, V> value) =>
         ? value
         : UnmodifiableMapView(Map.of(value));
 
+Set<T> _frozenSet<T>(Set<T> value) =>
+    value is UnmodifiableSetView<T> ? value : UnmodifiableSetView(Set.of(value));
+
+/// Off, loop the queue, or loop the current track.
+enum QueueRepeat { off, all, one }
+
+/// Where the queue came from, shown as "Playing from …" and used to seed
+/// autoplay. [kind] is a short label such as Album, Playlist, Search or Radio.
+@immutable
+class QueueSource {
+  const QueueSource(this.kind, this.title, {this.id});
+  final String kind, title;
+  final String? id;
+  String get label => title.trim().isEmpty ? kind : '$kind · $title';
+  Map<String, Object?> toJson() => {'kind': kind, 'title': title, if (id != null) 'id': id};
+  static QueueSource? tryParse(Object? raw) {
+    if (raw is! Map) return null;
+    final kind = raw['kind'], title = raw['title'], id = raw['id'];
+    if (kind is! String || kind.trim().isEmpty) return null;
+    return QueueSource(kind, title is String ? title : '', id: id is String ? id : null);
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      other is QueueSource && other.kind == kind && other.title == title && other.id == id;
+  @override
+  int get hashCode => Object.hash(kind, title, id);
+}
+
 @immutable
 class PlaybackState {
   final Song current;
   final bool playing;
   final bool shuffle;
-  final bool repeat;
+  final QueueRepeat repeatMode;
+  bool get repeat => repeatMode == QueueRepeat.one;
   final bool error;
   final int position;
   final int positionMilliseconds;
@@ -31,16 +61,38 @@ class PlaybackState {
 
   /// Finished listens, oldest first. Replaced (never mutated) on each append.
   final List<ListeningEvent> events;
+
+  /// Where the current queue came from; null for an ad hoc queue.
+  final QueueSource? source;
+
+  /// Songs the listener added with Play next / Add to queue that have not
+  /// played yet. They always play before the rest of the queue.
+  final Set<String> userQueued;
+
+  /// Songs the app appended to keep music going (autoplay radio).
+  final Set<String> autoplayIds;
+
+  /// Ids of songs that actually played, oldest first, capped at 50.
+  final List<String> history;
+
+  /// Keep playing similar music when the queue runs out.
+  final bool autoplay;
   PlaybackState(
       {Song? current,
       bool? playing,
       bool? shuffle,
       bool? repeat,
+      QueueRepeat? repeatMode,
       bool? error,
       int? position,
       int? positionMilliseconds,
       int? duration,
       this.trackSlide = 0,
+      this.source,
+      Set<String>? userQueued,
+      Set<String>? autoplayIds,
+      List<String>? history,
+      bool? autoplay,
       bool? busy,
       String? message,
       String? device,
@@ -51,7 +103,12 @@ class PlaybackState {
       : current = current ?? songs.first,
         playing = playing ?? false,
         shuffle = shuffle ?? false,
-        repeat = repeat ?? false,
+        repeatMode = repeatMode ??
+            (repeat == true ? QueueRepeat.one : QueueRepeat.off),
+        userQueued = _frozenSet(userQueued ?? const {}),
+        autoplayIds = _frozenSet(autoplayIds ?? const {}),
+        history = _frozenList(history ?? const []),
+        autoplay = autoplay ?? true,
         error = error ?? false,
         position = position ?? 42,
         positionMilliseconds = positionMilliseconds ?? (position ?? 42) * 1000,
@@ -69,11 +126,18 @@ class PlaybackState {
           bool? playing,
           bool? shuffle,
           bool? repeat,
+          QueueRepeat? repeatMode,
           bool? error,
           int? position,
           int? positionMilliseconds,
           int? duration,
           int? trackSlide,
+          QueueSource? source,
+          bool clearSource = false,
+          Set<String>? userQueued,
+          Set<String>? autoplayIds,
+          List<String>? history,
+          bool? autoplay,
           bool? busy,
           String? message,
           String? device,
@@ -85,7 +149,17 @@ class PlaybackState {
           current: current ?? this.current,
           playing: playing ?? this.playing,
           shuffle: shuffle ?? this.shuffle,
-          repeat: repeat ?? this.repeat,
+          repeatMode: repeatMode ??
+              (repeat == null
+                  ? this.repeatMode
+                  : repeat
+                      ? QueueRepeat.one
+                      : QueueRepeat.off),
+          source: clearSource ? null : source ?? this.source,
+          userQueued: userQueued ?? this.userQueued,
+          autoplayIds: autoplayIds ?? this.autoplayIds,
+          history: history ?? this.history,
+          autoplay: autoplay ?? this.autoplay,
           error: error ?? this.error,
           position: position ?? this.position,
           positionMilliseconds: positionMilliseconds ??
@@ -205,7 +279,8 @@ class PlaybackViewModel extends Cubit<PlaybackState> {
           startedAt: _listenStartedAt,
           listenedMs: _listenedMs,
           durationMs: _listenDurationMs,
-          outcome: outcome)
+          outcome: outcome,
+          autoplay: state.autoplayIds.contains(song.id))
     ];
     emit(state.copyWith(
         events: events.length > maxStoredEvents
@@ -238,12 +313,7 @@ class PlaybackViewModel extends Cubit<PlaybackState> {
     if (status == PlaybackStatus.ended && !_handledEnd) {
       _handledEnd = true;
       _finishListening(abandoned: false);
-      if (state.repeat) {
-        play(state.current);
-      } else if (state.shuffle && state.queue.length > 1 ||
-          state.queue.indexOf(state.current) < state.queue.length - 1) {
-        next();
-      }
+      _advanceAfterEnd();
     }
   }
 
@@ -257,17 +327,84 @@ class PlaybackViewModel extends Cubit<PlaybackState> {
     }
     if (state.repeat) {
       emit(state.copyWith(position: 0));
-    } else if (!state.shuffle &&
-        state.queue.isNotEmpty &&
-        state.queue.last.id == state.current.id) {
+    } else if (_nextPlayable() == null &&
+        state.repeatMode != QueueRepeat.all) {
       emit(state.copyWith(position: state.current.duration, playing: false));
+      _stalledAtEnd = state.autoplay;
+      onQueueLow?.call();
     } else {
-      next();
+      _advanceAfterEnd();
     }
   }
 
-  void play(Song song, {int trackSlide = 0}) {
+  /// Called when few songs are left after the current one, so the owner can
+  /// append more (autoplay). Never called on progress ticks.
+  void Function()? onQueueLow;
+
+  /// Called when [stopAfterCurrent] paused playback at a track end.
+  void Function()? onStoppedAfterCurrent;
+
+  /// How many upcoming songs trigger [onQueueLow].
+  static const lowQueueThreshold = 5;
+  static const maxHistory = 50;
+
+  /// Playback reached the end with nothing left while autoplay was loading.
+  bool _stalledAtEnd = false;
+
+  /// The upcoming order before shuffle, restored when shuffle is turned off.
+  List<String>? _unshuffledOrder;
+
+  int get upcomingCount {
+    final index = state.queue.indexWhere((song) => song.id == state.current.id);
+    return index < 0 ? state.queue.length : state.queue.length - index - 1;
+  }
+
+  Song? _nextPlayable() {
+    final queue = state.queue;
+    final index = queue.indexWhere((song) => song.id == state.current.id);
+    for (var i = index + 1; i < queue.length; i++) {
+      if (_canPlay(queue[i])) return queue[i];
+    }
+    return null;
+  }
+
+  /// Sleep timer "end of track": pause instead of moving on, once.
+  bool stopAfterCurrent = false;
+
+  void _advanceAfterEnd() {
+    if (stopAfterCurrent) {
+      stopAfterCurrent = false;
+      onStoppedAfterCurrent?.call();
+      emit(state.copyWith(playing: false, busy: false));
+      return;
+    }
+    if (state.repeat) {
+      play(state.current);
+      return;
+    }
+    final next = _nextPlayable();
+    if (next != null) {
+      play(next, trackSlide: -1);
+      return;
+    }
+    if (state.repeatMode == QueueRepeat.all) {
+      final first = state.queue.where(_canPlay).firstOrNull;
+      if (first != null) play(first, trackSlide: -1);
+      return;
+    }
+    // Wait for autoplay; [appendAutoplay] resumes when songs arrive.
+    _stalledAtEnd = state.autoplay;
+    if (_stalledAtEnd) onQueueLow?.call();
+  }
+
+  void _checkQueueLow() {
+    if (upcomingCount < lowQueueThreshold) onQueueLow?.call();
+  }
+
+  void play(Song song,
+      {int trackSlide = 0, bool fromHistory = false, int startAt = 0}) {
     _handledEnd = false;
+    _stalledAtEnd = false;
     _finishListening(abandoned: true);
     final allowed = _canPlay(song);
     if (allowed && _streaming != null) _beginListening(song);
@@ -275,10 +412,23 @@ class PlaybackViewModel extends Cubit<PlaybackState> {
     if (allowed && _streaming == null) {
       playCounts[song.id] = (playCounts[song.id] ?? 0) + 1;
     }
+    final previous = state.current;
+    final history = fromHistory || previous.id == song.id
+        ? state.history
+        : [
+            ...state.history.where((id) => id != previous.id),
+            previous.id
+          ];
+    var queue =
+        state.queue.contains(song) ? state.queue : [...state.queue, song];
+    // Keep at most [maxHistory] played songs before the current one so a long
+    // autoplay session cannot grow the queue (and the saved snapshot) forever.
+    final at = queue.indexWhere((x) => x.id == song.id);
+    if (at > maxHistory) queue = queue.sublist(at - maxHistory);
     emit(state.copyWith(
         current: song,
         trackSlide: trackSlide,
-        position: 0,
+        position: startAt,
         playing: allowed && _streaming == null,
         error: !allowed,
         busy: allowed && _streaming != null,
@@ -288,8 +438,13 @@ class PlaybackViewModel extends Cubit<PlaybackState> {
             : !song.isStream && _streaming != null
                 ? 'This preview track has no audio. Search for a song to stream.'
                 : 'This track is not available offline.',
-        queue:
-            state.queue.contains(song) ? state.queue : [...state.queue, song],
+        queue: queue,
+        userQueued: state.userQueued.contains(song.id)
+            ? ({...state.userQueued}..remove(song.id))
+            : null,
+        history: history.length > maxHistory
+            ? history.sublist(history.length - maxHistory)
+            : history,
         recentlyPlayed: allowed && _streaming == null
             ? [song.id, ...state.recentlyPlayed.where((id) => id != song.id)]
                 .take(12)
@@ -298,22 +453,92 @@ class PlaybackViewModel extends Cubit<PlaybackState> {
         playCounts: playCounts));
     if (_streaming != null) {
       if (allowed)
-        unawaited(_streaming.play(song));
+        unawaited(_streaming.play(song, startAt: Duration(seconds: startAt)));
       else
         unawaited(_streaming.stop());
     }
+    _checkQueueLow();
   }
 
-  void playCollection(List<Song> tracks, {bool shuffled = false}) {
+  /// Starts a new queue from [tracks] (an album, a playlist, search results).
+  /// Songs the listener queued and has not heard yet stay right after the
+  /// first song; earlier autoplay songs are dropped.
+  void startContext(List<Song> tracks,
+      {Song? start, QueueSource? source, bool? shuffled}) {
     if (tracks.isEmpty) return;
-    emit(state.copyWith(queue: tracks, shuffle: shuffled));
-    play(tracks[shuffled ? Random().nextInt(tracks.length) : 0]);
+    final shuffle = shuffled ?? state.shuffle;
+    final first = start != null && tracks.any((x) => x.id == start.id)
+        ? tracks.firstWhere((x) => x.id == start.id)
+        : shuffled == true
+            ? tracks[Random().nextInt(tracks.length)]
+            : tracks.first;
+    final pending = [
+      for (final song in state.queue)
+        if (state.userQueued.contains(song.id) && song.id != first.id) song
+    ];
+    final pendingIds = {for (final song in pending) song.id};
+    final context = {
+      for (final song in tracks)
+        if (!pendingIds.contains(song.id)) song.id: song
+    }.values.toList();
+    final at = context.indexWhere((x) => x.id == first.id);
+    var upcoming = [...context.sublist(at + 1)];
+    _unshuffledOrder = null;
+    if (shuffle) {
+      _unshuffledOrder = [
+        for (final song in context)
+          if (song.id != first.id) song.id
+      ];
+      upcoming = [
+        ...context.sublist(0, at),
+        ...upcoming,
+      ]..shuffle();
+    }
+    final before = shuffle ? <Song>[] : context.sublist(0, at);
+    emit(state.copyWith(
+        queue: [...before, first, ...pending, ...upcoming],
+        shuffle: shuffle,
+        source: source,
+        clearSource: source == null,
+        userQueued: pendingIds,
+        autoplayIds: const {}));
+    play(first);
+  }
+
+  void playCollection(List<Song> tracks,
+      {bool shuffled = false, QueueSource? source}) =>
+      startContext(tracks, source: source, shuffled: shuffled);
+
+  /// Appends songs the app picked. Duplicates of anything already queued are
+  /// ignored. Resumes playback if it had stopped at the end waiting for them.
+  void appendAutoplay(Iterable<Song> songs) {
+    final have = {for (final song in state.queue) song.id};
+    final added = [
+      for (final song in songs)
+        if (have.add(song.id)) song
+    ];
+    if (added.isEmpty) return;
+    emit(state.copyWith(
+        queue: [...state.queue, ...added],
+        autoplayIds: {...state.autoplayIds, for (final s in added) s.id}));
+    if (_stalledAtEnd) {
+      _stalledAtEnd = false;
+      final next = _nextPlayable();
+      if (next != null) play(next, trackSlide: -1);
+    }
+  }
+
+  void setAutoplay(bool value) {
+    emit(state.copyWith(autoplay: value));
+    if (value) _checkQueueLow();
   }
 
   void toggle() {
     if (_streaming != null) {
       if (state.error || _streaming.current.track?.id != state.current.id) {
-        play(state.current);
+        // A restored song resumes where it was left.
+        play(state.current,
+            startAt: state.error || state.position < 5 ? 0 : state.position);
       } else {
         unawaited(_streaming.toggle());
       }
@@ -334,15 +559,24 @@ class PlaybackViewModel extends Cubit<PlaybackState> {
       emit(state.copyWith(playing: false, position: 0));
       return;
     }
-    if (step < 0 && state.position > 3) {
-      seek(0);
-      return;
+    if (step < 0) {
+      if (state.position > 3) {
+        seek(0);
+        return;
+      }
+      // Previous returns to what actually played, when it is still queued.
+      final byId = {for (final song in state.queue) song.id: song};
+      for (var i = state.history.length - 1; i >= 0; i--) {
+        final song = byId[state.history[i]];
+        if (song != null && song.id != state.current.id && _canPlay(song)) {
+          emit(state.copyWith(history: state.history.sublist(0, i)));
+          play(song, trackSlide: 1, fromHistory: true);
+          return;
+        }
+      }
     }
     final index = choices.indexOf(state.current);
-    final shuffled = choices.where((s) => s.id != state.current.id).toList();
-    final target = state.shuffle && step > 0 && shuffled.isNotEmpty
-        ? shuffled[Random().nextInt(shuffled.length)]
-        : choices[(index + step + choices.length) % choices.length];
+    final target = choices[(index + step + choices.length) % choices.length];
     play(target, trackSlide: -step.sign);
   }
 
@@ -354,8 +588,51 @@ class PlaybackViewModel extends Cubit<PlaybackState> {
       unawaited(_streaming.seek(Duration(seconds: target)));
   }
 
-  void setShuffle(bool value) => emit(state.copyWith(shuffle: value));
-  void setRepeat(bool value) => emit(state.copyWith(repeat: value));
+  /// Shuffle reorders what is left to play into a fixed random order (songs
+  /// the listener queued stay first). Turning it off restores the order.
+  void setShuffle(bool value) {
+    if (value == state.shuffle) return;
+    final queue = state.queue;
+    final index = queue.indexWhere((x) => x.id == state.current.id);
+    final head = queue.sublist(0, index + 1);
+    final upcoming = queue.sublist(index + 1);
+    final queued = [
+      for (final song in upcoming)
+        if (state.userQueued.contains(song.id)) song
+    ];
+    final rest = [
+      for (final song in upcoming)
+        if (!state.userQueued.contains(song.id)) song
+    ];
+    if (value) {
+      _unshuffledOrder = [for (final song in rest) song.id];
+      rest.shuffle();
+    } else {
+      final order = _unshuffledOrder ?? const <String>[];
+      final rank = {for (var i = 0; i < order.length; i++) order[i]: i};
+      // Songs added after shuffling (autoplay) keep their place at the end.
+      final known = rest.where((x) => rank.containsKey(x.id)).toList()
+        ..sort((a, b) => rank[a.id]!.compareTo(rank[b.id]!));
+      final added = rest.where((x) => !rank.containsKey(x.id));
+      rest
+        ..clear()
+        ..addAll([...known, ...added]);
+      _unshuffledOrder = null;
+    }
+    emit(state.copyWith(
+        shuffle: value, queue: [...head, ...queued, ...rest]));
+  }
+
+  void setRepeat(bool value) => emit(state.copyWith(
+      repeatMode: value ? QueueRepeat.one : QueueRepeat.off));
+  void setRepeatMode(QueueRepeat value) {
+    emit(state.copyWith(repeatMode: value));
+    if (value == QueueRepeat.off) _checkQueueLow();
+  }
+
+  /// Off → all → one → off.
+  void cycleRepeat() => setRepeatMode(QueueRepeat
+      .values[(state.repeatMode.index + 1) % QueueRepeat.values.length]);
   void selectDevice(String value) => emit(state.copyWith(device: value));
   void fail() {
     _finishListening(abandoned: false);
@@ -363,19 +640,34 @@ class PlaybackViewModel extends Cubit<PlaybackState> {
     emit(state.copyWith(error: true, playing: false, busy: false));
   }
 
+  /// Play next puts [song] right after the current one; Add to queue puts it
+  /// after the other songs the listener queued, before the rest.
   void addToQueue(Song song, {bool next = false}) {
     if (song.id == state.current.id && state.queue.contains(song)) return;
     final queue = state.queue.where((x) => x.id != song.id).toList();
-    if (next) {
-      queue.insert(
-          (queue.indexOf(state.current) + 1).clamp(0, queue.length), song);
-    } else {
-      queue.add(song);
+    final current = queue.indexWhere((x) => x.id == state.current.id);
+    var at = current + 1;
+    if (!next) {
+      while (at < queue.length && state.userQueued.contains(queue[at].id)) {
+        at++;
+      }
     }
-    emit(state.copyWith(queue: queue));
+    queue.insert(at.clamp(0, queue.length), song);
+    emit(state.copyWith(
+        queue: queue,
+        userQueued: {...state.userQueued, song.id},
+        autoplayIds: state.autoplayIds.contains(song.id)
+            ? ({...state.autoplayIds}..remove(song.id))
+            : null));
   }
 
-  void replaceQueue(List<Song> queue) => emit(state.copyWith(queue: queue));
+  void replaceQueue(List<Song> queue) {
+    final ids = {for (final song in queue) song.id};
+    emit(state.copyWith(
+        queue: queue,
+        userQueued: state.userQueued.where(ids.contains).toSet(),
+        autoplayIds: state.autoplayIds.where(ids.contains).toSet()));
+  }
 
   /// Prepares a first-run selection without starting audio or recording a play.
   void prepare(Song song) {
@@ -404,7 +696,51 @@ class PlaybackViewModel extends Cubit<PlaybackState> {
     replaceQueue([state.current, ...upcoming]);
   }
 
-  void clearUpcoming() => replaceQueue([state.current]);
+  /// Reorders one section of the upcoming queue (Next in queue, Next from,
+  /// Autoplay): [ids] is that section's new order. Other songs keep their
+  /// slots, so sections never mix.
+  void reorderSection(List<String> ids) {
+    final wanted = ids.toSet();
+    final byId = {for (final song in state.queue) song.id: song};
+    final ordered = ids.map((id) => byId[id]).whereType<Song>().iterator;
+    final current = state.queue.indexWhere((x) => x.id == state.current.id);
+    replaceQueue([
+      for (var i = 0; i < state.queue.length; i++)
+        if (i > current && wanted.contains(state.queue[i].id))
+          (ordered..moveNext()).current
+        else
+          state.queue[i]
+    ]);
+  }
+
+  /// Undo for a queue edit: puts back an earlier queue and its sections
+  /// while the same song is playing.
+  void restoreQueue(PlaybackState before) {
+    if (before.current.id != state.current.id) return;
+    emit(state.copyWith(
+        queue: before.queue,
+        userQueued: before.userQueued,
+        autoplayIds: before.autoplayIds));
+  }
+
+  /// Removes upcoming songs matching [test] (for example an artist the
+  /// listener does not want), then refills if autoplay is on.
+  void removeUpcomingWhere(bool Function(Song song) test) {
+    final current = state.queue.indexWhere((x) => x.id == state.current.id);
+    replaceQueue([
+      for (var i = 0; i < state.queue.length; i++)
+        if (i <= current || !test(state.queue[i])) state.queue[i]
+    ]);
+    _checkQueueLow();
+  }
+
+  /// Clears everything after the current song. Autoplay refills it when on.
+  void clearUpcoming() {
+    final index = state.queue.indexWhere((x) => x.id == state.current.id);
+    replaceQueue(index < 0 ? [state.current] : state.queue.sublist(0, index + 1));
+    _checkQueueLow();
+  }
+
   void moveInQueue(Song song, int delta) {
     final queue = [...state.queue];
     final at = queue.indexOf(song);
@@ -415,6 +751,7 @@ class PlaybackViewModel extends Cubit<PlaybackState> {
   }
 
   void removeFromQueue(int index) {
+    if (index < 0 || index >= state.queue.length) return;
     final queue = [...state.queue];
     final removed = queue.removeAt(index);
     replaceQueue(queue);
@@ -426,6 +763,8 @@ class PlaybackViewModel extends Cubit<PlaybackState> {
       } else {
         play(queue[index.clamp(0, queue.length - 1)]);
       }
+    } else {
+      _checkQueueLow();
     }
   }
 
@@ -451,10 +790,21 @@ class PlaybackViewModel extends Cubit<PlaybackState> {
         playing: false,
         busy: false,
         error: false,
-        position: 0,
         duration: restoredCurrent?.duration,
         shuffle: data['shuffle'] as bool?,
-        repeat: data['repeat'] as bool?,
+        repeatMode: QueueRepeat.values
+                .where((mode) => mode.name == data['repeatMode'])
+                .firstOrNull ??
+            (data['repeat'] == true ? QueueRepeat.one : QueueRepeat.off),
+        autoplay: data['autoplay'] is bool ? data['autoplay'] as bool : null,
+        source: QueueSource.tryParse(data['queueSource']),
+        clearSource: data['queueSource'] == null,
+        userQueued: _restoredIds(data['userQueued'], queue),
+        autoplayIds: _restoredIds(data['autoplayQueued'], queue),
+        history: (data['playbackHistory'] as List? ?? const [])
+            .whereType<String>()
+            .toList(),
+        position: _restoredPosition(data, restoredCurrent),
         device: data['device'] as String?,
         recentlyPlayed: data['recentlyPlayed'] == null
             ? null
@@ -467,6 +817,31 @@ class PlaybackViewModel extends Cubit<PlaybackState> {
             .whereType<ListeningEvent>()
             .toList()));
   }
+
+  static Set<String> _restoredIds(Object? raw, List<Song> queue) {
+    if (raw is! List) return const {};
+    final ids = {for (final song in queue) song.id};
+    return raw.whereType<String>().where(ids.contains).toSet();
+  }
+
+  /// Resume point for the restored song, in seconds; 0 when unknown.
+  static int _restoredPosition(Map<String, dynamic> data, Song? current) {
+    final raw = data['playbackPosition'];
+    if (current == null || raw is! num || !raw.isFinite || raw <= 0) return 0;
+    final limit = current.duration > 0 ? current.duration - 5 : raw.toInt();
+    return raw.toInt().clamp(0, max(0, limit)).toInt();
+  }
+
+  /// Persistence fields for the queue model (all optional on restore).
+  Map<String, Object> get persistedQueue => {
+        'repeatMode': state.repeatMode.name,
+        'autoplay': state.autoplay,
+        if (state.source != null) 'queueSource': state.source!.toJson(),
+        'userQueued': state.userQueued.toList(),
+        'autoplayQueued': state.autoplayIds.toList(),
+        'playbackHistory': state.history,
+        'playbackPosition': state.position,
+      };
 
   void stopClock() => _timer?.cancel();
   @override

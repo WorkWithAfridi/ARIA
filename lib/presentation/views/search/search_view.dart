@@ -169,7 +169,7 @@ class _SearchPageState extends State<SearchPage> {
                   ...s.recentTracks.take(s.topArtistSongs().isNotEmpty ? 4 : 8).map((song) => TrackRow(
                         song: song,
                         s: s,
-                        onPlay: () => s.playFromCollection(song, s.recentTracks),
+                        onPlay: () => s.playFromCollection(song, s.recentTracks, source: const QueueSource('Recently played', '')),
                       )),
                   const SizedBox(height: 16),
                 ],
@@ -249,7 +249,7 @@ class _SearchPageState extends State<SearchPage> {
                         onPlay: () {
                           s.rememberSearch(ctrl.text);
                           s.rememberSearchSong(song);
-                          s.playFromCollection(song, s.search.state.related);
+                          s.playFromCollection(song, s.search.state.related, source: _searchSource(s));
                         },
                       )),
                 ],
@@ -276,7 +276,7 @@ class _SearchPageState extends State<SearchPage> {
                           onPlay: () {
                             s.rememberSearch(ctrl.text);
                             s.rememberSearchSong(song);
-                            s.playFromCollection(song, found);
+                            s.playFromCollection(song, found, source: _searchSource(s));
                           });
                     })
                   else if (category == 'Albums' || category == 'Artists' || category == 'Profiles' || category == 'Playlists' || category == 'Community Playlists')
@@ -292,7 +292,7 @@ class _SearchPageState extends State<SearchPage> {
                                 onPlay: () {
                                   s.rememberSearch(ctrl.text);
                                   s.rememberSearchSong(hit.song!);
-                                  s.playFromCollection(hit.song!, found);
+                                  s.playFromCollection(hit.song!, found, source: _searchSource(s));
                                 })
                             : _searchHitTile(context, hit, onTap: () => _openSearchHit(context, s, hit)))
                 ],
@@ -336,7 +336,7 @@ class _SearchPageState extends State<SearchPage> {
         onPlay: () {
           s.rememberSearch(ctrl.text);
           s.rememberSearchSong(song);
-          s.playFromCollection(song, queue);
+          s.playFromCollection(song, queue, source: _searchSource(s));
         });
     const songCap = 5, artistCap = 8, rowCap = 4, videoCap = 3;
     return [
@@ -420,6 +420,11 @@ class _SearchPageState extends State<SearchPage> {
 }
 
 /// Provider artwork at [size], or the wave mark when there is none.
+QueueSource _searchSource(MusicSession s) {
+  final query = s.search.state.query.trim();
+  return QueueSource('Search', query.isEmpty ? '' : '"$query"');
+}
+
 Widget _hitImage(BuildContext context, SearchHit hit, double size) {
   final url = hit.artworkUrl;
   const placeholderColor = Color(0xFF24373B);
@@ -488,7 +493,7 @@ Widget _recentItemTile(BuildContext context, MusicSession s, SearchHit hit) {
         leading: Art(song: song, size: 48),
         title: Text(song.title, maxLines: 1, overflow: TextOverflow.ellipsis),
         subtitle: Text(song.artist, maxLines: 1, overflow: TextOverflow.ellipsis),
-        onTap: () => s.playFromCollection(song, [song]),
+        onTap: () => s.playFromCollection(song, [song], source: _searchSource(s)),
         trailing: IconButton(tooltip: 'Remove from recently opened', onPressed: () => s.search.removeRecentItem(hit), icon: PhosphorAssetIcon.fromMaterialIcon(Icons.close, size: 18)));
   }
   return _searchHitTile(context, hit,
@@ -508,7 +513,7 @@ List<Widget> _libraryMatchesBlock(BuildContext context, MusicSession s, SearchLi
         s: s,
         onPlay: () {
           s.rememberSearchSong(song);
-          s.playFromCollection(song, mine.songs);
+          s.playFromCollection(song, mine.songs, source: const QueueSource('Your library', ''));
         })),
     ...mine.collections.take(all ? 12 : 3).map((item) => ListTile(
         contentPadding: EdgeInsets.zero,
@@ -553,7 +558,7 @@ class _TopResultCard extends StatelessWidget {
       onOpened();
       if (song != null) {
         s.rememberSearchSong(song);
-        s.playFromCollection(song, found);
+        s.playFromCollection(song, found, source: _searchSource(s));
       } else {
         _openSearchHit(context, s, hit);
       }

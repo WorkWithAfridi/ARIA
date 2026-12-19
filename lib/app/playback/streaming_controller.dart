@@ -61,7 +61,8 @@ class StreamingPlaybackController {
     if (!_closed && !_states.isClosed) _states.add(current);
   }
 
-  Future<void> play(Song track) {
+  /// Plays [track], optionally from [startAt] (a restored resume point).
+  Future<void> play(Song track, {Duration startAt = Duration.zero}) {
     _seekTimer?.cancel();
     _seekTimer = null;
     _pendingSeek = null;
@@ -69,7 +70,7 @@ class StreamingPlaybackController {
     _retried = false;
     _sources = const [];
     _track = track;
-    _position = Duration.zero;
+    _position = startAt;
     _duration = null;
     _beginDeadline();
     return _start(track);

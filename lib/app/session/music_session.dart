@@ -51,13 +51,32 @@ class MusicSession {
             (!repository.isOnline || song.isStream) &&
             (!preferences.state.offline ||
                 downloads.state.completed.contains(song.id)));
+    autoplay = AutoplayViewModel(
+        repository: repository,
+        playback: playback,
+        canFetch: () => !offline && !_closed,
+        excluded: () => (
+              songs: library.state.hiddenTracks.keys.toSet(),
+              artists: library.state.hiddenArtists.keys.toSet()
+            ),
+        offlinePool: _offlineAutoplayPool,
+        relatedFor: (seed) => _relatedTracksBySeed[seed.id] ?? const [],
+        register: catalog.register,
+        avoidedArtists: _sessionSkippedArtists);
+    sleepTimer = SleepTimerViewModel(playback, clock: _clock);
+    playback.onQueueLow = () {
+      if (!_closed && !_restoring) unawaited(autoplay.request());
+    };
     if (audioEngine is RemoteTransportAudioEngine) {
       _subscriptions.add(audioEngine.remoteCommands.listen((command) {
         if (!_closed)
           playback.next(command == RemoteTransportCommand.next ? 1 : -1);
       }));
       void updateTransport(PlaybackState state) {
-        final signature = (state.queue.length > 1, state.queue.isNotEmpty);
+        final signature = (
+          state.queue.length > 1 || state.autoplay && repository.isOnline,
+          state.queue.isNotEmpty
+        );
         if (_transportAvailability == signature) return;
         _transportAvailability = signature;
         audioEngine.updateTransport(
@@ -120,7 +139,14 @@ class MusicSession {
         !identical(previous.events, next.events) ||
         previous.current.id != next.current.id ||
         previous.shuffle != next.shuffle ||
-        previous.repeat != next.repeat ||
+        previous.repeatMode != next.repeatMode ||
+        previous.autoplay != next.autoplay ||
+        previous.source != next.source ||
+        !identical(previous.userQueued, next.userQueued) ||
+        !identical(previous.autoplayIds, next.autoplayIds) ||
+        !identical(previous.history, next.history) ||
+        // Pausing saves the resume point; progress ticks alone do not.
+        previous.playing != next.playing ||
         previous.device != next.device;
   }
 
@@ -347,6 +373,41 @@ class MusicSession {
   }
 
   late final PlaybackViewModel playback;
+
+  /// Keeps the queue going with similar music (radio continuation).
+  late final AutoplayViewModel autoplay;
+  late final SleepTimerViewModel sleepTimer;
+
+  /// Downloaded songs for autoplay in offline mode, the listener's strongest
+  /// artists first. Empty in demo mode so its queue ends as before.
+  List<Song> _offlineAutoplayPool() {
+    if (!repository.isOnline || !offline) return const [];
+    final profile = _listeningProfile(_clock());
+    final pool = resolveIds(downloads.state.completed).toList();
+    pool.sort((a, b) => profile
+        .artistAffinity(homeArtistKey(b))
+        .compareTo(profile.artistAffinity(homeArtistKey(a))));
+    return pool;
+  }
+
+  /// Artists skipped at least twice in the last three hours.
+  Set<String> _sessionSkippedArtists() {
+    final since = _clock()
+        .subtract(const Duration(hours: 3))
+        .millisecondsSinceEpoch;
+    final counts = <String, int>{};
+    for (final event in playback.state.events.reversed) {
+      if (event.startedAt < since) break;
+      if (event.outcome == ListeningOutcome.skipped &&
+          event.artistKey.isNotEmpty) {
+        counts.update(event.artistKey, (n) => n + 1, ifAbsent: () => 1);
+      }
+    }
+    return {
+      for (final entry in counts.entries)
+        if (entry.value >= 2) entry.key
+    };
+  }
   late final Future<void> ready;
   final List<StreamSubscription<Object?>> _subscriptions = [];
   Timer? _saveTimer;
@@ -694,16 +755,39 @@ class MusicSession {
     playback.play(song);
   }
 
-  void playCollection(List<Song> tracks, {bool shuffled = false}) {
+  void playCollection(List<Song> tracks,
+      {bool shuffled = false, QueueSource? source}) {
     catalog.register(tracks);
-    playback.playCollection(tracks, shuffled: shuffled);
+    autoplay.reset();
+    playback.playCollection(tracks, shuffled: shuffled, source: source);
   }
 
-  void playFromCollection(Song song, List<Song> tracks) {
+  /// Plays [song] with [tracks] as the queue context; autoplay continues with
+  /// similar music when the context runs out.
+  void playFromCollection(Song song, List<Song> tracks, {QueueSource? source}) {
     catalog.register(tracks);
-    playback.replaceQueue(tracks);
-    playback.play(song);
+    autoplay.reset();
+    playback.startContext(
+        tracks.any((x) => x.id == song.id) ? tracks : [...tracks, song],
+        start: song,
+        source: source);
   }
+
+  /// A queue of just [song] followed by its radio.
+  void startRadio(Song song) {
+    catalog.register([song]);
+    autoplay.reset();
+    playback.startContext([song],
+        start: song,
+        source: QueueSource('Radio', song.title, id: song.id),
+        shuffled: false);
+    playback.setAutoplay(true);
+  }
+
+  void setAutoplay(bool value) => playback.setAutoplay(value);
+  void cycleRepeat() => playback.cycleRepeat();
+  QueueRepeat get repeatMode => playback.state.repeatMode;
+  QueueSource? get queueSource => playback.state.source;
 
   void toggle() => playback.toggle();
   void next([int step = 1]) => playback.next(step);
@@ -1046,7 +1130,8 @@ class MusicSession {
         'wifiOnly': wifiOnly,
         'offline': offline,
         'shuffle': shuffle,
-        'repeat': repeat
+        'repeat': repeat,
+        ...playback.persistedQueue,
       };
   Future<void> save() {
     _saveTimer?.cancel();
@@ -1153,6 +1238,8 @@ class MusicSession {
       await subscription.cancel();
     }
     if (persist) await save();
+    await sleepTimer.close();
+    await autoplay.close();
     await playback.close();
     await library.close();
     await downloads.close();
