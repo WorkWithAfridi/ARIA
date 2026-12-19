@@ -6,6 +6,7 @@ class SearchState {
       {this.query = '',
       this.category = 'All',
       List<String> history = const [],
+      List<SearchHit> recentItems = const [],
       List<Song> results = const [],
       List<SearchHit> items = const [],
       List<String> suggestions = const [],
@@ -16,6 +17,7 @@ class SearchState {
       this.loading = false,
       this.error = ''})
       : history = List.unmodifiable(history),
+        recentItems = List.unmodifiable(recentItems),
         results = List.unmodifiable(results),
         items = List.unmodifiable(items),
         suggestions = List.unmodifiable(suggestions),
@@ -23,6 +25,9 @@ class SearchState {
   final String query, category, error;
   final String? nextPageToken;
   final List<String> history;
+
+  /// Results the listener opened or played, newest first.
+  final List<SearchHit> recentItems;
   final List<Song> results;
   final List<SearchHit> items;
   final List<String> suggestions;
@@ -32,6 +37,7 @@ class SearchState {
           {String? query,
           String? category,
           List<String>? history,
+          List<SearchHit>? recentItems,
           List<Song>? results,
           List<SearchHit>? items,
           List<String>? suggestions,
@@ -46,6 +52,7 @@ class SearchState {
           query: query ?? this.query,
           category: category ?? this.category,
           history: history ?? this.history,
+          recentItems: recentItems ?? this.recentItems,
           results: results ?? this.results,
           items: items ?? this.items,
           suggestions: suggestions ?? this.suggestions,
@@ -288,12 +295,68 @@ class SearchViewModel extends Cubit<SearchState> {
     ].take(12).toList()));
   }
 
-  void clearHistory() => emit(state.copyWith(history: []));
+  void clearHistory() =>
+      emit(state.copyWith(history: [], recentItems: const []));
+
+  static const maxRecentItems = 12;
+  static String _hitKey(SearchHit hit) => '${hit.kind}:${hit.id}';
+
+  /// Remembers an opened or played result. Opening a result is not a play and
+  /// never feeds taste; it only makes the item one tap away next time.
+  void rememberItem(SearchHit hit) {
+    if (hit.id.trim().isEmpty || hit.title.trim().isEmpty) return;
+    final key = _hitKey(hit);
+    if (state.recentItems.isNotEmpty && _hitKey(state.recentItems.first) == key) {
+      return;
+    }
+    emit(state.copyWith(
+        recentItems: [
+      hit,
+      ...state.recentItems.where((item) => _hitKey(item) != key)
+    ].take(maxRecentItems).toList()));
+  }
+
+  void removeRecentItem(SearchHit hit) => emit(state.copyWith(
+      recentItems: state.recentItems
+          .where((item) => _hitKey(item) != _hitKey(hit))
+          .toList()));
+
+  static Map<String, Object?> hitToJson(SearchHit hit) => {
+        'kind': hit.kind,
+        'id': hit.id,
+        'title': hit.title,
+        'subtitle': hit.subtitle,
+        'artworkUrl': hit.artworkUrl,
+      };
   void removeRecent(String value) => emit(
       state.copyWith(history: state.history.where((x) => x != value).toList()));
-  void restore(Map<String, dynamic> data) => emit(state.copyWith(
-      history:
-          data['recent'] == null ? null : List<String>.from(data['recent'])));
+  void restore(Map<String, dynamic> data, {Song? Function(String id)? lookup}) {
+    final items = <SearchHit>[];
+    final stored = data['recentItems'];
+    if (stored is List) {
+      for (final row in stored.whereType<Map>()) {
+        final hit = SearchHit.fromMap(Map<Object?, Object?>.from(row));
+        if (hit.id.trim().isEmpty || hit.title.trim().isEmpty) continue;
+        if (hit.kind == 'song') {
+          final song = lookup?.call(hit.id);
+          if (song == null) continue;
+          items.add(SearchHit(
+              kind: 'song',
+              id: song.id,
+              title: song.title,
+              subtitle: song.artist,
+              artworkUrl: song.artworkUrl,
+              song: song));
+        } else {
+          items.add(hit);
+        }
+      }
+    }
+    emit(state.copyWith(
+        history:
+            data['recent'] == null ? null : List<String>.from(data['recent']),
+        recentItems: items.take(maxRecentItems).toList()));
+  }
   @override
   Future<void> close() {
     _generation++;

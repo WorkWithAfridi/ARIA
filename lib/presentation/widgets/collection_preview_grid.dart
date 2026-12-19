@@ -1,5 +1,26 @@
 part of '../../app/app.dart';
 
+/// Opens a collection card's detail page.
+void openCollectionPreview(
+        BuildContext context, MusicSession s, CollectionPreview item,
+        {Object? artworkTag, bool slide = false}) =>
+    openScreen(
+        context,
+        CollectionPage(
+            s: s,
+            title: item.title,
+            items: item.tracks,
+            // Offline system collections use the filtered snapshot, not all library tracks.
+            kind: s.offline &&
+                    const ['Playlist', 'Favorites', 'Recently played']
+                        .contains(item.kind)
+                ? 'Mix'
+                : item.kind,
+            providerId: item.providerId,
+            artworkTag: artworkTag,
+            initialArtworkUrl: item.artworkUrl),
+        slide: slide);
+
 class CollectionPreviewGrid extends StatelessWidget {
   const CollectionPreviewGrid(
       {super.key,
@@ -110,22 +131,8 @@ class _CollectionPreviewTileState extends State<_CollectionPreviewTile> {
         borderRadius: BorderRadius.circular(artworkCornerRadius),
         clipBehavior: Clip.antiAlias,
         child: _PressMotion(
-            onTap: () => openScreen(
-                context,
-                CollectionPage(
-                    s: s,
-                    title: item.title,
-                    items: item.tracks,
-                    // Offline system collections use the filtered snapshot, not all library tracks.
-                    kind: s.offline &&
-                            const ['Playlist', 'Favorites', 'Recently played']
-                                .contains(item.kind)
-                        ? 'Mix'
-                        : item.kind,
-                    providerId: item.providerId,
-                    artworkTag: artworkTag,
-                    initialArtworkUrl: item.artworkUrl),
-                slide: widget.slideNavigation),
+            onTap: () => openCollectionPreview(context, s, item,
+                artworkTag: artworkTag, slide: widget.slideNavigation),
             child: Padding(
                 padding: const EdgeInsets.all(6),
                 child: Column(

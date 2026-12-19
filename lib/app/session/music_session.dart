@@ -825,6 +825,10 @@ class MusicSession {
         'savedCollections':
             savedCollections.map((collection) => collection.toJson()).toList(),
         'recent': recent,
+        'recentItems': [
+          for (final hit in search.state.recentItems)
+            SearchViewModel.hitToJson(hit)
+        ],
         'recentlyPlayed': recentlyPlayed,
         'playCounts': playCounts,
         'listeningEvents':
@@ -956,7 +960,7 @@ class MusicSession {
       setQuality(quality);
       equalizer.restore(data);
       _applyEngineEqualizer();
-      search.restore(data);
+      search.restore(data, lookup: catalog.lookup);
       playback.restore(data);
       _lastScheduled = jsonEncode(_payload);
     } catch (_) {

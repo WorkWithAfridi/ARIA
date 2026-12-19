@@ -10,6 +10,10 @@ class SearchPage extends StatefulWidget {
 class _SearchPageState extends State<SearchPage> {
   late final TextEditingController ctrl;
   late final ScrollController scrollController;
+  bool _moreCategories = false;
+  bool _allMine = false;
+  static const _mainCategories = ['All', 'Songs', 'Albums', 'Artists', 'Playlists'];
+  static const _moreCategoryNames = ['Community Playlists', 'Profiles', 'Videos', 'Podcasts', 'Episodes'];
   @override
   void initState() {
     super.initState();
@@ -55,7 +59,7 @@ class _SearchPageState extends State<SearchPage> {
           ctrl.value = TextEditingValue(text: s.search.state.query, selection: TextSelection.collapsed(offset: s.search.state.query.length));
         }
         final hits = q.isNotEmpty
-            ? s.search.state.items
+            ? s.personalizeSearchHits(s.search.state.items)
             : category == 'Albums'
                 ? s.albumGroups
                     .where((album) => album.tracks.isNotEmpty)
@@ -83,6 +87,7 @@ class _SearchPageState extends State<SearchPage> {
           if (id != null) providerPlaylistGroups.putIfAbsent(id, () => []).add(song);
         }
         final empty = hits.isEmpty;
+        final mine = q.isEmpty || s.offline ? SearchLibraryMatches.empty : s.libraryMatches(q);
         return Page(
             title: 'Search',
             child: ListView(controller: scrollController, padding: pagePadding, children: [
@@ -98,12 +103,16 @@ class _SearchPageState extends State<SearchPage> {
               const SizedBox(height: 12),
               SingleChildScrollView(
                   scrollDirection: Axis.horizontal,
-                  child: Row(
-                      children: ['All', 'Songs', 'Albums', 'Artists', 'Playlists', 'Community Playlists', 'Profiles', 'Videos', 'Podcasts', 'Episodes']
-                          .map((c) => Padding(
-                              padding: const EdgeInsets.only(right: 8),
-                              child: ChoiceChip(label: Text(c), selected: category == c, onSelected: (_) => s.search.category(c))))
-                          .toList())),
+                  child: Row(children: [
+                    for (final c in [..._mainCategories, if (_moreCategories || _moreCategoryNames.contains(category)) ..._moreCategoryNames])
+                      Padding(
+                          padding: const EdgeInsets.only(right: 8),
+                          child: ChoiceChip(label: Text(c), selected: category == c, onSelected: (_) => s.search.category(c))),
+                    if (!_moreCategories && !_moreCategoryNames.contains(category))
+                      Padding(
+                          padding: const EdgeInsets.only(right: 8),
+                          child: ActionChip(label: const Text('More'), onPressed: () => setState(() => _moreCategories = true))),
+                  ])),
               const SizedBox(height: 20),
               if (s.offline)
                 Padding(
@@ -113,10 +122,37 @@ class _SearchPageState extends State<SearchPage> {
                       const SizedBox(width: 8),
                       const Expanded(child: Text('Searching your offline library'))
                     ])),
+              if (q.isNotEmpty && !mine.isEmpty) ..._libraryMatchesBlock(context, s, mine, all: _allMine, onToggle: () => setState(() => _allMine = !_allMine)),
               if (q.isEmpty) ...[
+                if (s.search.state.recentItems.isNotEmpty) ...[
+                  const SectionTitle('Recently opened'),
+                  ...s.search.state.recentItems.take(5).map((hit) => _recentItemTile(context, s, hit)),
+                  const SizedBox(height: 16),
+                ],
+                if (s.topArtistSongs().isNotEmpty) ...[
+                  const SectionTitle('Your artists'),
+                  SizedBox(
+                      height: 112,
+                      child: ListView(scrollDirection: Axis.horizontal, children: [
+                        for (final song in s.topArtistSongs())
+                          Padding(
+                              padding: const EdgeInsets.only(right: 16),
+                              child: InkWell(
+                                  borderRadius: BorderRadius.circular(40),
+                                  onTap: () => openArtist(context, s, song),
+                                  child: SizedBox(
+                                      width: 80,
+                                      child: Column(children: [
+                                        ClipOval(child: Art(song: song, size: 72)),
+                                        const SizedBox(height: 6),
+                                        Text(song.artist, maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: Theme.of(context).textTheme.bodySmall),
+                                      ])))),
+                      ])),
+                  const SizedBox(height: 16),
+                ],
                 if (s.recentTracks.isNotEmpty) ...[
                   const SectionTitle('Recently played'),
-                  ...s.recentTracks.take(8).map((song) => TrackRow(
+                  ...s.recentTracks.take(s.topArtistSongs().isNotEmpty ? 4 : 8).map((song) => TrackRow(
                         song: song,
                         s: s,
                         onPlay: () => s.playFromCollection(song, s.recentTracks),
@@ -145,7 +181,8 @@ class _SearchPageState extends State<SearchPage> {
                         },
                         icon: PhosphorAssetIcon.fromMaterialIcon(Icons.close, size: 18)))),
                 const SizedBox(height: 12),
-                const SectionTitle('Explore your sound'),
+                if (!s.hasListeningTaste) const SectionTitle('Explore your sound'),
+                if (!s.hasListeningTaste)
                 Wrap(
                     spacing: 8,
                     runSpacing: 8,
@@ -166,6 +203,16 @@ class _SearchPageState extends State<SearchPage> {
               ],
               if (q.isNotEmpty && !s.search.state.submitted) ...[
                 if (s.search.state.loading) const LinearProgressIndicator(minHeight: 2),
+                ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: PhosphorAssetIcon.fromMaterialIcon(Icons.search),
+                    title: Text('Search for "${ctrl.text.trim()}"'),
+                    onTap: () => submitSearch(ctrl.text.trim())),
+                ...s.matchingRecentSearches(q).map((text) => ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: PhosphorAssetIcon.fromMaterialIcon(Icons.history),
+                    title: Text(text),
+                    onTap: () => submitSearch(text))),
                 if (s.search.state.suggestions.isNotEmpty) ...[
                   const SectionTitle('Suggestions'),
                   ...s.search.state.suggestions.map((suggestion) => ListTile(
@@ -183,16 +230,17 @@ class _SearchPageState extends State<SearchPage> {
                         s: s,
                         onPlay: () {
                           s.rememberSearch(ctrl.text);
+                          s.rememberSearchSong(song);
                           s.playFromCollection(song, s.search.state.related);
                         },
                       )),
                 ],
               ],
               if (s.search.state.loading) const Padding(padding: EdgeInsets.all(20), child: Center(child: CircularProgressIndicator())),
-              if (s.search.state.error.isNotEmpty && hits.isEmpty)
+              if (s.search.state.error.isNotEmpty && hits.isEmpty && mine.isEmpty)
                 EmptyView(
                     title: 'Search unavailable', message: s.search.state.error, action: TextButton(onPressed: s.search.retry, child: const Text('Retry'))),
-              if (q.isNotEmpty && s.search.state.submitted && empty && !s.search.state.loading && s.search.state.error.isEmpty)
+              if (q.isNotEmpty && s.search.state.submitted && empty && mine.isEmpty && !s.search.state.loading && s.search.state.error.isEmpty)
                 EmptyView(
                     title: 'No results', message: 'Try another song, album, or artist${s.offline ? ' or turn off offline mode' : ''}.', icon: Icons.search_off),
               if (s.search.state.submitted && !empty && !s.search.state.loading) ...[
@@ -206,6 +254,7 @@ class _SearchPageState extends State<SearchPage> {
                         s: s,
                         onPlay: () {
                           s.rememberSearch(ctrl.text);
+                          s.rememberSearchSong(song);
                           s.playFromCollection(song, found);
                         });
                   })
@@ -217,6 +266,7 @@ class _SearchPageState extends State<SearchPage> {
                             hit,
                             onTap: () {
                               s.rememberSearch(ctrl.text);
+                              s.rememberSearchHit(hit);
                               openScreen(context, CollectionPage(s: s, title: hit.title, items: const [], kind: 'Album', providerId: hit.id));
                             },
                           ))
@@ -228,6 +278,7 @@ class _SearchPageState extends State<SearchPage> {
                             hit,
                             onTap: () {
                               s.rememberSearch(ctrl.text);
+                              s.rememberSearchHit(hit);
                               openScreen(context, CollectionPage(s: s, title: hit.title, items: const [], kind: 'Artist', providerId: hit.id));
                             },
                           ))
@@ -244,6 +295,7 @@ class _SearchPageState extends State<SearchPage> {
                             hit,
                             onTap: () {
                               s.rememberSearch(ctrl.text);
+                              s.rememberSearchHit(hit);
                               openScreen(context, CollectionPage(s: s, title: hit.title, items: const [], kind: 'Playlist', providerId: hit.id));
                             },
                           ))
@@ -288,6 +340,7 @@ class _SearchPageState extends State<SearchPage> {
                               s: s,
                               onPlay: () {
                                 s.rememberSearch(ctrl.text);
+                                s.rememberSearchSong(hit.song!);
                                 s.playFromCollection(hit.song!, found);
                               })
                           : _searchHitTile(context, hit, onTap: () => _openSearchHit(context, s, hit)))
@@ -330,6 +383,7 @@ Widget _searchHitTile(BuildContext context, SearchHit hit, {VoidCallback? onTap}
 }
 
 void _openSearchHit(BuildContext context, MusicSession session, SearchHit hit) {
+  session.rememberSearchHit(hit);
   final kind = switch (hit.kind) {
     'album' => 'Album',
     'artist' || 'profile' => 'Artist',
@@ -352,4 +406,47 @@ List<Widget> _groupedSearchHits(Iterable<SearchHit> hits, Widget Function(Search
     widgets.add(build(hit));
   }
   return widgets;
+}
+
+Widget _recentItemTile(BuildContext context, MusicSession s, SearchHit hit) {
+  final song = hit.song;
+  if (song != null) {
+    return ListTile(
+        contentPadding: EdgeInsets.zero,
+        leading: Art(song: song, size: 48),
+        title: Text(song.title, maxLines: 1, overflow: TextOverflow.ellipsis),
+        subtitle: Text(song.artist, maxLines: 1, overflow: TextOverflow.ellipsis),
+        onTap: () => s.playFromCollection(song, [song]),
+        trailing: IconButton(tooltip: 'Remove from recently opened', onPressed: () => s.search.removeRecentItem(hit), icon: PhosphorAssetIcon.fromMaterialIcon(Icons.close, size: 18)));
+  }
+  return _searchHitTile(context, hit, onTap: () => _openSearchHit(context, s, hit));
+}
+
+List<Widget> _libraryMatchesBlock(BuildContext context, MusicSession s, SearchLibraryMatches mine, {required bool all, required VoidCallback onToggle}) {
+  final more = mine.songs.length > 3 || mine.collections.length > 3;
+  return [
+    Row(children: [
+      const Expanded(child: SectionTitle('In your library')),
+      if (more) TextButton(onPressed: onToggle, child: Text(all ? 'Show less' : 'See all')),
+    ]),
+    ...mine.songs.take(all ? 20 : 3).map((song) => TrackRow(
+        song: song,
+        s: s,
+        onPlay: () {
+          s.rememberSearchSong(song);
+          s.playFromCollection(song, mine.songs);
+        })),
+    ...mine.collections.take(all ? 12 : 3).map((item) => ListTile(
+        contentPadding: EdgeInsets.zero,
+        leading: collectionArtworkFrame(
+            kind: item.kind,
+            variant: collectionArtworkVariant(item.id),
+            child: item.tracks.isNotEmpty
+                ? Art(song: item.tracks.first, size: 48)
+                : const SizedBox(width: 48, height: 48, child: ColoredBox(color: Color(0xFF24373B), child: Center(child: WaveMark(size: 24))))),
+        title: Text(item.title, maxLines: 1, overflow: TextOverflow.ellipsis),
+        subtitle: Text('${item.kind} · ${item.hint}', maxLines: 1, overflow: TextOverflow.ellipsis),
+        onTap: () => openCollectionPreview(context, s, item))),
+    const SizedBox(height: 16),
+  ];
 }

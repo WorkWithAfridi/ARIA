@@ -63,6 +63,7 @@ part 'session/home_feed.dart';
 part 'session/library_feed.dart';
 part 'session/listening_profile.dart';
 part 'session/music_session.dart';
+part 'session/search_feed.dart';
 
 /// Artwork is fetched once and reused across screens and app launches.
 /// A bounded object count and expiry keep the cache from growing indefinitely.
