@@ -184,4 +184,31 @@ extension SearchFeedSession on MusicSession {
       subtitle: song.artist,
       artworkUrl: song.artworkUrl,
       song: song));
+
+  /// Related music of what is already in a playlist (and its artists), minus
+  /// songs it contains, for the add-tracks sheet. Empty until related music
+  /// has been learned for at least one of its songs.
+  List<Song> suggestedForPlaylist(String name, {int limit = 12}) {
+    final inside = (playlistTracks[name] ?? const <String>[]).toSet();
+    if (inside.isEmpty) return const [];
+    final hiddenTracks = library.state.hiddenTracks.keys.toSet();
+    final hiddenArtists = library.state.hiddenArtists.keys.toSet();
+    final seen = <String>{};
+    final out = <Song>[];
+    // Newest additions first: they describe where the playlist is heading.
+    for (final id in inside.toList().reversed) {
+      for (final song in _relatedTracksBySeed[id] ?? const <Song>[]) {
+        if (inside.contains(song.id) ||
+            hiddenTracks.contains(song.id) ||
+            hiddenArtists.contains(homeArtistKey(song)) ||
+            !_playableForSearch(song) ||
+            !seen.add(song.id)) {
+          continue;
+        }
+        out.add(song);
+        if (out.length >= limit) return out;
+      }
+    }
+    return out;
+  }
 }

@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:stillwave/main.dart';
@@ -286,6 +287,494 @@ void main() {
       expect(find.text('Search for "glass"'), findsOneWidget);
       expect(find.text('In your library'), findsOneWidget);
       expect(find.text('Glass Tides'), findsWidgets);
+      s.dispose();
+    });
+  });
+
+  group('library state', () {
+    final a = _t('a', 'Alpha', 'Artist A'), b = _t('b', 'Beta', 'Artist B');
+    final c = _t('c', 'Gamma', 'Artist C');
+
+    LibraryViewModel vm(DateTime Function() clock) =>
+        LibraryViewModel(seed: false, clock: clock);
+
+    test('likes and saved items record when they were added', () {
+      var now = DateTime(2026, 1, 1);
+      final library = vm(() => now);
+      library.like(a);
+      now = DateTime(2026, 1, 2);
+      library.like(b);
+      library.saveCollection(const SavedCollection(
+          kind: 'Album', providerId: 'MP1', title: 'Album'));
+      expect(library.state.addedAt['like:yt:a'],
+          DateTime(2026, 1, 1).millisecondsSinceEpoch);
+      expect(library.state.addedAt['like:yt:b'],
+          DateTime(2026, 1, 2).millisecondsSinceEpoch);
+      expect(library.state.addedAt.containsKey('saved:Album:MP1'), true);
+      library.like(a);
+      expect(library.state.addedAt.containsKey('like:yt:a'), false);
+      library.unlikeMany([b.id]);
+      expect(library.state.likes, isEmpty);
+      library.removeSavedCollection('Album', 'MP1');
+      expect(library.state.addedAt, isEmpty);
+    });
+
+    test('playlist edits: add many, reorder, undo, description, cover', () {
+      var now = DateTime(2026, 1, 1);
+      final library = vm(() => now);
+      expect(library.createPlaylist('Drive'), isNull);
+      final id = library.state.playlistIds['Drive']!;
+      expect(library.state.playlistMeta[id]!.createdAt,
+          DateTime(2026, 1, 1).millisecondsSinceEpoch);
+      expect(library.addPlaylistTracks('Drive', [a, b, c, a]), 3);
+      expect(library.addPlaylistTracks('Drive', [a]), 0);
+      expect(library.state.playlistTracks['Drive'], [a.id, b.id, c.id]);
+      library.reorderPlaylistTrack('Drive', 0, 3);
+      expect(library.state.playlistTracks['Drive'], [b.id, c.id, a.id]);
+      library.reorderPlaylistTrack('Drive', 2, 0);
+      expect(library.state.playlistTracks['Drive'], [a.id, b.id, c.id]);
+      library.reorderPlaylistTrack('Drive', 1, 2);
+      expect(library.state.playlistTracks['Drive'], [a.id, b.id, c.id],
+          reason: 'dropping on the next slot is a no-op');
+      library.removePlaylistTrack('Drive', b);
+      library.insertPlaylistTrack('Drive', b, 1);
+      expect(library.state.playlistTracks['Drive'], [a.id, b.id, c.id]);
+      library.removePlaylistTracks('Drive', [a.id, c.id]);
+      expect(library.state.playlistTracks['Drive'], [b.id]);
+      now = DateTime(2026, 1, 5);
+      library.setPlaylistDescription('Drive', '  night roads  ');
+      library.setPlaylistCover('Drive', b.id);
+      final meta = library.metaFor('Drive');
+      expect(meta.description, 'night roads');
+      expect(meta.coverSongId, b.id);
+      expect(meta.createdAt, DateTime(2026, 1, 1).millisecondsSinceEpoch);
+      expect(meta.updatedAt, DateTime(2026, 1, 5).millisecondsSinceEpoch);
+      library.setPlaylistCover('Drive', null);
+      expect(library.metaFor('Drive').coverSongId, isNull);
+      expect(library.renamePlaylist('Drive', 'Night'), isNull);
+      expect(library.metaFor('Night').description, 'night roads',
+          reason: 'details follow the stable id through a rename');
+      library.deletePlaylist('Night');
+      expect(library.state.playlistMeta, isEmpty);
+    });
+
+    test('dates, details and browse settings survive a restart', () async {
+      final s = await _session(catalog: [a, b]);
+      s.library.createPlaylist('Keep');
+      s.library.addPlaylistTracks('Keep', [a]);
+      s.library.setPlaylistDescription('Keep', 'hello');
+      s.like(b);
+      s.libraryBrowse
+        ..filter(LibraryFilter.albums)
+        ..sort(LibrarySort.mostPlayed)
+        ..setListLayout(true)
+        ..query('typed text');
+      final payload = jsonDecode(jsonEncode({
+        'playlists': s.playlists,
+        'playlistIds': s.playlistIds,
+        'tracks': s.playlistTracks,
+        'likes': s.likes.toList(),
+        ...s.library.persistedExtras,
+        'libraryView': s.libraryBrowse.toJson(),
+      })) as Map<String, dynamic>;
+      final library = LibraryViewModel(seed: false)..restore(payload);
+      expect(library.metaFor('Keep').description, 'hello');
+      expect(library.state.addedAt.keys, contains('like:yt:b'));
+      final browse = LibraryBrowseViewModel()..restore(payload);
+      expect(browse.state.filter, LibraryFilter.albums);
+      expect(browse.state.sort, LibrarySort.mostPlayed);
+      expect(browse.state.listLayout, true);
+      expect(browse.state.query, isEmpty, reason: 'search text is not saved');
+      browse.restore({
+        'libraryView': {'filter': 99, 'sort': -1}
+      });
+      expect(browse.state.filter, LibraryFilter.all);
+      await browse.close();
+      await library.close();
+      await s.close();
+    });
+  });
+
+  group('library sorting', () {
+    final a = _t('a', 'Alpha', 'Artist A'), b = _t('b', 'Beta', 'Artist B');
+    final c = _t('c', 'Gamma', 'Artist C');
+    CollectionPreview preview(String id, String title, Song song) =>
+        CollectionPreview(
+            id: id,
+            kind: 'Album',
+            title: title,
+            hint: song.artist,
+            familiar: true,
+            tracks: [song]);
+    final items = () => [
+          preview('1', 'Gamma', c),
+          preview('2', 'Alpha', a),
+          preview('3', 'Beta', b),
+        ];
+    final signals = const LibrarySignals(
+        playCounts: {'yt:a': 2, 'yt:b': 9},
+        recentlyPlayed: ['yt:c', 'yt:b'],
+        addedAt: {'2': 50, '3': 90});
+
+    test('every order is stable and uses the right signal', () {
+      List<String> order(LibrarySort sort) =>
+          LibraryBrowseViewModel.sortCollections(items(), sort, signals)
+              .map((item) => item.title)
+              .toList();
+      expect(order(LibrarySort.libraryOrder), ['Gamma', 'Alpha', 'Beta']);
+      expect(order(LibrarySort.title), ['Alpha', 'Beta', 'Gamma']);
+      expect(order(LibrarySort.mostPlayed), ['Beta', 'Alpha', 'Gamma']);
+      expect(order(LibrarySort.recentlyPlayed), ['Gamma', 'Beta', 'Alpha']);
+      expect(order(LibrarySort.recentlyAdded), ['Beta', 'Alpha', 'Gamma'],
+          reason: 'undated items keep their order after dated ones');
+    });
+
+    test('toggleSort still flips between library order and A-Z', () async {
+      final browse = LibraryBrowseViewModel();
+      browse.toggleSort();
+      expect(browse.state.sortByTitle, true);
+      browse.toggleSort();
+      expect(browse.state.sort, LibrarySort.libraryOrder);
+      await browse.close();
+    });
+
+    test('session signals date saved items and playlists', () async {
+      final s = await _session(catalog: [a]);
+      s.library.createPlaylist('Mine');
+      s.library.saveCollection(const SavedCollection(
+          kind: 'Album', providerId: 'MP', title: 'Saved'));
+      final signals = s.librarySignals;
+      expect(signals.addedAt['Album:MP'], greaterThan(0));
+      expect(signals.addedAt['local-playlist:${s.playlistIds['Mine']}'],
+          greaterThan(0));
+      await s.close();
+    });
+  });
+
+  group('smart collections', () {
+    test('built from likes and plays, hidden until they have enough songs',
+        () async {
+      final songs = [for (var i = 0; i < 4; i++) _t('s$i', 'S$i', 'A$i')];
+      final s = await _session(
+          catalog: songs,
+          likes: {for (final song in songs) song.id},
+          playCounts: {for (final song in songs) song.id: 3});
+      final smart = {for (final item in s.libraryFeed.smart) item.id: item};
+      expect(smart['smart:recently-added']!.tracks.first.id, 'yt:s3',
+          reason: 'newest like first');
+      expect(smart.keys, containsAll(['smart:most-played']));
+      expect(smart['smart:most-played']!.tracks.length, 4);
+      expect(smart.containsKey('smart:on-repeat'), false,
+          reason: 'no listening events in the last month');
+      await s.close();
+      final tiny = await _session(catalog: [songs[0]], likes: {songs[0].id});
+      expect(tiny.libraryFeed.smart.map((item) => item.id),
+          ['smart:recently-added']);
+      await tiny.close();
+      final none = await _session();
+      expect(none.libraryFeed.smart, isEmpty);
+      await none.close();
+    });
+
+    test('hidden songs never appear in smart collections', () async {
+      final songs = [for (var i = 0; i < 4; i++) _t('s$i', 'S$i', 'A$i')];
+      final s = await _session(catalog: songs, playCounts: {
+        for (final song in songs) song.id: 3
+      }, extra: {
+        'hiddenTracks': {'yt:s0': 'x'}
+      });
+      expect(
+          s.libraryFeed.smart
+              .firstWhere((item) => item.id == 'smart:most-played')
+              .tracks
+              .map((song) => song.id),
+          isNot(contains('yt:s0')));
+      await s.close();
+    });
+  });
+
+  group('following and backup', () {
+    final a = _t('a', 'Alpha', 'Artist A'), b = _t('b', 'Beta', 'Artist B');
+
+    test('a followed artist counts as taste and as a listener signal',
+        () async {
+      final s = await _session(catalog: [a]);
+      expect(s.hasListeningTaste, false);
+      s.library.saveCollection(const SavedCollection(
+          kind: 'Artist', providerId: 'UC1', title: 'Artist A'));
+      expect(s.hasListeningTaste, true);
+      expect(s.topArtistSongs().map((song) => song.artist), ['Artist A'],
+          reason: 'the session feeds followed artists into the taste profile');
+      final profile = ListeningProfile(
+          events: const [],
+          playCounts: const {},
+          recentlyPlayed: const [],
+          likes: const {},
+          artistOf: (_) => null,
+          followedArtists: const ['artist a'],
+          now: DateTime(2026, 12, 19));
+      expect(profile.artistAffinity('artist a'), ListeningProfile.followBonus);
+      await s.close();
+    });
+
+    test('export then import merges into a fresh library', () async {
+      final s = await _session(catalog: [a, b], likes: {a.id});
+      s.library.createPlaylist('Road');
+      s.addPlaylistTracks('Road', [a, b]);
+      s.setPlaylistDescription('Road', 'long drives');
+      s.library.saveCollection(const SavedCollection(
+          kind: 'Artist', providerId: 'UC1', title: 'Artist A'));
+      s.library.hideTrack(b);
+      final backup = s.exportLibrary();
+      expect(jsonDecode(backup)['format'], 'stillwave-library');
+
+      final fresh = await _session();
+      final result = fresh.importLibrary(backup)!;
+      expect(result.likes, 1);
+      expect(result.playlists, 1);
+      expect(result.tracks, 2);
+      expect(result.saved, 1);
+      expect(fresh.likes, {a.id});
+      expect(fresh.playlists, ['Road']);
+      expect(fresh.playlistTracks['Road'], [a.id, b.id]);
+      expect(fresh.playlistMeta('Road').description, 'long drives');
+      expect(fresh.savedCollections.single.title, 'Artist A');
+      expect(fresh.library.state.hiddenTracks.keys, [b.id]);
+      expect(fresh.resolveIds([a.id, b.id]).length, 2);
+
+      final again = fresh.importLibrary(backup)!;
+      expect(again.isEmpty, true, reason: 'importing twice adds nothing');
+      expect(fresh.playlists, ['Road']);
+      await fresh.close();
+      await s.close();
+    });
+
+    test('import merges into an existing playlist of the same name', () async {
+      final s = await _session(catalog: [a, b]);
+      s.library.createPlaylist('road');
+      s.addPlaylistTracks('road', [a]);
+      final other = await _session(catalog: [a, b]);
+      other.library.createPlaylist('Road');
+      other.addPlaylistTracks('Road', [a, b]);
+      final result = s.importLibrary(other.exportLibrary())!;
+      expect(result.playlists, 0);
+      expect(s.playlists, ['road']);
+      expect(s.playlistTracks['road'], [a.id, b.id]);
+      await other.close();
+      await s.close();
+    });
+
+    test('rejects text that is not a backup', () async {
+      final s = await _session();
+      expect(s.importLibrary('not json'), isNull);
+      expect(s.importLibrary('{"format":"other"}'), isNull);
+      expect(s.importLibrary('{"format":"stillwave-library","version":9}'),
+          isNull);
+      await s.close();
+    });
+
+    test('copyToPlaylist makes a unique editable playlist', () async {
+      final s = await _session(catalog: [a, b]);
+      expect(s.copyToPlaylist('Mix', [a, b]), 'Mix');
+      expect(s.copyToPlaylist('Mix', [a]), 'Mix (2)');
+      expect(s.copyToPlaylist('  ', [a]), 'Playlist');
+      expect(s.playlistTracks['Mix'], [a.id, b.id]);
+      await s.close();
+    });
+  });
+
+  test('suggestions come from related music, not what is already inside',
+      () async {
+    final a = _t('a', 'Alpha', 'Artist A');
+    final rel1 = _t('r1', 'Rel One', 'Artist R'),
+        rel2 = _t('r2', 'Rel Two', 'Hidden');
+    final s = await _session(catalog: [
+      a
+    ], extra: {
+      'playlists': ['P'],
+      'playlistIds': {'P': 'pid'},
+      'tracks': {
+        'P': [a.id]
+      },
+      'relatedTracks': {
+        a.id: [rel1.toJson(), rel2.toJson(), a.toJson()]
+      },
+      'hiddenArtists': {'hidden': 'Hidden'},
+    });
+    expect(s.suggestedForPlaylist('P').map((song) => song.id), [rel1.id]);
+    expect(s.suggestedForPlaylist('Nope'), isEmpty);
+    await s.close();
+  });
+
+  test('formatBytes and text matching', () {
+    expect(formatBytes(512), '512 B');
+    expect(formatBytes(1536), '1.5 KB');
+    expect(formatBytes(5 * 1024 * 1024), '5.0 MB');
+    expect(formatBytes(250 * 1024 * 1024), '250 MB');
+    expect(searchTextMatches('Travis Scott - Sicko Mode', 'scott mode'), true);
+    expect(searchTextMatches('Travis Scott', 'scott drake'), false);
+    expect(searchTextMatches('anything', '  '), false);
+  });
+
+  group('library screens', () {
+    Future<void> pump(WidgetTester tester, Widget child) async {
+      tester.view.physicalSize = const Size(900, 1800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      await tester.pumpWidget(MaterialApp(
+          theme: stillwaveTheme(Brightness.dark), home: Scaffold(body: child)));
+      await tester.pump(const Duration(milliseconds: 300));
+    }
+
+    testWidgets('sort menu and list layout are remembered in the session',
+        (tester) async {
+      final s = MusicSession(persist: false);
+      await tester.runAsync(() => s.ready);
+      await pump(tester, LibraryPage(s: s));
+      expect(find.text('Library order'), findsOneWidget);
+      await tester.tap(find.byTooltip('Sort collections'));
+      await tester.pumpAndSettle();
+      expect(find.text('Recently added'), findsWidgets);
+      expect(find.text('Most played'), findsWidgets);
+      await tester.tap(find.text('A–Z').last);
+      await tester.pumpAndSettle();
+      expect(s.libraryBrowse.state.sort, LibrarySort.title);
+      expect(find.byTooltip('Show as list'), findsOneWidget);
+      await tester.tap(find.byTooltip('Show as list'));
+      await tester.pumpAndSettle();
+      expect(s.libraryBrowse.state.listLayout, true);
+      expect(find.byTooltip('Show as grid'), findsOneWidget);
+      expect(find.byType(CollectionPreviewGrid), findsWidgets);
+      await tester.pumpWidget(const SizedBox());
+      s.dispose();
+    });
+
+    testWidgets('Liked Songs: newest first, search, sort, select and remove',
+        (tester) async {
+      final s = MusicSession(persist: false);
+      await tester.runAsync(() => s.ready);
+      await pump(
+          tester,
+          CollectionPage(
+              s: s, title: 'Favorites', items: const [], kind: 'Favorites'));
+      expect(find.text('Play'), findsOneWidget);
+      expect(find.text('Shuffle'), findsOneWidget);
+      expect(find.text('Recently liked'), findsOneWidget);
+      final rows = tester.widgetList<TrackRow>(find.byType(TrackRow)).toList();
+      expect(rows.first.song.id, 'salt', reason: 'last liked comes first');
+      await tester.enterText(find.byType(TextField), 'glass');
+      await tester.pump();
+      expect(find.byType(TrackRow), findsOneWidget);
+      await tester.enterText(find.byType(TextField), 'zzzz');
+      await tester.pump();
+      expect(find.text('No matching favorites'), findsOneWidget);
+      await tester.enterText(find.byType(TextField), '');
+      await tester.pump();
+      await tester.tap(find.byTooltip('Sort songs'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Title').last);
+      await tester.pumpAndSettle();
+      final sorted = tester
+          .widgetList<TrackRow>(find.byType(TrackRow))
+          .map((row) => row.song.title.toLowerCase())
+          .toList();
+      expect(sorted, [...sorted]..sort());
+      await tester.tap(find.byTooltip('Select songs'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('select-glass')));
+      await tester.pump();
+      expect(find.text('1 selected'), findsOneWidget);
+      await tester.tap(find.text('Remove'));
+      await tester.pumpAndSettle();
+      expect(s.likes.contains('glass'), false);
+      expect(s.likes.length, 9);
+      await tester.pumpWidget(const SizedBox());
+      s.dispose();
+    });
+
+    testWidgets(
+        'a local playlist shows its description and takes searched adds',
+        (tester) async {
+      final s = MusicSession(persist: false);
+      await tester.runAsync(() => s.ready);
+      s.createPlaylist('Night drive');
+      s.setPlaylistDescription('Night drive', 'for the long way home');
+      await pump(
+          tester,
+          CollectionPage(
+              s: s, title: 'Night drive', items: const [], kind: 'Playlist'));
+      expect(find.text('for the long way home'), findsOneWidget);
+      await tester.tap(find.text('Add tracks'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField).last, 'afterimage');
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('add-after')), findsOneWidget);
+      expect(find.byKey(const ValueKey('add-glass')), findsNothing);
+      await tester.tap(find.byKey(const ValueKey('add-after')));
+      await tester.pumpAndSettle();
+      expect(s.playlistTracks['Night drive'], ['after']);
+      expect(find.text('Done'), findsOneWidget, reason: 'sheet stays open');
+      await tester.tap(find.byKey(const ValueKey('add-after')));
+      await tester.pumpAndSettle();
+      expect(s.playlistTracks['Night drive'], isEmpty,
+          reason: 'tapping again takes it back');
+      await tester.tap(find.text('Done'));
+      await tester.pumpAndSettle();
+      await tester.pumpWidget(const SizedBox());
+      s.dispose();
+    });
+
+    testWidgets('swiping a playlist song removes it and Undo restores it',
+        (tester) async {
+      final s = MusicSession(persist: false);
+      await tester.runAsync(() => s.ready);
+      s.createPlaylist('P');
+      s.addPlaylistTracks('P', [songs[0], songs[1], songs[2]]);
+      await pump(tester,
+          CollectionPage(s: s, title: 'P', items: const [], kind: 'Playlist'));
+      await tester.drag(find.byKey(const ValueKey('playlist-row-after')),
+          const Offset(-700, 0));
+      await tester.pumpAndSettle();
+      expect(s.playlistTracks['P'], ['glass', 'lunar']);
+      await tester.tap(find.text('Undo'));
+      await tester.pumpAndSettle();
+      expect(s.playlistTracks['P'], ['glass', 'after', 'lunar']);
+      await tester.pumpWidget(const SizedBox());
+      s.dispose();
+    });
+
+    testWidgets('backup page copies a backup and restores one', (tester) async {
+      String? clipboard;
+      tester.binding.defaultBinaryMessenger
+          .setMockMethodCallHandler(SystemChannels.platform, (call) async {
+        if (call.method == 'Clipboard.setData') {
+          clipboard = (call.arguments as Map)['text'] as String;
+        }
+        if (call.method == 'Clipboard.getData') return {'text': clipboard};
+        return null;
+      });
+      addTearDown(() => tester.binding.defaultBinaryMessenger
+          .setMockMethodCallHandler(SystemChannels.platform, null));
+      final s = MusicSession(persist: false);
+      await tester.runAsync(() => s.ready);
+      s.createPlaylist('Backed up');
+      await pump(tester, LibraryBackupPage(s: s));
+      await tester.tap(find.text('Copy backup'));
+      await tester.pumpAndSettle();
+      expect(clipboard, contains('stillwave-library'));
+      s.deletePlaylist('Backed up');
+      await tester.tap(find.text('Paste from clipboard'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Restore'));
+      await tester.pumpAndSettle();
+      expect(s.playlists, contains('Backed up'));
+      expect(find.textContaining('Restored'), findsOneWidget);
+      await tester.enterText(find.byType(TextField), 'garbage');
+      await tester.tap(find.text('Restore'));
+      await tester.pumpAndSettle();
+      expect(find.text('That is not a Stillwave backup.'), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
       s.dispose();
     });
   });

@@ -154,6 +154,21 @@ class DownloadsViewModel extends Cubit<DownloadsState> {
     return super.close();
   }
 
+  /// Size in bytes of each downloaded file, by song id. Empty when the
+  /// platform cannot report it.
+  Future<Map<String, int>> fileSizes() async {
+    final sizes = <String, int>{};
+    for (final entry in state.files.entries) {
+      try {
+        final size = await _channel.invokeMethod<int>('size', {'uri': entry.value});
+        if (size != null && size > 0) sizes[entry.key] = size;
+      } catch (_) {
+        return sizes;
+      }
+    }
+    return sizes;
+  }
+
   void forget(String id) => emit(state.copyWith(
       files: {...state.files}..remove(id),
       completed: {...state.completed}..remove(id)));

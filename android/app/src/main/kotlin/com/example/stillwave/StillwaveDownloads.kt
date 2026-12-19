@@ -60,6 +60,13 @@ class StillwaveDownloads(private val context: Context, engine: FlutterEngine) {
                     result.success(null)
                 }
                 "cancel" -> { cancelled.add(id); calls.remove(id)?.cancel(); conversions[id]?.let { FFmpegKit.cancel(it) }; inputs.remove(id)?.let { runCatching { it.close() } }; result.success(null) }
+                "size" -> scope.launch {
+                    val uri = Uri.parse(call.argument<String>("uri"))
+                    val value = runCatching {
+                        context.contentResolver.openFileDescriptor(uri, "r")?.use { it.statSize } ?: 0L
+                    }.getOrDefault(0L)
+                    withContext(Dispatchers.Main) { result.success(value) }
+                }
                 "exists", "delete" -> scope.launch {
                     val uri = Uri.parse(call.argument<String>("uri"))
                     val value = runCatching {

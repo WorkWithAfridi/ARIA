@@ -124,7 +124,7 @@ class _CollectionPreviewTileState extends State<_CollectionPreviewTile> {
             fit: BoxFit.cover,
             errorBuilder: (_, __, ___) => placeholder)
         : !artist && item.tracks.isNotEmpty
-            ? Art(song: item.tracks.first, size: artSize)
+            ? Art(song: item.coverTrack ?? item.tracks.first, size: artSize)
             : placeholder;
     return Material(
         color: Colors.transparent,

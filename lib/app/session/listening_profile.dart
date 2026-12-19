@@ -16,6 +16,7 @@ class ListeningProfile {
     required String? Function(String id) artistOf,
     required this.now,
     this.seedId,
+    Iterable<String> followedArtists = const [],
   }) {
     final nowMs = now.millisecondsSinceEpoch;
     final qualifiedEvents = <String, int>{};
@@ -71,6 +72,11 @@ class ListeningProfile {
             ifAbsent: () => likeBonus);
       }
     }
+    for (final key in followedArtists) {
+      if (key.isEmpty) continue;
+      _artistScores.update(key, (value) => value + followBonus,
+          ifAbsent: () => followBonus);
+    }
     if (seedId != null) {
       final seedBonus = totalQualified < 5 ? 24.0 : 8.0;
       _likeBonus.update(seedId!, (value) => value + seedBonus,
@@ -83,6 +89,8 @@ class ListeningProfile {
     }
   }
 
+  /// Following an artist is an explicit, lasting signal (it does not decay).
+  static const followBonus = 18.0;
   static const halfLifeDays = 14.0;
   static const legacyAgeDays = 30.0;
   static const completedWeight = 10.0;

@@ -276,12 +276,16 @@ class CollectionPreview {
       required this.familiar,
       this.providerId,
       this.artworkUrl,
+      this.coverTrack,
       Iterable<Song> tracks = const []})
       : tracks = List.unmodifiable(tracks);
   final String id, kind, title, hint;
   final String? providerId, artworkUrl;
   final bool familiar;
   final List<Song> tracks;
+
+  /// A chosen cover song (local playlists); otherwise the first track.
+  final Song? coverTrack;
 }
 
 class SavedCollection {

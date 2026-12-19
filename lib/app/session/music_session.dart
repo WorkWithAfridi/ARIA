@@ -1,5 +1,20 @@
 part of '../app.dart';
 
+class LibraryImportResult {
+  const LibraryImportResult(
+      {this.likes = 0, this.playlists = 0, this.tracks = 0, this.saved = 0});
+  final int likes, playlists, tracks, saved;
+  bool get isEmpty => likes + playlists + tracks + saved == 0;
+  String get summary => isEmpty
+      ? 'Everything in this backup is already in your library.'
+      : [
+          if (likes > 0) '$likes liked',
+          if (playlists > 0) '$playlists playlist${playlists == 1 ? '' : 's'}',
+          if (tracks > 0) '$tracks playlist song${tracks == 1 ? '' : 's'}',
+          if (saved > 0) '$saved saved',
+        ].join(', ');
+}
+
 /// Coordinates feature Cubits and storage; it does not own mutable UI state.
 class MusicSession {
   MusicSession(
@@ -15,7 +30,7 @@ class MusicSession {
         repository: repository,
         register: catalog.register,
         canSearch: () => !offline);
-    library = LibraryViewModel(seed: !repository.isOnline);
+    library = LibraryViewModel(seed: !repository.isOnline, clock: _clock);
     _engine = audioEngine;
     if (audioEngine is EqualizerAudioEngine) {
       _applyEngineEqualizer();
@@ -68,6 +83,9 @@ class MusicSession {
         preferences.stream,
         equalizer.stream,
         search.stream,
+        libraryBrowse.stream
+            .map((v) => (v.filter, v.sort, v.listLayout))
+            .distinct(),
         catalog.stream
       ]) {
         _subscriptions.add(stream.listen((event) {
@@ -199,6 +217,10 @@ class MusicSession {
         recentlyPlayed: recentlyPlayed,
         likes: likes,
         seedId: tasteSeed?.id,
+        followedArtists: [
+          for (final item in savedCollections)
+            if (item.kind == 'Artist') item.title.trim().toLowerCase()
+        ],
         now: now,
         artistOf: (id) {
           final known = artists[id];
@@ -308,7 +330,8 @@ class MusicSession {
   final downloads = DownloadsViewModel(),
       preferences = PreferencesViewModel(),
       equalizer = EqualizerViewModel(),
-      navigation = NavigationViewModel();
+      navigation = NavigationViewModel(),
+      libraryBrowse = LibraryBrowseViewModel();
   late final IntroViewModel intro;
   Song? _tasteSeed;
   Song? get tasteSeed => _tasteSeed;
@@ -420,6 +443,7 @@ class MusicSession {
     ..sort((a, b) => (playCounts[b.id] ?? 0).compareTo(playCounts[a.id] ?? 0));
   bool get hasListeningTaste =>
       tasteSeed != null ||
+      savedCollections.any((item) => item.kind == 'Artist') ||
       likes.isNotEmpty ||
       playCounts.values.fold<int>(0, (sum, count) => sum + count) >= 2;
 
@@ -719,6 +743,152 @@ class MusicSession {
 
   void removePlaylistTrack(String name, Song song) =>
       library.removePlaylistTrack(name, song);
+  int addPlaylistTracks(String name, Iterable<Song> songs) {
+    catalog.register(songs.toList());
+    return library.addPlaylistTracks(name, songs);
+  }
+
+  void removePlaylistTracks(String name, Iterable<String> ids) =>
+      library.removePlaylistTracks(name, ids);
+  void insertPlaylistTrack(String name, Song song, int index) =>
+      library.insertPlaylistTrack(name, song, index);
+  void reorderPlaylistTrack(String name, int from, int to) =>
+      library.reorderPlaylistTrack(name, from, to);
+  void setPlaylistDescription(String name, String text) =>
+      library.setPlaylistDescription(name, text);
+  void setPlaylistCover(String name, String? songId) =>
+      library.setPlaylistCover(name, songId);
+  PlaylistMeta playlistMeta(String name) => library.metaFor(name);
+  void unlikeMany(Iterable<String> ids) => library.unlikeMany(ids);
+
+  /// Creates an editable local playlist from [songs] (for example a provider
+  /// playlist or album). The name gets a numeric suffix if already taken.
+  /// Returns the final playlist name.
+  String copyToPlaylist(String title, Iterable<Song> songs) {
+    final base = title.trim().isEmpty ? 'Playlist' : title.trim();
+    var name = base, n = 1;
+    while (playlists.any((p) => p.toLowerCase() == name.toLowerCase())) {
+      n++;
+      name = '$base ($n)';
+    }
+    library.createPlaylist(name);
+    addPlaylistTracks(name, songs);
+    return name;
+  }
+
+  /// Everything the library holds, as JSON text the listener can keep. Plays,
+  /// taste history and the Home cache are not included.
+  String exportLibrary() => jsonEncode(_libraryBackup());
+
+  Map<String, Object?> _libraryBackup() {
+    final ids = <String>{
+      ...likes,
+      ...playlistTracks.values.expand((ids) => ids),
+    };
+    return {
+      'format': 'stillwave-library',
+      'version': 1,
+      'exportedAt': _clock().toIso8601String(),
+      'likes': likes.toList(),
+      'playlists': [
+        for (final name in playlists)
+          {
+            'name': name,
+            'id': playlistIds[name],
+            'tracks': playlistTracks[name] ?? const <String>[],
+            ...library.metaFor(name).toJson(),
+          }
+      ],
+      'savedCollections':
+          savedCollections.map((collection) => collection.toJson()).toList(),
+      'hiddenTracks': library.state.hiddenTracks,
+      'hiddenArtists': library.state.hiddenArtists,
+      'songs': [
+        for (final song in resolveIds(ids))
+          if (song.isStream) song.toJson()
+      ],
+    };
+  }
+
+  /// Merges a backup into the library; nothing is removed or replaced.
+  /// Returns a summary, or null when [text] is not a Stillwave backup.
+  LibraryImportResult? importLibrary(String text) {
+    final Object? decoded;
+    try {
+      decoded = jsonDecode(text);
+    } catch (_) {
+      return null;
+    }
+    if (decoded is! Map ||
+        decoded['format'] != 'stillwave-library' ||
+        decoded['version'] is! int ||
+        (decoded['version'] as int) > 1) {
+      return null;
+    }
+    final songsJson = (decoded['songs'] as List? ?? const [])
+        .whereType<Map>()
+        .map((row) {
+          try {
+            return Song.fromJson(Map<String, dynamic>.from(row));
+          } catch (_) {
+            return null;
+          }
+        })
+        .whereType<Song>()
+        .toList();
+    catalog.register(songsJson);
+    var likesAdded = 0, playlistsAdded = 0, tracksAdded = 0, savedAdded = 0;
+    for (final id in (decoded['likes'] as List? ?? const []).whereType<String>()) {
+      final song = catalog.lookup(id);
+      if (song != null && !likes.contains(id)) {
+        library.like(song);
+        likesAdded++;
+      }
+    }
+    for (final row in (decoded['playlists'] as List? ?? const []).whereType<Map>()) {
+      final name = row['name']?.toString().trim() ?? '';
+      if (name.isEmpty) continue;
+      final ids = (row['tracks'] as List? ?? const []).whereType<String>();
+      final existing = playlists.any((p) => p.toLowerCase() == name.toLowerCase());
+      final target = existing
+          ? playlists.firstWhere((p) => p.toLowerCase() == name.toLowerCase())
+          : name;
+      if (!existing) {
+        library.createPlaylist(name);
+        playlistsAdded++;
+        final description = row['description']?.toString() ?? '';
+        if (description.isNotEmpty) library.setPlaylistDescription(name, description);
+        final cover = row['cover']?.toString();
+        if (cover != null) library.setPlaylistCover(name, cover);
+      }
+      tracksAdded += library.addPlaylistTracks(
+          target, ids.map(catalog.lookup).whereType<Song>());
+    }
+    for (final row in (decoded['savedCollections'] as List? ?? const []).whereType<Map>()) {
+      final item = SavedCollection.fromJson(Map<String, dynamic>.from(row));
+      if (item.providerId.isEmpty || item.title.isEmpty) continue;
+      if (!library.hasSavedCollection(item.kind, item.providerId)) {
+        library.saveCollection(item);
+        savedAdded++;
+      }
+    }
+    for (final entry in ((decoded['hiddenTracks'] as Map?) ?? const {}).entries) {
+      if (!library.state.hiddenTracks.containsKey(entry.key.toString())) {
+        library.restoreHiddenTrack(entry.key.toString(), entry.value.toString());
+      }
+    }
+    for (final entry in ((decoded['hiddenArtists'] as Map?) ?? const {}).entries) {
+      if (!library.state.hiddenArtists.containsKey(entry.key.toString())) {
+        library.restoreHiddenArtist(entry.key.toString(), entry.value.toString());
+      }
+    }
+    _relatedVersion++;
+    return LibraryImportResult(
+        likes: likesAdded,
+        playlists: playlistsAdded,
+        tracks: tracksAdded,
+        saved: savedAdded);
+  }
   List<Song> tracksForPlaylist(String name) =>
       resolveIds(playlistTracks[name] ?? []);
   void download(Song song) {
@@ -833,6 +1003,7 @@ class MusicSession {
         'playCounts': playCounts,
         'listeningEvents':
             playback.state.events.map((event) => event.toJson()).toList(),
+        ...library.persistedExtras,
         'hiddenTracks': library.state.hiddenTracks,
         'hiddenArtists': library.state.hiddenArtists,
         'relatedFetchedAt': _relatedFetchedAt,
@@ -854,6 +1025,7 @@ class MusicSession {
             }
         },
         'homeChips': homeChips.toJson(),
+        'libraryView': libraryBrowse.toJson(),
         'shownHistory': _shownByDay,
         if (hasCurrent) 'playbackCurrent': current.toJson(),
         'playbackQueue': queue.map((song) => song.toJson()).toList(),
@@ -955,6 +1127,7 @@ class MusicSession {
       }
       _relatedVersion++;
       library.restore(data);
+      libraryBrowse.restore(data);
       await downloads.restore(data);
       preferences.restore(data);
       setQuality(quality);
@@ -987,6 +1160,7 @@ class MusicSession {
     await equalizer.close();
     await search.close();
     await navigation.close();
+    await libraryBrowse.close();
     await intro.close();
     await homeChips.close();
     await catalog.close();

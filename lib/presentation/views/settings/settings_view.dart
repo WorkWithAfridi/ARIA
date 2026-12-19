@@ -141,6 +141,16 @@ class SettingsPage extends StatelessWidget {
                                 Icons.chevron_right),
                             onTap: () => openScreen(
                                 context, HiddenRecommendationsPage(s: s))),
+                        ListTile(
+                            leading: PhosphorAssetIcon.fromMaterialIcon(
+                                Icons.backup_outlined),
+                            title: const Text('Back up your library'),
+                            subtitle: const Text(
+                                'Copy likes, playlists and saved items, or restore them'),
+                            trailing: PhosphorAssetIcon.fromMaterialIcon(
+                                Icons.chevron_right),
+                            onTap: () => openScreen(
+                                context, LibraryBackupPage(s: s))),
                       ]),
                       const SizedBox(height: 16),
                     ]));
@@ -375,4 +385,77 @@ class StatePanel extends StatelessWidget {
         ]));
     return flat ? content : Surface(child: content);
   }
+}
+
+/// Export the library as text on the clipboard and merge a backup back in.
+/// Plain text needs no file or share plugin and works on every platform.
+class LibraryBackupPage extends StatefulWidget {
+  const LibraryBackupPage({super.key, required this.s});
+  final MusicSession s;
+  @override
+  State<LibraryBackupPage> createState() => _LibraryBackupPageState();
+}
+
+class _LibraryBackupPageState extends State<LibraryBackupPage> {
+  final _controller = TextEditingController();
+  String _message = '';
+  MusicSession get s => widget.s;
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  Future<void> _copy() async {
+    await Clipboard.setData(ClipboardData(text: s.exportLibrary()));
+    if (mounted) setState(() => _message = 'Backup copied. Paste it into a note or message to keep it.');
+  }
+
+  Future<void> _paste() async {
+    final data = await Clipboard.getData(Clipboard.kTextPlain);
+    if (data?.text != null) setState(() => _controller.text = data!.text!);
+  }
+
+  void _restore() {
+    final result = s.importLibrary(_controller.text.trim());
+    setState(() => _message = result == null
+        ? 'That is not a Stillwave backup.'
+        : result.isEmpty
+            ? result.summary
+            : 'Restored: ${result.summary}.');
+    if (result != null && !result.isEmpty) _controller.clear();
+  }
+
+  @override
+  Widget build(BuildContext context) => DetailFrame(
+      s: s,
+      title: 'Library backup',
+      section: true,
+      child: ListView(padding: pagePadding, children: [
+        Text('Your likes, playlists, saved albums and hidden items live on this device. Copy a backup to keep them safe, and paste it here to restore them on a new install. Restoring adds to your library; it never removes anything.',
+            style: Theme.of(context).textTheme.bodyMedium),
+        const SizedBox(height: 16),
+        Align(
+            alignment: Alignment.centerLeft,
+            child: FilledButton.icon(
+                onPressed: _copy,
+                icon: PhosphorAssetIcon.fromMaterialIcon(Icons.copy_all_outlined),
+                label: const Text('Copy backup'))),
+        const SizedBox(height: 24),
+        TextField(
+            controller: _controller,
+            minLines: 3,
+            maxLines: 6,
+            decoration: const InputDecoration(labelText: 'Paste a backup here', alignLabelWithHint: true)),
+        const SizedBox(height: 8),
+        Wrap(spacing: 8, children: [
+          TextButton(onPressed: _paste, child: const Text('Paste from clipboard')),
+          FilledButton.tonal(onPressed: _restore, child: const Text('Restore')),
+        ]),
+        if (_message.isNotEmpty) ...[
+          const SizedBox(height: 12),
+          Text(_message, key: const ValueKey('backup-message')),
+        ],
+      ]));
 }

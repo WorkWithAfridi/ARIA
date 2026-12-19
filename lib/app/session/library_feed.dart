@@ -5,16 +5,97 @@ class LibraryFeed {
       {required Iterable<CollectionPreview> shortcuts,
       required Iterable<CollectionPreview> saved,
       required Iterable<CollectionPreview> collections,
-      required Iterable<Song> liked})
+      required Iterable<Song> liked,
+      Iterable<CollectionPreview> smart = const []})
       : shortcuts = List.unmodifiable(shortcuts),
+        smart = List.unmodifiable(smart),
         saved = List.unmodifiable(saved),
         collections = List.unmodifiable(collections),
         liked = List.unmodifiable(liked);
   final List<CollectionPreview> shortcuts, saved, collections;
+
+  /// Read-only mixes computed from listening: recently added, on repeat,
+  /// most played and forgotten favorites.
+  final List<CollectionPreview> smart;
   final List<Song> liked;
 }
 
 extension LibraryFeedSession on MusicSession {
+  static const smartMinimumSongs = 3;
+  static const smartLimit = 30;
+
+  /// Orders data for Library sorting: when each collection was added, plus
+  /// play counts and recency from the listening log.
+  LibrarySignals get librarySignals => LibrarySignals(
+      playCounts: playCounts,
+      recentlyPlayed: recentlyPlayed,
+      addedAt: {
+        for (final item in savedCollections)
+          item.id: library.state.addedAt['saved:${item.id}'] ?? 0,
+        for (final name in playlists)
+          'local-playlist:${playlistIds[name] ?? name}':
+              library.state.playlistMeta[playlistIds[name] ?? name]?.createdAt ??
+                  0,
+      });
+
+  List<CollectionPreview> _smartCollections(bool Function(Song) playable) {
+    final out = <CollectionPreview>[];
+    void add(String id, String title, String hint, List<Song> tracks,
+        {int minimum = smartMinimumSongs}) {
+      if (tracks.length < minimum) return;
+      out.add(CollectionPreview(
+          id: 'smart:$id',
+          kind: 'Mix',
+          title: title,
+          hint: hint,
+          familiar: true,
+          tracks: tracks.take(smartLimit)));
+    }
+
+    final hidden = library.state.hiddenTracks.keys.toSet();
+    bool ok(Song song) => playable(song) && !hidden.contains(song.id);
+    final newestLikes =
+        resolveIds(likes.toList().reversed).where(ok).take(smartLimit).toList();
+    add('recently-added', 'Recently added', 'Your newest likes', newestLikes,
+        minimum: 1);
+
+    final now = _clock().millisecondsSinceEpoch;
+    final cutoff = now - 30 * Duration.millisecondsPerDay;
+    final recentPlays = <String, int>{};
+    for (final event in playback.state.events) {
+      if (event.qualified && event.startedAt >= cutoff) {
+        recentPlays.update(event.songId, (n) => n + 1, ifAbsent: () => 1);
+      }
+    }
+    List<Song> byCount(Map<String, int> counts, int minPlays) {
+      final ids = counts.entries.where((e) => e.value >= minPlays).toList()
+        ..sort((a, b) => b.value.compareTo(a.value));
+      return resolveIds(ids.map((e) => e.key)).where(ok).toList();
+    }
+
+    add('on-repeat', 'On repeat', 'What you played most this month',
+        byCount(recentPlays, 2));
+    add('most-played', 'Most played', 'Your all-time favorites',
+        byCount(playCounts, 2));
+    if (hasListeningTaste) {
+      final profile = _listeningProfile(_clock());
+      final candidates = {
+        ...likes,
+        ...playCounts.entries.where((e) => e.value >= 2).map((e) => e.key)
+      };
+      final forgotten = resolveIds(candidates)
+          .where((song) =>
+              ok(song) &&
+              song.id != tasteSeed?.id &&
+              (profile.lastPlayedAgeDays(song.id) ?? double.infinity) >= 30)
+          .toList()
+        ..sort((a, b) =>
+            profile.lifetimeScore(b.id).compareTo(profile.lifetimeScore(a.id)));
+      add('forgotten', 'Forgotten favorites', 'Loved a while ago', forgotten);
+    }
+    return out;
+  }
+
   LibraryFeed get libraryFeed {
     bool playable(Song song) =>
         (!repository.isOnline || song.isStream) &&
@@ -42,12 +123,15 @@ extension LibraryFeedSession on MusicSession {
     for (final title in playlists) {
       final tracks = tracksForPlaylist(title).where(playable).toList();
       if (offline && tracks.isEmpty) continue;
+      final coverId = library.metaFor(title).coverSongId;
       collections.add(CollectionPreview(
           id: 'local-playlist:${playlistIds[title] ?? title}',
           kind: 'Playlist',
           title: title,
           hint: '${tracks.length} tracks',
           familiar: true,
+          coverTrack:
+              coverId == null ? null : tracks.where((t) => t.id == coverId).firstOrNull,
           tracks: tracks));
     }
     final albumIds = <String>{},
@@ -126,7 +210,8 @@ extension LibraryFeedSession on MusicSession {
             artworkUrl: artwork));
       }
     }
-    return LibraryFeed(shortcuts: [
+    final smart = _smartCollections(playable);
+    return LibraryFeed(smart: smart, shortcuts: [
       CollectionPreview(
           id: 'liked',
           kind: 'Favorites',
