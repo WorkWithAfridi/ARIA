@@ -28,6 +28,7 @@ import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.datasource.HttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.source.MediaSource
 import androidx.media3.exoplayer.source.ProgressiveMediaSource
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
@@ -64,7 +65,10 @@ class StillwavePlaybackService : MediaSessionService() {
             override fun onAudioSessionIdChanged(audioSessionId: Int) { applyEqualizer() }
             override fun onIsPlayingChanged(isPlaying: Boolean) = scheduleState()
             override fun onPlaybackStateChanged(playbackState: Int) = scheduleState()
-            override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) = scheduleState()
+            override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+                if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO) promoteQueuedNext()
+                scheduleState()
+            }
             override fun onPlayerError(error: PlaybackException) {
                 var cause: Throwable? = error
                 var httpStatus: Int? = null
@@ -110,6 +114,7 @@ class StillwavePlaybackService : MediaSessionService() {
             ACTION_PLAY -> play(intent)
             ACTION_TRANSITION -> {
                 transitioning = true
+                clearNext()
                 player.pause()
                 player.stop()
                 sessionPlayer.refreshCommands()
@@ -122,6 +127,7 @@ class StillwavePlaybackService : MediaSessionService() {
             ACTION_SEEK -> player.seekTo(intent.getLongExtra(EXTRA_POSITION, 0L))
             ACTION_STOP -> {
                 transitioning = false
+                clearNext()
                 player.stop()
                 StillwaveSabrResources.release(activeSabrId)
                 activeSabrId = null
@@ -178,34 +184,107 @@ class StillwavePlaybackService : MediaSessionService() {
             .zip(intent.getStringArrayListExtra(EXTRA_HEADER_VALUES).orEmpty())
             .toMap()
         generation = intent.getLongExtra(EXTRA_GENERATION, generation)
-        val metadata = MediaMetadata.Builder()
-            .setTitle(intent.getStringExtra(EXTRA_TITLE).orEmpty())
-            .setArtist(intent.getStringExtra(EXTRA_ARTIST).orEmpty())
-            .setAlbumTitle(intent.getStringExtra(EXTRA_ALBUM).orEmpty())
-            .apply {
-                intent.getStringExtra(EXTRA_ARTWORK)?.let { setArtworkUri(Uri.parse(it)) }
-            }
-            .build()
-        val item = MediaItem.Builder()
-            .setMediaId(intent.getStringExtra(EXTRA_VIDEO_ID) ?: url)
-            .setUri(Uri.parse(url))
-            .setMediaMetadata(metadata)
-            .setRequestMetadata(MediaItem.RequestMetadata.Builder().setMediaUri(Uri.parse(url)).build())
-            .build()
-        val httpFactory = DefaultHttpDataSource.Factory().setDefaultRequestProperties(headers)
-        val uri = Uri.parse(url)
-        val nextSabrId = if (uri.scheme == "stillwave-sabr") uri.host else null
+        val (mediaSource, sabrId) = buildSource(
+            url = url,
+            headers = headers,
+            title = intent.getStringExtra(EXTRA_TITLE),
+            artist = intent.getStringExtra(EXTRA_ARTIST),
+            album = intent.getStringExtra(EXTRA_ALBUM),
+            artwork = intent.getStringExtra(EXTRA_ARTWORK),
+            videoId = intent.getStringExtra(EXTRA_VIDEO_ID),
+        )
+        // setMediaSource drops anything queued behind the old song.
+        releaseQueuedNext()
         val previousSabrId = activeSabrId
-        val dataSourceFactory = if (nextSabrId != null) StillwaveSabrDataSourceFactory()
-        else DefaultDataSource.Factory(this, httpFactory)
-        val mediaSource = ProgressiveMediaSource.Factory(dataSourceFactory).createMediaSource(item)
         player.setMediaSource(mediaSource, intent.getLongExtra(EXTRA_POSITION, 0L))
-        activeSabrId = nextSabrId
-        if (previousSabrId != nextSabrId) StillwaveSabrResources.release(previousSabrId)
+        activeSabrId = sabrId
+        if (previousSabrId != sabrId) StillwaveSabrResources.release(previousSabrId)
         player.prepare()
         player.playWhenReady = true
         player.play()
         scheduleState()
+    }
+
+    private fun buildSource(
+        url: String,
+        headers: Map<String, String>,
+        title: String?,
+        artist: String?,
+        album: String?,
+        artwork: String?,
+        videoId: String?,
+    ): Pair<MediaSource, String?> {
+        val uri = Uri.parse(url)
+        val metadata = MediaMetadata.Builder()
+            .setTitle(title.orEmpty())
+            .setArtist(artist.orEmpty())
+            .setAlbumTitle(album.orEmpty())
+            .apply { artwork?.let { setArtworkUri(Uri.parse(it)) } }
+            .build()
+        val item = MediaItem.Builder()
+            .setMediaId(videoId ?: url)
+            .setUri(uri)
+            .setMediaMetadata(metadata)
+            .setRequestMetadata(MediaItem.RequestMetadata.Builder().setMediaUri(uri).build())
+            .build()
+        val sabrId = if (uri.scheme == "stillwave-sabr") uri.host else null
+        val dataSourceFactory = if (sabrId != null) StillwaveSabrDataSourceFactory()
+        else DefaultDataSource.Factory(this, DefaultHttpDataSource.Factory().setDefaultRequestProperties(headers))
+        return ProgressiveMediaSource.Factory(dataSourceFactory).createMediaSource(item) to sabrId
+    }
+
+    // Gapless: Flutter resolves the next song ahead of time and queues it here,
+    // so ExoPlayer moves onto it without a gap. Flutter still owns the queue;
+    // at most one song is ever queued behind the current one.
+    private var nextGeneration: Long? = null
+    private var nextSabrId: String? = null
+
+    internal fun enqueueNext(arguments: Map<*, *>) {
+        clearNext()
+        if (transitioning || player.mediaItemCount == 0) return
+        val url = arguments["url"] as? String ?: return
+        val headers = (arguments["headers"] as? Map<*, *>).orEmpty().entries
+            .mapNotNull { (key, value) -> if (key is String && value is String) key to value else null }
+            .toMap()
+        val (source, sabrId) = buildSource(
+            url = url,
+            headers = headers,
+            title = arguments["title"] as? String,
+            artist = arguments["artist"] as? String,
+            album = arguments["album"] as? String,
+            artwork = arguments["artwork"] as? String,
+            videoId = arguments["videoId"] as? String,
+        )
+        player.addMediaSource(source)
+        nextGeneration = (arguments["generation"] as? Number)?.toLong()
+        nextSabrId = sabrId
+    }
+
+    internal fun clearNext() {
+        if (!::player.isInitialized) return
+        val after = player.currentMediaItemIndex + 1
+        if (player.mediaItemCount > after) player.removeMediaItems(after, player.mediaItemCount)
+        releaseQueuedNext()
+    }
+
+    private fun releaseQueuedNext() {
+        if (nextSabrId != activeSabrId) StillwaveSabrResources.release(nextSabrId)
+        nextSabrId = null
+        nextGeneration = null
+    }
+
+    private fun promoteQueuedNext() {
+        val next = nextGeneration ?: return
+        val previousSabrId = activeSabrId
+        generation = next
+        activeSabrId = nextSabrId
+        nextGeneration = null
+        nextSabrId = null
+        if (previousSabrId != activeSabrId) StillwaveSabrResources.release(previousSabrId)
+        // Keep the player's list to just the song now playing.
+        val index = player.currentMediaItemIndex
+        if (index > 0) player.removeMediaItems(0, index)
+        publishState(transitioned = true)
     }
 
     internal fun configureTransport(next: Boolean, previous: Boolean) {
@@ -339,7 +418,12 @@ class StillwavePlaybackService : MediaSessionService() {
         handler.post(progressTick)
     }
 
-    internal fun publishState(status: String? = null, errorCode: Int? = null, httpStatus: Int? = null) {
+    internal fun publishState(
+        status: String? = null,
+        errorCode: Int? = null,
+        httpStatus: Int? = null,
+        transitioned: Boolean = false,
+    ) {
         if (!::player.isInitialized) return
         activeSabrId?.let { id -> StillwaveSabrResources.get(id)?.stream?.updatePlaybackPosition(player.currentPosition) }
         val resolvedStatus = status ?: when {
@@ -358,6 +442,7 @@ class StillwavePlaybackService : MediaSessionService() {
             putExtra(EXTRA_GENERATION, generation)
             errorCode?.let { putExtra(EXTRA_ERROR_CODE, it) }
             httpStatus?.let { putExtra(EXTRA_HTTP_STATUS, it) }
+            if (transitioned) putExtra(EXTRA_TRANSITIONED, true)
         })
     }
 
@@ -373,6 +458,7 @@ class StillwavePlaybackService : MediaSessionService() {
             session.release()
         }
         if (::player.isInitialized) player.release()
+        releaseQueuedNext()
         StillwaveSabrResources.release(activeSabrId)
         activeSabrId = null
         super.onDestroy()
@@ -412,5 +498,6 @@ class StillwavePlaybackService : MediaSessionService() {
         const val EXTRA_HEADER_KEYS = "headerKeys"
         const val EXTRA_HEADER_VALUES = "headerValues"
         const val EXTRA_GENERATION = "generation"
+        const val EXTRA_TRANSITIONED = "transitioned"
     }
 }

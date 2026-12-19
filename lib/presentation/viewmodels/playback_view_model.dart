@@ -180,7 +180,8 @@ class PlaybackViewModel extends Cubit<PlaybackState> {
       {bool Function(Song)? canPlay,
       StreamingPlaybackController? streaming,
       List<Song>? initialQueue,
-      DateTime Function()? clock})
+      DateTime Function()? clock,
+      this.prepareDelay = const Duration(seconds: 8)})
       : _canPlay = canPlay ?? ((_) => true),
         _clock = clock ?? DateTime.now,
         _streaming = streaming,
@@ -192,6 +193,8 @@ class PlaybackViewModel extends Cubit<PlaybackState> {
                 : const [])) {
     if (streaming != null) {
       _streamSubscription = streaming.states.listen(_onStream);
+      _transitionSubscription =
+          streaming.transitions.listen(_onEngineTransition);
       return;
     }
     _timer = Timer.periodic(const Duration(seconds: 1), (_) => tick());
@@ -200,6 +203,64 @@ class PlaybackViewModel extends Cubit<PlaybackState> {
   final DateTime Function() _clock;
   final StreamingPlaybackController? _streaming;
   StreamSubscription<StreamingPlaybackState>? _streamSubscription;
+  StreamSubscription<Song>? _transitionSubscription;
+
+  /// Prepares the next song a little after the current one starts, so its
+  /// stream is resolved (and queued in the engine) before it is needed.
+  Timer? _prepareTimer;
+  String? _prepareScheduledFor;
+  final Duration prepareDelay;
+  String? _preparedNextId;
+  bool _prepared = false;
+
+  /// What should play after the current song, or null for nothing (repeat
+  /// track, a sleep timer stopping at the end, or the end of the queue).
+  Song? _upNext() {
+    if (state.repeat || stopAfterCurrent) return null;
+    final next = _nextPlayable();
+    if (next != null) return next;
+    if (state.repeatMode == QueueRepeat.all) {
+      final first = state.queue.where(_canPlay).firstOrNull;
+      return first?.id == state.current.id ? null : first;
+    }
+    return null;
+  }
+
+  void _prepareNext() {
+    final streaming = _streaming;
+    if (streaming == null || isClosed) return;
+    final next = _upNext();
+    _prepared = true;
+    _preparedNextId = next?.id;
+    unawaited(streaming.prepareNext(next));
+  }
+
+  /// Queue edits can change what plays next; re-prepare only then.
+  @override
+  void onChange(Change<PlaybackState> change) {
+    super.onChange(change);
+    if (!_prepared || _streaming == null) return;
+    final a = change.currentState, b = change.nextState;
+    if (identical(a.queue, b.queue) &&
+        a.current.id == b.current.id &&
+        a.repeatMode == b.repeatMode) {
+      return;
+    }
+    if (a.current.id != b.current.id) return; // a new track schedules anew
+    scheduleMicrotask(() {
+      if (isClosed || !_prepared) return;
+      if (_upNext()?.id != _preparedNextId) _prepareNext();
+    });
+  }
+
+  /// The engine started the prepared song by itself (gapless).
+  void _onEngineTransition(Song song) {
+    if (isClosed) return;
+    _finishListening(abandoned: false);
+    _enter(song, trackSlide: -1, startEngine: false);
+    _beginListening(song);
+    _handledEnd = false;
+  }
   bool _handledEnd = false;
 
   // The listen in progress. Only real engine playback is measured: the demo
@@ -303,6 +364,12 @@ class PlaybackViewModel extends Cubit<PlaybackState> {
             status == PlaybackStatus.buffering,
         error: status == PlaybackStatus.error,
         message: snapshot.error ?? ''));
+    if (status == PlaybackStatus.playing &&
+        _prepareScheduledFor != state.current.id) {
+      _prepareScheduledFor = state.current.id;
+      _prepareTimer?.cancel();
+      _prepareTimer = Timer(prepareDelay, _prepareNext);
+    }
     if (status == PlaybackStatus.playing) {
       _trackListening(snapshot.position.inMilliseconds,
           snapshot.duration?.inMilliseconds ?? 0);
@@ -369,11 +436,17 @@ class PlaybackViewModel extends Cubit<PlaybackState> {
   }
 
   /// Sleep timer "end of track": pause instead of moving on, once.
-  bool stopAfterCurrent = false;
+  bool get stopAfterCurrent => _stopAfterCurrent;
+  bool _stopAfterCurrent = false;
+  set stopAfterCurrent(bool value) {
+    if (value == _stopAfterCurrent) return;
+    _stopAfterCurrent = value;
+    if (_prepared) _prepareNext();
+  }
 
   void _advanceAfterEnd() {
-    if (stopAfterCurrent) {
-      stopAfterCurrent = false;
+    if (_stopAfterCurrent) {
+      _stopAfterCurrent = false;
       onStoppedAfterCurrent?.call();
       emit(state.copyWith(playing: false, busy: false));
       return;
@@ -404,10 +477,30 @@ class PlaybackViewModel extends Cubit<PlaybackState> {
   void play(Song song,
       {int trackSlide = 0, bool fromHistory = false, int startAt = 0}) {
     _handledEnd = false;
-    _stalledAtEnd = false;
     _finishListening(abandoned: true);
     final allowed = _canPlay(song);
     if (allowed && _streaming != null) _beginListening(song);
+    _enter(song,
+        trackSlide: trackSlide,
+        fromHistory: fromHistory,
+        startAt: startAt,
+        allowed: allowed);
+  }
+
+  /// Makes [song] current. [startEngine] is false when the engine already
+  /// started it (gapless), so nothing is resolved or restarted.
+  void _enter(Song song,
+      {int trackSlide = 0,
+      bool fromHistory = false,
+      int startAt = 0,
+      bool allowed = true,
+      bool startEngine = true}) {
+    _stalledAtEnd = false;
+    _prepared = false;
+    _preparedNextId = null;
+    _prepareTimer?.cancel();
+    _prepareScheduledFor = startEngine ? null : song.id;
+    if (!startEngine) _prepareTimer = Timer(prepareDelay, _prepareNext);
     final playCounts = {...state.playCounts};
     if (allowed && _streaming == null) {
       playCounts[song.id] = (playCounts[song.id] ?? 0) + 1;
@@ -429,9 +522,9 @@ class PlaybackViewModel extends Cubit<PlaybackState> {
         current: song,
         trackSlide: trackSlide,
         position: startAt,
-        playing: allowed && _streaming == null,
+        playing: allowed && (_streaming == null || !startEngine),
         error: !allowed,
-        busy: allowed && _streaming != null,
+        busy: allowed && _streaming != null && startEngine,
         duration: song.duration,
         message: allowed
             ? ''
@@ -451,7 +544,7 @@ class PlaybackViewModel extends Cubit<PlaybackState> {
                 .toList()
             : state.recentlyPlayed,
         playCounts: playCounts));
-    if (_streaming != null) {
+    if (_streaming != null && startEngine) {
       if (allowed)
         unawaited(_streaming.play(song, startAt: Duration(seconds: startAt)));
       else
@@ -843,12 +936,16 @@ class PlaybackViewModel extends Cubit<PlaybackState> {
         'playbackPosition': state.position,
       };
 
-  void stopClock() => _timer?.cancel();
+  void stopClock() {
+    _timer?.cancel();
+    _prepareTimer?.cancel();
+  }
   @override
   Future<void> close() {
     stopClock();
     _finishListening(abandoned: false);
     unawaited(_streamSubscription?.cancel());
+    unawaited(_transitionSubscription?.cancel());
     _streaming?.dispose();
     return super.close();
   }

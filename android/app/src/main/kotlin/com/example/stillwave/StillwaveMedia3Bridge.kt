@@ -31,6 +31,7 @@ internal class StillwaveMedia3Bridge(
                     "duration" to intent.getLongExtra(StillwavePlaybackService.EXTRA_DURATION, 0L),
                     "generation" to intent.getLongExtra(StillwavePlaybackService.EXTRA_GENERATION, 0L),
                     "errorCode" to intent.getIntExtra(StillwavePlaybackService.EXTRA_ERROR_CODE, 0),
+                    "transitioned" to intent.getBooleanExtra(StillwavePlaybackService.EXTRA_TRANSITIONED, false),
                     "httpStatus" to intent.getIntExtra(StillwavePlaybackService.EXTRA_HTTP_STATUS, 0).takeIf { it > 0 },
                 ),
             )
@@ -46,6 +47,16 @@ internal class StillwaveMedia3Bridge(
         if (call.method == "transport") {
             val raw = call.arguments as? Map<*, *>
             StillwavePlaybackService.current?.configureTransport(raw?.get("canNext") == true, raw?.get("canPrevious") == true)
+            result.success(null)
+            return
+        }
+        if (call.method == "enqueue") {
+            StillwavePlaybackService.current?.enqueueNext(call.arguments as? Map<*, *> ?: emptyMap<Any, Any>())
+            result.success(null)
+            return
+        }
+        if (call.method == "clearNext") {
+            StillwavePlaybackService.current?.clearNext()
             result.success(null)
             return
         }

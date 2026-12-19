@@ -123,6 +123,21 @@ abstract interface class EqualizerAudioEngine implements AudioEngine {
   void updateEqualizer(AudioEqualizerSettings settings);
 }
 
+/// An engine that can hold the next track and start it by itself when the
+/// current one ends, so there is no silent gap between songs.
+abstract interface class GaplessAudioEngine implements AudioEngine {
+  /// Queues [source] to play after the current item. [generation] tags its
+  /// snapshots once it starts. Replaces any earlier queued item.
+  Future<void> enqueueNext(AudioSourceCandidate source,
+      {required int generation});
+
+  /// Drops the queued item, if any.
+  Future<void> clearNext();
+
+  /// Generations of queued items the engine started on its own.
+  Stream<int> get autoTransitions;
+}
+
 abstract interface class PositionedAudioEngine implements AudioEngine {
   Future<void> playAt(
     List<AudioSourceCandidate> sources, {

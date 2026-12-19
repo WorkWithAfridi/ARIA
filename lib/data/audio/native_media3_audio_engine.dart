@@ -8,7 +8,8 @@ class NativeMedia3AudioEngine
         PositionedAudioEngine,
         EqualizerAudioEngine,
         RemoteTransportAudioEngine,
-        TransitionAudioEngine {
+        TransitionAudioEngine,
+        GaplessAudioEngine {
   static const _methods = MethodChannel('stillwave/media3');
   static const _events = EventChannel('stillwave/media3/events');
 
@@ -30,6 +31,48 @@ class NativeMedia3AudioEngine
   Duration? _duration;
   PlaybackStatus _status = PlaybackStatus.idle;
   bool _closed = false;
+
+  /// The song the service has queued behind the current one, if any.
+  List<AudioSourceCandidate> _nextSources = const [];
+  int? _nextGeneration;
+  final _autoTransitions = StreamController<int>.broadcast();
+  @override
+  Stream<int> get autoTransitions => _autoTransitions.stream;
+
+  Map<String, Object?> _sourceMap(AudioSourceCandidate source) => {
+        'url': source.uri.toString(),
+        'headers': source.headers,
+        'title': source.title ?? 'Stillwave',
+        'artist': source.artist ?? 'YouTube Music',
+        'album': source.album ?? '',
+        'artwork': source.artworkUrl,
+        'videoId': source.videoId,
+      };
+
+  @override
+  Future<void> enqueueNext(AudioSourceCandidate source,
+      {required int generation}) async {
+    if (_closed || _sources.isEmpty) return;
+    _nextSources = List.unmodifiable([source]);
+    _nextGeneration = generation;
+    await _methods.invokeMethod<void>('enqueue', {
+      ..._sourceMap(source),
+      'generation': generation,
+    });
+  }
+
+  @override
+  Future<void> clearNext() async {
+    if (_nextGeneration == null) return;
+    _nextSources = const [];
+    _nextGeneration = null;
+    if (_closed) return;
+    try {
+      await _methods.invokeMethod<void>('clearNext');
+    } on PlatformException {
+      // Nothing was queued on the native side.
+    }
+  }
 
   AudioEqualizerSettings _eqSettings =
       AudioEqualizerSettings(enabled: true, bands: const [0, 0, 0, 0, 0]);
@@ -102,6 +145,8 @@ class NativeMedia3AudioEngine
   }) async {
     _sources = List.unmodifiable(sources);
     _generation = generation;
+    _nextSources = const [];
+    _nextGeneration = null;
     _sourceIndex = 0;
     _reportedSuccessIndex = -1;
     _position = position;
@@ -117,13 +162,7 @@ class NativeMedia3AudioEngine
     _emit();
     try {
       await _methods.invokeMethod<void>('play', {
-        'url': source.uri.toString(),
-        'headers': source.headers,
-        'title': source.title ?? 'Stillwave',
-        'artist': source.artist ?? 'YouTube Music',
-        'album': source.album ?? '',
-        'artwork': source.artworkUrl,
-        'videoId': source.videoId,
+        ..._sourceMap(source),
         'position': _position.inMilliseconds,
         'generation': _generation,
         'equalizer': _eqSettings.toMap(),
@@ -138,6 +177,18 @@ class NativeMedia3AudioEngine
   void _onEvent(Object? raw) {
     if (_closed || raw is! Map<Object?, Object?>) return;
     final generation = (raw['generation'] as num?)?.toInt();
+    if (raw['transitioned'] == true &&
+        generation != null &&
+        generation == _nextGeneration) {
+      // The service moved onto the queued song by itself.
+      _sources = _nextSources;
+      _generation = generation;
+      _sourceIndex = 0;
+      _reportedSuccessIndex = -1;
+      _nextSources = const [];
+      _nextGeneration = null;
+      _autoTransitions.add(generation);
+    }
     if (generation != null && generation != _generation) return;
     final command = raw['command'];
     if (command == 'next' || command == 'previous') {
@@ -232,6 +283,8 @@ class NativeMedia3AudioEngine
     _eqTimer = null;
     _sources = const [];
     _sourceIndex = -1;
+    _nextSources = const [];
+    _nextGeneration = null;
     _status = PlaybackStatus.idle;
     _position = Duration.zero;
     _duration = null;
@@ -259,5 +312,6 @@ class NativeMedia3AudioEngine
     await _snapshots.close();
     await _eqStatuses.close();
     await _remoteCommands.close();
+    await _autoTransitions.close();
   }
 }

@@ -22,8 +22,120 @@ class StreamingPlaybackState {
 
 /// Owns play requests, stale-response guards, retry and error presentation.
 class StreamingPlaybackController {
-  StreamingPlaybackController(this.resolver, this.engine) {
+  StreamingPlaybackController(this.resolver, this.engine,
+      {DateTime Function()? clock})
+      : _clock = clock ?? DateTime.now {
     _subscription = engine.snapshots.listen(_onSnapshot);
+    final transport = engine;
+    if (transport is GaplessAudioEngine) {
+      _transitionSubscription =
+          transport.autoTransitions.listen(_onAutoTransition);
+    }
+  }
+
+  final DateTime Function() _clock;
+  StreamSubscription<int>? _transitionSubscription;
+
+  /// Songs the engine started by itself from [prepareNext] (gapless).
+  final StreamController<Song> _transitions = StreamController<Song>.broadcast();
+  Stream<Song> get transitions => _transitions.stream;
+
+  /// Resolved sources for upcoming songs, so starting them skips resolution.
+  final Map<String, ({List<AudioSourceCandidate> sources, DateTime at})>
+      _prefetched = {};
+  static const _prefetchLifetime = Duration(minutes: 20);
+  Song? _nextTrack;
+  int? _nextGeneration;
+  List<AudioSourceCandidate> _nextSources = const [];
+  int _prepareToken = 0;
+
+  /// Generations for queued next items live far from play generations, so a
+  /// late event for one can never be mistaken for the other.
+  static const _nextGenerationOffset = 1 << 20;
+
+  bool _fresh(List<AudioSourceCandidate> sources, DateTime at) {
+    final now = _clock();
+    if (now.difference(at) > _prefetchLifetime) return false;
+    return sources.every((source) =>
+        source.expiresAt == null ||
+        source.expiresAt!.isAfter(now.add(const Duration(minutes: 2))));
+  }
+
+  Future<List<AudioSourceCandidate>> _resolve(Song track) async {
+    final cached = _prefetched.remove(track.id);
+    if (cached != null && _fresh(cached.sources, cached.at)) {
+      return cached.sources;
+    }
+    return resolver.resolve(track);
+  }
+
+  /// Resolves [track] ahead of time and, when the engine supports it, queues
+  /// it to start the moment the current song ends. Null clears what was
+  /// prepared. Failures are silent: the normal path resolves again on play.
+  Future<void> prepareNext(Song? track, {bool gapless = true}) async {
+    if (_closed) return;
+    if (track?.id == _nextTrack?.id && (track == null || _nextSources.isNotEmpty)) {
+      return;
+    }
+    final token = ++_prepareToken;
+    await _clearQueuedNext();
+    if (track == null) return;
+    _nextTrack = track;
+    try {
+      final cached = _prefetched[track.id];
+      final sources = cached != null && _fresh(cached.sources, cached.at)
+          ? cached.sources
+          : await resolver.resolve(track).timeout(const Duration(seconds: 17));
+      if (_closed || token != _prepareToken || sources.isEmpty) return;
+      _prefetched
+        ..removeWhere((id, _) => id != track.id)
+        ..[track.id] = (sources: sources, at: _clock());
+      final transport = engine;
+      final playing = _status == PlaybackStatus.playing ||
+          _status == PlaybackStatus.paused ||
+          _status == PlaybackStatus.buffering;
+      if (!gapless || transport is! GaplessAudioEngine || !playing) return;
+      final generation = _generation + _nextGenerationOffset;
+      _nextGeneration = generation;
+      _nextSources = sources;
+      await transport.enqueueNext(sources.first, generation: generation);
+    } catch (_) {
+      if (token == _prepareToken) _nextTrack = null;
+    }
+  }
+
+  Future<void> _clearQueuedNext() async {
+    final queued = _nextGeneration != null;
+    _nextTrack = null;
+    _nextGeneration = null;
+    _nextSources = const [];
+    final transport = engine;
+    if (queued && transport is GaplessAudioEngine) {
+      try {
+        await transport.clearNext();
+      } catch (_) {
+        // The service may already have moved on; nothing to clear.
+      }
+    }
+  }
+
+  void _onAutoTransition(int generation) {
+    final track = _nextTrack;
+    if (_closed || generation != _nextGeneration || track == null) return;
+    _generation = generation;
+    _track = track;
+    _sources = _nextSources;
+    _prefetched.remove(track.id);
+    _nextTrack = null;
+    _nextGeneration = null;
+    _nextSources = const [];
+    _position = Duration.zero;
+    _duration = null;
+    _retried = false;
+    _error = null;
+    _status = PlaybackStatus.playing;
+    _transitions.add(track);
+    _emit();
   }
 
   final PlaybackResolver resolver;
@@ -72,6 +184,10 @@ class StreamingPlaybackController {
     _track = track;
     _position = startAt;
     _duration = null;
+    _prepareToken++;
+    _nextTrack = null;
+    _nextGeneration = null;
+    _nextSources = const [];
     _beginDeadline();
     return _start(track);
   }
@@ -105,7 +221,7 @@ class StreamingPlaybackController {
       final sources =
           await (refreshing && provider is RefreshablePlaybackResolver
                   ? provider.resolveFresh(track, _sources)
-                  : provider.resolve(track))
+                  : _resolve(track))
               .timeout(const Duration(seconds: 17));
       if (_closed || generation != _generation) return;
       if (sources.isEmpty) throw StateError('No playable audio source.');
@@ -185,6 +301,10 @@ class StreamingPlaybackController {
 
   Future<void> stop() async {
     ++_generation;
+    _prepareToken++;
+    _nextTrack = null;
+    _nextGeneration = null;
+    _nextSources = const [];
     _deadline?.cancel();
     _deadline = null;
     _seekTimer?.cancel();
@@ -256,6 +376,8 @@ class StreamingPlaybackController {
     _seekTimer?.cancel();
     _generation++;
     unawaited(_subscription?.cancel());
+    unawaited(_transitionSubscription?.cancel());
     unawaited(_states.close());
+    unawaited(_transitions.close());
   }
 }
