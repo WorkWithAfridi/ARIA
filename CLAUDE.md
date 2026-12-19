@@ -8,6 +8,7 @@ The long-form docs are the source of truth. Read the relevant one before a non-t
 - `docs/ARCHITECTURE.md`: layers, which ViewModel owns which state, Home/Library feed ranking, persistence, UI/motion rules.
 - `docs/STREAMING.md`: provider strategy, playback boundaries, EQ, background playback, pagination, Android downloads.
 - `docs/RESEARCH.md`: background research notes.
+- `docs/HOME_RECOMMENDATIONS.md`: how Home ranking works today, known weaknesses, and the phased improvement plan. Read it before touching `home_feed.dart` or discovery.
 - `.github/agents/*.agent.md`: focused guardrails for playback, discovery/catalog and Flutter UI work. Follow the one that matches the task.
 
 ## Non-obvious structure (read this first)
