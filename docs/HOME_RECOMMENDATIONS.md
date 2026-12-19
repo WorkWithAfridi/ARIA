@@ -1,6 +1,23 @@
 # Home and recommendations: current state and improvement plan
 
-Status: research and plan, written 2026-12-19. Nothing in this document is implemented yet unless it is marked as done. Update this file as phases land.
+Status: written 2026-12-19. **Phases 1 and 2 are implemented** (see "Implemented" below). Sections 1 and 2 describe the code *before* those phases; Phases 3–5 are still a plan.
+
+## Implemented (Phases 1 and 2)
+
+- **Event log.** `ListeningEvent` (`music_entities.dart`) is recorded by `PlaybackViewModel` when a listen ends: `completed`, `partial` (qualified, then the listener moved on) or `skipped` (left before qualifying). The newest 500 events within 90 days are saved under `listeningEvents`. The playback state exposes them as `PlaybackState.events`.
+- **Qualified plays.** With a real engine, a play counts (`playCounts`, `recentlyPlayed`) only after 30 s of *actually played* time, or half of a shorter track. Time is summed from engine position snapshots; seeks and pauses don't count. The simulated demo transport has no real listening, so it still counts a play immediately and records no events.
+- **Scoring.** `ListeningProfile` (`lib/app/session/listening_profile.dart`) replaces the fixed familiarity formula: weights are 10 per completed play, 6 per partial, −6 per skip, decayed with a 14-day half-life, plus a stable like bonus (12) and onboarding-song bonus. Plays that predate the log are folded in as 30-day-old observations (the newest one placed by its position in `recentlyPlayed`). Disliked songs and heavily skipped artists are pushed out of discoveries.
+- **Time windows.** Quick picks add 1.5× the last 7 days. New **Forgotten favorites** shelf: liked or repeatedly played songs not played for 30+ days.
+- **Daypart.** Artists get up to a 15% boost for the current time of day (morning, afternoon, evening, night), only once there are 30 qualified plays. The weekday/weekend split from the plan was *not* built: it is too sparse at this volume.
+- **Rotation.** Songs shown on Home the last three days are penalised, and exact score ties are broken by a stable per-day hash instead of insertion order. Yesterday's list is saved in `shownHistory`; today's list is overwritten on each recompute, so a feed never penalises itself within a day.
+- **Negative feedback.** Track menu → *Not interested* / *Don't recommend this artist* (with Undo). Stored in `LibraryState.hiddenTracks` / `hiddenArtists`, saved, and listed with *Restore* in Settings → Hidden from Home. They're hard filters in the feed and in related-music warming.
+- **Bounded candidates.** Home draws from evidence (plays, likes, playlists, queue, downloads), the taste song, provider shelves, related lists and the repository's own starting catalog; arbitrary old search results no longer count as discoveries. The saved `catalog` keeps referenced tracks plus the newest 600 others.
+- **Memoised feed.** `MusicSession.homeFeed` caches its result and recomputes only when its inputs change (catalog, plays, events, queue, library, downloads, offline, taste song, related cache or the day). Playback state now keeps collection identity across progress ticks, and persistence skips position-only updates. `HomePage` no longer rebuilds on Search state.
+- **Related cache.** Each seed stores a fetch time (`relatedFetchedAt`); lists older than 3 days are refreshed (a failed refresh keeps the old list), up to 8 seeds are warmed (taste song, recent, top-scored, one per top artist, likes), and only the 30 newest are kept.
+
+Not yet done from these phases: `source` on events and recent collections/artists in *Jump back in* (needs the entry point passed through playback).
+
+Tests: `test/home_signals_test.dart` (profile maths, event recording, hides, rotation, forgotten favorites, cache refresh, persistence and legacy snapshots).
 
 ## 1. How Home works today
 

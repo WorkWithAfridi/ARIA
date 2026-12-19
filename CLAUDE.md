@@ -34,7 +34,7 @@ The long-form docs are the source of truth. Read the relevant one before a non-t
 | Android downloads | `DownloadsViewModel` ↔ `StillwaveDownloads.kt` / `StillwaveDownloadService.kt` / `StillwaveMp3Encoder.kt` (channel `stillwave/downloads`) |
 | SABR | `android/.../stillwave/sabr/` |
 | Play request lifecycle | `lib/app/playback/streaming_controller.dart` |
-| Home / Library projections | `lib/app/session/home_feed.dart`, `lib/app/session/library_feed.dart` |
+| Home / Library projections | `lib/app/session/home_feed.dart` (pure ranking), `lib/app/session/listening_profile.dart` (decayed taste scores), `lib/app/session/library_feed.dart`; `MusicSession.homeFeed` memoises Home |
 | Theme / motion | `lib/core/theme/app_theme.dart` (Manrope body text, SpaceGrotesk wordmark), `lib/core/motion/app_motion.dart` |
 | Shared widgets | `lib/presentation/widgets/common_widgets.dart` (TrackRow, ArtworkCard, MiniPlayer, PhosphorAssetIcon…) |
 
