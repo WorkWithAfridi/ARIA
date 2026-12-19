@@ -1,27 +1,62 @@
 part of '../../../app/app.dart';
 
-class EqualizerPage extends StatelessWidget {
+class EqualizerPage extends StatefulWidget {
   const EqualizerPage({super.key, required this.s});
   final MusicSession s;
+
+  @override
+  State<EqualizerPage> createState() => _EqualizerPageState();
+}
+
+/// Ten bands shown as five pairs in the simple view.
+const _bandPairs = <(int, String)>[
+  (0, '31–62 Hz'),
+  (2, '125–250 Hz'),
+  (4, '500 Hz–1 kHz'),
+  (6, '2–4 kHz'),
+  (8, '8–16 kHz'),
+];
+
+String _frequencyLabel(double hz) => hz >= 1000
+    ? '${(hz / 1000).toStringAsFixed(hz % 1000 == 0 ? 0 : 1)} kHz'
+    : '${hz.toStringAsFixed(0)} Hz';
+
+class _EqualizerPageState extends State<EqualizerPage> {
+  bool _detailed = false;
+
+  MusicSession get s => widget.s;
+
+  @override
+  void dispose() {
+    // Never leave the sound bypassed if the page closes mid-compare.
+    s.equalizer.setComparing(false);
+    super.dispose();
+  }
+
+  String _status(EqualizerState state) => !s.repository.isOnline
+      ? 'Local preview · settings are saved'
+      : !s.supportsEqualizer
+          ? 'Live EQ is unavailable on this platform. Your settings are saved.'
+          : state.processingStatus == EqualizerProcessingStatus.unavailable
+              ? 'This audio output cannot apply EQ. Your settings are saved.'
+              : !state.enabled
+                  ? 'Bypassed · original sound'
+                  : state.processingStatus == EqualizerProcessingStatus.active
+                      ? 'EQ is active on your audio output'
+                      : 'Ready when playback starts';
+
   @override
   Widget build(BuildContext context) => SessionView(
       session: s,
       aspects: const [SessionAspect.equalizer],
       builder: (context) {
         final state = s.equalizer.state;
-        final status = !s.repository.isOnline
-            ? 'Local preview · settings are saved'
-            : !s.supportsEqualizer
-                ? 'Live EQ is unavailable on this platform. Your settings are saved.'
-                : state.processingStatus ==
-                        EqualizerProcessingStatus.unavailable
-                    ? 'This audio output cannot apply EQ. Your settings are saved.'
-                    : !state.enabled
-                        ? 'Bypassed · original sound'
-                        : state.processingStatus ==
-                                EqualizerProcessingStatus.active
-                            ? 'EQ is active on your audio output'
-                            : 'Ready when playback starts';
+        final theme = Theme.of(context);
+        final names = [
+          ...EqualizerViewModel.presets.keys,
+          ...state.savedPresets.keys,
+          if (state.preset == 'Custom') 'Custom',
+        ];
         return DetailFrame(
             s: s,
             title: 'Equalizer',
@@ -33,48 +68,115 @@ class EqualizerPage extends StatelessWidget {
                       SwitchListTile(
                           contentPadding: EdgeInsets.zero,
                           title: const Text('Equalizer'),
-                          subtitle: Text(status),
+                          subtitle: Text(_status(state)),
                           value: state.enabled,
                           onChanged: s.setEq),
+                      const SizedBox(height: 12),
+                      _ResponseCurve(state: state),
+                      const SizedBox(height: 8),
+                      Row(children: [
+                        Expanded(
+                            child: Text(
+                                state.comparing
+                                    ? 'Playing the original sound'
+                                    : 'Hold to hear the original and compare',
+                                style: theme.textTheme.bodySmall)),
+                        Listener(
+                            onPointerDown: (_) =>
+                                s.equalizer.setComparing(true),
+                            onPointerUp: (_) =>
+                                s.equalizer.setComparing(false),
+                            onPointerCancel: (_) =>
+                                s.equalizer.setComparing(false),
+                            child: FilledButton.tonalIcon(
+                                onPressed: state.enabled ? () {} : null,
+                                icon: PhosphorAssetIcon.fromMaterialIcon(
+                                    Icons.graphic_eq),
+                                label: const Text('Compare'))),
+                      ]),
                       const SizedBox(height: 20),
-                      const SectionTitle('Preset'),
-                      ListTile(
-                          contentPadding: EdgeInsets.zero,
-                          title: Text(s.preset),
-                          subtitle: const Text(
-                              'Choose a sound or save your own curve'),
-                          trailing: PhosphorAssetIcon.fromMaterialIcon(Icons.expand_more),
-                          onTap: () => openScreen(context, PresetsPage(s: s))),
-                      const SizedBox(height: 16),
-                      Semantics(
-                          label:
-                              'Saved band gains: ${state.bands.map((gain) => '${gain.toStringAsFixed(1)} decibels').join(', ')}',
-                          child: ExcludeSemantics(
-                              child: SizedBox(
-                                  height: 88,
-                                  child: CustomPaint(
-                                      painter: _EqualizerCurvePainter(
-                                          state.bands,
-                                          Theme.of(context).colorScheme,
-                                          state.enabled))))),
+                      Row(children: [
+                        const Expanded(child: SectionTitle('Preset')),
+                        TextButton(
+                            onPressed: () =>
+                                openScreen(context, PresetsPage(s: s)),
+                            child: const Text('Manage')),
+                      ]),
+                      SingleChildScrollView(
+                          scrollDirection: Axis.horizontal,
+                          child: Row(children: [
+                            for (final name in names)
+                              Padding(
+                                  padding: const EdgeInsets.only(right: 8),
+                                  child: ChoiceChip(
+                                      label: Text(name),
+                                      selected: state.preset == name,
+                                      onSelected: state.enabled
+                                          ? (_) => s.selectPreset(name)
+                                          : null)),
+                          ])),
                       const SizedBox(height: 20),
                       const SectionTitle('Frequency bands'),
-                      Text('Fine-tune your sound in 0.5 dB steps.',
-                          style: Theme.of(context).textTheme.bodySmall),
+                      Wrap(spacing: 8, children: [
+                        ChoiceChip(
+                            label: const Text('Simple'),
+                            selected: !_detailed,
+                            onSelected: (_) =>
+                                setState(() => _detailed = false)),
+                        ChoiceChip(
+                            label: const Text('Detailed'),
+                            selected: _detailed,
+                            onSelected: (_) =>
+                                setState(() => _detailed = true)),
+                      ]),
+                      const SizedBox(height: 8),
+                      Text(
+                          _detailed
+                              ? 'Ten bands in 0.5 dB steps.'
+                              : 'Five ranges; each moves two bands together.',
+                          style: theme.textTheme.bodySmall),
                       const SizedBox(height: 12),
-                      for (var i = 0; i < 5; i++)
-                        _EqualizerBandControl(s: s, index: i),
+                      if (_detailed)
+                        for (var i = 0; i < state.bands.length; i++)
+                          _EqualizerBandControl(
+                              label: _frequencyLabel(
+                                  AudioEqualizerSettings.frequencies[i]),
+                              gain: state.bands[i],
+                              enabled: state.enabled,
+                              onChanged: (value) => s.adjustBand(i, value))
+                      else
+                        for (final (start, label) in _bandPairs)
+                          _EqualizerBandControl(
+                              label: label,
+                              gain: (state.bands[start] +
+                                      state.bands[start + 1]) /
+                                  2,
+                              enabled: state.enabled,
+                              onChanged: (value) => s.equalizer.shiftBands(
+                                  start,
+                                  2,
+                                  value -
+                                      (state.bands[start] +
+                                              state.bands[start + 1]) /
+                                          2)),
                       const SizedBox(height: 24),
                       const Divider(height: 1),
                       const SizedBox(height: 20),
                       const SectionTitle('Output level'),
+                      SwitchListTile(
+                          contentPadding: EdgeInsets.zero,
+                          title: const Text('Normalize volume'),
+                          subtitle: const Text(
+                              'Play every song at a similar loudness'),
+                          value: state.normalize,
+                          onChanged: s.equalizer.setNormalize),
                       Text('Preamp · ${state.preampDb.toStringAsFixed(1)} dB',
-                          style: Theme.of(context).textTheme.bodyMedium),
+                          style: theme.textTheme.bodyMedium),
                       Slider(
                           value: state.preampDb,
                           min: -12,
-                          max: 0,
-                          divisions: 24,
+                          max: AudioEqualizerSettings.maxPreampDb,
+                          divisions: 36,
                           label: '${state.preampDb.toStringAsFixed(1)} dB',
                           semanticFormatterCallback: (value) =>
                               '${value.toStringAsFixed(1)} decibels preamp',
@@ -90,13 +192,33 @@ class EqualizerPage extends StatelessWidget {
                               ? s.equalizer.setAutoHeadroom
                               : null),
                       Text(
-                          'Calculated output trim: ${state.settings.effectivePreampDb.toStringAsFixed(1)} dB',
-                          style: Theme.of(context).textTheme.bodySmall),
+                          'Calculated output trim: ${state.settings.effectivePreampDb.toStringAsFixed(1)} dB. A limiter keeps boosts from clipping.',
+                          style: theme.textTheme.bodySmall),
+                      SwitchListTile(
+                          contentPadding: EdgeInsets.zero,
+                          title: const Text('Mono audio'),
+                          subtitle: const Text(
+                              'Play the same sound in both ears'),
+                          value: state.mono,
+                          onChanged: s.equalizer.setMono),
+                      const SizedBox(height: 12),
+                      const Divider(height: 1),
+                      const SizedBox(height: 20),
+                      const SectionTitle('Outputs'),
+                      SwitchListTile(
+                          contentPadding: EdgeInsets.zero,
+                          title: const Text('Remember a preset per output'),
+                          subtitle: Text(state.output == null
+                              ? 'Switches when you change speakers or headphones'
+                              : 'Now playing through ${state.output!.label}'),
+                          value: state.perOutput,
+                          onChanged: s.equalizer.setPerOutput),
                       const SizedBox(height: 24),
                       Wrap(spacing: 12, runSpacing: 8, children: [
                         FilledButton.tonalIcon(
                             onPressed: s.equalizer.reset,
-                            icon: PhosphorAssetIcon.fromMaterialIcon(Icons.restart_alt),
+                            icon: PhosphorAssetIcon.fromMaterialIcon(
+                                Icons.restart_alt),
                             label: const Text('Reset')),
                         TextButton.icon(
                             onPressed: () {
@@ -105,7 +227,8 @@ class EqualizerPage extends StatelessWidget {
                                   const SnackBar(
                                       content: Text('Custom preset saved')));
                             },
-                            icon: PhosphorAssetIcon.fromMaterialIcon(Icons.bookmark_border),
+                            icon: PhosphorAssetIcon.fromMaterialIcon(
+                                Icons.bookmark_border),
                             label: const Text('Save preset')),
                         TextButton.icon(
                             onPressed: () => showDialog<void>(
@@ -120,43 +243,88 @@ class EqualizerPage extends StatelessWidget {
       });
 }
 
-class _EqualizerBandControl extends StatelessWidget {
-  const _EqualizerBandControl({required this.s, required this.index});
-  final MusicSession s;
-  final int index;
+/// The EQ curve with frequency labels. It is greyed out while bypassed or
+/// comparing.
+class _ResponseCurve extends StatelessWidget {
+  const _ResponseCurve({required this.state});
+  final EqualizerState state;
+
   @override
   Widget build(BuildContext context) {
-    final gain = s.bands[index];
-    final frequency = ['60 Hz', '230 Hz', '1 kHz', '4 kHz', '16 kHz'][index];
+    final theme = Theme.of(context);
+    final active = state.enabled && !state.comparing;
+    return Semantics(
+        label:
+            'Equalizer curve: ${[
+          for (var i = 0; i < state.bands.length; i++)
+            '${_frequencyLabel(AudioEqualizerSettings.frequencies[i])} ${state.bands[i].toStringAsFixed(1)} decibels'
+        ].join(', ')}',
+        child: ExcludeSemantics(
+            child: Column(children: [
+          SizedBox(
+              height: 132,
+              child: CustomPaint(
+                  size: Size.infinite,
+                  painter: _EqualizerCurvePainter(
+                      state.bands, theme.colorScheme, active))),
+          const SizedBox(height: 6),
+          Row(children: [
+            for (final (index, hz) in const [31.0, 250.0, 2000.0, 16000.0]
+                .indexed)
+              Expanded(
+                  child: Text(_frequencyLabel(hz),
+                      maxLines: 1,
+                      softWrap: false,
+                      overflow: TextOverflow.fade,
+                      textAlign: index == 0
+                          ? TextAlign.start
+                          : index == 3
+                              ? TextAlign.end
+                              : TextAlign.center,
+                      style: theme.textTheme.labelSmall))
+          ]),
+        ])));
+  }
+}
+
+class _EqualizerBandControl extends StatelessWidget {
+  const _EqualizerBandControl(
+      {required this.label,
+      required this.gain,
+      required this.enabled,
+      required this.onChanged});
+  final String label;
+  final double gain;
+  final bool enabled;
+  final ValueChanged<double> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final value = gain.clamp(-12.0, 12.0);
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Row(children: [
         Expanded(
-            child:
-                Text(frequency, style: Theme.of(context).textTheme.labelLarge)),
-        Text('${gain > 0 ? '+' : ''}${gain.toStringAsFixed(1)} dB'),
+            child: Text(label, style: Theme.of(context).textTheme.labelLarge)),
+        Text('${value > 0 ? '+' : ''}${value.toStringAsFixed(1)} dB'),
       ]),
       Row(children: [
         IconButton(
-            tooltip: 'Decrease $frequency',
-            onPressed: s.eq && gain > -12
-                ? () => s.adjustBand(index, gain - .5)
-                : null,
+            tooltip: 'Decrease $label',
+            onPressed: enabled && value > -12 ? () => onChanged(value - .5) : null,
             icon: PhosphorAssetIcon.fromMaterialIcon(Icons.remove)),
         Expanded(
             child: Slider(
-                value: gain,
+                value: value,
                 min: -12,
                 max: 12,
                 divisions: 48,
-                label: '${gain.toStringAsFixed(1)} dB',
-                semanticFormatterCallback: (value) =>
-                    '$frequency, ${value.toStringAsFixed(1)} decibels',
-                onChanged:
-                    s.eq ? (value) => s.adjustBand(index, value) : null)),
+                label: '${value.toStringAsFixed(1)} dB',
+                semanticFormatterCallback: (v) =>
+                    '$label, ${v.toStringAsFixed(1)} decibels',
+                onChanged: enabled ? onChanged : null)),
         IconButton(
-            tooltip: 'Increase $frequency',
-            onPressed:
-                s.eq && gain < 12 ? () => s.adjustBand(index, gain + .5) : null,
+            tooltip: 'Increase $label',
+            onPressed: enabled && value < 12 ? () => onChanged(value + .5) : null,
             icon: PhosphorAssetIcon.fromMaterialIcon(Icons.add)),
       ]),
     ]);
@@ -168,8 +336,10 @@ class _EqualizerCurvePainter extends CustomPainter {
   final List<double> bands;
   final ColorScheme scheme;
   final bool enabled;
+
   @override
   void paint(Canvas canvas, Size size) {
+    if (bands.length < 2) return;
     final grid = Paint()
       ..color = scheme.outlineVariant.withValues(alpha: .55)
       ..strokeWidth = 1;
@@ -179,19 +349,39 @@ class _EqualizerCurvePainter extends CustomPainter {
     final points = [
       for (var i = 0; i < bands.length; i++)
         Offset(i * size.width / (bands.length - 1),
-            (12 - bands[i]) / 24 * size.height)
+            (12 - bands[i].clamp(-12.0, 12.0)) / 24 * size.height)
     ];
+    // A smooth curve through the band points (Catmull-Rom as cubics).
     final path = Path()..moveTo(points.first.dx, points.first.dy);
-    for (final point in points.skip(1)) path.lineTo(point.dx, point.dy);
+    for (var i = 0; i < points.length - 1; i++) {
+      final p0 = points[i == 0 ? 0 : i - 1];
+      final p1 = points[i];
+      final p2 = points[i + 1];
+      final p3 = points[i + 2 < points.length ? i + 2 : i + 1];
+      path.cubicTo(
+          p1.dx + (p2.dx - p0.dx) / 6,
+          p1.dy + (p2.dy - p0.dy) / 6,
+          p2.dx - (p3.dx - p1.dx) / 6,
+          p2.dy - (p3.dy - p1.dy) / 6,
+          p2.dx,
+          p2.dy);
+    }
     final color = enabled ? scheme.primary : scheme.outline;
+    final fill = Path.from(path)
+      ..lineTo(size.width, size.height / 2)
+      ..lineTo(0, size.height / 2)
+      ..close();
+    canvas.drawPath(fill, Paint()..color = color.withValues(alpha: .12));
     canvas.drawPath(
         path,
         Paint()
           ..color = color
-          ..strokeWidth = 2
-          ..style = PaintingStyle.stroke);
-    for (final point in points)
+          ..strokeWidth = 2.5
+          ..style = PaintingStyle.stroke
+          ..strokeCap = StrokeCap.round);
+    for (final point in points) {
       canvas.drawCircle(point, 3, Paint()..color = color);
+    }
   }
 
   @override

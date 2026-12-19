@@ -55,7 +55,8 @@ void main() {
     await s.save();
     final restored = MusicSession(persist: false);
     await restored.restore();
-    expect(restored.equalizer.state.savedPresets['Evening'], [0, 0, 3.5, 0, 0]);
+    expect(restored.equalizer.state.savedPresets['Evening'],
+        [0, 0, 3.5, 0, 0, 0, 0, 0, 0, 0]);
     expect(restored.equalizer.state.preampDb, -4.5);
     expect(restored.equalizer.state.autoHeadroom, false);
     final legacy = EqualizerViewModel();
@@ -75,7 +76,9 @@ void main() {
       }
     });
     expect(legacy.state.savedPresets, isEmpty);
-    expect(legacy.state.bands, [8, 5, 0, -2, -3]);
+    // Five-band snapshots from before the 10-band EQ are spread over ten.
+    expect(legacy.state.bands, EqualizerViewModel.presets['Bass']);
+    expect(legacy.state.bands, hasLength(10));
     await legacy.close();
     await s.close();
     await restored.close();
@@ -158,7 +161,8 @@ void main() {
         home: EqualizerPage(s: s)));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
-    await tester.scrollUntilVisible(find.text('Save as…'), 250);
+    await tester.scrollUntilVisible(find.text('Save as…'), 250,
+        scrollable: find.byType(Scrollable).first);
     await tester.ensureVisible(find.text('Save as…'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Save as…'));

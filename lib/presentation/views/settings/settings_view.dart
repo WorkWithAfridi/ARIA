@@ -292,7 +292,16 @@ class PlaybackPreferences extends StatelessWidget {
                     title: const Text('Autoplay similar music'),
                     subtitle: const Text('Keep playing similar songs when your queue ends'),
                     value: s.playback.state.autoplay,
-                    onChanged: s.setAutoplay))
+                    onChanged: s.setAutoplay)),
+            SessionView(
+                session: s,
+                aspects: const [SessionAspect.equalizer],
+                builder: (context) => SwitchListTile(
+                    title: const Text('Normalize volume'),
+                    subtitle:
+                        const Text('Play every song at a similar loudness'),
+                    value: s.equalizer.state.normalize,
+                    onChanged: s.equalizer.setNormalize))
           ])));
 }
 
