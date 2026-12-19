@@ -47,7 +47,9 @@ class _NowPlayingState extends State<NowPlaying> {
   void _showPlayerOptions() => showModalBottomSheet<void>(
       context: context,
       showDragHandle: true,
+      isScrollControlled: true,
       builder: (sheet) => SafeArea(
+          child: SingleChildScrollView(
               child: Column(mainAxisSize: MainAxisSize.min, children: [
             ListTile(
                 leading: PhosphorAssetIcon.fromMaterialIcon(Icons.queue_music),
@@ -137,7 +139,7 @@ class _NowPlayingState extends State<NowPlaying> {
                   Navigator.pop(sheet);
                   showTrackActions(context, s, s.current);
                 }),
-          ])));
+          ]))));
 
   @override
   Widget build(BuildContext context) => SessionView(
