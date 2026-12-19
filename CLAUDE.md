@@ -11,6 +11,7 @@ The long-form docs are the source of truth. Read the relevant one before a non-t
 - `docs/HOME_RECOMMENDATIONS.md`: how Home ranking works today, known weaknesses, and the phased improvement plan. Read it before touching `home_feed.dart` or discovery.
 - `docs/DESIGN_SYSTEM.md`: the visual rules (flat artwork-led layout, color/type/shape tokens, button roles, rows, sections, motion, checklist). **Read it before any UI change** and follow it.
 - `docs/SEARCH_LIBRARY.md`: how Search and Library work today, their gaps, and the phased plan (S1–S2, L1–L3). Read it before changing the search or library views, view models or `library_feed.dart`.
+- `docs/PLAYER_QUEUE.md`: how the player, queue, transitions and equalizer work today, their gaps, and the phased plan (Q1–Q5: endless autoplay queue, queue UI, gapless, loudness/EQ). Read it before touching `playback_view_model.dart`, `player_view.dart`, the streaming controller or the EQ.
 - `.github/agents/*.agent.md`: focused guardrails for playback, discovery/catalog and Flutter UI work. Follow the one that matches the task.
 
 ## Non-obvious structure (read this first)
