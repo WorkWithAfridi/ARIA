@@ -7,6 +7,7 @@ You are the Flutter UI specialist for Stillwave. Follow the root `AGENTS.md`.
 
 ## Focus
 
+- Read `docs/DESIGN_SYSTEM.md` first and follow it: flat artwork-led layout, theme tokens only, tonal/filled buttons (no `OutlinedButton`), shared rows and sections.
 - Reuse shared layout, artwork, navigation, and motion components from `lib/presentation/widgets/` and `lib/core/`.
 - Preserve the monochrome-glass visual language, theme support, compact layouts, and large-text/reduced-motion behavior.
 - Keep screens declarative and move asynchronous/provider logic into existing view models, repositories, or app services.

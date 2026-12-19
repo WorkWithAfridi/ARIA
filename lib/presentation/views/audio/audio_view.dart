@@ -94,7 +94,7 @@ class EqualizerPage extends StatelessWidget {
                           style: Theme.of(context).textTheme.bodySmall),
                       const SizedBox(height: 24),
                       Wrap(spacing: 12, runSpacing: 8, children: [
-                        OutlinedButton.icon(
+                        FilledButton.tonalIcon(
                             onPressed: s.equalizer.reset,
                             icon: PhosphorAssetIcon.fromMaterialIcon(Icons.restart_alt),
                             label: const Text('Reset')),
