@@ -15,6 +15,7 @@ The long-form docs are the source of truth. Read the relevant one before a non-t
 - `docs/WIDGETS.md`: Android home screen widget research and the phased plan (W1 plumbing + Now Playing, W2 Start listening, W3 polish). Read it before adding widget code, the `stillwave/widgets` channel or `ACTION_PREPARE`.
 - `docs/NAVIGATION_SETTINGS.md`: the bottom-bar redesign (Home, Search, Player, Library, Explore; Settings behind a header gear) and fixes for the Backup, Hidden music and Widgets pages (N1–N2). Read it before touching `AppNavigation`, `Page`/`DetailFrame` headers or those settings pages.
 - `docs/EXPLORE.md`: the Explore swipe feed: free candidate sources, the on-device ranking/bandit engine, preview playback and the phased plan (E0–E4). Read it before adding Explore code or the `stillwave/preview` channel.
+- `docs/ONBOARDING.md`: the intro/onboarding audit and the phased plan (O1–O4: welcome and feature tour, artist taste picker, setup and building, What's new). Read it before touching `intro_view.dart`, `IntroViewModel` or `seedHomeFromSong`.
 - `.github/agents/*.agent.md`: focused guardrails for playback, discovery/catalog and Flutter UI work. Follow the one that matches the task.
 
 ## Non-obvious structure (read this first)
