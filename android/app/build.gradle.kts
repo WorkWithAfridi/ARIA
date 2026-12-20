@@ -38,6 +38,14 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
+    // Provider logic shared with the Windows sidecar (see docs/WINDOWS.md). It
+    // must not use android.* or io.flutter.*.
+    sourceSets {
+        getByName("main") {
+            java.directories.add("../../native/core/src/main/kotlin")
+        }
+    }
+
     defaultConfig {
         applicationId = "com.workwithafridi.stillwave"
         testInstrumentationRunner = "com.workwithafridi.stillwave.Mp3Instrumentation"
