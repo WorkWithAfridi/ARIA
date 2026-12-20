@@ -11,6 +11,37 @@ Read with [STREAMING.md](STREAMING.md) (provider and playback boundaries),
 [EXPLORE.md](EXPLORE.md) (preview engine), [WIDGETS.md](WIDGETS.md) (what the
 Android widgets do) and [RELEASE.md](RELEASE.md).
 
+## Status (as built)
+
+D0 is partly done and D1 is built but not shipped. Where this differs from the
+plan below, this section wins.
+
+- **Feature flags** (`docs/PLATFORM_FEATURES.md`): every platform check in
+  `lib/` now goes through `Features.current.has(Feature.x)`. Tests freeze each
+  platform's shipped set and fail on direct platform reads. Android behaviour
+  is unchanged.
+- **Baseline:** `flutter analyze` is clean. 41 tests still fail; all were
+  failing before this work. Most look for the `MiniPlayer`, which `66b0ecb`
+  removed on purpose, so they are stale tests, not bugs. Fixed on the way:
+  the player slider's missing `increasedValue`/`decreasedValue`.
+- **Shared core:** `MetrolistBridge` became a thin adapter over
+  `StillwaveCore` in `native/core`, compiled into Android through an extra
+  source dir. Android `compileDebugKotlin` passes; **not yet run on a device**.
+- **Sidecar:** `native/desktop` runs the core as `stillwave-core` (JSON lines
+  on stdin/stdout, protocol version 1). Build:
+  `android\gradlew.bat -p native\desktop installDist`. Verified against the
+  live service: search, Home (sections and chips), resolve, unknown-method
+  error.
+- **Dart:** `MetrolistPlatform` calls through `ProviderTransport`
+  (`MethodChannelTransport` on Android, `CoreProcessTransport` on Windows with
+  restart, timeouts and a protocol check). Windows has the `providerSidecar`
+  flag at `preview`, so it is on in debug/profile builds and off in release.
+  `STILLWAVE_CORE` overrides where the sidecar is found.
+- **Not done:** the Windows build itself (Developer Mode is off on this
+  machine, so `flutter build windows` stops at the symlink check), packaging
+  the core with a trimmed JRE, SABR over loopback (`supportsSabr` is false on
+  Windows, so only direct URLs are used), token minting, and D2 onward.
+
 ## 1. Where Windows stands today
 
 Today's Windows build runs the shared Flutter UI. Nearly every live feature

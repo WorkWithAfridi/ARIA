@@ -14,6 +14,8 @@
 - Read the relevant repository contract and its implementation before changing discovery or playback behavior. Keep platform-specific code behind the existing contracts and platform bridge.
 - Preserve the app's current design tokens, shared widgets, responsive layouts, and accessibility behavior when changing screens.
 - Keep state updates scoped. Playback position updates are frequent; do not attach expensive catalog, recommendation, or persistence work to every progress event.
+- Platform differences go through `Features.current.has(Feature.x)` (`lib/core/platform/features.dart`, see `docs/PLATFORM_FEATURES.md`). Do not read `defaultTargetPlatform`, `Platform` or `kIsWeb` anywhere else; a test fails if you do. New platform work starts at `preview` for that platform only.
+- Shared Kotlin in `native/core` must not import `android.*` or `io.flutter.*`.
 - Preserve cancellation, disposal, timeout, and error reporting across async and native playback flows.
 - Treat provider data as incomplete. Handle missing artwork, IDs, artist metadata, durations, and network results without crashing or fabricating data.
 - Make focused edits in the existing architecture. Do not duplicate a screen, repository, playback engine, or shared widget to avoid understanding the established implementation.
