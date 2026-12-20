@@ -13,8 +13,10 @@ class SettingsPage extends StatelessWidget {
         SessionAspect.library,
         SessionAspect.equalizer
       ],
-      builder: (context) => Page(
+      builder: (context) => DetailFrame(
+          s: s,
           title: 'Settings',
+          transport: false,
           child: LayoutBuilder(builder: (context, box) {
             final experience =
                 _FlatSettingsSection(title: 'Your experience', children: [
@@ -127,9 +129,8 @@ class SettingsPage extends StatelessWidget {
                                   .popUntil((route) => route.isFirst);
                             }),
                         ListTile(
-                            leading: PhosphorAssetIcon.fromMaterialIcon(
-                                Icons.visibility_off_outlined),
-                            title: const Text('Hidden from Home'),
+                            leading: const PhosphorAssetIcon(name: 'eye-slash'),
+                            title: const Text('Hidden music'),
                             subtitle: Text(() {
                               final count = s.library.state.hiddenTracks.length +
                                   s.library.state.hiddenArtists.length;
@@ -169,88 +170,600 @@ class SettingsPage extends StatelessWidget {
 }
 
 /// Adds the home screen widgets: Android asks the launcher to pin each one.
-class WidgetsPage extends StatelessWidget {
+/// The page shows what each widget looks like, confirms when the launcher has
+/// really placed one, and explains what to do when nothing happens.
+class WidgetsPage extends StatefulWidget {
   const WidgetsPage({super.key, required this.s});
   final MusicSession s;
+  @override
+  State<WidgetsPage> createState() => _WidgetsPageState();
+}
 
-  Future<void> _add(BuildContext context, String widget) async {
-    final messenger = ScaffoldMessenger.of(context);
-    final added = await s.pinWidget(widget);
-    if (added) return;
-    messenger.showSnackBar(const SnackBar(
-        content: Text(
-            'Your launcher can not add it here. Long press the home screen and choose Widgets.')));
+class _WidgetsPageState extends State<WidgetsPage> {
+  static const _kinds = [
+    (
+      'nowPlaying',
+      'Now playing',
+      'Artwork, title and controls. Resizes from a small bar to a queue.'
+    ),
+    (
+      'start',
+      'Start listening',
+      'One-tap starts from your Quick picks, mixes and playlists.'
+    ),
+  ];
+
+  MusicSession get s => widget.s;
+  WidgetPinning? get _pinning => s.widgetPinning;
+  Map<String, int> _placed = const {};
+  bool _supported = true;
+  String _manufacturer = '';
+
+  /// The widget a pin request is out for, until the launcher confirms it.
+  String? _waiting;
+
+  /// Set when a request got no answer: the launcher probably blocked it.
+  bool _stuck = false;
+  Timer? _timeout;
+  StreamSubscription<String>? _pinned;
+  late final AppLifecycleListener _lifecycle;
+
+  @override
+  void initState() {
+    super.initState();
+    _pinned = _pinning?.pinned.listen(_onPinned);
+    _lifecycle = AppLifecycleListener(onResume: _refresh);
+    _refresh();
+    _pinning?.info().then((info) {
+      if (mounted) {
+        setState(() {
+          _supported = info.supported;
+          _manufacturer = info.manufacturer;
+        });
+      }
+    });
   }
 
   @override
-  Widget build(BuildContext context) => DetailFrame(
-      s: s,
-      title: 'Home screen widgets',
-      transport: false,
-      child: ListView(padding: pagePadding, children: [
-        for (final (key, title, detail) in const [
-          (
-            'nowPlaying',
-            'Now playing',
-            'Artwork, title and controls. Resizes from a small bar to a queue.'
-          ),
-          (
-            'start',
-            'Start listening',
-            'One-tap starts from your Quick picks, mixes and playlists.'
-          ),
-        ])
-          ListTile(
-              key: ValueKey('widget-$key'),
-              contentPadding: EdgeInsets.zero,
-              title: Text(title),
-              subtitle: Text(detail),
-              trailing: FilledButton.tonalIcon(
-                  onPressed: () => _add(context, key),
-                  icon: PhosphorAssetIcon.fromMaterialIcon(Icons.add),
-                  label: const Text('Add')))
-      ]));
+  void dispose() {
+    _timeout?.cancel();
+    _pinned?.cancel();
+    _lifecycle.dispose();
+    super.dispose();
+  }
+
+  Future<void> _refresh() async {
+    final pinning = _pinning;
+    if (pinning == null) return;
+    final before = _placed;
+    final placed = await pinning.placed();
+    if (!mounted) return;
+    setState(() => _placed = placed);
+    // Some launchers place the widget but never fire the callback.
+    final waiting = _waiting;
+    if (waiting != null && (placed[waiting] ?? 0) > (before[waiting] ?? 0)) {
+      _onPinned(waiting);
+    }
+  }
+
+  void _onPinned(String kind) {
+    if (!mounted) return;
+    _timeout?.cancel();
+    final title = _kinds.where((k) => k.$1 == kind).firstOrNull?.$2;
+    setState(() {
+      _waiting = null;
+      _stuck = false;
+    });
+    unawaited(_refresh());
+    ScaffoldMessenger.maybeOf(context)
+      ?..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(
+          content: Text(title == null
+              ? 'Widget added to your home screen'
+              : '$title widget added to your home screen')));
+  }
+
+  Future<void> _add(String kind) async {
+    final asked = await s.pinWidget(kind);
+    if (!mounted) return;
+    if (!asked) {
+      setState(() {
+        _waiting = null;
+        _stuck = true;
+      });
+      return;
+    }
+    _timeout?.cancel();
+    setState(() {
+      _waiting = kind;
+      _stuck = false;
+    });
+    // The launcher shows its own dialog; no answer after a while usually
+    // means it dropped the request without a word.
+    _timeout = Timer(const Duration(seconds: 8), () {
+      if (mounted && _waiting == kind) setState(() => _stuck = true);
+    });
+  }
+
+  bool get _xiaomi => const ['xiaomi', 'redmi', 'poco']
+      .any((maker) => _manufacturer.contains(maker));
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    return DetailFrame(
+        s: s,
+        title: 'Home screen widgets',
+        transport: false,
+        child: ListView(padding: pagePadding, children: [
+          Text(
+              'Add a widget and Stillwave asks your launcher to place it. '
+              'Confirm in the dialog that appears; you can move and resize '
+              'it afterwards.',
+              style: theme.textTheme.bodyMedium
+                  ?.copyWith(color: scheme.onSurfaceVariant)),
+          const SizedBox(height: 16),
+          for (final (kind, title, detail) in _kinds) ...[
+            _WidgetOption(
+                key: ValueKey('widget-$kind'),
+                s: s,
+                kind: kind,
+                title: title,
+                detail: detail,
+                placed: _placed[kind] ?? 0,
+                waiting: _waiting == kind,
+                onAdd: () => _add(kind),
+                onConfigure: (_placed[kind] ?? 0) > 0 && _pinning != null
+                    ? () => _pinning!.configure(kind)
+                    : null),
+            const SizedBox(height: 16),
+          ],
+          if (_stuck || !_supported)
+            _WidgetHelp(
+                supported: _supported,
+                xiaomi: _xiaomi,
+                onOpenPermissions:
+                    _pinning == null ? null : _pinning!.openPermissions),
+          if (!_stuck && _supported)
+            Theme(
+                data: theme.copyWith(dividerColor: Colors.transparent),
+                child: ExpansionTile(
+                    tilePadding: EdgeInsets.zero,
+                    childrenPadding: const EdgeInsets.only(bottom: 8),
+                    title: const Text('Add a widget yourself'),
+                    children: const [_ManualWidgetSteps()])),
+        ]));
+  }
 }
 
-/// Lists songs and artists hidden from Home so each can be restored.
+class _WidgetOption extends StatelessWidget {
+  const _WidgetOption(
+      {super.key,
+      required this.s,
+      required this.kind,
+      required this.title,
+      required this.detail,
+      required this.placed,
+      required this.waiting,
+      required this.onAdd,
+      required this.onConfigure});
+  final MusicSession s;
+  final String kind, title, detail;
+  final int placed;
+  final bool waiting;
+  final VoidCallback onAdd;
+  final VoidCallback? onConfigure;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    return Material(
+        color: scheme.surfaceContainerHigh,
+        borderRadius: BorderRadius.circular(16),
+        clipBehavior: Clip.antiAlias,
+        child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  ExcludeSemantics(
+                      child: kind == 'start'
+                          ? const _StartWidgetPreview()
+                          : _NowPlayingWidgetPreview(s: s)),
+                  const SizedBox(height: 16),
+                  Text(title, style: theme.textTheme.titleMedium),
+                  const SizedBox(height: 4),
+                  Text(detail,
+                      style: theme.textTheme.bodyMedium
+                          ?.copyWith(color: scheme.onSurfaceVariant)),
+                  if (placed > 0) ...[
+                    const SizedBox(height: 8),
+                    Row(children: [
+                      PhosphorAssetIcon(
+                          name: 'check-circle', size: 18, color: scheme.primary),
+                      const SizedBox(width: 6),
+                      Text(
+                          placed == 1
+                              ? 'On your home screen'
+                              : 'On your home screen ($placed)',
+                          key: ValueKey('widget-$kind-placed'),
+                          style: theme.textTheme.labelLarge
+                              ?.copyWith(color: scheme.primary)),
+                    ]),
+                  ],
+                  const SizedBox(height: 12),
+                  Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        FilledButton.tonalIcon(
+                            onPressed: waiting ? null : onAdd,
+                            icon: waiting
+                                ? const SizedBox.square(
+                                    dimension: 16,
+                                    child: CircularProgressIndicator(
+                                        strokeWidth: 2))
+                                : PhosphorAssetIcon.fromMaterialIcon(Icons.add,
+                                    size: 20),
+                            label: Text(waiting
+                                ? 'Confirm on your launcher'
+                                : placed > 0
+                                    ? 'Add another'
+                                    : 'Add')),
+                        if (onConfigure != null)
+                          TextButton.icon(
+                              onPressed: onConfigure,
+                              icon: const PhosphorAssetIcon(
+                                  name: 'sliders-horizontal', size: 20),
+                              label: const Text('Widget settings')),
+                      ]),
+                ])));
+  }
+}
+
+/// A drawing of the Now playing widget with the song that is playing.
+class _NowPlayingWidgetPreview extends StatelessWidget {
+  const _NowPlayingWidgetPreview({required this.s});
+  final MusicSession s;
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final song = s.hasCurrent ? s.current : null;
+    Widget control(String name, {bool filled = false}) => Container(
+        width: 36,
+        height: 36,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+            color: filled ? scheme.primary : Colors.transparent,
+            shape: BoxShape.circle),
+        child: PhosphorAssetIcon(
+            name: name,
+            size: 20,
+            color: filled ? scheme.onPrimary : scheme.onSurface));
+    return Container(
+        padding: const EdgeInsets.all(10),
+        decoration: BoxDecoration(
+            color: scheme.surface, borderRadius: BorderRadius.circular(22)),
+        child: Row(children: [
+          ClipRRect(
+              borderRadius: BorderRadius.circular(12),
+              child: SizedBox.square(
+                  dimension: 52,
+                  child: song == null
+                      ? ColoredBox(
+                          color: scheme.primaryContainer,
+                          child: Center(
+                              child: PhosphorAssetIcon(
+                                  name: 'music-note',
+                                  color: scheme.onPrimaryContainer)))
+                      : Art(song: song, size: 52))),
+          const SizedBox(width: 12),
+          Expanded(
+              child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                Text(song?.title ?? 'Nothing playing',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.titleSmall),
+                Text(song?.artist ?? 'Stillwave',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context)
+                        .textTheme
+                        .bodySmall
+                        ?.copyWith(color: scheme.onSurfaceVariant)),
+              ])),
+          control('skip-back'),
+          control('play', filled: true),
+          control('skip-forward'),
+        ]));
+  }
+}
+
+/// A drawing of the Start listening widget.
+class _StartWidgetPreview extends StatelessWidget {
+  const _StartWidgetPreview();
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final tiles = [
+      ('play', 'Resume', scheme.primaryContainer, scheme.onPrimaryContainer),
+      ('shuffle', 'Your mix', scheme.secondaryContainer,
+          scheme.onSecondaryContainer),
+      ('heart', 'Liked', scheme.tertiaryContainer, scheme.onTertiaryContainer),
+      ('music-notes', 'Playlists', scheme.surfaceContainerHighest,
+          scheme.onSurface),
+    ];
+    return Container(
+        padding: const EdgeInsets.all(10),
+        decoration: BoxDecoration(
+            color: scheme.surface, borderRadius: BorderRadius.circular(22)),
+        child: Row(children: [
+          for (final (icon, label, background, foreground) in tiles) ...[
+            if (icon != 'play') const SizedBox(width: 8),
+            Expanded(
+                child: Container(
+                    height: 64,
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(
+                        color: background,
+                        borderRadius: BorderRadius.circular(14)),
+                    child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          PhosphorAssetIcon(
+                              name: icon, size: 18, color: foreground),
+                          Text(label,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: Theme.of(context)
+                                  .textTheme
+                                  .labelMedium
+                                  ?.copyWith(color: foreground)),
+                        ]))),
+          ],
+        ]));
+  }
+}
+
+class _WidgetHelp extends StatelessWidget {
+  const _WidgetHelp(
+      {required this.supported,
+      required this.xiaomi,
+      required this.onOpenPermissions});
+  final bool supported, xiaomi;
+  final Future<bool> Function()? onOpenPermissions;
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    return Material(
+        key: const ValueKey('widget-help'),
+        color: scheme.secondaryContainer,
+        borderRadius: BorderRadius.circular(16),
+        child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(children: [
+                    PhosphorAssetIcon(
+                        name: 'info', color: scheme.onSecondaryContainer),
+                    const SizedBox(width: 8),
+                    Expanded(
+                        child: Text(
+                            supported
+                                ? 'Nothing showed up?'
+                                : 'Your launcher adds widgets itself',
+                            style: theme.textTheme.titleMedium?.copyWith(
+                                color: scheme.onSecondaryContainer))),
+                  ]),
+                  const SizedBox(height: 8),
+                  if (supported)
+                    Text(
+                        xiaomi
+                            ? 'Xiaomi phones block apps from adding to the '
+                                'home screen until you allow it. Open '
+                                'permissions, turn on "Home screen shortcuts", '
+                                'then try again.'
+                            : 'Some launchers ignore requests from apps. '
+                                'Check that Stillwave may add home screen '
+                                'shortcuts, or add the widget yourself.',
+                        style: theme.textTheme.bodyMedium
+                            ?.copyWith(color: scheme.onSecondaryContainer)),
+                  if (supported && onOpenPermissions != null) ...[
+                    const SizedBox(height: 12),
+                    FilledButton.tonalIcon(
+                        onPressed: onOpenPermissions,
+                        icon: const PhosphorAssetIcon(
+                            name: 'gear-six', size: 20),
+                        label: const Text('Open permissions')),
+                  ],
+                  const SizedBox(height: 12),
+                  const _ManualWidgetSteps(),
+                ])));
+  }
+}
+
+class _ManualWidgetSteps extends StatelessWidget {
+  const _ManualWidgetSteps();
+  @override
+  Widget build(BuildContext context) {
+    final style = Theme.of(context).textTheme.bodyMedium;
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      for (final (i, step) in const [
+        'Touch and hold an empty spot on your home screen.',
+        'Tap Widgets.',
+        'Find Stillwave and drag a widget into place.',
+      ].indexed)
+        Padding(
+            padding: const EdgeInsets.only(bottom: 6),
+            child: Text('${i + 1}.  $step', style: style)),
+    ]);
+  }
+}
+
+/// Lists songs and artists hidden from recommendations so each can come back.
 class HiddenRecommendationsPage extends StatelessWidget {
   const HiddenRecommendationsPage({super.key, required this.s});
   final MusicSession s;
+
+  void _restoreArtist(BuildContext context, String key, String name) {
+    s.unhideArtist(key);
+    _showRestored(context, '$name can be recommended again',
+        () => s.library.restoreHiddenArtist(key, name));
+  }
+
+  void _restoreTrack(BuildContext context, String id, String title) {
+    s.unhideTrack(id);
+    _showRestored(context, '$title can be recommended again',
+        () => s.library.restoreHiddenTrack(id, title));
+  }
+
+  void _showRestored(BuildContext context, String message, VoidCallback undo) {
+    ScaffoldMessenger.maybeOf(context)
+      ?..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(
+          content: Text(message),
+          action: SnackBarAction(label: 'Undo', onPressed: undo)));
+  }
+
+  Future<void> _restoreAll(BuildContext context) async {
+    final library = s.library.state;
+    final artists = Map<String, String>.from(library.hiddenArtists);
+    final tracks = Map<String, String>.from(library.hiddenTracks);
+    final ok = await showDialog<bool>(
+        context: context,
+        builder: (c) => AlertDialog(
+                title: const Text('Restore everything?'),
+                content: Text(
+                    '${_count(artists.length, 'artist')} and ${_count(tracks.length, 'song')} '
+                    'can show up in Home, Explore and radio again.'),
+                actions: [
+                  TextButton(
+                      onPressed: () => Navigator.pop(c, false),
+                      child: const Text('Cancel')),
+                  FilledButton(
+                      onPressed: () => Navigator.pop(c, true),
+                      child: const Text('Restore all')),
+                ]));
+    if (ok != true || !context.mounted) return;
+    for (final key in artists.keys) {
+      s.unhideArtist(key);
+    }
+    for (final id in tracks.keys) {
+      s.unhideTrack(id);
+    }
+    _showRestored(context, 'Everything can be recommended again', () {
+      for (final entry in artists.entries) {
+        s.library.restoreHiddenArtist(entry.key, entry.value);
+      }
+      for (final entry in tracks.entries) {
+        s.library.restoreHiddenTrack(entry.key, entry.value);
+      }
+    });
+  }
+
+  static String _count(int n, String noun) => '$n $noun${n == 1 ? '' : 's'}';
+
   @override
   Widget build(BuildContext context) => SessionView(
       session: s,
-      aspects: const [SessionAspect.library],
+      aspects: const [SessionAspect.library, SessionAspect.catalog],
       builder: (context) {
         final library = s.library.state;
+        final artists = library.hiddenArtists.entries.toList()
+          ..sort((a, b) => a.value.toLowerCase().compareTo(b.value.toLowerCase()));
+        final tracks = library.hiddenTracks.entries.toList().reversed.toList();
+        final scheme = Theme.of(context).colorScheme;
+        Widget restore(VoidCallback onPressed, String name) => TextButton(
+            onPressed: onPressed,
+            child: Text('Restore', semanticsLabel: 'Restore $name'));
         final rows = <Widget>[
-          for (final entry in library.hiddenArtists.entries)
-            ListTile(
-                key: ValueKey('hidden-artist-${entry.key}'),
-                contentPadding: EdgeInsets.zero,
-                title: Text(entry.value),
-                subtitle: const Text('Artist'),
-                trailing: TextButton(
-                    onPressed: () => s.unhideArtist(entry.key),
-                    child: const Text('Restore'))),
-          for (final entry in library.hiddenTracks.entries)
-            ListTile(
-                key: ValueKey('hidden-track-${entry.key}'),
-                contentPadding: EdgeInsets.zero,
-                title: Text(entry.value),
-                subtitle: const Text('Song'),
-                trailing: TextButton(
-                    onPressed: () => s.unhideTrack(entry.key),
-                    child: const Text('Restore'))),
+          Text(
+              'You asked not to hear these. They stay out of Home, Explore '
+              'and radio until you restore them.',
+              style: Theme.of(context)
+                  .textTheme
+                  .bodyMedium
+                  ?.copyWith(color: scheme.onSurfaceVariant)),
+          const SizedBox(height: 8),
+          Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                  key: const ValueKey('hidden-restore-all'),
+                  onPressed: () => _restoreAll(context),
+                  icon: const PhosphorAssetIcon(
+                      name: 'arrow-counter-clockwise', size: 20),
+                  label: const Text('Restore all'))),
+          if (artists.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            SectionTitle('Artists (${artists.length})'),
+            for (final entry in artists)
+              ListTile(
+                  key: ValueKey('hidden-artist-${entry.key}'),
+                  contentPadding: EdgeInsets.zero,
+                  leading: CircleAvatar(
+                      backgroundColor: scheme.secondaryContainer,
+                      child: PhosphorAssetIcon(
+                          name: 'user', color: scheme.onSecondaryContainer)),
+                  title: Text(entry.value,
+                      maxLines: 1, overflow: TextOverflow.ellipsis),
+                  subtitle: const Text('Artist'),
+                  trailing: restore(
+                      () => _restoreArtist(context, entry.key, entry.value),
+                      entry.value)),
+          ],
+          if (tracks.isNotEmpty) ...[
+            const SizedBox(height: 16),
+            SectionTitle('Songs (${tracks.length})'),
+            for (final entry in tracks)
+              Builder(builder: (context) {
+                final song = s.catalog.lookup(entry.key);
+                return ListTile(
+                    key: ValueKey('hidden-track-${entry.key}'),
+                    contentPadding: EdgeInsets.zero,
+                    leading: ClipRRect(
+                        borderRadius: BorderRadius.circular(8),
+                        child: SizedBox.square(
+                            dimension: 44,
+                            child: song == null
+                                ? ColoredBox(
+                                    color: scheme.surfaceContainerHighest,
+                                    child: Center(
+                                        child: PhosphorAssetIcon(
+                                            name: 'music-note',
+                                            size: 20,
+                                            color: scheme.onSurfaceVariant)))
+                                : Art(song: song, size: 44))),
+                    title: Text(entry.value,
+                        maxLines: 1, overflow: TextOverflow.ellipsis),
+                    subtitle: Text(song?.artist ?? 'Song',
+                        maxLines: 1, overflow: TextOverflow.ellipsis),
+                    trailing: restore(
+                        () => _restoreTrack(context, entry.key, entry.value),
+                        entry.value));
+              }),
+          ],
         ];
-        return Page(
-            title: 'Hidden from Home',
-            child: rows.isEmpty
-                ? const EmptyView(
-                    title: 'Nothing hidden',
-                    message:
-                        'Songs and artists you mark "Not interested" appear here so you can bring them back.',
-                    illustration:
-                        PhosphorAssetIcon(name: 'headphones', size: 36))
+        return DetailFrame(
+            s: s,
+            title: 'Hidden music',
+            transport: false,
+            child: artists.isEmpty && tracks.isEmpty
+                ? const Center(
+                    child: EmptyView(
+                        title: 'Nothing hidden',
+                        message:
+                            'Songs and artists you mark "Not interested" appear here so you can bring them back.',
+                        illustration:
+                            PhosphorAssetIcon(name: 'eye-slash', size: 36)))
                 : ListView(padding: pagePadding, children: rows));
       });
 }
@@ -459,8 +972,8 @@ class StatePanel extends StatelessWidget {
   }
 }
 
-/// Export the library as text on the clipboard and merge a backup back in.
-/// Plain text needs no file or share plugin and works on every platform.
+/// Saves the library to a file (or copies it as text) and merges a backup
+/// back in after showing what it holds. Restoring never removes anything.
 class LibraryBackupPage extends StatefulWidget {
   const LibraryBackupPage({super.key, required this.s});
   final MusicSession s;
@@ -471,6 +984,7 @@ class LibraryBackupPage extends StatefulWidget {
 class _LibraryBackupPageState extends State<LibraryBackupPage> {
   final _controller = TextEditingController();
   String _message = '';
+  bool _busy = false;
   MusicSession get s => widget.s;
 
   @override
@@ -479,9 +993,45 @@ class _LibraryBackupPageState extends State<LibraryBackupPage> {
     super.dispose();
   }
 
+  void _say(String message) {
+    if (mounted) setState(() => _message = message);
+  }
+
+  Future<void> _saveFile() async {
+    final now = DateTime.now();
+    String two(int v) => v.toString().padLeft(2, '0');
+    final name =
+        'stillwave-backup-${now.year}-${two(now.month)}-${two(now.day)}.json';
+    setState(() => _busy = true);
+    try {
+      if (await BackupFiles.save(name, s.exportLibrary())) {
+        s.markBackedUp();
+        _say('Backup saved as $name.');
+      }
+    } catch (_) {
+      _say('Could not save the backup there. Try another place.');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _openFile() async {
+    setState(() => _busy = true);
+    String? text;
+    try {
+      text = await BackupFiles.open();
+    } catch (_) {
+      _say('Could not read that file.');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+    if (text != null && mounted) await _confirmRestore(text);
+  }
+
   Future<void> _copy() async {
     await Clipboard.setData(ClipboardData(text: s.exportLibrary()));
-    if (mounted) setState(() => _message = 'Backup copied. Paste it into a note or message to keep it.');
+    s.markBackedUp();
+    _say('Backup copied. Paste it into a note or message to keep it.');
   }
 
   Future<void> _paste() async {
@@ -489,8 +1039,50 @@ class _LibraryBackupPageState extends State<LibraryBackupPage> {
     if (data?.text != null) setState(() => _controller.text = data!.text!);
   }
 
-  void _restore() {
-    final result = s.importLibrary(_controller.text.trim());
+  /// Shows what the backup holds before merging it.
+  Future<void> _confirmRestore(String text) async {
+    final preview = MusicSession.previewBackup(text.trim());
+    if (preview == null) {
+      _say('That is not a Stillwave backup.');
+      return;
+    }
+    final date = preview.exportedAt;
+    final ok = await showDialog<bool>(
+        context: context,
+        builder: (c) => AlertDialog(
+                title: const Text('Restore this backup?'),
+                content: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      if (date != null)
+                        Text('Made ${_formatDate(date.toLocal())}'),
+                      const SizedBox(height: 8),
+                      Text([
+                        '${preview.likes} liked songs',
+                        '${preview.playlists} playlists',
+                        '${preview.saved} saved albums and artists',
+                        if (preview.hidden > 0) '${preview.hidden} hidden',
+                      ].join('\n')),
+                      const SizedBox(height: 12),
+                      const Text(
+                          'Anything new is added to your library. Nothing is '
+                          'removed or replaced.'),
+                    ]),
+                actions: [
+                  TextButton(
+                      onPressed: () => Navigator.pop(c, false),
+                      child: const Text('Cancel')),
+                  FilledButton(
+                      key: const ValueKey('backup-confirm'),
+                      onPressed: () => Navigator.pop(c, true),
+                      child: const Text('Restore')),
+                ]));
+    if (ok == true) _restore(text);
+  }
+
+  void _restore(String text) {
+    final result = s.importLibrary(text.trim());
     setState(() => _message = result == null
         ? 'That is not a Stillwave backup.'
         : result.isEmpty
@@ -499,35 +1091,142 @@ class _LibraryBackupPageState extends State<LibraryBackupPage> {
     if (result != null && !result.isEmpty) _controller.clear();
   }
 
+  static String _formatDate(DateTime date) {
+    const months = [
+      'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', //
+      'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'
+    ];
+    return '${date.day} ${months[date.month - 1]} ${date.year}';
+  }
+
   @override
-  Widget build(BuildContext context) => DetailFrame(
-      s: s,
-      title: 'Library backup',
-      section: true,
-      child: ListView(padding: pagePadding, children: [
-        Text('Your likes, playlists, saved albums and hidden items live on this device. Copy a backup to keep them safe, and paste it here to restore them on a new install. Restoring adds to your library; it never removes anything.',
-            style: Theme.of(context).textTheme.bodyMedium),
-        const SizedBox(height: 16),
-        Align(
-            alignment: Alignment.centerLeft,
-            child: FilledButton.icon(
-                onPressed: _copy,
-                icon: PhosphorAssetIcon.fromMaterialIcon(Icons.copy_all_outlined),
-                label: const Text('Copy backup'))),
-        const SizedBox(height: 24),
-        TextField(
-            controller: _controller,
-            minLines: 3,
-            maxLines: 6,
-            decoration: const InputDecoration(labelText: 'Paste a backup here', alignLabelWithHint: true)),
-        const SizedBox(height: 8),
-        Wrap(spacing: 8, children: [
-          TextButton(onPressed: _paste, child: const Text('Paste from clipboard')),
-          FilledButton.tonal(onPressed: _restore, child: const Text('Restore')),
-        ]),
-        if (_message.isNotEmpty) ...[
-          const SizedBox(height: 12),
-          Text(_message, key: const ValueKey('backup-message')),
-        ],
-      ]));
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final files = BackupFiles.available;
+    final last = s.lastBackupAt;
+    final hidden = s.library.state.hiddenTracks.length +
+        s.library.state.hiddenArtists.length;
+    Widget stat(String value, String label) => Expanded(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(value, style: theme.textTheme.titleLarge),
+          Text(label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.bodySmall
+                  ?.copyWith(color: scheme.onSurfaceVariant)),
+        ]));
+    final pasteArea = Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(children: [
+            Expanded(
+                child: TextButton.icon(
+                    onPressed: _copy,
+                    icon: const PhosphorAssetIcon(name: 'copy', size: 20),
+                    label: const Text('Copy backup'))),
+          ]),
+          const SizedBox(height: 8),
+          TextField(
+              controller: _controller,
+              minLines: 3,
+              maxLines: 6,
+              decoration: const InputDecoration(
+                  labelText: 'Paste a backup here', alignLabelWithHint: true)),
+          const SizedBox(height: 8),
+          Wrap(spacing: 8, children: [
+            TextButton(
+                onPressed: _paste, child: const Text('Paste from clipboard')),
+            FilledButton.tonal(
+                onPressed: () => _confirmRestore(_controller.text),
+                child: const Text('Restore')),
+          ]),
+        ]);
+    return DetailFrame(
+        s: s,
+        title: 'Library backup',
+        transport: false,
+        child: ListView(padding: pagePadding, children: [
+          Text(
+              'Your likes, playlists, saved albums and hidden items live on '
+              'this device. Save a backup somewhere safe, like Google Drive, '
+              'and restore it on a new install.',
+              style: theme.textTheme.bodyMedium
+                  ?.copyWith(color: scheme.onSurfaceVariant)),
+          const SizedBox(height: 16),
+          Material(
+              color: scheme.surfaceContainerHigh,
+              borderRadius: BorderRadius.circular(16),
+              child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(children: [
+                          stat('${s.likes.length}', 'Liked'),
+                          stat('${s.playlists.length}', 'Playlists'),
+                          stat('${s.savedCollections.length}', 'Saved'),
+                          stat('$hidden', 'Hidden'),
+                        ]),
+                        const SizedBox(height: 12),
+                        Row(children: [
+                          PhosphorAssetIcon(
+                              name: last == null
+                                  ? 'warning-circle'
+                                  : 'check-circle',
+                              size: 18,
+                              color: last == null
+                                  ? scheme.onSurfaceVariant
+                                  : scheme.primary),
+                          const SizedBox(width: 6),
+                          Expanded(
+                              child: Text(
+                                  last == null
+                                      ? 'Not backed up yet'
+                                      : 'Last backed up ${_formatDate(last)}',
+                                  key: const ValueKey('backup-last'),
+                                  style: theme.textTheme.labelLarge)),
+                        ]),
+                      ]))),
+          const SizedBox(height: 16),
+          if (files) ...[
+            Wrap(spacing: 8, runSpacing: 8, children: [
+              FilledButton.icon(
+                  key: const ValueKey('backup-save-file'),
+                  onPressed: _busy ? null : _saveFile,
+                  icon: const PhosphorAssetIcon(name: 'file-arrow-down', size: 20),
+                  label: const Text('Save backup file')),
+              FilledButton.tonalIcon(
+                  key: const ValueKey('backup-open-file'),
+                  onPressed: _busy ? null : _openFile,
+                  icon: const PhosphorAssetIcon(name: 'file-arrow-up', size: 20),
+                  label: const Text('Restore from file')),
+            ]),
+            const SizedBox(height: 8),
+          ],
+          // Always in the list, so the expander below keeps its state.
+          Padding(
+              padding: EdgeInsets.symmetric(vertical: _message.isEmpty ? 0 : 8),
+              child: _message.isEmpty
+                  ? const SizedBox.shrink()
+                  : Text(_message, key: const ValueKey('backup-message'))),
+          if (files)
+            Theme(
+                data: theme.copyWith(dividerColor: Colors.transparent),
+                child: ExpansionTile(
+                    key: const ValueKey('backup-text'),
+                    tilePadding: EdgeInsets.zero,
+                    childrenPadding: const EdgeInsets.only(bottom: 8),
+                    title: const Text('Copy and paste instead'),
+                    children: [pasteArea]))
+          else
+            pasteArea,
+          const SizedBox(height: 8),
+          Text(
+              'Android also backs up this library with your Google account '
+              'when device backup is on.',
+              style: theme.textTheme.bodySmall
+                  ?.copyWith(color: scheme.onSurfaceVariant)),
+        ]));
+  }
 }

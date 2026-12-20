@@ -8,8 +8,29 @@ import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 
 class MainActivity : FlutterActivity() {
+    private var backupFiles: StillwaveBackupFiles? = null
+
     override fun provideFlutterEngine(context: Context): FlutterEngine =
         (application as StillwaveApplication).playbackEngine
+
+    override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
+        super.configureFlutterEngine(flutterEngine)
+        backupFiles?.dispose()
+        backupFiles = StillwaveBackupFiles(this, flutterEngine.dartExecutor.binaryMessenger)
+    }
+
+    override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
+        backupFiles?.dispose()
+        backupFiles = null
+        super.cleanUpFlutterEngine(flutterEngine)
+    }
+
+    @Deprecated("Activity result API is not available to FlutterActivity")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        if (backupFiles?.onActivityResult(requestCode, resultCode, data) == true) return
+        @Suppress("DEPRECATION")
+        super.onActivityResult(requestCode, resultCode, data)
+    }
 
     override fun shouldDestroyEngineWithHost(): Boolean = false
 

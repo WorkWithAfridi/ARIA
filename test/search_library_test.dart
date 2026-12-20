@@ -806,20 +806,64 @@ void main() {
       await tester.runAsync(() => s.ready);
       s.createPlaylist('Backed up');
       await pump(tester, LibraryBackupPage(s: s));
+      expect(find.byKey(const ValueKey('backup-save-file')), findsOneWidget);
+      await tester.tap(find.text('Copy and paste instead'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Copy backup'));
       await tester.pumpAndSettle();
       expect(clipboard, contains('stillwave-library'));
       s.deletePlaylist('Backed up');
+      expect(s.lastBackupAt, isNotNull);
+      expect(find.byKey(const ValueKey('backup-last')), findsOneWidget);
+      await tester.ensureVisible(
+          find.text('Paste from clipboard', skipOffstage: false));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Paste from clipboard'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Restore'));
       await tester.pumpAndSettle();
+      expect(find.text('Restore this backup?'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('backup-confirm')));
+      await tester.pumpAndSettle();
       expect(s.playlists, contains('Backed up'));
       expect(find.textContaining('Restored'), findsOneWidget);
       await tester.enterText(find.byType(TextField), 'garbage');
+      await tester.ensureVisible(find.text('Restore'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Restore'));
       await tester.pumpAndSettle();
       expect(find.text('That is not a Stillwave backup.'), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+      s.dispose();
+    });
+
+    testWidgets('hidden music restores with undo and restores all',
+        (tester) async {
+      final s = MusicSession(persist: false);
+      await tester.runAsync(() => s.ready);
+      final glass = s.catalog.lookup('glass')!;
+      final lunar = s.catalog.lookup('lunar')!;
+      s.hideTrack(glass);
+      s.hideArtist(lunar);
+      await pump(tester, HiddenRecommendationsPage(s: s));
+      expect(find.text('Hidden music'), findsOneWidget);
+      expect(find.text('Songs (1)'), findsOneWidget);
+      expect(find.text('Artists (1)'), findsOneWidget);
+      await tester.tap(find.descendant(
+          of: find.byKey(const ValueKey('hidden-track-glass')),
+          matching: find.text('Restore')));
+      await tester.pumpAndSettle();
+      expect(s.library.state.hiddenTracks, isEmpty);
+      await tester.tap(find.text('Undo'));
+      await tester.pumpAndSettle();
+      expect(s.library.state.hiddenTracks.keys, ['glass']);
+      await tester.tap(find.byKey(const ValueKey('hidden-restore-all')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(FilledButton, 'Restore all'));
+      await tester.pumpAndSettle();
+      expect(s.library.state.hiddenTracks, isEmpty);
+      expect(s.library.state.hiddenArtists, isEmpty);
+      expect(find.text('Nothing hidden'), findsOneWidget);
       await tester.pumpWidget(const SizedBox());
       s.dispose();
     });

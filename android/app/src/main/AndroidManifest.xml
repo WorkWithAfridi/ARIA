@@ -11,6 +11,9 @@
     <application
         android:label="Stillwave"
         android:name=".StillwaveApplication"
+        android:allowBackup="true"
+        android:fullBackupContent="@xml/backup_rules"
+        android:dataExtractionRules="@xml/data_extraction_rules"
         android:icon="@mipmap/ic_launcher">
         <service android:name=".StillwaveDownloadService" android:exported="false" android:foregroundServiceType="dataSync" />
         <service

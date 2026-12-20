@@ -156,6 +156,10 @@ class MusicSession {
   Future<bool> pinWidget(String widget) async =>
       await _widgets?.pin(widget) ?? false;
 
+  /// Pin confirmations and counts for the Widgets page; null off Android.
+  WidgetPinning? get widgetPinning =>
+      _widgets is WidgetPinning ? _widgets as WidgetPinning : null;
+
   /// Tints the home screen widgets with the playing artwork's colour.
   void setWidgetSeedColor(Color? color) =>
       _widgetSync?.setSeedColor(color?.toARGB32());
@@ -905,6 +909,49 @@ class MusicSession {
   /// taste history and the Home cache are not included.
   String exportLibrary() => jsonEncode(_libraryBackup());
 
+  /// When a backup was last copied or saved; null if never.
+  DateTime? get lastBackupAt => _lastBackupAt;
+  DateTime? _lastBackupAt;
+
+  void markBackedUp() {
+    _lastBackupAt = _clock();
+    if (persist) unawaited(save());
+  }
+
+  /// What a backup holds, read without changing anything. Null when [text]
+  /// is not a Stillwave backup.
+  static ({
+    DateTime? exportedAt,
+    int likes,
+    int playlists,
+    int saved,
+    int hidden
+  })? previewBackup(String text) {
+    try {
+      final decoded = jsonDecode(text);
+      if (decoded is! Map ||
+          decoded['format'] != 'stillwave-library' ||
+          decoded['version'] is! int ||
+          (decoded['version'] as int) > 1) {
+        return null;
+      }
+      int count(Object? value) => value is List
+          ? value.length
+          : value is Map
+              ? value.length
+              : 0;
+      return (
+        exportedAt: DateTime.tryParse('${decoded['exportedAt']}'),
+        likes: count(decoded['likes']),
+        playlists: count(decoded['playlists']),
+        saved: count(decoded['savedCollections']),
+        hidden: count(decoded['hiddenTracks']) + count(decoded['hiddenArtists']),
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+
   Map<String, Object?> _libraryBackup() {
     final ids = <String>{
       ...likes,
@@ -1168,6 +1215,8 @@ class MusicSession {
         'repeat': repeat,
         ...playback.persistedQueue,
         ...explore.persisted,
+        if (_lastBackupAt != null)
+          'lastBackupAt': _lastBackupAt!.millisecondsSinceEpoch,
       };
   Future<void> save() {
     _saveTimer?.cancel();
@@ -1257,6 +1306,10 @@ class MusicSession {
       search.restore(data, lookup: catalog.lookup);
       playback.restore(data);
       explore.restore(data);
+      final backedUp = data['lastBackupAt'];
+      if (backedUp is int) {
+        _lastBackupAt = DateTime.fromMillisecondsSinceEpoch(backedUp);
+      }
       _lastScheduled = jsonEncode(_payload);
     } catch (_) {
       /* Keep startup usable if old local data is damaged. */

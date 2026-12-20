@@ -27,18 +27,90 @@ abstract interface class WidgetBridge {
   Future<bool> pin(String widget);
 }
 
-class AndroidWidgetBridge implements WidgetBridge {
+/// What the Widgets settings page needs beyond [WidgetBridge]: confirmation
+/// that a widget landed, counts and launcher quirks. Android only.
+abstract interface class WidgetPinning {
+  /// The widget kind each time the launcher confirms one was placed.
+  Stream<String> get pinned;
+
+  /// How many of each widget are on the home screen.
+  Future<Map<String, int>> placed();
+
+  /// Whether the launcher takes pin requests, and the phone's maker.
+  Future<({bool supported, String manufacturer})> info();
+
+  /// Opens the page where the app may be allowed to add to the home screen.
+  Future<bool> openPermissions();
+
+  /// Opens the settings of a placed widget of [kind].
+  Future<bool> configure(String kind);
+}
+
+class AndroidWidgetBridge implements WidgetBridge, WidgetPinning {
   AndroidWidgetBridge() {
     _channel.setMethodCallHandler((call) async {
       if (call.method == 'command') {
         final command = _parse(call.arguments);
-        if (command != null) _commands.add(command);
+        if (command == null) return null;
+        if (command.type == 'pinned') {
+          _pinned.add(command.id ?? '');
+        } else {
+          _commands.add(command);
+        }
       }
       return null;
     });
   }
   static const _channel = MethodChannel('stillwave/widgets');
   final _commands = StreamController<WidgetCommand>.broadcast();
+  final _pinned = StreamController<String>.broadcast();
+
+  @override
+  Stream<String> get pinned => _pinned.stream;
+
+  @override
+  Future<Map<String, int>> placed() async {
+    try {
+      final raw = await _channel.invokeMapMethod<String, Object?>('placed');
+      return {
+        for (final entry in (raw ?? const {}).entries)
+          if (entry.value is int) entry.key: entry.value as int
+      };
+    } catch (_) {
+      return const {};
+    }
+  }
+
+  @override
+  Future<({bool supported, String manufacturer})> info() async {
+    try {
+      final raw = await _channel.invokeMapMethod<String, Object?>('info');
+      return (
+        supported: raw?['supported'] != false,
+        manufacturer: raw?['manufacturer']?.toString() ?? ''
+      );
+    } catch (_) {
+      return (supported: true, manufacturer: '');
+    }
+  }
+
+  @override
+  Future<bool> openPermissions() async {
+    try {
+      return await _channel.invokeMethod<bool>('openPermissions') ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  @override
+  Future<bool> configure(String kind) async {
+    try {
+      return await _channel.invokeMethod<bool>('configure', kind) ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
 
   static bool get available =>
       !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
@@ -81,7 +153,8 @@ class AndroidWidgetBridge implements WidgetBridge {
       final rows = await _channel.invokeListMethod<Object?>('takePending');
       return [
         for (final row in rows ?? const <Object?>[])
-          if (_parse(row) case final command?) command
+          if (_parse(row) case final command? when command.type != 'pinned')
+            command
       ];
     } catch (_) {
       return const [];

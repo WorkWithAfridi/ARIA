@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 11 and older. Only the Flutter preferences file, which holds the
+     library, settings and listening history. Widget state, provider tokens,
+     caches and pending downloads are device-specific and stay out. -->
+<full-backup-content>
+    <include domain="sharedpref" path="FlutterSharedPreferences.xml" />
+</full-backup-content>
