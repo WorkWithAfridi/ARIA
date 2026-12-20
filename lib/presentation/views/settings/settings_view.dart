@@ -121,10 +121,10 @@ class SettingsPage extends StatelessWidget {
                             leading: PhosphorAssetIcon.fromMaterialIcon(Icons.auto_awesome_outlined),
                             title: const Text('Replay introduction'),
                             subtitle: const Text(
-                                'Revisit the introduction and choose a starting song'),
+                                'See what Stillwave can do and pick artists you love'),
                             trailing: PhosphorAssetIcon.fromMaterialIcon(Icons.chevron_right),
                             onTap: () {
-                              s.intro.replay();
+                              s.replayIntro();
                               Navigator.of(context)
                                   .popUntil((route) => route.isFirst);
                             }),
@@ -359,12 +359,11 @@ class _WidgetOption extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
+    // Flat on the backdrop, like every other settings row (no card).
     return Material(
-        color: scheme.surfaceContainerHigh,
-        borderRadius: BorderRadius.circular(16),
-        clipBehavior: Clip.antiAlias,
+        type: MaterialType.transparency,
         child: Padding(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.symmetric(vertical: 8),
             child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -545,24 +544,21 @@ class _WidgetHelp extends StatelessWidget {
     final scheme = theme.colorScheme;
     return Material(
         key: const ValueKey('widget-help'),
-        color: scheme.secondaryContainer,
-        borderRadius: BorderRadius.circular(16),
+        type: MaterialType.transparency,
         child: Padding(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.symmetric(vertical: 8),
             child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Row(children: [
-                    PhosphorAssetIcon(
-                        name: 'info', color: scheme.onSecondaryContainer),
+                    PhosphorAssetIcon(name: 'info', color: scheme.primary),
                     const SizedBox(width: 8),
                     Expanded(
                         child: Text(
                             supported
                                 ? 'Nothing showed up?'
                                 : 'Your launcher adds widgets itself',
-                            style: theme.textTheme.titleMedium?.copyWith(
-                                color: scheme.onSecondaryContainer))),
+                            style: theme.textTheme.titleMedium)),
                   ]),
                   const SizedBox(height: 8),
                   if (supported)
@@ -576,7 +572,7 @@ class _WidgetHelp extends StatelessWidget {
                                 'Check that Stillwave may add home screen '
                                 'shortcuts, or add the widget yourself.',
                         style: theme.textTheme.bodyMedium
-                            ?.copyWith(color: scheme.onSecondaryContainer)),
+                            ?.copyWith(color: scheme.onSurfaceVariant)),
                   if (supported && onOpenPermissions != null) ...[
                     const SizedBox(height: 12),
                     FilledButton.tonalIcon(
@@ -1039,56 +1035,11 @@ class _LibraryBackupPageState extends State<LibraryBackupPage> {
     if (data?.text != null) setState(() => _controller.text = data!.text!);
   }
 
-  /// Shows what the backup holds before merging it.
   Future<void> _confirmRestore(String text) async {
-    final preview = MusicSession.previewBackup(text.trim());
-    if (preview == null) {
-      _say('That is not a Stillwave backup.');
-      return;
-    }
-    final date = preview.exportedAt;
-    final ok = await showDialog<bool>(
-        context: context,
-        builder: (c) => AlertDialog(
-                title: const Text('Restore this backup?'),
-                content: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      if (date != null)
-                        Text('Made ${_formatDate(date.toLocal())}'),
-                      const SizedBox(height: 8),
-                      Text([
-                        '${preview.likes} liked songs',
-                        '${preview.playlists} playlists',
-                        '${preview.saved} saved albums and artists',
-                        if (preview.hidden > 0) '${preview.hidden} hidden',
-                      ].join('\n')),
-                      const SizedBox(height: 12),
-                      const Text(
-                          'Anything new is added to your library. Nothing is '
-                          'removed or replaced.'),
-                    ]),
-                actions: [
-                  TextButton(
-                      onPressed: () => Navigator.pop(c, false),
-                      child: const Text('Cancel')),
-                  FilledButton(
-                      key: const ValueKey('backup-confirm'),
-                      onPressed: () => Navigator.pop(c, true),
-                      child: const Text('Restore')),
-                ]));
-    if (ok == true) _restore(text);
-  }
-
-  void _restore(String text) {
-    final result = s.importLibrary(text.trim());
-    setState(() => _message = result == null
-        ? 'That is not a Stillwave backup.'
-        : result.isEmpty
-            ? result.summary
-            : 'Restored: ${result.summary}.');
-    if (result != null && !result.isEmpty) _controller.clear();
+    final message = await confirmBackupRestore(context, s, text);
+    if (message == null || !mounted) return;
+    setState(() => _message = message);
+    if (message.startsWith('Restored')) _controller.clear();
   }
 
   static String _formatDate(DateTime date) {
@@ -1155,10 +1106,9 @@ class _LibraryBackupPageState extends State<LibraryBackupPage> {
                   ?.copyWith(color: scheme.onSurfaceVariant)),
           const SizedBox(height: 16),
           Material(
-              color: scheme.surfaceContainerHigh,
-              borderRadius: BorderRadius.circular(16),
+              type: MaterialType.transparency,
               child: Padding(
-                  padding: const EdgeInsets.all(16),
+                  padding: const EdgeInsets.symmetric(vertical: 8),
                   child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -1229,4 +1179,52 @@ class _LibraryBackupPageState extends State<LibraryBackupPage> {
                   ?.copyWith(color: scheme.onSurfaceVariant)),
         ]));
   }
+}
+
+/// Shows what a backup holds, then merges it. Returns the message to show,
+/// or null when the listener cancelled. Restoring never removes anything.
+Future<String?> confirmBackupRestore(
+    BuildContext context, MusicSession s, String text) async {
+  final preview = MusicSession.previewBackup(text.trim());
+  if (preview == null) return 'That is not a Stillwave backup.';
+  final date = preview.exportedAt;
+  final ok = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+              title: const Text('Restore this backup?'),
+              content: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if (date != null)
+                      Text(
+                          'Made ${_LibraryBackupPageState._formatDate(date.toLocal())}'),
+                    const SizedBox(height: 8),
+                    Text([
+                      '${preview.likes} liked songs',
+                      '${preview.playlists} playlists',
+                      '${preview.saved} saved albums and artists',
+                      if (preview.hidden > 0) '${preview.hidden} hidden',
+                    ].join('\n')),
+                    const SizedBox(height: 12),
+                    const Text(
+                        'Anything new is added to your library. Nothing is '
+                        'removed or replaced.'),
+                  ]),
+              actions: [
+                TextButton(
+                    onPressed: () => Navigator.pop(c, false),
+                    child: const Text('Cancel')),
+                FilledButton(
+                    key: const ValueKey('backup-confirm'),
+                    onPressed: () => Navigator.pop(c, true),
+                    child: const Text('Restore')),
+              ]));
+  if (ok != true) return null;
+  final result = s.importLibrary(text.trim());
+  return result == null
+      ? 'That is not a Stillwave backup.'
+      : result.isEmpty
+          ? result.summary
+          : 'Restored: ${result.summary}.';
 }
