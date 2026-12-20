@@ -13,6 +13,77 @@ profile this builds on), [PLAYER_QUEUE.md](PLAYER_QUEUE.md) and
 [DESIGN_SYSTEM.md](DESIGN_SYSTEM.md) and
 [NAVIGATION_SETTINGS.md](NAVIGATION_SETTINGS.md) (where the tab goes).
 
+## Status (as built)
+
+E0–E3 are built. E4 is not started. Where the build differs from the plan
+below, this section wins.
+
+- **E0 spikes.**
+  - Heat markers: `next` with the WEB client returns "Most replayed" data for
+    music videos. It sits under
+    `frameworkUpdates.entityBatchUpdate.mutations[].payload.macroMarkersListEntity.markersList.markers[]`,
+    about 100 markers of `{startMillis, durationMillis,
+    intensityScoreNormalized}`, with the millis as strings. Checked on
+    2026-12-20 with a public video id. The bridge method `hook` on
+    `stillwave/metrolist` walks the JSON for those keys, so the exact path
+    may move without breaking it.
+  - Samples browse id: not looked at; not needed.
+  - Preload: **a pool of three ExoPlayers instead of
+    `DefaultPreloadManager`.** Media3 is at 1.12.0-rc01, so the manager is
+    available. The pool is simpler to reason about with SABR, and swiping
+    back to the previous card is instant. Revisit if memory becomes a
+    problem.
+  - Swipe-to-sound latency on the Xiaomi: not measured yet. It needs a device
+    session; see "Still to verify".
+- **Playback.**
+  - Android: `StillwavePreviewPlayer.kt` (channels `stillwave/preview` and
+    `stillwave/preview/events`), with the methods `load`, `play`, `pause`,
+    `resume`, `release {keep}` and `stop`. The planned `setFeed`/`play(index)`
+    API was not used.
+  - Clips are 30 s, with a 350 ms fade in, a 900 ms fade out, an optional
+    loop and audio focus.
+  - Desktop uses `JustAudioPreviewEngine`; demo mode and tests use
+    `DemoPreviewEngine`.
+  - The contract is in `lib/domain/playback/preview_contracts.dart`.
+- **Engine.**
+  - `ExploreEngine` (`lib/app/session/explore_engine.dart`) and
+    `ExploreSources` (`explore_sources.dart`).
+  - Six arms (radio, session, related, mood, fresh, following), chosen by
+    Thompson sampling. The Beta statistics decay with a 14-day half-life.
+  - MMR re-ranking plus the hard rules: no artist again within 5 cards,
+    at most 3 cards in a row from one seed, at most 30% known songs.
+  - 30-day seen cooldown.
+- **Hook order:** heat-marker peak (between 8% and 85% of the song), then the
+  synced-lyrics chorus (the first repeat of the most repeated line), then 30%
+  into the song. Each start is clamped so the whole clip fits.
+- **Feedback.**
+  - Dwell rewards: under 3 s → 0, under 10 s → 0.25, ≥ 20 s → 0.75.
+  - Like, follow, save, full play or replay → 1. Not interested → 0.
+  - Previews go into the listening log as `ListeningEvent(explore: true)`
+    (JSON `x`), weighted 0.3 in `ListeningProfile`.
+- **UI** (`lib/presentation/views/explore/explore_view.dart`).
+  - The rail has Like, Follow (disabled without an artist id), Save and More.
+    More holds loop, play next, copy link, go to album, Not interested and
+    Don't recommend artist.
+  - Double-tap likes, with a heart burst. Tap pauses; long-press opens More.
+  - "Play full song" starts radio from the song and opens the player.
+  - Mode chips: For you, Fresh, Mood, Following.
+  - Cards sit in a centred 480 dp column on wide screens.
+- **Lifecycle.**
+  - Explore plays only while its tab is selected, the app is visible and no
+    other screen covers it.
+  - Coming back while the main player is playing waits for a tap instead of
+    cutting the song off.
+- **Persistence:** `exploreSeen`, `exploreArms`, `exploreMode`, `exploreLoop`
+  (all optional).
+- **Not done:**
+  - E3's Ken Burns motion, artwork pre-cache for the next cards, and TalkBack
+    custom scroll actions (the pager is reachable with standard scroll
+    gestures).
+  - All of E4.
+- **Still to verify on a device:** swipe-to-sound latency, the hook on real
+  songs, and audio focus with calls.
+
 ## 1. What we already have
 
 - **Candidates, for free:** InnerTubeX (the open-source Metrolist library we

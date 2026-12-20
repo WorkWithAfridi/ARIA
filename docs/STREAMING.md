@@ -115,8 +115,21 @@ player discovery still require full device validation before release.
 
 Two widgets (Now Playing, Start listening) are described in [WIDGETS.md](WIDGETS.md). The streaming-side contract:
 
-- Channel `stillwave/widgets` (`StillwaveWidgetBridge.kt` ↔ `widget_platform.dart`): Dart calls `update` with the snapshot JSON, `takePending` (commands queued while Flutter booted) and `pin`; native calls `command`.
+- Channel `stillwave/widgets` (`StillwaveWidgetBridge.kt` ↔ `widget_platform.dart`): Dart calls `update` with the snapshot JSON, `takePending` (commands queued while Flutter booted) and `pin`; native calls `command`. The settings page also uses `placed`, `info`, `openPermissions` and `configure` (`WidgetPinning`); a `pinned` command from the pin `successCallback` is routed to the page, not to `WidgetSync`.
 - The playback service reports play state and position to `WidgetStore` on `onIsPlayingChanged`, `onPlaybackStateChanged`, `onPositionDiscontinuity` and `onMediaItemTransition`. Dart never pushes progress ticks.
 - `ACTION_WIDGET_TOGGLE` toggles playback in the service when a song is loaded, otherwise sends `resume` to Dart. `ACTION_PREPARE` promotes the service to the foreground while Flutter resolves a song and stops it after 30 s if nothing loaded (`noSourceCheck`).
 - Commands handled by `WidgetSync`: `resume`, `next`, `previous`, `like`, `jump`, `playSong` (with a `list` of `liked`, `downloads` or Quick picks), `playMix`, `shuffleLiked`, `open`.
+
+### Explore previews (Android)
+
+The Explore feed ([EXPLORE.md](EXPLORE.md)) plays clips on a separate player so the main queue, media session and notification are untouched.
+
+- `StillwavePreviewPlayer.kt` keeps up to three ExoPlayers (the card on screen and its neighbours). It is created with the playback engine in `StillwaveApplication` and uses the same SABR (`stillwave-sabr`) and HTTP data sources, so it plays every stream the main player can.
+- Channel `stillwave/preview`: `load {id, url, headers, startMs}`, `play {id, startMs, clipMs, loop}`, `pause`, `resume`, `release {keep}`, `stop`. Events on `stillwave/preview/events`: `{id, state: ready|playing|paused|ended|error|position, positionMs, durationMs}`. A 100 ms ticker does the fades, the clip end and the loop.
+- It requests audio focus and pauses on becoming noisy. Dart pauses the main player before a clip starts.
+- `stillwave/metrolist` method `hook(videoId)` reads the "Most replayed" heat markers from `next` (WEB client) and returns `{startMs, durationMs, score, markers}` or null.
+
+### Library backup files (Android)
+
+Channel `stillwave/backup` (`StillwaveBackupFiles.kt`, registered by `MainActivity`): `save {name, text}` opens the system create-document picker and writes the file; `open` opens the document picker and returns the text (32 MiB cap). No storage permission. Auto Backup includes only `FlutterSharedPreferences.xml`.
 

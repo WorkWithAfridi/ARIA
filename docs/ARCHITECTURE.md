@@ -45,7 +45,8 @@ The current migration keeps these files in one Dart library assembled by `app/ap
 | CatalogViewModel | Discovered metadata, Home shelves, loading and recovery |
 | TrackThemeViewModel | Current artwork palette, bounded seed cache and stale-extraction guards |
 | HomeChipViewModel | Provider mood/activity chips on Home, the selected chip and its shelves |
-| NavigationViewModel | Active primary tab |
+| NavigationViewModel | Active primary tab: Home, Search, Library or Explore. Player is a bar slot that opens its route; Settings opens from the header gear |
+| ExploreViewModel | The Explore feed: card buffer and index, preview status, mode, loop, seen songs and Thompson-sampling arm statistics. Plays clips through a `PreviewEngine`; reads taste through the `ExploreHost` that `MusicSession` implements. See `docs/EXPLORE.md` |
 | IntroViewModel | First-launch routing, intro pages, isolated song search/selection, setup progress, completion and replay |
 | PlaylistFormViewModel | Create/rename validation feedback |
 
@@ -82,6 +83,8 @@ The YouTube repository attaches authoritative album/playlist context to collecti
 ## Persistence
 
 `shared_preferences` retains the `stillwave` JSON key so existing likes, playlists, downloads, history, EQ, and settings survive the migration. Writes are debounced and serialized. Position, in-progress download percentages, and transient navigation/query state are not written on every tick. Intro completion uses `intro_version`, with the old welcome flag retained for compatibility. Corrupted stored data cannot block startup.
+
+Explore fields (all optional): `exploreSeen`, `exploreArms`, `exploreMode`, `exploreLoop`. Listening events may carry `x: true` (an Explore preview). `lastBackupAt` records the last library backup.
 
 Queue fields (all optional): `repeatMode` (the old `repeat` bool is still written and read), `autoplay`, `queueSource`, `userQueued`, `autoplayQueued`, `playbackHistory`, `playbackPosition` (resume point). Sound fields: `normalizeVolume`, `monoAudio`, `perOutputEq`, `outputPresets`; `bands` and preset curves are ten values, and five-value snapshots are expanded on restore.
 

@@ -11,6 +11,55 @@ Explore itself (the swipe feed and its engine) is planned in
 [EXPLORE.md](EXPLORE.md). Read [DESIGN_SYSTEM.md](DESIGN_SYSTEM.md) before any
 of this; every screen below follows it.
 
+## Status (as built)
+
+N1 and N2 are built. Where the build differs from the plan below, this section
+wins.
+
+- **Navigation.**
+  - Tabs are `home=0`, `search=1`, `library=2`, `explore=3`. The tab is not
+    persisted, so no old value needs mapping.
+  - Player is the middle slot. It opens the player route and is disabled
+    until a song is loaded.
+  - `Page` shows a back button whenever its route can pop. Top-level tabs
+    show the Settings gear (`SettingsButton`, key `open-settings`) under
+    760 dp; wide layouts put it at the foot of the rail.
+  - No "Coming soon" placeholder: Explore shipped with N1.
+- **Library backup.**
+  - A summary card with counts and "Last backed up".
+  - "Save backup file" and "Restore from file" use the system file picker
+    through `stillwave/backup` (`StillwaveBackupFiles.kt`), which has no
+    storage permission and can target Drive.
+  - A restore preview dialog comes first.
+  - Copy/paste lives in an expander.
+  - `lastBackupAt` is persisted.
+  - Auto Backup rules (`backup_rules.xml` and `data_extraction_rules.xml`)
+    include only `FlutterSharedPreferences.xml`.
+  - **Share was dropped:** the file picker already reaches Drive and other
+    document providers, and sharing a large text through an intent can hit
+    the binder limit.
+  - The "Automatic backup" row is a plain note: apps cannot read the system
+    backup switch.
+- **Hidden music.**
+  - Renamed, with Artists and Songs sections, catalog artwork for known
+    songs, per-row Restore with Undo, and "Restore all" with a confirmation.
+  - `hiddenAt` was **not** added: songs list newest first by insertion order,
+    and artists list by name.
+- **Widgets.**
+  - Flutter-drawn previews, using the current song in Now playing.
+  - Add passes a `successCallback`. The resulting broadcast reaches Dart as a
+    `pinned` event (filtered out of widget commands) and shows a snackbar.
+  - `placed()` refreshes on open and on resume, and also counts as
+    confirmation on launchers that never fire the callback.
+  - After 8 s with no answer, a help card appears. On Xiaomi, Redmi and
+    POCO it explains the "Home screen shortcuts" permission and has an "Open
+    permissions" button (the MIUI permission editor, falling back to app
+    details).
+  - A placed widget gets a "Widget settings" button
+    (`WidgetConfigActivity`).
+  - New bridge methods: `placed`, `info`, `openPermissions`, `configure`,
+    behind the `WidgetPinning` interface.
+
 ## 1. What is there today
 
 ### Navigation
