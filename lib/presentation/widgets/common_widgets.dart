@@ -552,6 +552,7 @@ final _phosphorNamesByMaterialCodePoint = <int, String>{
   Icons.sort_by_alpha.codePoint: 'sortAscending',
   Icons.speaker_outlined.codePoint: 'speakerHigh',
   Icons.tune.codePoint: 'slidersHorizontal',
+  Icons.widgets_outlined.codePoint: 'squaresFour',
   Icons.waves.codePoint: 'waves',
   Icons.wifi_off.codePoint: 'wifiSlash',
   Icons.wifi_outlined.codePoint: 'wifiHigh',
