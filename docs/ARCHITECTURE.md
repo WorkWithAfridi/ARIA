@@ -75,6 +75,10 @@ The YouTube repository attaches authoritative album/playlist context to collecti
 
 `main()` selects live mode unless `STILLWAVE_DEMO=true`. Live mode composes `YoutubeMusicRepository` with `JustAudioEngine`; the demo uses `MockMusicRepository` and a simulated playback timer.
 
+## Home screen widgets
+
+`MusicSession` owns a `WidgetSync` (`lib/app/session/widget_sync.dart`) that projects playback, library, downloads, preferences and the Home feed into one JSON snapshot for the Android widgets and writes it through `WidgetBridge`. It is change-only and debounced (300 ms for playback, 2 s for the rest) and ignores position, so progress ticks never cost a push. Taps return as `WidgetCommand`s: the session runs them against the same playback, library and Home owners the UI uses, and `open` commands go to the app root, which navigates. Play state lives natively. See [WIDGETS.md](WIDGETS.md).
+
 ## Persistence
 
 `shared_preferences` retains the `stillwave` JSON key so existing likes, playlists, downloads, history, EQ, and settings survive the migration. Writes are debounced and serialized. Position, in-progress download percentages, and transient navigation/query state are not written on every tick. Intro completion uses `intro_version`, with the old welcome flag retained for compatibility. Corrupted stored data cannot block startup.

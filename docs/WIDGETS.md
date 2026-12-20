@@ -1,6 +1,11 @@
 # Android home screen widgets: research and plan
 
-Stillwave has no home screen widgets today. This plan adds two:
+> **Status: built (W1–W3).** The app now ships both widgets, the config
+> screen, generated previews and app shortcuts. The sections below are the
+> original research and plan; **Section 7 records what was built and where it
+> differs from the plan** (most importantly: plain `RemoteViews`, not Glance).
+
+Stillwave had no home screen widgets before this work. The plan adds two:
 - **Now Playing:** shows and controls what is playing.
 - **Start listening:** one tap from the home screen into your music.
 
@@ -93,7 +98,7 @@ What already exists that widgets can build on:
 | Clicks | `actionRunCallback`, `actionStartService`, `actionStartActivity` | `PendingIntent`s by hand |
 | Cost | Adds the Compose compiler plugin and Glance (no Compose UI); renders on a background coroutine | Nothing new; more XML and boilerplate |
 
-**Recommendation: Glance.**
+**Recommendation at planning time: Glance. Reversed during the build, see Section 7.**
 - It is Google's recommended path, and the canonical-layout samples are
   written for it.
 - Responsive layouts and dynamic colour are much less code.
@@ -372,6 +377,94 @@ PlaybackViewModel / Library ◀─command── WidgetCommands ◀──── a
 - **Docs:** update `docs/STREAMING.md` (new channel, `ACTION_PREPARE`,
   commands) and `docs/ARCHITECTURE.md` (the widget snapshot, and which owner
   handles which command) in the phase that changes them.
+
+## 7. As built
+
+### Toolkit: plain RemoteViews, not Glance
+
+Glance 1.2.0 built cleanly with AGP 9.3 and Kotlin 2.5, but it was dropped
+after testing on the Xiaomi (HyperOS, Android 16):
+- A Glance widget updates through a WorkManager `SessionWorker`. On HyperOS
+  that job did not start for 30–60 s, so `provideGlance` was never called and a
+  play/pause tap showed no change for up to a minute.
+- Logs and `dumpsys jobscheduler` confirmed the job sat pending.
+- Plain `AppWidgetProvider` + `RemoteViews` calling `AppWidgetManager` directly
+  updates in about a second, including with the app in the background.
+
+So there is no Compose plugin and no Glance dependency. Layouts are XML, one
+per size class, picked from the size the launcher reports in dp.
+
+### Pieces
+
+Dart:
+- `lib/data/datasources/widget_platform.dart`: `WidgetBridge`,
+  `AndroidWidgetBridge` (channel `stillwave/widgets`: `update`, `takePending`,
+  `pin`; native calls `command`).
+- `lib/app/session/widget_sync.dart`: `widgetSnapshot` (pure projection) and
+  `WidgetSync` (debounced, change-only; runs commands; position ticks are
+  never pushed).
+- `MusicSession` owns `WidgetSync`; the app root registers the open handler
+  that navigates (`player`, `search`, `downloads`, `playlist:<name>`,
+  `collection:<id>`).
+- Settings → Home screen widgets (`WidgetsPage`) pins either widget with
+  `requestPinAppWidget`.
+
+Kotlin (`android/.../stillwave/widgets/`):
+- `WidgetStore` (snapshot, play state, per-widget config), `WidgetUpdater`
+  (conflated redraw, art from disk first then network), `WidgetRenderer`
+  (layouts per size, tile grid, contrast-safe accent), `WidgetArtworkCache`,
+  `WidgetCommands` (boots Flutter, queues commands until Dart collects them),
+  `WidgetIntents`, `WidgetActionReceiver`, `WidgetConfigActivity`,
+  `WidgetPreviews`, and the two receivers.
+- The playback service reports play state and position itself, so Play/Pause
+  works without Flutter. `ACTION_WIDGET_TOGGLE` toggles directly when a song is
+  loaded and otherwise asks Dart to `resume`. `ACTION_PREPARE` keeps the
+  service legal in the foreground while Flutter resolves a song, with a 30 s
+  watchdog.
+- A cold tap (process dead) takes about 5–15 s to start sound.
+
+### Sizes
+
+Now Playing classes (dp, from the launcher's reported size): Pill, Strip,
+Square, Card (≥180×96) and Tall (≥180×170, shows up to four Up next rows).
+Start listening: 2 columns below 180 dp wide, 4 columns above; 1–3 rows by
+height. Launchers report slightly less than they draw, so tiles are sized from
+the reported size and centred.
+
+### W3 features
+
+- **Config screen** (`WidgetConfigActivity`, reconfigurable and optional):
+  Start listening shows For you, Liked songs, Downloads or Playlists; Now
+  Playing can use the cover colour for buttons or the system accent. Choices are
+  stored per widget id in `stillwave_widgets` and removed in `onDeleted`.
+- **Generated previews:** `setWidgetPreview` on Android 15+, drawn once per app
+  update from the real layouts with sample content. Older versions use the
+  static `previewLayout`.
+- **App shortcuts:** Search, Shuffle liked, Downloads (`res/xml/shortcuts.xml`).
+  `MainActivity` forwards the `open` and `command` extras to Dart.
+- **Keyguard category** on Now Playing for devices that show widgets on the
+  lock screen.
+
+### Deviations from the plan
+
+- Glance replaced by RemoteViews (above).
+- The Search widget action opens the Search tab; it does not focus the field.
+- Before Android 12 the palette is a static light/dark fallback; 12+ uses the
+  system dynamic colours.
+- The play button colour is the artwork seed colour, nudged toward the text
+  colour until it has 3:1 contrast against the widget surface, so a dark cover
+  cannot make it vanish.
+- Paused time shows static text (a stopped `Chronometer` drifts); playing time
+  uses a `Chronometer` so nothing redraws per second.
+- Playlist tiles open the playlist page rather than playing it.
+
+### Verified on device (Xiaomi, Android 16)
+
+Pinning, rendering, cold and warm play/pause, next/previous, like, tile tap
+(plays the song), Search and Downloads open intents, the config screen and
+sources (including empty states), and shortcut registration. Not verified:
+resizing through every size class, a stock Pixel launcher, the generated
+previews in a picker, and the keyguard category.
 
 ## Sources
 
