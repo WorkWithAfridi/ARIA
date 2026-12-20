@@ -134,6 +134,16 @@ class MetrolistPlatform {
         sections: _sections(response?['sections']));
   }
 
+  /// Where listeners replay [videoId] most ("Most replayed"), or null when
+  /// YouTube has no heat markers for it.
+  static Future<Duration?> hook(String videoId) async {
+    if (!available || videoId.isEmpty) return null;
+    final response = await _channel
+        .invokeMapMethod<Object?, Object?>('hook', {'videoId': videoId});
+    final start = (response?['startMs'] as num?)?.toInt();
+    return start == null || start < 0 ? null : Duration(milliseconds: start);
+  }
+
   static Future<List<MoodGroup>> moods() async {
     if (!available) return const [];
     final response =

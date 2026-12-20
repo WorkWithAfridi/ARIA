@@ -342,6 +342,11 @@ internal class MetrolistBridge(context: Context, engine: FlutterEngine) : AutoCl
 
             "moods" -> launch(result) { loadMoods() }
 
+            "hook" -> {
+                val videoId = call.argument<String>("videoId")?.trim().orEmpty()
+                if (videoId.isEmpty()) result.success(null) else launch(result) { findHook(videoId) }
+            }
+
             "moodPage" -> {
                 val browseId = call.argument<String>("browseId")?.trim().orEmpty()
                 val params = call.argument<String>("params")?.takeIf { it.isNotBlank() }
@@ -455,6 +460,45 @@ internal class MetrolistBridge(context: Context, engine: FlutterEngine) : AutoCl
 
             else -> result.notImplemented()
         }
+    }
+
+    /**
+     * Where listeners replay a song most ("Most replayed"), from the WEB client's
+     * `next` response. Returns the peak start and the length of the hot stretch in
+     * milliseconds, or null when YouTube has no heat markers for the video.
+     */
+    private suspend fun findHook(videoId: String): Map<String, Any?>? {
+        val response = innerTube.next(YouTubeClient.WEB, videoId, null, null, null, null, null)
+        val root = Json.parseToJsonElement(response.bodyAsText())
+        val markers = ArrayList<Triple<Long, Long, Double>>()
+        fun walk(element: JsonElement, depth: Int) {
+            if (depth > 40) return
+            when (element) {
+                is JsonObject -> {
+                    val start = element["startMillis"] ?: element["timeRangeStartMillis"]
+                    val intensity = element["intensityScoreNormalized"] ?: element["heatMarkerIntensityScoreNormalized"]
+                    val length = element["durationMillis"] ?: element["markerDurationMillis"]
+                    val startMs = (start as? kotlinx.serialization.json.JsonPrimitive)?.contentOrNull?.toLongOrNull()
+                    val score = (intensity as? kotlinx.serialization.json.JsonPrimitive)?.contentOrNull?.toDoubleOrNull()
+                    if (startMs != null && score != null) {
+                        val lengthMs = (length as? kotlinx.serialization.json.JsonPrimitive)?.contentOrNull?.toLongOrNull() ?: 0L
+                        markers.add(Triple(startMs, lengthMs, score))
+                    } else {
+                        element.values.forEach { walk(it, depth + 1) }
+                    }
+                }
+                is kotlinx.serialization.json.JsonArray -> element.forEach { walk(it, depth + 1) }
+                else -> Unit
+            }
+        }
+        walk(root, 0)
+        if (markers.size < 10) return null
+        val sorted = markers.distinctBy { it.first }.sortedBy { it.first }
+        val end = sorted.last().first + sorted.last().second
+        // The opening seconds are replayed by everyone who restarts the video; skip them.
+        val candidates = sorted.filter { it.first >= end * 0.08 && it.first <= end * 0.85 }
+        val peak = candidates.maxByOrNull { it.third } ?: return null
+        return mapOf("startMs" to peak.first, "durationMs" to end, "score" to peak.third, "markers" to sorted.size)
     }
 
     private fun launch(result: MethodChannel.Result, task: suspend () -> Any?) {

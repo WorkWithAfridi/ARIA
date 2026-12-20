@@ -14,6 +14,7 @@ class StillwaveApplication : Application() {
     private var downloads: StillwaveDownloads? = null
     private var media3Bridge: StillwaveMedia3Bridge? = null
     private var widgetBridge: StillwaveWidgetBridge? = null
+    private var previewPlayer: StillwavePreviewPlayer? = null
 
     override fun onCreate() {
         super.onCreate()
@@ -31,6 +32,7 @@ class StillwaveApplication : Application() {
             media3Bridge = StillwaveMedia3Bridge(this, engine)
             downloads = StillwaveDownloads(this, engine)
             widgetBridge = StillwaveWidgetBridge(this, engine)
+            previewPlayer = StillwavePreviewPlayer(this, engine)
             engine.dartExecutor.executeDartEntrypoint(DartExecutor.DartEntrypoint.createDefault())
         }
     }
