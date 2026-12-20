@@ -50,6 +50,14 @@ below, this section wins.
     `ExploreSources` (`explore_sources.dart`).
   - Six arms (radio, session, related, mood, fresh, following), chosen by
     Thompson sampling. The Beta statistics decay with a 14-day half-life.
+  - **Every arm starts from your own listening.** No charts, trending,
+    regional or generic mood pages are used (a test guards this):
+    - **Mood** ("Right now") plays radio from favourites whose artists you
+      play at this time of day (`daypartBoost`).
+    - **Fresh** goes one hop out from a favourite through its related
+      artists, keeping only artists not yet in your profile.
+    - With no taste at all, Explore shows its empty state instead of falling
+      back to global content.
   - MMR re-ranking plus the hard rules: no artist again within 5 cards,
     at most 3 cards in a row from one seed, at most 30% known songs.
   - 30-day seen cooldown.

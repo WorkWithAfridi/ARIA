@@ -21,9 +21,12 @@ wins.
     persisted, so no old value needs mapping.
   - Player is the middle slot. It opens the player route and is disabled
     until a song is loaded.
-  - `Page` shows a back button whenever its route can pop. Top-level tabs
-    show the Settings gear (`SettingsButton`, key `open-settings`) under
-    760 dp; wide layouts put it at the foot of the rail.
+  - `Page` shows a back button whenever its route can pop.
+  - The Settings gear (`SettingsButton`, key `open-settings`) is only in the
+    Library header, at every width. Every other page, Explore and detail
+    headers included, keeps the "Stillwave" wordmark in the top-right corner.
+  - Explore's blurred artwork is drawn by the shell behind the safe area, so
+    it runs under the status bar.
   - No "Coming soon" placeholder: Explore shipped with N1.
 - **Library backup.**
   - A summary card with counts and "Last backed up".

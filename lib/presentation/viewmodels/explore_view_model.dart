@@ -383,10 +383,14 @@ class ExploreViewModel extends Cubit<ExploreState> {
       for (var attempt = 0; attempt < 3; attempt++) {
         final ahead = state.cards.length - state.index;
         if (ahead >= bufferTarget) break;
+        final profile = host.tasteProfile();
+        final longTerm = host.tasteSeeds();
         final seeds = ExploreSeeds(
-            longTerm: host.tasteSeeds(),
+            longTerm: longTerm,
             session: List.unmodifiable(_sessionSeeds),
-            following: host.followedArtists);
+            following: host.followedArtists,
+            daypart: _daypartSeeds(longTerm, profile),
+            isKnownArtist: (artist) => profile.artistAffinity(artist) > 0);
         final available = sources.available(seeds).toList();
         if (state.mode == ExploreMode.mood) {
           available.retainWhere((a) => a == ExploreArm.mood);
@@ -417,6 +421,22 @@ class ExploreViewModel extends Cubit<ExploreState> {
     } finally {
       if (!_closed) emit(state.copyWith(loading: false));
     }
+  }
+
+  /// Favourites by how much their artist is played at this hour.
+  static List<(Song, double)> _daypartSeeds(
+      List<(Song, double)> seeds, ListeningProfile profile) {
+    final scored = [
+      for (final (song, weight) in seeds)
+        if (profile.daypartBoost(homeArtistKey(song)) > 0)
+          (
+            song,
+            weight *
+                profile.daypartBoost(homeArtistKey(song)) /
+                ListeningProfile.maxDaypartBoost
+          )
+    ]..sort((a, b) => b.$2.compareTo(a.$2));
+    return scored;
   }
 
   List<ExploreCard> _rankPool(int take) {

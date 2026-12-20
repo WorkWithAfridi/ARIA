@@ -26,7 +26,7 @@ enum ExploreArm {
 enum ExploreMode {
   forYou('For you'),
   fresh('Fresh'),
-  mood('Mood'),
+  mood('Right now'),
   following('Following');
 
   const ExploreMode(this.label);

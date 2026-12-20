@@ -5,10 +5,20 @@ class ExploreSeeds {
   const ExploreSeeds(
       {this.longTerm = const [],
       this.session = const [],
-      this.following = const []});
+      this.following = const [],
+      this.daypart = const [],
+      this.isKnownArtist = _none});
+
+  static bool _none(String _) => false;
 
   /// Favourite songs with their taste weight (strongest first).
   final List<(Song, double)> longTerm;
+
+  /// Favourites you play at this time of day, strongest first.
+  final List<(Song, double)> daypart;
+
+  /// True for an artist already in the listener's profile.
+  final bool Function(String artistKey) isKnownArtist;
 
   /// Explore cards the listener reacted well to, newest last.
   final List<Song> session;
@@ -19,8 +29,9 @@ class ExploreSeeds {
 
 /// Fetches Explore candidates from the provider, one arm at a time. Every
 /// source is YouTube Music through the existing repository contracts, so it
-/// costs nothing and every result is a playable song. Demo mode uses the
-/// local catalogue.
+/// costs nothing and every result is a playable song. Every arm starts from
+/// the listener's own songs or followed artists: nothing comes from charts,
+/// trending or regional pages. Demo mode uses the local catalogue.
 class ExploreSources {
   ExploreSources(this.repository, {required this.register});
   final MusicRepository repository;
@@ -28,8 +39,6 @@ class ExploreSources {
 
   static const timeout = Duration(seconds: 12);
   final _radioTokens = <String, String?>{};
-  List<MoodGroup>? _moods;
-  int _moodsAt = 0;
 
   bool get _demo => !repository.isOnline;
 
@@ -40,8 +49,12 @@ class ExploreSources {
         if (seeds.longTerm.isNotEmpty &&
             (repository is RelatedPageRepository || _demo))
           ExploreArm.related,
-        if (repository is MoodsRepository || _demo) ExploreArm.mood,
-        if (repository is HomeDiscoveryRepository || _demo) ExploreArm.fresh,
+        if (seeds.longTerm.isNotEmpty || _demo) ExploreArm.mood,
+        if (seeds.longTerm.isNotEmpty &&
+                repository is RelatedPageRepository &&
+                repository is ProviderCollectionRepository ||
+            _demo)
+          ExploreArm.fresh,
         if (seeds.following.isNotEmpty &&
             (repository is ProviderCollectionRepository || _demo))
           ExploreArm.following,
@@ -80,9 +93,9 @@ class ExploreSources {
       case ExploreArm.related:
         return _related(seeds, random);
       case ExploreArm.mood:
-        return _mood(random);
+        return _mood(seeds, random);
       case ExploreArm.fresh:
-        return _fresh();
+        return _fresh(seeds, random);
       case ExploreArm.following:
         return _following(seeds, random);
     }
@@ -156,46 +169,63 @@ class ExploreSources {
     return out;
   }
 
-  Future<List<ExploreCandidate>> _mood(Random random) async {
-    final repo = repository;
-    if (repo is! MoodsRepository) return const [];
-    final now = DateTime.now().millisecondsSinceEpoch;
-    if (_moods == null || now - _moodsAt > Duration.millisecondsPerDay) {
-      _moods = await (repo as MoodsRepository).moodGroups();
-      _moodsAt = now;
-    }
-    final groups = _moods ?? const [];
-    if (groups.isEmpty) return const [];
-    // Prefer "Moods & moments" over plain genres, but allow both.
-    final moods = groups.where((g) => g.title.toLowerCase().contains('mood'));
-    final group = moods.isNotEmpty && random.nextDouble() < .7
-        ? moods.first
-        : groups[random.nextInt(groups.length)];
-    if (group.tiles.isEmpty) return const [];
-    final tile = group.tiles[random.nextInt(group.tiles.length)];
-    final sections = await (repo as MoodsRepository).moodSections(tile);
-    return _ranked(
-        sections.expand((s) => s.tracks), ExploreArm.mood, '${tile.title} mood',
-        weight: .6);
+  static String _daypartName(int hour) => hour < 5
+      ? 'late-night'
+      : hour < 12
+          ? 'morning'
+          : hour < 17
+              ? 'afternoon'
+              : hour < 22
+                  ? 'evening'
+                  : 'late-night';
+
+  /// Radio from what you usually play at this time of day.
+  Future<List<ExploreCandidate>> _mood(
+      ExploreSeeds seeds, Random random) async {
+    final pool = seeds.daypart.isNotEmpty ? seeds.daypart : seeds.longTerm;
+    final seed = _pickWeighted(pool.take(10).toList(), random);
+    if (seed == null) return const [];
+    final reason = seeds.daypart.isNotEmpty
+        ? 'Your ${_daypartName(DateTime.now().hour)} vibe'
+        : 'Your vibe, from ${seed.$1.artist}';
+    return _radio(seed.$1, seed.$2, ExploreArm.mood, reason);
   }
 
-  static final _freshTitle = RegExp(
-      r'trend|new|chart|release|hot|top|viral|rising',
-      caseSensitive: false);
-
-  Future<List<ExploreCandidate>> _fresh() async {
+  /// Artists new to you that fans of your artists play: one hop out from a
+  /// favourite through its related artists, skipping anyone already known.
+  Future<List<ExploreCandidate>> _fresh(
+      ExploreSeeds seeds, Random random) async {
     final repo = repository;
-    if (repo is! HomeDiscoveryRepository) return const [];
-    final sections = await (repo as HomeDiscoveryRepository).homeSections();
-    final picked =
-        sections.where((s) => _freshTitle.hasMatch(s.title)).toList();
-    final use = picked.isNotEmpty ? picked : sections.take(3).toList();
-    return [
-      for (final section in use)
-        ..._ranked(section.tracks, ExploreArm.fresh,
-            section.title.isEmpty ? 'Trending now' : section.title,
-            weight: .6)
-    ];
+    if (repo is! RelatedPageRepository ||
+        repo is! ProviderCollectionRepository) {
+      return const [];
+    }
+    final seed = _pickWeighted(seeds.longTerm, random);
+    if (seed == null) return const [];
+    final page = await (repo as RelatedPageRepository).relatedPage(seed.$1);
+    bool unknown(String name) =>
+        !seeds.isKnownArtist(name.trim().toLowerCase());
+    final artists = [
+      for (final section in page.sections)
+        for (final hit in section.artists)
+          if (hit.id.isNotEmpty && unknown(hit.title)) hit
+    ]..shuffle(random);
+    final out = <ExploreCandidate>[];
+    for (final artist in artists.take(3)) {
+      final collection = await (repo as ProviderCollectionRepository)
+          .loadProviderCollection('artist', artist.id);
+      if (collection == null) continue;
+      out.addAll(_ranked(collection.tracks.take(6), ExploreArm.fresh,
+          'New to you · fans of ${seed.$1.artist} play ${artist.title}',
+          seedId: seed.$1.id, weight: .75));
+    }
+    out.addAll(_ranked([
+      for (final section in page.sections)
+        for (final track in section.tracks)
+          if (!seeds.isKnownArtist(homeArtistKey(track))) track
+    ], ExploreArm.fresh, 'New to you · like ${seed.$1.title}',
+        seedId: seed.$1.id, weight: .65));
+    return out;
   }
 
   Future<List<ExploreCandidate>> _following(
@@ -238,8 +268,8 @@ class ExploreSources {
           ? 'More like this'
           : 'More like ${seeds.session.last.title}',
       ExploreArm.related => 'Related artists',
-      ExploreArm.mood => 'Calm mood',
-      ExploreArm.fresh => 'Trending now',
+      ExploreArm.mood => 'Your evening vibe',
+      ExploreArm.fresh => 'New to you',
       ExploreArm.following => 'From artists you follow',
     };
     return _ranked(pool, arm, reason,

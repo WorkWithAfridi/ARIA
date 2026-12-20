@@ -66,7 +66,89 @@ class _Host implements ExploreHost {
   }
 }
 
+class _TasteRepo
+    implements
+        MusicRepository,
+        RelatedTracksRepository,
+        RelatedPageRepository,
+        ProviderCollectionRepository,
+        HomeDiscoveryRepository,
+        MoodsRepository {
+  int generic = 0;
+  @override
+  bool get isOnline => true;
+  @override
+  List<Song> get tracks => const [];
+  @override
+  Future<List<Song>> search(String query) async => const [];
+  @override
+  void close() {}
+  @override
+  Future<List<Song>> relatedTracks(Song seed) async =>
+      [for (var i = 0; i < 5; i++) _song('r$i', 'Radio $i')];
+  @override
+  Future<RelatedPage> relatedPage(Song seed) async =>
+      RelatedPage(const [], sections: [
+        DiscoverySection('s', 'Similar', [
+          _song('known-track', 'Ann'),
+          _song('new-track', 'Newcomer'),
+        ], artists: const [
+          SearchHit(kind: 'artist', id: 'UC-ann', title: 'Ann'),
+          SearchHit(kind: 'artist', id: 'UC-new', title: 'Fresh Face'),
+        ]),
+      ]);
+  @override
+  Future<ProviderCollectionPage?> loadProviderCollection(String kind, String id,
+          {String? pageToken}) async =>
+      ProviderCollectionPage(
+          title: id,
+          tracks: [_song('$id-1', id == 'UC-ann' ? 'Ann' : 'Fresh Face')]);
+  @override
+  Future<List<DiscoverySection>> homeSections(
+      {String query = '', bool personalized = false}) async {
+    generic++;
+    return [
+      DiscoverySection('t', 'Trending', [_song('chart', 'Chart')])
+    ];
+  }
+
+  @override
+  Future<List<MoodGroup>> moodGroups() async {
+    generic++;
+    return const [];
+  }
+
+  @override
+  Future<List<DiscoverySection>> moodSections(MoodTile tile) async {
+    generic++;
+    return const [];
+  }
+}
+
 void main() {
+  group('ExploreSources', () {
+    test('every arm starts from your taste, never charts or mood pages',
+        () async {
+      final repo = _TasteRepo();
+      final sources = ExploreSources(repo, register: (_) {});
+      final seeds = ExploreSeeds(
+          longTerm: [(_song('fav', 'Ann'), 1.0)],
+          isKnownArtist: (artist) => artist == 'ann');
+      for (final arm in sources.available(seeds)) {
+        final out = await sources.fetch(arm, seeds, Random(1));
+        expect(out.map((c) => c.song.artist), isNot(contains('Chart')),
+            reason: arm.name);
+      }
+      expect(repo.generic, 0);
+      expect(sources.available(const ExploreSeeds()), isEmpty,
+          reason: 'no taste, no generic fallback');
+      final fresh = await sources.fetch(ExploreArm.fresh, seeds, Random(1));
+      expect(fresh, isNotEmpty);
+      expect(
+          fresh.map((c) => c.song.artist).toSet(), {'Fresh Face', 'Newcomer'});
+    });
+  });
+
   group('ExploreEngine', () {
     test('filter drops hidden, seen, non-songs and merges duplicates', () {
       final now = DateTime(2026, 6, 1).millisecondsSinceEpoch;
