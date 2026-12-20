@@ -8,6 +8,74 @@ Read [DESIGN_SYSTEM.md](DESIGN_SYSTEM.md) first; every screen here follows it.
 Taste seeding feeds [HOME_RECOMMENDATIONS.md](HOME_RECOMMENDATIONS.md) and
 [EXPLORE.md](EXPLORE.md).
 
+## Status (as built)
+
+O1–O4 are built. Where the build differs from the plan below, this section
+wins.
+
+- **Flow.**
+  - `IntroFlow` has four steps (`IntroStep`: welcome, tour, taste, setup) and
+    then a building state while `IntroState.seeding`.
+  - Steps change through an `AnimatedSwitcher` with a 24 dp slide. There is
+    no `PageView` and no swiping, so the taste gate cannot be bypassed.
+  - `PopScope` steps back through the flow.
+  - Skip appears only on the tour.
+- **Background.**
+  - The album wall uses the **bundled demo covers** (`assets/artwork`), not
+    provider tiles. Nothing is fetched before the listener has picked
+    anything, and it works offline.
+  - It is sharp (blur 3) on the welcome step and blurred (30) after, and it
+    drifts over 90 s.
+  - It is static under reduced motion. Widget tests must run with
+    `disableAnimations`, or `pumpAndSettle` never settles.
+- **Taste.**
+  - The genre chips are the "Genres" group from `MoodsRepository`. The first
+    genre loads on its own.
+  - Picking an artist inserts up to 3 artists from a "Fans might also like" /
+    "Similar" section of the artist page right after it.
+  - Search shows artists (`TypedMusicSearchRepository`, category `Artists`)
+    and then songs.
+  - At least one pick is required, or "Continue without picks".
+  - Demo mode builds the grid from the local catalogue's artists.
+- **Seeding** (`MusicSession.seedTaste`).
+  - The songs come first: picked songs, then the artists' top 3 songs taken
+    in turn.
+  - The first becomes `tasteSeed`. Up to 7 more go to `extraTasteSeeds`
+    (snapshot `tasteSeeds`).
+  - Home adds the extra seeds and their radios, interleaved, to its seed
+    candidates. The first 3 are warmed.
+  - Explore's `tasteSeeds()` includes all of them.
+  - Picked artists are followed when the switch is on, which is the default.
+  - **No separate "prior" for unfollowed artists**: their songs still seed
+    Home and Explore. This is a deviation from §4.
+- **Setup.**
+  - Theme uses `ChoiceChip`s, not a segmented button (the design system
+    has no outlined controls).
+  - Artwork colours, high quality and Wi-Fi-only are switches.
+  - On Android 13+ there is a notifications row backed by
+    `stillwave/permissions` (`StillwavePermissions.kt`), and the manifest
+    now declares `POST_NOTIFICATIONS`.
+  - The widgets row opens the Widgets page directly.
+- **Building.** A three-line checklist driven by `seedTaste` progress (1
+  after the artist songs load, 2 after Home is seeded). It has a 20 s cap.
+- **After onboarding.**
+  - `intro_version = 4`, and `whats_new_version` is set, so first installs
+    never see What's new.
+  - The session arms `exploreHint` (snapshot key): a one-time Surface notice
+    on Home with Open and Dismiss.
+- **What's new.**
+  - `IntroState.whatsNew` is set when the intro was already completed and
+    `whats_new_version < IntroViewModel.whatsNewVersion` (1).
+  - `EntryPage` shows the sheet once; "Try Explore" switches tab.
+- **Restore a backup** on the welcome step (Android) reuses
+  `confirmBackupRestore` (now shared with the Backup page). It then takes up
+  to 5 liked songs as picks and jumps to setup.
+- **Replay introduction** (`MusicSession.replayIntro`) keeps the current
+  seeds and followed artists pre-selected.
+- **Also:**
+  - The splash uses theme colours.
+  - The Backup and Widgets settings pages no longer sit on filled cards.
+
 ## 1. What is there today
 
 Files:

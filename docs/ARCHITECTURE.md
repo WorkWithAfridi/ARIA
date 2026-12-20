@@ -47,7 +47,7 @@ The current migration keeps these files in one Dart library assembled by `app/ap
 | HomeChipViewModel | Provider mood/activity chips on Home, the selected chip and its shelves |
 | NavigationViewModel | Active primary tab: Home, Search, Library or Explore. Player is a bar slot that opens its route; Settings opens from the header gear |
 | ExploreViewModel | The Explore feed: card buffer and index, preview status, mode, loop, seen songs and Thompson-sampling arm statistics. Plays clips through a `PreviewEngine`; reads taste through the `ExploreHost` that `MusicSession` implements. See `docs/EXPLORE.md` |
-| IntroViewModel | First-launch routing, intro pages, isolated song search/selection, setup progress, completion and replay |
+| IntroViewModel | First-launch routing; onboarding steps (welcome, tour, taste, setup); genre artist grid, artist and song search and picks; building progress; completion; What's new; replay. See `docs/ONBOARDING.md` |
 | PlaylistFormViewModel | Create/rename validation feedback |
 
 `LibraryViewModel` also keeps `libraryAddedAt` (when likes and saved collections were added) and `playlistMeta` (playlist description, cover song, timestamps); both are optional in old snapshots. Search and Library projections live in `lib/app/session/search_feed.dart` and `library_feed.dart`; see `docs/SEARCH_LIBRARY.md`.
@@ -103,7 +103,7 @@ The visual rules live in `docs/DESIGN_SYSTEM.md`; read it before any UI change.
 - Home leads with a personal mix playlist that opens for browsing before playback, followed by compact quick picks and explained listening and discovery shelves. Section actions use View all to open an immutable playlist snapshot, preserving the current queue and playback until the user chooses Play or a song. Artist and album/playlist grids combine familiar and newly discovered entities in two to four columns. Horizontal artwork strips adapt to available width; wide players show the upcoming queue.
 - Tab transitions retain the IndexedStack and page state.
 - Shared entrance, route, artwork and transport-icon transitions use short curves; reduced-motion settings remove these transitions.
-- Onboarding uses three illustrated pages followed by a scrollable song search/selection step. Skip intro goes to song selection; completion requires a selection and saves the taste profile/feed before writing introduction version 3. Search is debounced, generation-guarded and separate from search history. The selected song prepares an idle first playback queue without starting audio. Existing completion flags (version 2 or legacy welcomed) remain accepted, and Settings can replay onboarding. Reduced motion, keyboard resizing and large text are supported.
+- Onboarding (see `docs/ONBOARDING.md`) has four steps over a drifting album wall: welcome (with backup restore), a feature tour, a taste picker (genre artist grid with related-artist expansion, artist and song search) and setup (theme, audio, notifications, widgets), followed by a building checklist. `MusicSession.seedTaste` follows picked artists and seeds Home from up to 8 interleaved songs (`tasteSeed` + `extraTasteSeeds`). Completion writes introduction version 4; versions 2–3 and legacy `welcomed` are still accepted. Upgrading users see a one-time What's new sheet. Reduced motion, keyboard resizing and large text are supported.
 
 ## Verification scope
 

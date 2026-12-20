@@ -133,3 +133,7 @@ The Explore feed ([EXPLORE.md](EXPLORE.md)) plays clips on a separate player so 
 
 Channel `stillwave/backup` (`StillwaveBackupFiles.kt`, registered by `MainActivity`): `save {name, text}` opens the system create-document picker and writes the file; `open` opens the document picker and returns the text (32 MiB cap). No storage permission. Auto Backup includes only `FlutterSharedPreferences.xml`.
 
+### Runtime permissions (Android)
+
+Channel `stillwave/permissions` (`StillwavePermissions.kt`, registered by `MainActivity`): `notificationStatus` returns `granted`, `denied` or `notNeeded` (before Android 13), and `requestNotifications` shows the system prompt and returns whether notifications are allowed. Onboarding asks only for download progress notifications; media-session notifications are exempt, so playback controls never depend on it.
+
