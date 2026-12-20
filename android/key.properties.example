@@ -1,5 +1,6 @@
-# Copy to key.properties (git-ignored) and fill in. Keystore path is relative to android/.
-storeFile=signing/stillwave-release.jks
+# Put key.properties and the keystore in ~/Desktop/stillwave-signing (or $STILLWAVE_SIGNING_DIR).
+# storeFile is relative to that folder.
+storeFile=stillwave-release.jks
 storePassword=CHANGE_ME
 keyAlias=stillwave
 keyPassword=CHANGE_ME

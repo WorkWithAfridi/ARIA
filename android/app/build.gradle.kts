@@ -17,8 +17,14 @@ dependencies {
     implementation("androidx.media3:media3-session:1.12.0-rc01")
 }
 
+// Signing files live outside the repo (see docs/RELEASE.md): $STILLWAVE_SIGNING_DIR,
+// else ~/Desktop/stillwave-signing.
+val signingDir = File(
+    System.getenv("STILLWAVE_SIGNING_DIR")
+        ?: "${System.getProperty("user.home")}/Desktop/stillwave-signing"
+)
 val keyProperties = Properties().apply {
-    val file = rootProject.file("key.properties")
+    val file = File(signingDir, "key.properties")
     if (file.exists()) file.inputStream().use { load(it) }
 }
 
@@ -50,7 +56,7 @@ android {
     signingConfigs {
         create("release") {
             if (keyProperties.isNotEmpty()) {
-                storeFile = rootProject.file(keyProperties.getProperty("storeFile"))
+                storeFile = File(signingDir, keyProperties.getProperty("storeFile"))
                 storePassword = keyProperties.getProperty("storePassword")
                 keyAlias = keyProperties.getProperty("keyAlias")
                 keyPassword = keyProperties.getProperty("keyPassword")
@@ -60,7 +66,7 @@ android {
 
     buildTypes {
         release {
-            // Production key from the git-ignored android/key.properties (see docs/RELEASE.md).
+            // Production key from the signing folder outside the repo (see docs/RELEASE.md).
             // Without it (e.g. open-source contributors) fall back to debug signing.
             signingConfig = if (keyProperties.isNotEmpty()) {
                 signingConfigs.getByName("release")

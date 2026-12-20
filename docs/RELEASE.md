@@ -6,17 +6,19 @@ under `android/app/src/main/kotlin/com/workwithafridi/stillwave/`.
 
 ## Android signing
 
-- Keystore: `android/signing/stillwave-release.jks` (PKCS12, RSA 4096, alias `stillwave`, valid ~100 years).
-- Credentials: `android/key.properties` (read by `android/app/build.gradle.kts`).
+- Signing files live **outside the repo**, in `~/Desktop/stillwave-signing/` (override
+  with the `STILLWAVE_SIGNING_DIR` environment variable):
+  - `stillwave-release.jks`: PKCS12, RSA 4096, alias `stillwave`, valid ~100 years.
+  - `key.properties`: passwords and `storeFile` (relative to that folder).
+  - `README.txt`.
+- `android/app/build.gradle.kts` reads them from there. `android/key.properties.example` shows the format.
 - Certificate SHA-256: `88bbf5887250938ccbbd63e3b8b2f38e9707efb7c0589ec3c5cfd143624679b4`
-  (read the SHA-1 with `keytool -list -v -keystore android/signing/stillwave-release.jks`).
-- **Both files are git-ignored and must never be committed**, because the project
-  may become open source. They exist only on the maintainer's machine: keep an
-  offline backup (password manager or encrypted drive). Losing the key means
-  installed apps can't be updated.
-- `android/key.properties.example` shows the format. Without `key.properties`
-  the release build falls back to debug signing so contributors can still build.
-- Release builds use this key; debug builds use the debug key.
+  (SHA-1: `keytool -list -v -keystore ~/Desktop/stillwave-signing/stillwave-release.jks`).
+- **Never commit these files** (the project may become open source). Back the folder
+  up (password manager or encrypted drive). Losing the key means installed apps
+  can't be updated.
+- Without the folder, release builds fall back to debug signing so contributors can still build.
+- `android/key.properties` and `android/signing/` stay git-ignored as a safety net.
 
 ## Build
 
