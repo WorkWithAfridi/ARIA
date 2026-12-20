@@ -13,6 +13,8 @@ The long-form docs are the source of truth. Read the relevant one before a non-t
 - `docs/SEARCH_LIBRARY.md`: how Search and Library work today, their gaps, and the phased plan (S1–S2, L1–L3). Read it before changing the search or library views, view models or `library_feed.dart`.
 - `docs/PLAYER_QUEUE.md`: how the player, queue, transitions and equalizer work today, their gaps, and the phased plan (Q1–Q5: endless autoplay queue, queue UI, gapless, loudness/EQ). Read it before touching `playback_view_model.dart`, `player_view.dart`, the streaming controller or the EQ.
 - `docs/WIDGETS.md`: Android home screen widget research and the phased plan (W1 plumbing + Now Playing, W2 Start listening, W3 polish). Read it before adding widget code, the `stillwave/widgets` channel or `ACTION_PREPARE`.
+- `docs/NAVIGATION_SETTINGS.md`: the bottom-bar redesign (Home, Search, Player, Library, Explore; Settings behind a header gear) and fixes for the Backup, Hidden music and Widgets pages (N1–N2). Read it before touching `AppNavigation`, `Page`/`DetailFrame` headers or those settings pages.
+- `docs/EXPLORE.md`: the Explore swipe feed: free candidate sources, the on-device ranking/bandit engine, preview playback and the phased plan (E0–E4). Read it before adding Explore code or the `stillwave/preview` channel.
 - `.github/agents/*.agent.md`: focused guardrails for playback, discovery/catalog and Flutter UI work. Follow the one that matches the task.
 
 ## Non-obvious structure (read this first)
