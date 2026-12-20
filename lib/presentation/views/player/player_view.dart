@@ -817,6 +817,10 @@ class _PlaybackControlsState extends State<PlaybackControls> {
                 return Semantics(
                     label: 'Track progress',
                     value: '${fmt(position.round())} of ${fmt(s.duration)}',
+                    increasedValue:
+                        '${fmt((position + 5).clamp(0, duration).round())} of ${fmt(s.duration)}',
+                    decreasedValue:
+                        '${fmt((position - 5).clamp(0, duration).round())} of ${fmt(s.duration)}',
                     slider: true,
                     onIncrease: canScrub
                         ? () => s.seek((s.position + 5).clamp(0, s.duration))

@@ -191,7 +191,7 @@ class YoutubeMusicRepository
         ...song.toJson(),
         if (isPlayCountArtist(song.artist) && metadata?.artist != null) ...{
           'artist': metadata!.artist,
-          'providerArtistId': metadata!.artistId ?? song.providerArtistId,
+          'providerArtistId': metadata.artistId ?? song.providerArtistId,
         },
         if (kind == 'album' &&
             (song.providerAlbumId == null || song.providerAlbumId == id)) ...{
