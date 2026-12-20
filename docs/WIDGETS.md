@@ -329,7 +329,7 @@ PlaybackViewModel / Library ◀─command── WidgetCommands ◀──── a
    - `dart analyze`, the test suite and `assembleDebug`;
    - on the Xiaomi: add, resize through every class, play/pause/next/like
      with the app open, in the background, and after
-     `adb shell am kill com.example.stillwave`;
+     `adb shell am kill com.workwithafridi.stillwave`;
    - a Pixel emulator (API 36) for the Pixel-launcher sizes;
    - the cold-start delay, measured.
 
