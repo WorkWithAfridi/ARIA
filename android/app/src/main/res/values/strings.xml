@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_now_playing_label">Now playing</string>
+    <string name="widget_now_playing_description">See what is playing and control it from your home screen.</string>
+    <string name="widget_start_label">Start listening</string>
+    <string name="widget_start_description">One-tap starts from your Quick picks, mixes and playlists.</string>
+    <string name="widget_start_empty">Open Stillwave to get started</string>
+    <string name="widget_config_title">Widget settings</string>
+    <string name="widget_config_source">Show</string>
+    <string name="widget_config_artwork">Use the cover colour for buttons</string>
+    <string name="widget_config_done">Done</string>
+    <string name="shortcut_search_short">Search</string>
+    <string name="shortcut_search_long">Search for music</string>
+    <string name="shortcut_shuffle_short">Shuffle liked</string>
+    <string name="shortcut_shuffle_long">Shuffle your liked songs</string>
+    <string name="shortcut_downloads_short">Downloads</string>
+    <string name="shortcut_downloads_long">Open your downloads</string>
+</resources>

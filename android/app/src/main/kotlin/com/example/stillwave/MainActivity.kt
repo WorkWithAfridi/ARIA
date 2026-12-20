@@ -1,6 +1,9 @@
 package com.example.stillwave
 
 import android.content.Context
+import android.content.Intent
+import android.os.Bundle
+import com.example.stillwave.widgets.WidgetCommands
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 
@@ -9,4 +12,28 @@ class MainActivity : FlutterActivity() {
         (application as StillwaveApplication).playbackEngine
 
     override fun shouldDestroyEngineWithHost(): Boolean = false
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        // A launch from a recents/history entry replays the old intent; only act on a fresh one.
+        if (savedInstanceState == null) forwardWidgetTarget(intent)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        forwardWidgetTarget(intent)
+    }
+
+    /** A tap on a widget that opens a place in the app: hand it to Flutter. */
+    private fun forwardWidgetTarget(intent: Intent?) {
+        // Home screen shortcuts can also start a command (shuffle liked) instead of opening a page.
+        val command = intent?.getStringExtra("command")?.takeIf { it.isNotBlank() }
+        if (command != null) {
+            intent.removeExtra("command")
+            WidgetCommands.send(this, mapOf("type" to command))
+        }
+        val target = intent?.getStringExtra("open")?.takeIf { it.isNotBlank() } ?: return
+        intent.removeExtra("open")
+        WidgetCommands.send(this, mapOf("type" to "open", "target" to target))
+    }
 }

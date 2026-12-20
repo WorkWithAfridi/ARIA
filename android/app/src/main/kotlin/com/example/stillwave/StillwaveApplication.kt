@@ -1,6 +1,9 @@
 package com.example.stillwave
 
 import android.app.Application
+import com.example.stillwave.widgets.StillwaveWidgetBridge
+import com.example.stillwave.widgets.WidgetStore
+import com.example.stillwave.widgets.WidgetUpdater
 import io.flutter.FlutterInjector
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.embedding.engine.dart.DartExecutor
@@ -10,6 +13,15 @@ class StillwaveApplication : Application() {
     private var metrolistBridge: MetrolistBridge? = null
     private var downloads: StillwaveDownloads? = null
     private var media3Bridge: StillwaveMedia3Bridge? = null
+    private var widgetBridge: StillwaveWidgetBridge? = null
+
+    override fun onCreate() {
+        super.onCreate()
+        // A new process cannot be playing, whatever the widgets last saw.
+        WidgetStore.markStopped(this)
+        WidgetUpdater.publishPreviews(this)
+    }
+
     val playbackEngine: FlutterEngine by lazy {
         val loader = FlutterInjector.instance().flutterLoader()
         loader.startInitialization(this)
@@ -18,6 +30,7 @@ class StillwaveApplication : Application() {
             metrolistBridge = MetrolistBridge(this, engine)
             media3Bridge = StillwaveMedia3Bridge(this, engine)
             downloads = StillwaveDownloads(this, engine)
+            widgetBridge = StillwaveWidgetBridge(this, engine)
             engine.dartExecutor.executeDartEntrypoint(DartExecutor.DartEntrypoint.createDefault())
         }
     }
