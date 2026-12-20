@@ -248,6 +248,7 @@ class HomePage extends StatelessWidget {
                                   onPressed: () => s.setOffline(false),
                                   child: const Text('Go online')),
                             ]))),
+                      if (s.showExploreHint && !s.offline) ExploreHint(s: s),
                       if (showChips) _HomeChipRow(s: s),
                       if (chipSelected) ..._chipContent(context, s),
                       if (chipSelected)

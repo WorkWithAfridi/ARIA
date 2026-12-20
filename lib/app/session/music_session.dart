@@ -97,7 +97,13 @@ class MusicSession {
         unawaited(_learnRelatedTracks(state.current));
       }
     }));
-    intro = IntroViewModel(repository: repository, seedHome: seedHomeFromSong);
+    intro = IntroViewModel(
+        repository: repository,
+        seedTaste: seedTaste,
+        onFinished: () {
+          _exploreHintPending = true;
+          if (persist) unawaited(save());
+        });
     explore = ExploreViewModel(
         host: _SessionExploreHost(this),
         sources: ExploreSources(repository, register: catalog.register),
@@ -255,6 +261,7 @@ class MusicSession {
     }
     final seedIds = <String>{
       if (tasteSeed != null) tasteSeed!.id,
+      ..._extraSeeds.take(3).map((song) => song.id),
       ...recentlyPlayed.take(3),
       ...profile.rankedTrackIds().take(3),
       ...representative.take(2),
@@ -407,7 +414,73 @@ class MusicSession {
   Song? _tasteSeed;
   Song? get tasteSeed => _tasteSeed;
 
+  /// More starting songs picked during onboarding, after [tasteSeed].
+  List<Song> get extraTasteSeeds => List.unmodifiable(_extraSeeds);
+  List<Song> _extraSeeds = const [];
+
+  /// Every onboarding seed, primary first.
+  List<Song> get tasteSeeds => [if (tasteSeed != null) tasteSeed!, ..._extraSeeds];
+
+  static const maxExtraSeeds = 7;
+
+  /// Seeds Home and Explore from onboarding picks: picked songs, then the top
+  /// songs of picked artists taken in turn, so no single pick dominates.
+  /// Picked artists are followed when [TasteSelection.follow] is on.
+  Future<void> seedTaste(
+      TasteSelection selection, void Function(int step) progress) async {
+    if (_closed) return;
+    if (selection.follow) {
+      for (final artist in selection.artists) {
+        if (artist.id.isEmpty) continue;
+        library.saveCollection(SavedCollection(
+            kind: 'Artist',
+            providerId: artist.id,
+            title: artist.title,
+            artworkUrl: artist.artworkUrl));
+      }
+    }
+    final perArtist = await Future.wait(selection.artists.map((artist) async {
+      final known = selection.artistSongs[artist.id];
+      if (known != null && known.isNotEmpty) return known;
+      try {
+        final page = await loadProviderCollection('artist', artist.id)
+            .timeout(const Duration(seconds: 8));
+        return page?.tracks.where((t) => t.isStream).take(3).toList() ??
+            const <Song>[];
+      } catch (_) {
+        return const <Song>[];
+      }
+    }));
+    if (_closed) return;
+    progress(1);
+    final seeds = <String, Song>{
+      for (final song in selection.songs) song.id: song,
+    };
+    for (var round = 0; round < 3; round++) {
+      for (final songs in perArtist) {
+        if (round < songs.length) seeds.putIfAbsent(songs[round].id, () => songs[round]);
+      }
+    }
+    final ordered = seeds.values.toList();
+    if (ordered.isEmpty) {
+      // Followed artists alone still shape Home and Explore.
+      if (persist) await save();
+      progress(2);
+      return;
+    }
+    _extraSeeds = ordered.skip(1).take(maxExtraSeeds).toList();
+    catalog.register(ordered);
+    await _seedHome(ordered.first);
+    progress(2);
+  }
+
+  /// Seeds Home from a single song (older callers and tests).
   Future<void> seedHomeFromSong(Song song) async {
+    _extraSeeds = const [];
+    await _seedHome(song);
+  }
+
+  Future<void> _seedHome(Song song) async {
     if (_closed) return;
     if (tasteSeed?.id != song.id) catalog.resetHome();
     _tasteSeed = song;
@@ -909,6 +982,35 @@ class MusicSession {
   /// taste history and the Home cache are not included.
   String exportLibrary() => jsonEncode(_libraryBackup());
 
+  static Song? _tryParseSong(Map row) {
+    try {
+      return Song.fromJson(Map<String, dynamic>.from(row));
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// A one-time hint on Home that points new listeners to Explore.
+  bool get showExploreHint => _exploreHintPending;
+  bool _exploreHintPending = false;
+
+  void dismissExploreHint() {
+    if (!_exploreHintPending) return;
+    _exploreHintPending = false;
+    if (persist) unawaited(save());
+  }
+
+  /// Runs onboarding again with the current picks pre-selected.
+  void replayIntro() => intro.replay(songs: tasteSeeds, artists: [
+        for (final item in savedCollections)
+          if (item.kind == 'Artist' && item.providerId.isNotEmpty)
+            SearchHit(
+                kind: 'artist',
+                id: item.providerId,
+                title: item.title,
+                artworkUrl: item.artworkUrl)
+      ]);
+
   /// When a backup was last copied or saved; null if never.
   DateTime? get lastBackupAt => _lastBackupAt;
   DateTime? _lastBackupAt;
@@ -1159,6 +1261,9 @@ class MusicSession {
             .toList(),
         'likes': likes.toList(),
         if (tasteSeed != null) 'tasteSeed': tasteSeed!.toJson(),
+        if (_extraSeeds.isNotEmpty)
+          'tasteSeeds': [for (final song in _extraSeeds) song.toJson()],
+        if (_exploreHintPending) 'exploreHint': true,
         'downloads': downloaded.toList(),
         'downloadFiles': downloads.state.files,
         'playlists': playlists,
@@ -1242,6 +1347,12 @@ class MusicSession {
         _tasteSeed = Song.fromJson(Map<String, dynamic>.from(seed));
         catalog.register([tasteSeed!]);
       }
+      _extraSeeds = [
+        for (final row in (data['tasteSeeds'] as List? ?? const []).whereType<Map>())
+          if (_tryParseSong(row) case final song?) song
+      ];
+      catalog.register(_extraSeeds);
+      _exploreHintPending = data['exploreHint'] == true;
       catalog.restoreSections((data['homeSections'] as List? ?? [])
           .whereType<Map>()
           .map((e) => Map<String, dynamic>.from(e)));
@@ -1382,7 +1493,7 @@ class _SessionExploreHost implements ExploreHost {
     final ids = <String>[
       ...profile.rankedTrackIds().take(20),
       ...s.likes.take(20),
-      if (s.tasteSeed != null) s.tasteSeed!.id,
+      for (final seed in s.tasteSeeds) seed.id,
     ];
     final seen = <String>{};
     final seeds = <(Song, double)>[];

@@ -9,7 +9,7 @@ void main() {
   testWidgets('application keyboard shortcuts and focus activation',
       (tester) async {
     SharedPreferences.setMockInitialValues(
-        {'welcomed': true, 'intro_version': 2});
+        {'welcomed': true, 'intro_version': 2, 'whats_new_version': 1});
     await tester.pumpWidget(const StillwaveApp());
     await tester.pumpAndSettle();
     final s = tester.widget<MiniPlayer>(find.byType(MiniPlayer)).s;

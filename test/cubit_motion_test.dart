@@ -65,37 +65,42 @@ void main() {
     await tester.pumpWidget(MaterialApp(
         debugShowCheckedModeBanner: false,
         theme: stillwaveTheme(Brightness.light),
+        // The intro's album wall drifts forever; settle with reduced motion.
+        builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(disableAnimations: true),
+            child: child!),
         home: IntroFlow(s: session)));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Next'));
+    await tester.tap(find.text('Get started'));
     await tester.pumpAndSettle();
     expect(session.intro.state.page, 1);
-    expect(find.text('Keep what moves you.'), findsOneWidget);
-    await tester.tap(find.byTooltip('Previous intro page'));
+    expect(find.text('What’s inside'), findsOneWidget);
+    await tester.tap(find.byTooltip('Back'));
     await tester.pumpAndSettle();
     expect(session.intro.state.page, 0);
-    await tester.tap(find.text('Next'));
+    await tester.tap(find.text('Get started'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Next'));
+    await tester.tap(find.text('Continue'));
     await tester.pumpAndSettle();
     expect(session.intro.state.page, 2);
-    await tester.tap(find.text('Choose a song'));
+    await tester.tap(find.text('Nora Vale'));
     await tester.pumpAndSettle();
-    expect(session.intro.state.complete, false);
-    await tester.enterText(find.byType(TextFormField), 'Glass');
-    await tester.pump(const Duration(milliseconds: 400));
+    await tester.tap(find.byKey(const ValueKey('intro-taste-continue')));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Glass Tides'));
-    await tester.pumpAndSettle();
+    expect(session.intro.state.page, 3);
     await tester.tap(find.text('Build my home'));
     await tester.pumpAndSettle();
     expect(session.intro.state.complete, true);
     expect((await SharedPreferences.getInstance()).getInt('intro_version'),
         IntroCubit.version);
-    session.intro.replay();
+    expect(session.library.hasSavedCollection('Artist', songs.first.artistId),
+        isTrue);
+    session.replayIntro();
     await tester.pumpAndSettle();
     expect(session.intro.state.complete, false);
     expect(session.intro.state.page, 0);
+    expect(session.intro.state.pickCount, greaterThan(0),
+        reason: 'replay keeps earlier picks selected');
     await tester.pumpWidget(const SizedBox());
     session.dispose();
   });
@@ -113,14 +118,14 @@ void main() {
     await tester.pumpAndSettle();
     final context = tester.element(find.byType(IntroFlow));
     expect(motionDuration(context), Duration.zero);
-    await tester.tap(find.text('Next'));
+    await tester.tap(find.text('Get started'));
     await tester.pumpAndSettle();
     expect(session.intro.state.page, 1);
-    await tester.tap(find.text('Skip intro'));
+    await tester.tap(find.text('Skip'));
     await tester.pumpAndSettle();
-    expect(session.intro.state.page, 3);
+    expect(session.intro.state.page, 2);
     expect(session.intro.state.complete, false);
-    expect(find.text('What’s your recent listening vibe?'), findsOneWidget);
+    expect(find.text('Pick a few artists you love'), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
     session.dispose();
   });

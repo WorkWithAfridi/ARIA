@@ -259,6 +259,19 @@ extension HomeFeedSession on MusicSession {
             : 'Try another mood, or go back to All.');
   }
 
+  /// Related songs of [seeds], one from each in turn.
+  Iterable<String> _interleavedRelated(List<Song> seeds) sync* {
+    final lists = [
+      for (final seed in seeds) _relatedTracksBySeed[seed.id] ?? const <Song>[]
+    ];
+    final longest = lists.fold<int>(0, (a, l) => max(a, l.length));
+    for (var i = 0; i < longest; i++) {
+      for (final list in lists) {
+        if (i < list.length) yield list[i].id;
+      }
+    }
+  }
+
   /// Pure projection of listening evidence at [now]; see [MusicSession.homeFeed]
   /// for the memoised accessor.
   HomeFeed _computeHomeFeed(DateTime now) {
@@ -274,6 +287,9 @@ extension HomeFeedSession on MusicSession {
           .map((song) => song.id),
       ...(_relatedTracksBySeed[tasteSeed?.id] ?? const <Song>[])
           .map((song) => song.id),
+      // Further onboarding picks, then their radios taken in turn.
+      ..._extraSeeds.map((song) => song.id),
+      ..._interleavedRelated(_extraSeeds),
     };
     String identity(Song song) => song.videoId?.trim().isNotEmpty == true
         ? song.videoId!.trim()
@@ -296,6 +312,7 @@ extension HomeFeedSession on MusicSession {
       ...playlistTracks.values.expand((ids) => ids),
       ...queue.map((song) => song.id),
       if (tasteSeed != null) tasteSeed!.id,
+      ..._extraSeeds.map((song) => song.id),
       // The repository's own starting catalog (the demo library, for example).
       ...repository.tracks.map((song) => song.id),
       ...homeSections.expand((section) => section.tracks).map((s) => s.id),
