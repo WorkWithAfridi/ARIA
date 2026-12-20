@@ -100,7 +100,6 @@ class _ExplorePageState extends State<ExplorePage> {
           listener: (_, state) => _follow(state),
           builder: (context, state) {
             final s = widget.s;
-            final current = state.current;
             final Widget body;
             if (s.offline && s.repository.isOnline) {
               body = _ExploreMessage(
@@ -170,15 +169,9 @@ class _ExplorePageState extends State<ExplorePage> {
                         leaveFor: _leaveFor);
                   });
             }
+            // The artwork backdrop is drawn by the shell ([ExploreBackdrop])
+            // so it runs under the status bar.
             return Stack(fit: StackFit.expand, children: [
-              ColoredBox(color: Theme.of(context).colorScheme.surface),
-              if (current != null)
-                AnimatedSwitcher(
-                    duration: motionDuration(context, 420),
-                    child: TrackBackdrop(
-                        key: ValueKey(current.song.id),
-                        song: current.song,
-                        extendCover: true)),
               body,
               Positioned(
                   top: 0,
@@ -189,30 +182,58 @@ class _ExplorePageState extends State<ExplorePage> {
           }));
 }
 
+/// The blurred artwork of the card on screen, full screen behind the shell's
+/// safe area (under the status bar and the navigation bar).
+class ExploreBackdrop extends StatelessWidget {
+  const ExploreBackdrop({super.key, required this.s});
+  final MusicSession s;
+  @override
+  Widget build(BuildContext context) =>
+      BlocBuilder<ExploreViewModel, ExploreState>(
+          bloc: s.explore,
+          buildWhen: (a, b) => a.current?.song.id != b.current?.song.id,
+          builder: (context, state) {
+            final current = state.current;
+            return Stack(fit: StackFit.expand, children: [
+              ColoredBox(color: Theme.of(context).colorScheme.surface),
+              if (current != null)
+                AnimatedSwitcher(
+                    duration: motionDuration(context, 420),
+                    child: TrackBackdrop(
+                        key: ValueKey(current.song.id),
+                        song: current.song,
+                        extendCover: true)),
+            ]);
+          });
+}
+
 class _ExploreHeader extends StatelessWidget {
   const _ExploreHeader({required this.state, required this.vm});
   final ExploreState state;
   final ExploreViewModel vm;
   @override
-  Widget build(BuildContext context) => Center(
-      child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 560),
-          child: SizedBox(
-              height: 56,
-              child: ListView(
-                  scrollDirection: Axis.horizontal,
-                  padding: const EdgeInsets.fromLTRB(16, 10, 16, 6),
-                  children: [
-                    for (final mode in ExploreMode.values)
-                      Padding(
-                          padding: const EdgeInsets.only(right: 8),
-                          child: ChoiceChip(
-                              key: ValueKey('explore-mode-${mode.name}'),
-                              label: Text(mode.label),
-                              selected: state.mode == mode,
-                              showCheckmark: false,
-                              onSelected: (_) => vm.setMode(mode))),
-                  ]))));
+  Widget build(BuildContext context) => SizedBox(
+      height: 56,
+      child: Row(children: [
+        Expanded(
+            child: ListView(
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.fromLTRB(16, 10, 8, 6),
+                children: [
+              for (final mode in ExploreMode.values)
+                Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: ChoiceChip(
+                        key: ValueKey('explore-mode-${mode.name}'),
+                        label: Text(mode.label),
+                        selected: state.mode == mode,
+                        showCheckmark: false,
+                        onSelected: (_) => vm.setMode(mode))),
+            ])),
+        const Padding(
+            padding: EdgeInsets.fromLTRB(4, 4, 16, 0),
+            child: Brand(showMark: false)),
+      ]));
 }
 
 class _ExploreCardView extends StatelessWidget {

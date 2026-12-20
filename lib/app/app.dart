@@ -224,7 +224,10 @@ class Shell extends StatelessWidget {
             body: Stack(
               fit: StackFit.expand,
               children: [
-                TrackBackdrop(song: state.current),
+                // Drawn behind the safe area so it runs under the status bar.
+                state.tab == NavigationViewModel.explore
+                    ? ExploreBackdrop(s: state)
+                    : TrackBackdrop(song: state.current),
                 SafeArea(
                   child: Row(
                     children: [
