@@ -31,6 +31,7 @@ part '../data/audio/preview_engines.dart';
 part '../data/datasources/lyrics_repository.dart';
 part '../data/datasources/metrolist_platform.dart';
 part '../data/datasources/backup_files.dart';
+part '../data/datasources/permissions_platform.dart';
 part '../data/datasources/widget_platform.dart';
 part '../data/datasources/youtube_music_discovery.dart';
 part '../data/repositories/mock_music_repository.dart';
