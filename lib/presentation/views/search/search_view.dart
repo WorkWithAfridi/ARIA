@@ -100,7 +100,6 @@ class _SearchPageState extends State<SearchPage> {
                 : SearchLibraryMatches.empty;
         return Page(
             title: 'Search',
-            s: s,
             child: ListView(controller: scrollController, padding: pagePadding, children: [
               TextField(
                   controller: ctrl,

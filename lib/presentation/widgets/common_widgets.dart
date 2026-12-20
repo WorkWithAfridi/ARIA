@@ -173,7 +173,8 @@ class Page extends StatelessWidget {
   final Widget child;
   final Widget? action;
 
-  /// Top-level tabs pass the session so the header can open Settings.
+  /// Library passes the session so its header can open Settings; every
+  /// other page shows the wordmark in that corner.
   final MusicSession? s;
   final bool animateEntrance;
   @override
@@ -195,9 +196,14 @@ class Page extends StatelessWidget {
                             overflow: TextOverflow.ellipsis,
                             style: Theme.of(context).textTheme.headlineLarge)),
                     if (action != null) action!,
-                    // Wide layouts keep the gear at the foot of the rail.
-                    if (s != null && MediaQuery.sizeOf(context).width < 760)
-                      SettingsButton(s: s!),
+                    if (s != null)
+                      SettingsButton(s: s!)
+                    else ...[
+                      const SizedBox(width: 12),
+                      const Padding(
+                          padding: EdgeInsets.only(right: 8),
+                          child: Brand(showMark: false)),
+                    ],
                   ])),
               Expanded(child: animateEntrance ? Entrance(child: child) : child)
             ])));
@@ -375,12 +381,6 @@ class AppNavigation extends StatelessWidget {
                       key: const ValueKey('rail-player'),
                       onTap: s.hasCurrent ? () => openPlayer(context, s) : null,
                       child: _record(context)))),
-          trailing: Expanded(
-              child: Align(
-                  alignment: Alignment.bottomCenter,
-                  child: Padding(
-                      padding: const EdgeInsets.only(bottom: 16),
-                      child: SettingsButton(s: s)))),
           destinations: List.generate(
               labels.length,
               (i) => NavigationRailDestination(
@@ -676,6 +676,8 @@ class DetailFrame extends StatelessWidget {
                         Expanded(
                             child: Text(title,
                                 maxLines: 1, overflow: TextOverflow.ellipsis)),
+                        const SizedBox(width: 12),
+                        const Brand(showMark: false),
                       ]),
                       actions: actions),
               body: Stack(children: [
