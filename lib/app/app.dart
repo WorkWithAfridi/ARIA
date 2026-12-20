@@ -29,6 +29,7 @@ part '../data/audio/media_kit_audio_engine.dart';
 part '../data/audio/native_media3_audio_engine.dart';
 part '../data/datasources/lyrics_repository.dart';
 part '../data/datasources/metrolist_platform.dart';
+part '../data/datasources/widget_platform.dart';
 part '../data/datasources/youtube_music_discovery.dart';
 part '../data/repositories/mock_music_repository.dart';
 part '../data/repositories/youtube_music_repository.dart';
@@ -67,6 +68,7 @@ part 'session/library_feed.dart';
 part 'session/listening_profile.dart';
 part 'session/music_session.dart';
 part 'session/search_feed.dart';
+part 'session/widget_sync.dart';
 
 /// Artwork is fetched once and reused across screens and app launches.
 /// A bounded object count and expiry keep the cache from growing indefinitely.
@@ -106,8 +108,53 @@ class StillwaveApp extends StatefulWidget {
 class _StillwaveAppState extends State<StillwaveApp> {
   late final state = widget.session ?? MusicSession();
   late final trackTheme = TrackThemeViewModel(state.playback, state.preferences);
+  final _navigatorKey = GlobalKey<NavigatorState>();
+  StreamSubscription<TrackThemeState>? _seedSubscription;
+  @override
+  void initState() {
+    super.initState();
+    state.setWidgetSeedColor(trackTheme.state.seedColor);
+    _seedSubscription = trackTheme.stream.listen((palette) => state.setWidgetSeedColor(palette.seedColor));
+    state.setWidgetOpenHandler((target) => unawaited(_openFromWidget(target)));
+  }
+
+  /// Opens the place a home screen widget asked for. Waits for the first
+  /// route, because a tap can launch the app cold.
+  Future<void> _openFromWidget(String target) async {
+    for (var i = 0; i < 60 && _navigatorKey.currentState?.overlay == null; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+    }
+    if (!mounted) return;
+    final navigator = _navigatorKey.currentState;
+    final context = navigator?.overlay?.context;
+    if (navigator == null || context == null || !context.mounted) return;
+    navigator.popUntil((route) => route.isFirst);
+    if (target == 'player') {
+      if (state.hasCurrent) unawaited(openPlayer(context, state));
+    } else if (target == 'search') {
+      state.selectTab(1);
+    } else if (target == 'downloads') {
+      openScreen(context, CollectionPage(s: state, title: 'Downloads', items: const [], kind: 'Downloads'));
+    } else if (target.startsWith('playlist:')) {
+      final name = target.substring('playlist:'.length);
+      if (state.library.state.playlists.contains(name)) {
+        openScreen(context, CollectionPage(s: state, title: name, items: state.tracksForPlaylist(name), kind: 'Playlist'));
+      }
+    } else if (target.startsWith('collection:')) {
+      final id = target.substring('collection:'.length);
+      for (final item in state.homeFeed.collections) {
+        if (item.id == id) {
+          openCollectionPreview(context, state, item);
+          return;
+        }
+      }
+    }
+  }
+
   @override
   void dispose() {
+    state.setWidgetOpenHandler(null);
+    unawaited(_seedSubscription?.cancel());
     unawaited(trackTheme.close());
     state.dispose();
     super.dispose();
@@ -123,6 +170,7 @@ class _StillwaveAppState extends State<StillwaveApp> {
               builder: (context, palette) {
                 final seed = preferences.dynamicTheme ? palette.seedColor ?? defaultThemeSeedColor : defaultThemeSeedColor;
                 return MaterialApp(
+                    navigatorKey: _navigatorKey,
                     debugShowCheckedModeBanner: false,
                     title: 'Stillwave',
                     themeMode: preferences.theme,

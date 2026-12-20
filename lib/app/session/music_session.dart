@@ -21,6 +21,7 @@ class MusicSession {
       {this.persist = true,
       this.repository = const MockMusicRepository(),
       AudioEngine? audioEngine,
+      WidgetBridge? widgets,
       DateTime Function()? clock})
       : _clock = clock ?? DateTime.now {
     catalog = CatalogViewModel(repository);
@@ -97,6 +98,11 @@ class MusicSession {
     }));
     intro = IntroViewModel(repository: repository, seedHome: seedHomeFromSong);
     ready = _initialize();
+    _widgets = widgets;
+    if (widgets != null) {
+      final sync = _widgetSync = WidgetSync(this, widgets);
+      unawaited(ready.then((_) => sync.start()));
+    }
     if (persist) {
       for (final stream in <Stream<Object?>>[
         playback.stream,
@@ -128,6 +134,23 @@ class MusicSession {
   }
   final bool persist;
   final DateTime Function() _clock;
+  WidgetSync? _widgetSync;
+  WidgetBridge? _widgets;
+
+  /// True when home screen widgets exist on this platform.
+  bool get hasWidgets => _widgets != null;
+
+  /// Asks the launcher to add a widget (`nowPlaying` or `start`).
+  Future<bool> pinWidget(String widget) async =>
+      await _widgets?.pin(widget) ?? false;
+
+  /// Tints the home screen widgets with the playing artwork's colour.
+  void setWidgetSeedColor(Color? color) =>
+      _widgetSync?.setSeedColor(color?.toARGB32());
+
+  /// Registers where taps on a widget that open the app navigate to.
+  void setWidgetOpenHandler(void Function(String target)? handler) =>
+      _widgetSync?.setOpenHandler(handler);
   final MusicRepository repository;
   PlaybackState? _lastPersistedPlayback;
 
@@ -172,6 +195,7 @@ class MusicSession {
   factory MusicSession.live({bool persist = true}) => MusicSession(
       persist: persist,
       repository: YoutubeMusicRepository(),
+      widgets: AndroidWidgetBridge.available ? AndroidWidgetBridge() : null,
       audioEngine: defaultTargetPlatform == TargetPlatform.android
           ? NativeMedia3AudioEngine()
           : JustAudioEngine());
@@ -1229,6 +1253,7 @@ class MusicSession {
     if (_closed) return;
     _closed = true;
     _saveTimer?.cancel();
+    await _widgetSync?.close();
     // Stop periodic callbacks synchronously before awaiting stream teardown.
     playback.stopClock();
     for (final subscription in _subscriptions) {
