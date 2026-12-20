@@ -229,7 +229,7 @@ extension SearchFeedSession on MusicSession {
     for (final song in knownTracks) {
       if (!_playableForSearch(song)) continue;
       final key = homeArtistKey(song);
-      if (key.isEmpty || key == 'youtube music') continue;
+      if (key.isEmpty || isPlaceholderArtist(key)) continue;
       final current = byArtist[key];
       if (current == null ||
           (current.artworkUrl == null && song.artworkUrl != null)) {

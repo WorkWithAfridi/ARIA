@@ -229,11 +229,11 @@ class YoutubeMusicDiscovery {
                     !const {'song', 'video', 'episode'}
                         .contains(value.toLowerCase()) &&
                     !_durationPattern.hasMatch(value),
-                orElse: () => 'YouTube Music')
-        : 'YouTube Music';
+                orElse: () => 'Unknown artist')
+        : 'Unknown artist';
     final artwork = _findThumbnail(item);
     final duration = _duration(item);
-    return Song('yt:$id', title, artist.isEmpty ? 'YouTube Music' : artist,
+    return Song('yt:$id', title, artist.isEmpty ? 'Unknown artist' : artist,
         title, const Color(0xFF24373B), Icons.music_note, duration,
         videoId: id, artworkUrl: officialTrackArtwork(artwork));
   }

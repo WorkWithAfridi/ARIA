@@ -661,7 +661,7 @@ class MusicSession {
         .map((entry) => artistsById[entry.key])
         .whereType<String>()
         .where(
-            (artist) => artist.trim().isNotEmpty && artist != 'YouTube Music')
+            (artist) => artist.trim().isNotEmpty && !isPlaceholderArtist(artist))
         .take(3)
         .toList();
   }
@@ -798,7 +798,7 @@ class MusicSession {
       if (_closed || offline) return;
       if (tracks.isEmpty) {
         final context = [
-          if (seed.artist.trim().isNotEmpty && seed.artist != 'YouTube Music')
+          if (seed.artist.trim().isNotEmpty && !isPlaceholderArtist(seed.artist))
             seed.artist,
           seed.title,
         ].join(' ');

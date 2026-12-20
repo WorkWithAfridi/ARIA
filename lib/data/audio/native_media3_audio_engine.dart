@@ -47,7 +47,7 @@ class NativeMedia3AudioEngine
         'url': source.uri.toString(),
         'headers': source.headers,
         'title': source.title ?? 'Stillwave',
-        'artist': source.artist ?? 'YouTube Music',
+        'artist': source.artist ?? 'Unknown artist',
         'album': source.album ?? '',
         'artwork': source.artworkUrl,
         'videoId': source.videoId,

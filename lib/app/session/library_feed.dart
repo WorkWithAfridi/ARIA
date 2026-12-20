@@ -162,7 +162,7 @@ extension LibraryFeedSession on MusicSession {
       final name = artist(song);
       final artistKey = valid(song.providerArtistId) ?? name;
       if (name.isNotEmpty &&
-          name != 'youtube music' &&
+          !isPlaceholderArtist(name) &&
           artistNames.add(artistKey)) {
         final tracks = available
             .where((track) => valid(song.providerArtistId) != null

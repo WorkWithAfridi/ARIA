@@ -147,7 +147,7 @@ class YoutubeMusicRepository
         page.title.toLowerCase() != kind) {
       bool usableArtist(String? value) =>
           value?.trim().isNotEmpty == true &&
-          value!.trim().toLowerCase() != 'youtube music' &&
+          !isPlaceholderArtist(value!) &&
           !isPlayCountArtist(value);
       final subtitleArtist = kind == 'album'
           ? page.subtitle.split('·').first.trim()
@@ -328,13 +328,13 @@ class YoutubeMusicRepository
       );
       if (sources.isEmpty) {
         throw const _PlaybackUnavailable(
-            'Metrolist could not resolve a playable audio stream for this track');
+            'This track can’t be played right now. Try again later.');
       }
       return sources;
     }
     final id = song.videoId;
     if (id == null) {
-      throw const _PlaybackUnavailable('This track has no YouTube source');
+      throw const _PlaybackUnavailable('This track can’t be played right now.');
     }
     final failedUrls = failedSources.map((source) => source.uri).toSet();
     final cached = _cachedSources(id, failedUrls) ??
@@ -370,7 +370,7 @@ class YoutubeMusicRepository
       }
     }
     throw const _PlaybackUnavailable(
-        'YouTube did not provide a playable audio stream for this track');
+        'This track can’t be played right now. Try again later.');
   }
 
   List<AudioSourceCandidate>? _cachedSources(
@@ -484,8 +484,9 @@ class YoutubeMusicRepository
 
   bool _hasArtist(Song song) =>
       song.artist.trim().isNotEmpty &&
-      !const {'song', 'video', 'episode', 'youtube music'}
-          .contains(song.artist.trim().toLowerCase());
+      !const {'song', 'video', 'episode'}
+              .contains(song.artist.trim().toLowerCase()) &&
+      !isPlaceholderArtist(song.artist);
 
   String _normalizedName(String value) => value
       .toLowerCase()

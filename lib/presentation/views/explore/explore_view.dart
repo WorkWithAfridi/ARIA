@@ -105,7 +105,7 @@ class _ExplorePageState extends State<ExplorePage> {
               body = _ExploreMessage(
                   icon: 'wifi-slash',
                   title: 'Explore needs the internet',
-                  message: 'Previews stream from YouTube Music. Turn off '
+                  message: 'Previews stream online. Turn off '
                       'offline mode or reconnect to keep exploring.');
             } else if (state.cards.isEmpty && state.loading) {
               body = const _ExploreLoading();

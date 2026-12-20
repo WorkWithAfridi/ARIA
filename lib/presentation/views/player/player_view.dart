@@ -639,7 +639,7 @@ class LyricsPanel extends StatelessWidget {
                         style: Theme.of(context).textTheme.titleMedium),
                     const SizedBox(height: 6),
                     Text(
-                        'Lyrics are provided by LRCLIB when a match is available.',
+                        'Lyrics appear here when a match is available.',
                         textAlign: TextAlign.center,
                         style: Theme.of(context).textTheme.bodySmall),
                   ])));

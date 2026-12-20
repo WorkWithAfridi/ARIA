@@ -355,7 +355,7 @@ class MetrolistPlatform {
     return Song(
       'yt:$videoId',
       title,
-      row['artist'] as String? ?? 'YouTube Music',
+      row['artist'] as String? ?? 'Unknown artist',
       row['album'] as String? ?? title,
       const Color(0xFF24373B),
       Icons.music_note,

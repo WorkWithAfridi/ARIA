@@ -409,7 +409,7 @@ class _SearchPageState extends State<SearchPage> {
       return ListTile(
         leading: Art(song: sample, size: 48),
         title: Text(sample.providerPlaylistName ?? sample.title),
-        subtitle: Text('${tracks.length} tracks · YouTube Music'),
+        subtitle: Text('${tracks.length} tracks'),
         onTap: () {
           s.rememberSearch(ctrl.text);
           openScreen(context, CollectionPage(s: s, title: sample.providerPlaylistName ?? sample.title, items: tracks, kind: 'Playlist', providerId: entry.key));

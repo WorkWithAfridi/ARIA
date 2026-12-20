@@ -270,7 +270,7 @@ class AutoplayViewModel extends Cubit<AutoplayState> {
       if (related.isNotEmpty) return related;
     }
     final context = [
-      if (seed.artist.trim().isNotEmpty && seed.artist != 'YouTube Music')
+      if (seed.artist.trim().isNotEmpty && !isPlaceholderArtist(seed.artist))
         seed.artist,
       seed.title,
     ].join(' ');

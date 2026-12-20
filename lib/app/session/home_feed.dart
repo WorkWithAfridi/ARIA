@@ -210,7 +210,7 @@ extension HomeFeedSession on MusicSession {
                 ? 'Songs by artists you play, for this mood.'
                 : hasTaste
                     ? 'Only songs that fit what you listen to.'
-                    : 'From YouTube Music.',
+                    : 'Picked for you.',
             tracks.take(30)));
       }
       for (final hit in section.artists) {
@@ -667,7 +667,7 @@ extension HomeFeedSession on MusicSession {
         song.id: song
     }.values;
     for (final song in ordered) {
-      if (song.artist.trim().isNotEmpty && song.artist != 'YouTube Music') {
+      if (song.artist.trim().isNotEmpty && !isPlaceholderArtist(song.artist)) {
         artistGroups.putIfAbsent(name(song.artist), () => []).add(song);
       }
       // A remote track's title is often an album fallback, not a real release.

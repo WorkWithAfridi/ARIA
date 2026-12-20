@@ -336,3 +336,10 @@ class SavedCollection {
         artworkUrl: json['artworkUrl'] as String?,
       );
 }
+
+/// True for the artist names providers or older saves use when no real artist
+/// is known. Never shown as a real artist and never used as a taste signal.
+bool isPlaceholderArtist(String name) {
+  final key = name.trim().toLowerCase();
+  return key == 'unknown artist' || key == 'youtube music';
+}

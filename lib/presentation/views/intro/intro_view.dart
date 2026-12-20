@@ -475,7 +475,7 @@ class _IntroWelcome extends StatelessWidget {
             const SizedBox(height: 20),
             const _FeatureRow(
                 icon: 'music-notes',
-                title: 'The whole YouTube Music catalogue, no account needed',
+                title: 'Millions of songs, no account needed',
                 order: 1),
             const _FeatureRow(
                 icon: 'sparkle',

@@ -386,7 +386,7 @@ internal class MetrolistBridge(context: Context, engine: FlutterEngine) : AutoCl
             "resolve" -> {
                 val videoId = call.argument<String>("videoId")?.trim().orEmpty()
                 if (videoId.isEmpty()) {
-                    result.error("invalid_track", "A YouTube video ID is required.", null)
+                    result.error("invalid_track", "A track ID is required.", null)
                 } else {
                     launch(result) {
                         val highQuality = call.argument<Boolean>("highQuality") != false
@@ -510,7 +510,7 @@ internal class MetrolistBridge(context: Context, engine: FlutterEngine) : AutoCl
                 throw cancelled
             } catch (error: Exception) {
                 withContext(Dispatchers.Main) {
-                    result.error("metrolist_request_failed", "The YouTube request failed.", null)
+                    result.error("metrolist_request_failed", "The request failed.", null)
                 }
             }
         }
@@ -530,7 +530,7 @@ internal class MetrolistBridge(context: Context, engine: FlutterEngine) : AutoCl
             ?.joinToString("") { it.jsonObject["text"]?.jsonPrimitive?.contentOrNull.orEmpty() }
             .orEmpty()
         val title = columnText(0).ifBlank { return null }
-        val artist = columnText(1).removePrefix("Song · ").ifBlank { "YouTube Music" }
+        val artist = columnText(1).removePrefix("Song · ").ifBlank { "Unknown artist" }
         val artwork = renderer["thumbnail"]?.jsonObject
             ?.get("musicThumbnailRenderer")?.jsonObject
             ?.get("thumbnail")?.jsonObject?.get("thumbnails")?.jsonArray
