@@ -483,7 +483,7 @@ class _IntroWelcome extends StatelessWidget {
                 order: 2),
             _FeatureRow(
                 icon: 'download-simple',
-                title: defaultTargetPlatform == TargetPlatform.android
+                title: Features.current.has(Feature.downloads)
                     ? 'Downloads, lyrics and a 10-band equalizer'
                     : 'Lyrics and a 10-band equalizer',
                 order: 3),
@@ -495,7 +495,7 @@ class _IntroTour extends StatelessWidget {
   final VoidCallback onContinue;
   @override
   Widget build(BuildContext context) {
-    final android = defaultTargetPlatform == TargetPlatform.android;
+    final features = Features.current;
     final theme = Theme.of(context);
     return _IntroStepFrame(
         actions: SizedBox(
@@ -540,18 +540,18 @@ class _IntroTour extends StatelessWidget {
               subtitle: 'Likes, playlists, and the albums and artists you '
                   'follow',
               order: 5),
-          if (android) ...[
+          if (features.has(Feature.downloads))
             const _FeatureRow(
                 icon: 'download-simple',
                 title: 'Downloads',
                 subtitle: 'Save songs as MP3 to play offline',
                 order: 6),
+          if (features.has(Feature.homeWidgets))
             const _FeatureRow(
                 icon: 'squares-four',
                 title: 'Widgets',
                 subtitle: 'Control music from your home screen',
                 order: 7),
-          ],
           const _FeatureRow(
               icon: 'file-arrow-down',
               title: 'Backup',
@@ -945,7 +945,7 @@ class _IntroSetupState extends State<_IntroSetup> {
       builder: (context) {
         final theme = Theme.of(context);
         final scheme = theme.colorScheme;
-        final android = defaultTargetPlatform == TargetPlatform.android;
+        final downloads = Features.current.has(Feature.downloads);
         return _IntroStepFrame(
             actions: SizedBox(
                 width: double.infinity,
@@ -988,7 +988,7 @@ class _IntroSetupState extends State<_IntroSetup> {
                   subtitle: const Text('Uses more data on mobile networks'),
                   value: s.quality,
                   onChanged: s.setQuality),
-              if (android)
+              if (downloads)
                 SwitchListTile(
                     contentPadding: EdgeInsets.zero,
                     title: const Text('Download over Wi-Fi only'),
@@ -1092,7 +1092,7 @@ class _IntroBuilding extends StatelessWidget {
 
 /// Once per update: what changed since the listener last looked.
 Future<void> showWhatsNew(BuildContext context, MusicSession s) async {
-  final android = defaultTargetPlatform == TargetPlatform.android;
+  final widgets = Features.current.has(Feature.homeWidgets);
   final tryExplore = await showModalBottomSheet<bool>(
       context: context,
       showDragHandle: true,
@@ -1126,7 +1126,7 @@ Future<void> showWhatsNew(BuildContext context, MusicSession s) async {
                         icon: 'eye-slash',
                         title: 'Hidden music',
                         subtitle: 'Bring back songs and artists you hid'),
-                    if (android)
+                    if (widgets)
                       const _FeatureRow(
                           icon: 'squares-four',
                           title: 'Widgets',

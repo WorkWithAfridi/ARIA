@@ -113,7 +113,7 @@ class AndroidWidgetBridge implements WidgetBridge, WidgetPinning {
   }
 
   static bool get available =>
-      !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+      Features.current.has(Feature.homeWidgets);
 
   static WidgetCommand? _parse(Object? raw) {
     if (raw is! Map) return null;

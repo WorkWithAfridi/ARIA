@@ -8,7 +8,7 @@ class BackupFiles {
   static const _channel = MethodChannel('stillwave/backup');
 
   static bool get available =>
-      !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+      Features.current.has(Feature.backupFiles);
 
   /// Asks where to save [text]. True once written, false if cancelled.
   static Future<bool> save(String name, String text) async =>

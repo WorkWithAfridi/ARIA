@@ -34,9 +34,7 @@ class YoutubeMusicRepository
         MoodsRepository,
         PaginatedRecommendationsRepository {
   YoutubeMusicRepository({bool? allowWebm})
-      : allowWebm = allowWebm ??
-            (defaultTargetPlatform != TargetPlatform.iOS &&
-                defaultTargetPlatform != TargetPlatform.macOS);
+      : allowWebm = allowWebm ?? Features.current.has(Feature.webmAudio);
   final yt.YoutubeExplode _youtube = yt.YoutubeExplode();
   final YoutubeMusicDiscovery _discovery = YoutubeMusicDiscovery();
   final bool allowWebm;

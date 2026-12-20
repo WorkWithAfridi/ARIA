@@ -5,7 +5,7 @@ class MetrolistPlatform {
   static const _channel = MethodChannel('stillwave/metrolist');
 
   static bool get available =>
-      !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+      Features.current.has(Feature.nativeProvider);
 
   static Future<List<Song>> search(String query,
       {String category = 'Songs'}) async {

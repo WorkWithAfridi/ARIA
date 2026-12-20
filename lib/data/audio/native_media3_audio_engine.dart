@@ -102,7 +102,7 @@ class NativeMedia3AudioEngine
 
   @override
   bool get supportsEqualizer =>
-      !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+      Features.current.has(Feature.equalizer);
   @override
   Stream<EqualizerProcessingStatus> get equalizerStatuses => _eqStatuses.stream;
   void _setEqStatus(Object? raw) {

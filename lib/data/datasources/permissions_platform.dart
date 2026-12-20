@@ -6,7 +6,7 @@ class AppPermissions {
   static const _channel = MethodChannel('stillwave/permissions');
 
   static bool get available =>
-      !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+      Features.current.has(Feature.notificationPermission);
 
   /// `granted`, `denied` or `notNeeded`; null when unknown (other platforms,
   /// or the channel is missing).

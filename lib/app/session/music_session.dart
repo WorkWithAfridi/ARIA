@@ -111,7 +111,7 @@ class MusicSession {
         engine: previewEngine ??
             () => !repository.isOnline
                 ? DemoPreviewEngine()
-                : defaultTargetPlatform == TargetPlatform.android
+                : Features.current.has(Feature.nativePreview)
                     ? NativePreviewEngine()
                     : JustAudioPreviewEngine());
     ready = _initialize();
@@ -218,7 +218,7 @@ class MusicSession {
       persist: persist,
       repository: YoutubeMusicRepository(),
       widgets: AndroidWidgetBridge.available ? AndroidWidgetBridge() : null,
-      audioEngine: defaultTargetPlatform == TargetPlatform.android
+      audioEngine: Features.current.has(Feature.nativePlayback)
           ? NativeMedia3AudioEngine()
           : JustAudioEngine());
   Future<void> _initialize() async {

@@ -70,7 +70,7 @@ class DownloadsViewModel extends Cubit<DownloadsState> {
             completed: {...state.completed}..remove(song.id)));
       return;
     }
-    if (defaultTargetPlatform != TargetPlatform.android || resolver == null) {
+    if (!Features.current.has(Feature.downloads) || resolver == null) {
       emit(state.copyWith(errors: {
         ...state.errors,
         song.id: 'Downloads are supported on Android.'

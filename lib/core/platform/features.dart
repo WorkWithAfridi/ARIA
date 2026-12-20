@@ -1,0 +1,203 @@
+part of '../../app/app.dart';
+
+/// A capability that differs between platforms.
+///
+/// This is the **only** place in `lib/` that may look at the operating
+/// system. Everything else asks `Features.current.has(Feature.x)`. That keeps
+/// a change for one platform from reaching another: a platform's behaviour is
+/// the set of features it has, and `test/platform_features_test.dart` freezes
+/// that set per platform. `test/platform_guard_test.dart` fails the build if
+/// code outside this file reads `defaultTargetPlatform`, `Platform` or
+/// `kIsWeb`.
+enum Feature {
+  /// Search, Home, collections and stream resolution through the shared
+  /// Kotlin core (Android channel `stillwave/metrolist`; Windows sidecar).
+  nativeProvider,
+
+  /// The service-owned native player (Media3 on Android).
+  nativePlayback,
+
+  /// Explore clips through a native pool of parked players.
+  nativePreview,
+
+  /// The 10-band equalizer, preamp, normalization and mono.
+  equalizer,
+
+  /// MP3 downloads into the device's music folder.
+  downloads,
+
+  /// Home screen widgets and the Widgets settings page.
+  homeWidgets,
+
+  /// Saving and opening backup files with the system file picker.
+  backupFiles,
+
+  /// A runtime notification permission prompt.
+  notificationPermission,
+
+  /// WebM/Opus streams are playable. iOS and macOS cannot play them.
+  webmAudio,
+
+  /// `just_audio_media_kit` backs `just_audio` (Linux and Windows).
+  justAudioMediaKit,
+
+  /// `media_kit` is initialised at startup.
+  mediaKitRuntime,
+}
+
+/// How far a feature has rolled out on one platform.
+enum FeatureStage {
+  /// Not available. The shared code falls back to what the platform had
+  /// before the feature existed.
+  off,
+
+  /// Built but unproven. On only in debug/profile builds, or when asked for
+  /// with `--dart-define=STILLWAVE_FEATURES=+name`.
+  preview,
+
+  /// Shipped.
+  stable,
+}
+
+/// What each platform gets. **Edit this table to change a platform.**
+///
+/// Rules for editing it:
+/// - A new platform feature starts at [FeatureStage.preview] for that platform
+///   only. Other platforms keep their row.
+/// - Promote to [FeatureStage.stable] only after the checks in the phase of
+///   `docs/WINDOWS.md` pass.
+/// - `test/platform_features_test.dart` pins the shipped set per platform; it
+///   must be updated in the same commit, on purpose.
+const _featureTable = <Feature, Map<TargetPlatform, FeatureStage>>{
+  Feature.nativeProvider: {
+    TargetPlatform.android: FeatureStage.stable,
+    TargetPlatform.windows: FeatureStage.off,
+  },
+  Feature.nativePlayback: {
+    TargetPlatform.android: FeatureStage.stable,
+  },
+  Feature.nativePreview: {
+    TargetPlatform.android: FeatureStage.stable,
+  },
+  Feature.equalizer: {
+    TargetPlatform.android: FeatureStage.stable,
+  },
+  Feature.downloads: {
+    TargetPlatform.android: FeatureStage.stable,
+  },
+  Feature.homeWidgets: {
+    TargetPlatform.android: FeatureStage.stable,
+  },
+  Feature.backupFiles: {
+    TargetPlatform.android: FeatureStage.stable,
+  },
+  Feature.notificationPermission: {
+    TargetPlatform.android: FeatureStage.stable,
+  },
+  Feature.webmAudio: {
+    TargetPlatform.android: FeatureStage.stable,
+    TargetPlatform.linux: FeatureStage.stable,
+    TargetPlatform.windows: FeatureStage.stable,
+    TargetPlatform.fuchsia: FeatureStage.stable,
+  },
+  Feature.justAudioMediaKit: {
+    TargetPlatform.linux: FeatureStage.stable,
+    TargetPlatform.windows: FeatureStage.stable,
+  },
+  Feature.mediaKitRuntime: {
+    TargetPlatform.android: FeatureStage.stable,
+  },
+};
+
+/// The resolved features for one platform. Immutable.
+@immutable
+class Features {
+  const Features._(this.platform, this.isWeb, this._enabled);
+
+  /// Resolves the table for [platform].
+  ///
+  /// [overrides] is the `STILLWAVE_FEATURES` syntax: comma-separated
+  /// `+name` (force on) and `-name` (force off), using [Feature.name].
+  /// [preview] says whether [FeatureStage.preview] features are on without
+  /// being asked for; it defaults to debug and profile builds.
+  factory Features.resolve(
+    TargetPlatform platform, {
+    bool isWeb = false,
+    String overrides = '',
+    bool? preview,
+  }) {
+    final allowPreview = preview ?? !kReleaseMode;
+    final forced = parseFeatureOverrides(overrides);
+    final enabled = <Feature>{};
+    for (final feature in Feature.values) {
+      // The browser has no native bridges, whatever OS it reports.
+      final stage = isWeb && feature != Feature.webmAudio
+          ? FeatureStage.off
+          : _featureTable[feature]?[platform] ?? FeatureStage.off;
+      final on = switch (stage) {
+        FeatureStage.stable => true,
+        FeatureStage.preview => allowPreview,
+        FeatureStage.off => false,
+      };
+      final override = forced[feature];
+      if (override ?? on) enabled.add(feature);
+    }
+    return Features._(platform, isWeb, Set.unmodifiable(enabled));
+  }
+
+  /// A fixed set, for tests.
+  @visibleForTesting
+  factory Features.only(Set<Feature> features,
+          {TargetPlatform platform = TargetPlatform.android}) =>
+      Features._(platform, false, Set.unmodifiable(features));
+
+  final TargetPlatform platform;
+  final bool isWeb;
+  final Set<Feature> _enabled;
+
+  bool has(Feature feature) => _enabled.contains(feature);
+  Set<Feature> get enabled => _enabled;
+
+  /// Short platform name for logs and diagnostics only. Do not branch on it.
+  String get platformName => isWeb ? 'web' : platform.name;
+
+  static const _defined = String.fromEnvironment('STILLWAVE_FEATURES');
+  static Features? _override;
+  static Features? _cached;
+
+  /// The features for the running platform.
+  static Features get current {
+    final forced = _override;
+    if (forced != null) return forced;
+    final cached = _cached;
+    if (cached != null && cached.platform == defaultTargetPlatform) {
+      return cached;
+    }
+    return _cached = Features.resolve(defaultTargetPlatform,
+        isWeb: kIsWeb, overrides: _defined);
+  }
+
+  /// Pins [Features.current] in a test. Pass null to restore.
+  @visibleForTesting
+  static void debugUse(Features? features) {
+    _override = features;
+  }
+}
+
+/// Parses `+name,-name` into forced states. Unknown names are ignored so an
+/// old flag in a build script never stops the app from starting.
+@visibleForTesting
+Map<Feature, bool> parseFeatureOverrides(String text) {
+  final result = <Feature, bool>{};
+  for (final raw in text.split(',')) {
+    final token = raw.trim();
+    if (token.length < 2) continue;
+    final sign = token[0];
+    if (sign != '+' && sign != '-') continue;
+    final name = token.substring(1);
+    for (final feature in Feature.values) {
+      if (feature.name == name) result[feature] = sign == '+';
+    }
+  }
+  return result;
+}

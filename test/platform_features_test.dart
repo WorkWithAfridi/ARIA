@@ -1,0 +1,85 @@
+import 'package:flutter/foundation.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:stillwave/main.dart';
+
+/// Each platform's shipped feature set, frozen. Changing one is a product
+/// decision: edit the table in `lib/core/platform/features.dart` and this
+/// file in the same commit, and say why in the message.
+const _shipped = <TargetPlatform, Set<Feature>>{
+  TargetPlatform.android: {
+    Feature.nativeProvider,
+    Feature.nativePlayback,
+    Feature.nativePreview,
+    Feature.equalizer,
+    Feature.downloads,
+    Feature.homeWidgets,
+    Feature.backupFiles,
+    Feature.notificationPermission,
+    Feature.webmAudio,
+    Feature.mediaKitRuntime,
+  },
+  TargetPlatform.windows: {Feature.webmAudio, Feature.justAudioMediaKit},
+  TargetPlatform.linux: {Feature.webmAudio, Feature.justAudioMediaKit},
+  TargetPlatform.iOS: <Feature>{},
+  TargetPlatform.macOS: <Feature>{},
+  TargetPlatform.fuchsia: {Feature.webmAudio},
+};
+
+void main() {
+  tearDown(() => Features.debugUse(null));
+
+  group('shipped features per platform', () {
+    for (final entry in _shipped.entries) {
+      test(entry.key.name, () {
+        final features = Features.resolve(entry.key, preview: false);
+        expect(features.enabled, entry.value,
+            reason: 'Shipped features changed for ${entry.key.name}. If that '
+                'is intended, update test/platform_features_test.dart.');
+      });
+    }
+
+    test('every platform has a pinned set', () {
+      expect(_shipped.keys.toSet(), TargetPlatform.values.toSet());
+    });
+  });
+
+  test('a change to one platform does not move another', () {
+    // Android's behaviour must not depend on any other platform's row.
+    final android = Features.resolve(TargetPlatform.android, preview: true);
+    expect(android.enabled, _shipped[TargetPlatform.android]);
+  });
+
+  test('the browser has no native features', () {
+    final web = Features.resolve(TargetPlatform.android, isWeb: true,
+        preview: false);
+    expect(web.enabled.difference({Feature.webmAudio}), isEmpty);
+  });
+
+  group('overrides', () {
+    test('force a feature on or off', () {
+      final features = Features.resolve(TargetPlatform.windows,
+          preview: false, overrides: '+downloads, -webmAudio');
+      expect(features.has(Feature.downloads), isTrue);
+      expect(features.has(Feature.webmAudio), isFalse);
+    });
+
+    test('ignore unknown and malformed entries', () {
+      expect(parseFeatureOverrides('+nope,downloads,-,+,,  +downloads '),
+          {Feature.downloads: true});
+    });
+
+    test('the last entry for a name wins', () {
+      expect(parseFeatureOverrides('+downloads,-downloads'),
+          {Feature.downloads: false});
+    });
+  });
+
+  test('current follows the platform and can be pinned', () {
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+    expect(Features.current.platform, TargetPlatform.windows);
+    expect(Features.current.has(Feature.downloads), isFalse);
+    Features.debugUse(Features.only({Feature.downloads}));
+    expect(Features.current.has(Feature.downloads), isTrue);
+  });
+}

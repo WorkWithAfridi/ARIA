@@ -31,7 +31,7 @@ class JustAudioEngine implements PositionedAudioEngine, EqualizerAudioEngine {
   List<double> _bands = const [0, 0, 0, 0, 0];
   int _eqGeneration = 0;
   bool get supportsEqualizer =>
-      !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+      Features.current.has(Feature.equalizer);
   AudioEqualizerSettings _eqSettings =
       AudioEqualizerSettings(enabled: true, bands: const [0, 0, 0, 0, 0]);
   final _eqStatuses = StreamController<EqualizerProcessingStatus>.broadcast();

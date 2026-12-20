@@ -23,6 +23,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:youtube_explode_dart/youtube_explode_dart.dart' as yt;
 
 part '../core/motion/app_motion.dart';
+part '../core/platform/features.dart';
 part '../core/theme/app_theme.dart';
 part '../data/audio/just_audio_engine.dart';
 part '../data/audio/media_kit_audio_engine.dart';
@@ -95,10 +96,12 @@ void main() {
     ..maximumSize = 180
     ..maximumSizeBytes = 48 << 20;
   const demo = bool.fromEnvironment('STILLWAVE_DEMO');
-  if (!demo && !kIsWeb && (defaultTargetPlatform == TargetPlatform.linux || defaultTargetPlatform == TargetPlatform.windows)) {
-    JustAudioMediaKit.ensureInitialized(linux: defaultTargetPlatform == TargetPlatform.linux, windows: defaultTargetPlatform == TargetPlatform.windows);
+  final features = Features.current;
+  if (!demo && features.has(Feature.justAudioMediaKit)) {
+    // The plugin only acts on the platform it is running on.
+    JustAudioMediaKit.ensureInitialized(linux: true, windows: true);
   }
-  if (!demo && !kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
+  if (!demo && features.has(Feature.mediaKitRuntime)) {
     mk.MediaKit.ensureInitialized();
   }
   runApp(StillwaveApp(session: demo ? MusicSession() : MusicSession.live()));
