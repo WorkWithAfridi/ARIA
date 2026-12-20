@@ -342,7 +342,7 @@ class AppNavigation extends StatelessWidget {
   static int slotOf(int tab) => _slotTabs.indexOf(tab);
 
   static const labels = ['Home', 'Search', 'Library', 'Explore'];
-  static const icons = ['house', 'magnifying-glass', 'music-notes', 'compass'];
+  static const icons = ['house', 'magnifying-glass', 'music-notes', 'sparkle'];
 
   void _selectTab(BuildContext c, int tab) {
     s.selectTab(tab);
@@ -359,7 +359,7 @@ class AppNavigation extends StatelessWidget {
 
   Widget _icon(int tab, {bool selected = false}) => PhosphorAssetIcon(
       name: tab == NavigationViewModel.explore && selected
-          ? 'compass-fill'
+          ? 'sparkle-fill'
           : icons[tab]);
 
   Widget _record(BuildContext context) => Opacity(

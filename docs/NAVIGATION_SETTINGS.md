@@ -158,7 +158,7 @@ wins.
 | 2 | Search | `magnifying-glass` | Tab 1 |
 | 3 | Player | spinning record (current art) | Opens the player route. Dimmed and disabled when nothing is loaded. Not a tab. |
 | 4 | Library | `music-notes` | Tab 2 |
-| 5 | Explore | `compass` (new SVG), filled variant when selected | Tab 3 |
+| 5 | Explore | `sparkle` (new SVG), filled variant when selected | Tab 3 |
 
 - The selection hairline skips the Player slot. Today's `AnimatedAlign` maths
   assumes the record is last, so it needs a small mapping from tab to slot.
@@ -265,7 +265,7 @@ row and button roles.
 ## 5. Phased plan
 
 ### N1. Navigation (medium)
-1. Add the `compass` and `compass-fill` SVGs; tab helpers on
+1. Add the `sparkle` and `sparkle-fill` SVGs; tab helpers on
    `NavigationViewModel` / `MusicSession`; map the old tab 3 to Home.
 2. `AppNavigation`: the new slot order, the Player slot in the middle (disabled
    with no song), the hairline mapping, and rail leading/trailing items.

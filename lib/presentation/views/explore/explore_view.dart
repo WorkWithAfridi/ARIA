@@ -111,7 +111,7 @@ class _ExplorePageState extends State<ExplorePage> {
               body = const _ExploreLoading();
             } else if (state.cards.isEmpty) {
               body = _ExploreMessage(
-                  icon: 'compass',
+                  icon: 'sparkle',
                   title: state.mode == ExploreMode.following
                       ? 'Follow an artist first'
                       : 'Nothing to explore yet',
@@ -230,9 +230,6 @@ class _ExploreHeader extends StatelessWidget {
                         showCheckmark: false,
                         onSelected: (_) => vm.setMode(mode))),
             ])),
-        const Padding(
-            padding: EdgeInsets.fromLTRB(4, 4, 16, 0),
-            child: Brand(showMark: false)),
       ]));
 }
 
