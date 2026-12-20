@@ -141,6 +141,17 @@ class SettingsPage extends StatelessWidget {
                                 Icons.chevron_right),
                             onTap: () => openScreen(
                                 context, HiddenRecommendationsPage(s: s))),
+                        if (s.hasWidgets)
+                          ListTile(
+                              leading: PhosphorAssetIcon.fromMaterialIcon(
+                                  Icons.widgets_outlined),
+                              title: const Text('Home screen widgets'),
+                              subtitle: const Text(
+                                  'Control playback and start music from your home screen'),
+                              trailing: PhosphorAssetIcon.fromMaterialIcon(
+                                  Icons.chevron_right),
+                              onTap: () =>
+                                  openScreen(context, WidgetsPage(s: s))),
                         ListTile(
                             leading: PhosphorAssetIcon.fromMaterialIcon(
                                 Icons.backup_outlined),
@@ -155,6 +166,50 @@ class SettingsPage extends StatelessWidget {
                       const SizedBox(height: 16),
                     ]));
           })));
+}
+
+/// Adds the home screen widgets: Android asks the launcher to pin each one.
+class WidgetsPage extends StatelessWidget {
+  const WidgetsPage({super.key, required this.s});
+  final MusicSession s;
+
+  Future<void> _add(BuildContext context, String widget) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final added = await s.pinWidget(widget);
+    if (added) return;
+    messenger.showSnackBar(const SnackBar(
+        content: Text(
+            'Your launcher can not add it here. Long press the home screen and choose Widgets.')));
+  }
+
+  @override
+  Widget build(BuildContext context) => DetailFrame(
+      s: s,
+      title: 'Home screen widgets',
+      transport: false,
+      child: ListView(padding: pagePadding, children: [
+        for (final (key, title, detail) in const [
+          (
+            'nowPlaying',
+            'Now playing',
+            'Artwork, title and controls. Resizes from a small bar to a queue.'
+          ),
+          (
+            'start',
+            'Start listening',
+            'One-tap starts from your Quick picks, mixes and playlists.'
+          ),
+        ])
+          ListTile(
+              key: ValueKey('widget-$key'),
+              contentPadding: EdgeInsets.zero,
+              title: Text(title),
+              subtitle: Text(detail),
+              trailing: FilledButton.tonalIcon(
+                  onPressed: () => _add(context, key),
+                  icon: PhosphorAssetIcon.fromMaterialIcon(Icons.add),
+                  label: const Text('Add')))
+      ]));
 }
 
 /// Lists songs and artists hidden from Home so each can be restored.

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- previewImage fallback for launchers that ignore previewLayout. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:drawable="@drawable/widget_background" />
+    <item
+        android:drawable="@drawable/widget_art_placeholder"
+        android:gravity="start|center_vertical"
+        android:height="86dp"
+        android:left="12dp"
+        android:width="86dp" />
+</layer-list>

@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="search"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_search"
+        android:shortcutShortLabel="@string/shortcut_search_short"
+        android:shortcutLongLabel="@string/shortcut_search_long">
+        <intent
+            android:action="com.example.stillwave.SHORTCUT"
+            android:targetClass="com.example.stillwave.MainActivity"
+            android:targetPackage="com.example.stillwave">
+            <extra android:name="open" android:value="search" />
+        </intent>
+    </shortcut>
+    <shortcut
+        android:shortcutId="shuffle"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_shuffle"
+        android:shortcutShortLabel="@string/shortcut_shuffle_short"
+        android:shortcutLongLabel="@string/shortcut_shuffle_long">
+        <intent
+            android:action="com.example.stillwave.SHORTCUT"
+            android:targetClass="com.example.stillwave.MainActivity"
+            android:targetPackage="com.example.stillwave">
+            <extra android:name="command" android:value="shuffleLiked" />
+        </intent>
+    </shortcut>
+    <shortcut
+        android:shortcutId="downloads"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_downloads"
+        android:shortcutShortLabel="@string/shortcut_downloads_short"
+        android:shortcutLongLabel="@string/shortcut_downloads_long">
+        <intent
+            android:action="com.example.stillwave.SHORTCUT"
+            android:targetClass="com.example.stillwave.MainActivity"
+            android:targetPackage="com.example.stillwave">
+            <extra android:name="open" android:value="downloads" />
+        </intent>
+    </shortcut>
+</shortcuts>

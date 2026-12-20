@@ -41,6 +41,9 @@ import androidx.media3.session.MediaSessionService
 import androidx.core.app.NotificationCompat
 import com.example.stillwave.sabr.StillwaveSabrDataSourceFactory
 import com.example.stillwave.sabr.StillwaveSabrResources
+import com.example.stillwave.widgets.WidgetCommands
+import com.example.stillwave.widgets.WidgetStore
+import com.example.stillwave.widgets.WidgetUpdater
 
 /** Service-owned Media3 player and session for playback that survives the Flutter UI. */
 class StillwavePlaybackService : MediaSessionService() {
@@ -80,11 +83,17 @@ class StillwavePlaybackService : MediaSessionService() {
         player.setHandleAudioBecomingNoisy(true)
         player.addListener(object : Player.Listener {
             override fun onAudioSessionIdChanged(audioSessionId: Int) { applyEqualizer() }
-            override fun onIsPlayingChanged(isPlaying: Boolean) = scheduleState()
-            override fun onPlaybackStateChanged(playbackState: Int) = scheduleState()
+            override fun onIsPlayingChanged(isPlaying: Boolean) { scheduleState(); syncWidgets() }
+            override fun onPlaybackStateChanged(playbackState: Int) { scheduleState(); syncWidgets() }
+            override fun onPositionDiscontinuity(
+                oldPosition: Player.PositionInfo,
+                newPosition: Player.PositionInfo,
+                reason: Int,
+            ) = syncWidgets()
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
                 if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO) promoteQueuedNext()
                 scheduleState()
+                syncWidgets()
             }
             override fun onPlayerError(error: PlaybackException) {
                 var cause: Throwable? = error
@@ -125,9 +134,11 @@ class StillwavePlaybackService : MediaSessionService() {
         // A Flutter startForegroundService call must be promoted immediately. The
         // Media3 session notification is only produced after playback preparation,
         // which can take longer than Android's foreground-service startup deadline.
-        if (intent?.action == ACTION_PLAY) promoteToForeground(intent)
+        if (intent?.action?.let { it in FOREGROUND_ACTIONS } == true) promoteToForeground(intent)
         super.onStartCommand(intent, flags, startId)
         when (intent?.action) {
+            ACTION_PREPARE -> watchForNoSource()
+            ACTION_WIDGET_TOGGLE -> widgetToggle(onlyPlay = intent.getBooleanExtra(EXTRA_ONLY_PLAY, false))
             ACTION_PLAY -> play(intent)
             ACTION_TRANSITION -> {
                 transitioning = true
@@ -154,6 +165,44 @@ class StillwavePlaybackService : MediaSessionService() {
             }
         }
         return START_NOT_STICKY
+    }
+
+    /**
+     * Play/pause from a home screen widget. With a song loaded the player acts at
+     * once; otherwise Flutter is asked to resume the last song, which may need
+     * the process to boot first.
+     */
+    private fun widgetToggle(onlyPlay: Boolean) {
+        if (transitioning) return
+        val loaded = player.mediaItemCount > 0 &&
+            player.playbackState != Player.STATE_IDLE && player.playbackState != Player.STATE_ENDED
+        if (loaded) {
+            if (player.playWhenReady && !onlyPlay) player.pause() else player.play()
+            return
+        }
+        WidgetCommands.send(this, mapOf("type" to "resume"))
+        watchForNoSource()
+    }
+
+    /** Stops the startup notification if Flutter never supplies a source to play. */
+    private fun watchForNoSource() {
+        handler.removeCallbacks(noSourceCheck)
+        handler.postDelayed(noSourceCheck, NO_SOURCE_TIMEOUT_MS)
+    }
+
+    private val noSourceCheck = Runnable {
+        if (::player.isInitialized && player.mediaItemCount == 0 && !transitioning) {
+            @Suppress("DEPRECATION")
+            stopForeground(true)
+            stopSelf()
+        }
+    }
+
+    /** Tells the widgets whether sound is playing and where, without polling. */
+    private fun syncWidgets() {
+        if (!::player.isInitialized || transitioning) return
+        val playing = player.isPlaying || (player.playWhenReady && player.playbackState == Player.STATE_BUFFERING)
+        if (WidgetStore.setPlayback(this, playing, player.currentPosition)) WidgetUpdater.refresh(this)
     }
 
     private fun promoteToForeground(intent: Intent) {
@@ -564,6 +613,8 @@ class StillwavePlaybackService : MediaSessionService() {
     override fun onDestroy() {
         handler.removeCallbacksAndMessages(null)
         if (current === this) current = null
+        // Widgets must not keep showing a playing song once nothing can play it.
+        if (::player.isInitialized && WidgetStore.setPlayback(this, false, player.currentPosition)) WidgetUpdater.refresh(this)
         releaseEqualizer()
         if (::session.isInitialized) {
             removeSession(session)
@@ -596,6 +647,12 @@ class StillwavePlaybackService : MediaSessionService() {
         const val ACTION_RESUME = "com.example.stillwave.RESUME"
         const val ACTION_SEEK = "com.example.stillwave.SEEK"
         const val ACTION_STOP = "com.example.stillwave.STOP"
+        /** Starts the foreground notification while Flutter boots to supply a song. */
+        const val ACTION_PREPARE = "com.example.stillwave.PREPARE"
+        const val ACTION_WIDGET_TOGGLE = "com.example.stillwave.WIDGET_TOGGLE"
+        const val EXTRA_ONLY_PLAY = "onlyPlay"
+        private const val NO_SOURCE_TIMEOUT_MS = 30_000L
+        private val FOREGROUND_ACTIONS = setOf(ACTION_PLAY, ACTION_PREPARE, ACTION_WIDGET_TOGGLE)
         const val EXTRA_URL = "url"
         const val EXTRA_TITLE = "title"
         const val EXTRA_ARTIST = "artist"

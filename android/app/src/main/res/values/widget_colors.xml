@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Widget palette. Android 12+ overrides these with the wallpaper colours (values-v31). -->
+<resources>
+    <color name="widget_surface">#FFF4F4F2</color>
+    <color name="widget_on_surface">#FF1B1C1B</color>
+    <color name="widget_variant">#FF5F6360</color>
+    <color name="widget_tile">#FFD9DEDB</color>
+    <color name="widget_accent">#FF2F6F6B</color>
+    <color name="widget_on_accent">#FFFFFFFF</color>
+</resources>

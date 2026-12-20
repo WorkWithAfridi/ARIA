@@ -110,3 +110,13 @@ Android-specific; other platforms report that limitation. The native encoder is 
 WebM/Opus inputs, checking MP3 codec, duration, and embedded tags on an Android
 emulator. Provider-dependent transfers, notification behavior, and third-party
 player discovery still require full device validation before release.
+
+### Home screen widgets (Android)
+
+Two widgets (Now Playing, Start listening) are described in [WIDGETS.md](WIDGETS.md). The streaming-side contract:
+
+- Channel `stillwave/widgets` (`StillwaveWidgetBridge.kt` ↔ `widget_platform.dart`): Dart calls `update` with the snapshot JSON, `takePending` (commands queued while Flutter booted) and `pin`; native calls `command`.
+- The playback service reports play state and position to `WidgetStore` on `onIsPlayingChanged`, `onPlaybackStateChanged`, `onPositionDiscontinuity` and `onMediaItemTransition`. Dart never pushes progress ticks.
+- `ACTION_WIDGET_TOGGLE` toggles playback in the service when a song is loaded, otherwise sends `resume` to Dart. `ACTION_PREPARE` promotes the service to the foreground while Flutter resolves a song and stops it after 30 s if nothing loaded (`noSourceCheck`).
+- Commands handled by `WidgetSync`: `resume`, `next`, `previous`, `like`, `jump`, `playSong` (with a `list` of `liked`, `downloads` or Quick picks), `playMix`, `shuffleLiked`, `open`.
+

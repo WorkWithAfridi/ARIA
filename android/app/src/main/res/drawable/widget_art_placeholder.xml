@@ -1,0 +1,8 @@
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:drawable="@drawable/widget_tile" />
+    <item
+        android:drawable="@drawable/ic_widget_music_variant"
+        android:gravity="center"
+        android:height="28dp"
+        android:width="28dp" />
+</layer-list>
