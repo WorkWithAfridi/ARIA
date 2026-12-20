@@ -84,7 +84,8 @@ class _CollectionArtworkClipper extends CustomClipper<Path> {
   bool shouldReclip(covariant _CollectionArtworkClipper oldClipper) => oldClipper.kind != kind || oldClipper.variant != variant;
 }
 
-void openScreen(BuildContext context, Widget screen, {bool slide = true}) =>
+Future<void> openScreen(BuildContext context, Widget screen,
+        {bool slide = true}) =>
     Navigator.of(context).push(PageRouteBuilder<void>(
         pageBuilder: (_, __, ___) => screen,
         transitionDuration: motionDuration(context, 240),
@@ -124,7 +125,8 @@ void openAlbum(BuildContext context, MusicSession s, Song song,
             kind: 'Album',
             artworkTag: artworkTag,
             providerId: song.providerAlbumId));
-void openArtist(BuildContext context, MusicSession s, Song song) => openScreen(
+Future<void> openArtist(BuildContext context, MusicSession s, Song song) =>
+    openScreen(
     context,
     CollectionPage(
         s: s,
@@ -165,32 +167,57 @@ class Page extends StatelessWidget {
       required this.title,
       required this.child,
       this.action,
+      this.s,
       this.animateEntrance = true});
   final String title;
   final Widget child;
   final Widget? action;
+
+  /// Top-level tabs pass the session so the header can open Settings.
+  final MusicSession? s;
   final bool animateEntrance;
   @override
-  Widget build(BuildContext context) => Center(
-      child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: contentWidth),
-          child:
-              Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Padding(
-                padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-                child: Row(children: [
-                  Expanded(
-                      child: Text(title,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: Theme.of(context).textTheme.headlineLarge)),
-                  if (action != null) action!,
-                  const SizedBox(width: 12),
-                  const Brand(showMark: false),
-                ])),
-            Expanded(child: animateEntrance ? Entrance(child: child) : child)
-          ])));
+  Widget build(BuildContext context) {
+    // A page pushed on top of the tabs needs its own way back.
+    final canPop = ModalRoute.of(context)?.canPop ?? false;
+    return Center(
+        child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: contentWidth),
+            child:
+                Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Padding(
+                  padding: EdgeInsets.fromLTRB(canPop ? 4 : 16, 12, 8, 12),
+                  child: Row(children: [
+                    if (canPop) const BackButton(),
+                    Expanded(
+                        child: Text(title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: Theme.of(context).textTheme.headlineLarge)),
+                    if (action != null) action!,
+                    // Wide layouts keep the gear at the foot of the rail.
+                    if (s != null && MediaQuery.sizeOf(context).width < 760)
+                      SettingsButton(s: s!),
+                  ])),
+              Expanded(child: animateEntrance ? Entrance(child: child) : child)
+            ])));
+  }
 }
+
+/// The header gear that replaced the wordmark on the top-level tabs.
+class SettingsButton extends StatelessWidget {
+  const SettingsButton({super.key, required this.s});
+  final MusicSession s;
+  @override
+  Widget build(BuildContext context) => IconButton(
+      key: const ValueKey('open-settings'),
+      tooltip: 'Settings',
+      onPressed: () => openSettings(context, s),
+      icon: const PhosphorAssetIcon(name: 'gear-six'));
+}
+
+void openSettings(BuildContext context, MusicSession s) =>
+    openScreen(context, SettingsPage(s: s));
 
 class TrackBackdrop extends StatelessWidget {
   const TrackBackdrop(
@@ -295,74 +322,122 @@ class AppNavigation extends StatelessWidget {
       {super.key, required this.s, this.rail = false, this.nested = false});
   final MusicSession s;
   final bool rail, nested;
-  void select(BuildContext c, int i) {
-    if (i == 4) {
-      if (s.hasCurrent) openPlayer(c, s);
-      return;
-    }
-    s.selectTab(i);
+
+  /// Bar slots: Home, Search, Player, Library, Explore. The player is an
+  /// action that opens its own route, not a tab, so it has no tab index.
+  static const _playerSlot = 2;
+  static const _slotTabs = [
+    NavigationViewModel.home,
+    NavigationViewModel.search,
+    -1,
+    NavigationViewModel.library,
+    NavigationViewModel.explore,
+  ];
+  static int slotOf(int tab) => _slotTabs.indexOf(tab);
+
+  static const labels = ['Home', 'Search', 'Library', 'Explore'];
+  static const icons = ['house', 'magnifying-glass', 'music-notes', 'compass'];
+
+  void _selectTab(BuildContext c, int tab) {
+    s.selectTab(tab);
     if (nested) Navigator.of(c).popUntil((r) => r.isFirst);
   }
 
-  static const labels = ['Home', 'Search', 'Library', 'Settings'];
-  static const icons = ['house', 'magnifying-glass', 'music-notes', 'gear-six'];
+  void _selectSlot(BuildContext c, int slot) {
+    if (slot == _playerSlot) {
+      if (s.hasCurrent) openPlayer(c, s);
+      return;
+    }
+    _selectTab(c, _slotTabs[slot]);
+  }
+
+  Widget _icon(int tab, {bool selected = false}) => PhosphorAssetIcon(
+      name: tab == NavigationViewModel.explore && selected
+          ? 'compass-fill'
+          : icons[tab]);
+
+  Widget _record(BuildContext context) => Opacity(
+      opacity: s.hasCurrent ? 1 : .38,
+      child: SpinningRecordIcon(song: s.current, playing: s.playing));
+
   @override
-  Widget build(BuildContext context) => rail
-      ? NavigationRail(
+  Widget build(BuildContext context) {
+    if (rail) {
+      return NavigationRail(
           selectedIndex: s.tab,
-          onDestinationSelected: (i) => select(context, i),
+          onDestinationSelected: (i) => _selectTab(context, i),
           labelType: NavigationRailLabelType.all,
+          leading: Padding(
+              padding: const EdgeInsets.only(top: 8, bottom: 12),
+              child: Tooltip(
+                  message: 'Player',
+                  child: InkResponse(
+                      key: const ValueKey('rail-player'),
+                      onTap: s.hasCurrent ? () => openPlayer(context, s) : null,
+                      child: _record(context)))),
+          trailing: Expanded(
+              child: Align(
+                  alignment: Alignment.bottomCenter,
+                  child: Padding(
+                      padding: const EdgeInsets.only(bottom: 16),
+                      child: SettingsButton(s: s)))),
           destinations: List.generate(
-              4,
+              labels.length,
               (i) => NavigationRailDestination(
-                  icon: PhosphorAssetIcon(name: icons[i]),
-                  label: Text(labels[i]))))
-      : MediaQuery.removePadding(
-          context: context,
-          removeTop: true,
-          child: SizedBox(
-              height: 64,
-              child: Stack(fit: StackFit.expand, children: [
-                NavigationBar(
-                    height: 64,
-                    labelBehavior:
-                        NavigationDestinationLabelBehavior.alwaysHide,
-                    animationDuration: motionDuration(context, 260),
-                    selectedIndex: s.tab,
-                    onDestinationSelected: (i) => select(context, i),
-                    destinations: [
-                      ...List.generate(
-                          labels.length,
-                          (i) => NavigationDestination(
-                              icon: PhosphorAssetIcon(name: icons[i]),
-                              label: labels[i])),
-                      NavigationDestination(
-                          icon: SpinningRecordIcon(
-                              song: s.current, playing: s.playing),
-                          label: 'Player'),
-                    ]),
-                IgnorePointer(
-                    child: AnimatedAlign(
-                        duration: motionDuration(context, 300),
-                        curve: Curves.easeInOutCubicEmphasized,
-                        alignment: AlignmentDirectional(
-                            (2 * s.tab + 1 - (labels.length + 1)) /
-                                labels.length,
-                            1),
-                        child: FractionallySizedBox(
-                            widthFactor: 1 / (labels.length + 1),
-                            child: Center(
-                                heightFactor: 1,
-                                child: Container(
-                                    width: 22,
-                                    height: 2,
-                                    decoration: BoxDecoration(
-                                        color: Theme.of(context)
-                                            .colorScheme
-                                            .primary,
-                                        borderRadius:
-                                            BorderRadius.circular(2))))))),
-              ])));
+                  icon: _icon(i),
+                  selectedIcon: _icon(i, selected: true),
+                  label: Text(labels[i]))));
+    }
+    final explore = s.tab == NavigationViewModel.explore && !nested;
+    final slot = slotOf(s.tab);
+    const slots = 5;
+    return MediaQuery.removePadding(
+        context: context,
+        removeTop: true,
+        child: SizedBox(
+            height: 64,
+            child: Stack(fit: StackFit.expand, children: [
+              NavigationBar(
+                  height: 64,
+                  // Explore is full-bleed: the bar floats over the feed.
+                  backgroundColor: explore ? Colors.transparent : null,
+                  labelBehavior: NavigationDestinationLabelBehavior.alwaysHide,
+                  animationDuration: motionDuration(context, 260),
+                  selectedIndex: slot,
+                  onDestinationSelected: (i) => _selectSlot(context, i),
+                  destinations: [
+                    for (var i = 0; i < slots; i++)
+                      if (i == _playerSlot)
+                        NavigationDestination(
+                            enabled: s.hasCurrent,
+                            icon: _record(context),
+                            label: 'Player')
+                      else
+                        NavigationDestination(
+                            icon: _icon(_slotTabs[i]),
+                            selectedIcon: _icon(_slotTabs[i], selected: true),
+                            label: labels[_slotTabs[i]]),
+                  ]),
+              IgnorePointer(
+                  child: AnimatedAlign(
+                      duration: motionDuration(context, 300),
+                      curve: Curves.easeInOutCubicEmphasized,
+                      alignment:
+                          AlignmentDirectional((2 * slot + 1 - slots) / (slots - 1), 1),
+                      child: FractionallySizedBox(
+                          widthFactor: 1 / slots,
+                          child: Center(
+                              heightFactor: 1,
+                              child: Container(
+                                  width: 22,
+                                  height: 2,
+                                  decoration: BoxDecoration(
+                                      color:
+                                          Theme.of(context).colorScheme.primary,
+                                      borderRadius:
+                                          BorderRadius.circular(2))))))),
+            ])));
+  }
 }
 
 class SpinningRecordIcon extends StatefulWidget {
@@ -553,6 +628,8 @@ final _phosphorNamesByMaterialCodePoint = <int, String>{
   Icons.speaker_outlined.codePoint: 'speakerHigh',
   Icons.tune.codePoint: 'slidersHorizontal',
   Icons.widgets_outlined.codePoint: 'squaresFour',
+  Icons.copy_all_outlined.codePoint: 'copy',
+  Icons.backup_outlined.codePoint: 'fileArrowDown',
   Icons.waves.codePoint: 'waves',
   Icons.wifi_off.codePoint: 'wifiSlash',
   Icons.wifi_outlined.codePoint: 'wifiHigh',
@@ -599,8 +676,6 @@ class DetailFrame extends StatelessWidget {
                         Expanded(
                             child: Text(title,
                                 maxLines: 1, overflow: TextOverflow.ellipsis)),
-                        const SizedBox(width: 12),
-                        const Brand(showMark: false),
                       ]),
                       actions: actions),
               body: Stack(children: [

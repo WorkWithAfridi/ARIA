@@ -27,19 +27,23 @@ part '../core/theme/app_theme.dart';
 part '../data/audio/just_audio_engine.dart';
 part '../data/audio/media_kit_audio_engine.dart';
 part '../data/audio/native_media3_audio_engine.dart';
+part '../data/audio/preview_engines.dart';
 part '../data/datasources/lyrics_repository.dart';
 part '../data/datasources/metrolist_platform.dart';
+part '../data/datasources/backup_files.dart';
 part '../data/datasources/widget_platform.dart';
 part '../data/datasources/youtube_music_discovery.dart';
 part '../data/repositories/mock_music_repository.dart';
 part '../data/repositories/youtube_music_repository.dart';
 part '../domain/entities/music_entities.dart';
 part '../domain/playback/audio_contracts.dart';
+part '../domain/playback/preview_contracts.dart';
 part '../domain/repositories/music_repository.dart';
 part '../presentation/viewmodels/autoplay_view_model.dart';
 part '../presentation/viewmodels/catalog_view_model.dart';
 part '../presentation/viewmodels/downloads_view_model.dart';
 part '../presentation/viewmodels/equalizer_view_model.dart';
+part '../presentation/viewmodels/explore_view_model.dart';
 part '../presentation/viewmodels/generated_playlist_view_model.dart';
 part '../presentation/viewmodels/home_chip_view_model.dart';
 part '../presentation/viewmodels/intro_view_model.dart';
@@ -53,6 +57,7 @@ part '../presentation/viewmodels/search_view_model.dart';
 part '../presentation/viewmodels/sleep_timer_view_model.dart';
 part '../presentation/viewmodels/track_theme_view_model.dart';
 part '../presentation/views/audio/audio_view.dart';
+part '../presentation/views/explore/explore_view.dart';
 part '../presentation/views/home/home_view.dart';
 part '../presentation/views/intro/intro_view.dart';
 part '../presentation/views/library/library_view.dart';
@@ -63,6 +68,8 @@ part '../presentation/widgets/collection_preview_grid.dart';
 part '../presentation/widgets/common_widgets.dart';
 part '../presentation/widgets/session_scope.dart';
 part 'playback/streaming_controller.dart';
+part 'session/explore_engine.dart';
+part 'session/explore_sources.dart';
 part 'session/home_feed.dart';
 part 'session/library_feed.dart';
 part 'session/listening_profile.dart';
@@ -132,7 +139,11 @@ class _StillwaveAppState extends State<StillwaveApp> {
     if (target == 'player') {
       if (state.hasCurrent) unawaited(openPlayer(context, state));
     } else if (target == 'search') {
-      state.selectTab(1);
+      state.selectTab(NavigationViewModel.search);
+    } else if (target == 'explore') {
+      state.selectTab(NavigationViewModel.explore);
+    } else if (target == 'settings') {
+      openSettings(context, state);
     } else if (target == 'downloads') {
       openScreen(context, CollectionPage(s: state, title: 'Downloads', items: const [], kind: 'Downloads'));
     } else if (target.startsWith('playlist:')) {
@@ -228,7 +239,7 @@ class Shell extends StatelessWidget {
                                   HomePage(s: state),
                                   SearchPage(s: state),
                                   LibraryPage(s: state),
-                                  SettingsPage(s: state),
+                                  ExplorePage(s: state),
                                 ],
                               ),
                             ),

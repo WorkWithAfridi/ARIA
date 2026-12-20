@@ -53,6 +53,7 @@ class _LibraryPageState extends State<LibraryPage> {
                 state.listLayout ? _CollectionRows(s: s, items: list) : CollectionPreviewGrid(s: s, items: list);
             return Page(
                 title: 'Library',
+                s: s,
                 child: ListView(key: const PageStorageKey('library-scroll'), padding: pagePadding, children: [
                   Text('Your favorites, collections and familiar sounds.',
                       style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant)),

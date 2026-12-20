@@ -119,7 +119,7 @@ void main() {
                   '',
                   'search',
                   'library',
-                  'settings'
+                  'explore'
                 ][tab]}',
                 dark);
           await tester.pumpWidget(const SizedBox());
@@ -170,7 +170,7 @@ void main() {
     expect(find.text('Glass Tides'), findsWidgets);
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Settings'));
+    await tester.tap(find.byKey(const ValueKey('open-settings')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Appearance'));
     await tester.pumpAndSettle();

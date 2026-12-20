@@ -54,9 +54,9 @@ void main() {
       expect(nav.top - player.bottom, greaterThanOrEqualTo(8));
       expect(nav.bottom, closeTo(size.height - bottomInset, .01));
 
-      await tester.tap(find.byIcon(Icons.settings_outlined));
+      await tester.tap(find.text('Library'));
       await tester.pump();
-      expect(session.tab, 3);
+      expect(session.tab, NavigationViewModel.library);
       expect(tester.takeException(), isNull);
 
       await tester.pumpWidget(const SizedBox.shrink());

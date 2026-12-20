@@ -206,6 +206,7 @@ class HomePage extends StatelessWidget {
         if (quickPickIndex < 0) addQuickPicks();
         return Page(
             title: 'Home',
+            s: s,
             animateEntrance: false,
             child: MediaQuery(
                 // Suppress shared motion primitives in lazily built Home items,
