@@ -12,7 +12,8 @@ void main() {
     'TargetPlatform.x': RegExp(r'\bTargetPlatform\.\w+'),
     'kIsWeb': RegExp(r'\bkIsWeb\b'),
     'Platform.isX': RegExp(r'\bPlatform\.(is\w+|operatingSystem)\b'),
-    'dart:io': RegExp('''import\\s+['"]dart:io['"]'''),
+    // `dart:io` is imported once, as `io`, in app.dart for process spawning.
+    'dart:io': RegExp('''import\\s+['"]dart:io['"](?!\\s+as\\s+io)'''),
   };
 
   test('only features.dart reads the platform', () {

@@ -3,6 +3,9 @@ import 'dart:async';
 import 'dart:collection'
     show UnmodifiableListView, UnmodifiableMapView, UnmodifiableSetView;
 import 'dart:convert';
+// Only provider_transport.dart starts a process with it; never read the
+// platform from it (test/platform_guard_test.dart enforces that).
+import 'dart:io' as io;
 import 'dart:math';
 import 'dart:ui' as ui;
 
@@ -33,6 +36,7 @@ part '../data/datasources/lyrics_repository.dart';
 part '../data/datasources/metrolist_platform.dart';
 part '../data/datasources/backup_files.dart';
 part '../data/datasources/permissions_platform.dart';
+part '../data/datasources/provider_transport.dart';
 part '../data/datasources/widget_platform.dart';
 part '../data/datasources/youtube_music_discovery.dart';
 part '../data/repositories/mock_music_repository.dart';
@@ -101,6 +105,7 @@ void main() {
     // The plugin only acts on the platform it is running on.
     JustAudioMediaKit.ensureInitialized(linux: true, windows: true);
   }
+  if (!demo) installProviderSidecar();
   if (!demo && features.has(Feature.mediaKitRuntime)) {
     mk.MediaKit.ensureInitialized();
   }

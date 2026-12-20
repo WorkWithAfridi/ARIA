@@ -2,10 +2,15 @@ part of '../../app/app.dart';
 
 /// Android bridge to the pinned InnerTubeX stack used by Metrolist.
 class MetrolistPlatform {
-  static const _channel = MethodChannel('stillwave/metrolist');
+  static ProviderTransport _channel = MethodChannelTransport('stillwave/metrolist');
+
+  /// Replaces how provider calls travel. Android keeps the method channel;
+  /// Windows uses the sidecar process. Tests pass a fake.
+  static void useTransport(ProviderTransport transport) => _channel = transport;
 
   static bool get available =>
-      Features.current.has(Feature.nativeProvider);
+      Features.current.has(Feature.nativeProvider) ||
+      Features.current.has(Feature.providerSidecar);
 
   static Future<List<Song>> search(String query,
       {String category = 'Songs'}) async {

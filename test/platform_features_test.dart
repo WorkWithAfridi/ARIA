@@ -49,6 +49,18 @@ void main() {
     expect(android.enabled, _shipped[TargetPlatform.android]);
   });
 
+  test('Windows previews the sidecar without shipping it', () {
+    expect(Features.resolve(TargetPlatform.windows, preview: true)
+        .has(Feature.providerSidecar), isTrue);
+    expect(Features.resolve(TargetPlatform.windows, preview: false)
+        .has(Feature.providerSidecar), isFalse);
+    for (final other in TargetPlatform.values.where(
+        (p) => p != TargetPlatform.windows)) {
+      expect(Features.resolve(other, preview: true).has(Feature.providerSidecar),
+          isFalse, reason: other.name);
+    }
+  });
+
   test('the browser has no native features', () {
     final web = Features.resolve(TargetPlatform.android, isWeb: true,
         preview: false);

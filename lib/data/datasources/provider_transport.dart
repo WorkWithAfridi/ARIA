@@ -1,0 +1,234 @@
+part of '../../app/app.dart';
+
+/// How provider calls reach the shared Kotlin core. The three methods mirror
+/// `MethodChannel`, so [MetrolistPlatform] reads the same on every platform.
+abstract interface class ProviderTransport {
+  Future<T?> invokeMethod<T>(String method, [Object? arguments]);
+  Future<List<T>?> invokeListMethod<T>(String method, [Object? arguments]);
+  Future<Map<K, V>?> invokeMapMethod<K, V>(String method, [Object? arguments]);
+}
+
+/// Android: the `stillwave/metrolist` method channel.
+class MethodChannelTransport implements ProviderTransport {
+  MethodChannelTransport(String name) : _channel = MethodChannel(name);
+  final MethodChannel _channel;
+
+  @override
+  Future<T?> invokeMethod<T>(String method, [Object? arguments]) =>
+      _channel.invokeMethod<T>(method, arguments);
+  @override
+  Future<List<T>?> invokeListMethod<T>(String method, [Object? arguments]) =>
+      _channel.invokeListMethod<T>(method, arguments);
+  @override
+  Future<Map<K, V>?> invokeMapMethod<K, V>(String method,
+          [Object? arguments]) =>
+      _channel.invokeMapMethod<K, V>(method, arguments);
+}
+
+/// A running sidecar, as far as [CoreProcessTransport] needs to know. The real
+/// one wraps a `dart:io` process; tests use a fake.
+abstract interface class CoreProcessHandle {
+  /// Lines the process wrote to stdout.
+  Stream<String> get lines;
+  void send(String line);
+  Future<int> get exitCode;
+  void kill();
+}
+
+typedef CoreProcessStarter = Future<CoreProcessHandle> Function();
+
+/// Windows: the shared core running as `stillwave-core`, spoken to with one
+/// JSON object per line (see `native/desktop/.../Main.kt`).
+///
+/// - Starts on the first call and restarts after it exits, no sooner than
+///   [restartDelay] after the previous start.
+/// - A call that outlives [timeout] fails, as does every call in flight when
+///   the process dies, so callers fall back exactly as they do on Android.
+class CoreProcessTransport implements ProviderTransport {
+  CoreProcessTransport(this._start,
+      {this.timeout = const Duration(seconds: 30),
+      this.startTimeout = const Duration(seconds: 20),
+      this.restartDelay = const Duration(milliseconds: 500)});
+
+  final CoreProcessStarter _start;
+  final Duration timeout, startTimeout, restartDelay;
+  static const protocolVersion = 1;
+
+  CoreProcessHandle? _process;
+  Future<CoreProcessHandle>? _starting;
+  DateTime? _startedAt;
+  StreamSubscription<String>? _lines;
+  final _pending = <int, Completer<Object?>>{};
+  Completer<void>? _ready;
+  int _nextId = 0;
+  bool _closed = false;
+
+  Future<CoreProcessHandle> _ensure() {
+    final running = _process;
+    if (running != null) return Future.value(running);
+    return _starting ??= _launch().whenComplete(() => _starting = null);
+  }
+
+  Future<CoreProcessHandle> _launch() async {
+    final last = _startedAt;
+    if (last != null) {
+      final wait = restartDelay - DateTime.now().difference(last);
+      if (!wait.isNegative) await Future<void>.delayed(wait);
+    }
+    if (_closed) throw StateError('Provider closed');
+    _startedAt = DateTime.now();
+    final ready = _ready = Completer<void>();
+    final process = await _start();
+    _process = process;
+    _lines = process.lines.listen(_onLine, onError: (_) {});
+    unawaited(process.exitCode.then((_) => _onExit(process), onError: (_) {
+      _onExit(process);
+    }));
+    await ready.future.timeout(startTimeout, onTimeout: () {
+      process.kill();
+      throw TimeoutException('The provider did not start');
+    });
+    return process;
+  }
+
+  void _onLine(String line) {
+    final Object? message;
+    try {
+      message = jsonDecode(line);
+    } catch (_) {
+      return;
+    }
+    if (message is! Map) return;
+    if (message['event'] == 'ready') {
+      if (message['protocol'] != protocolVersion) {
+        _process?.kill();
+        return;
+      }
+      final ready = _ready;
+      if (ready != null && !ready.isCompleted) ready.complete();
+      return;
+    }
+    final id = message['id'];
+    final waiting = id is int ? _pending.remove(id) : null;
+    if (waiting == null || waiting.isCompleted) return;
+    final error = message['error'];
+    if (error is Map) {
+      waiting.completeError(PlatformException(
+          code: '${error['code']}', message: '${error['message']}'));
+    } else {
+      waiting.complete(message['result']);
+    }
+  }
+
+  void _onExit(CoreProcessHandle process) {
+    if (!identical(_process, process)) return;
+    _process = null;
+    unawaited(_lines?.cancel());
+    _lines = null;
+    final ready = _ready;
+    if (ready != null && !ready.isCompleted) {
+      ready.completeError(StateError('The provider exited'));
+    }
+    final failed = _pending.values.toList();
+    _pending.clear();
+    for (final call in failed) {
+      if (!call.isCompleted) call.completeError(StateError('The provider exited'));
+    }
+  }
+
+  Future<Object?> _call(String method, Object? arguments) async {
+    if (_closed) throw StateError('Provider closed');
+    final process = await _ensure();
+    final id = ++_nextId;
+    final completer = _pending[id] = Completer<Object?>();
+    process.send(jsonEncode({'id': id, 'method': method, 'args': arguments}));
+    return completer.future.timeout(timeout, onTimeout: () {
+      _pending.remove(id);
+      throw TimeoutException('$method timed out');
+    });
+  }
+
+  @override
+  Future<T?> invokeMethod<T>(String method, [Object? arguments]) async =>
+      await _call(method, arguments) as T?;
+
+  @override
+  Future<List<T>?> invokeListMethod<T>(String method,
+      [Object? arguments]) async {
+    final result = await _call(method, arguments);
+    return result == null ? null : List<T>.from(result as List);
+  }
+
+  @override
+  Future<Map<K, V>?> invokeMapMethod<K, V>(String method,
+      [Object? arguments]) async {
+    final result = await _call(method, arguments);
+    return result == null ? null : Map<K, V>.from(result as Map);
+  }
+
+  Future<void> close() async {
+    _closed = true;
+    _process?.kill();
+  }
+}
+
+/// Starts the real sidecar. [executable] is the launcher script or binary.
+Future<CoreProcessHandle> startCoreProcess(
+    String executable, List<String> arguments) async {
+  final process = await io.Process.start(executable, arguments,
+      runInShell: executable.toLowerCase().endsWith('.bat'));
+  // The sidecar logs to stderr; drain it so a full pipe never stalls it.
+  unawaited(process.stderr.drain<void>());
+  return _IoCoreProcess(process);
+}
+
+class _IoCoreProcess implements CoreProcessHandle {
+  _IoCoreProcess(this._process);
+  final io.Process _process;
+
+  @override
+  Stream<String> get lines =>
+      _process.stdout.transform(utf8.decoder).transform(const LineSplitter());
+  @override
+  void send(String line) => _process.stdin.writeln(line);
+  @override
+  Future<int> get exitCode => _process.exitCode;
+  @override
+  void kill() => _process.kill();
+}
+
+/// Where the sidecar lives and where it keeps its cache, or null when it is
+/// not installed. Looks at `STILLWAVE_CORE` first, then `core/` beside the app,
+/// then the local Gradle output used during development.
+({String executable, List<String> arguments})? locateCoreCommand() {
+  final env = io.Platform.environment;
+  final appDir = io.File(io.Platform.resolvedExecutable).parent.path;
+  final candidates = [
+    env['STILLWAVE_CORE'],
+    '$appDir${io.Platform.pathSeparator}core${io.Platform.pathSeparator}bin${io.Platform.pathSeparator}stillwave-core.bat',
+    'native/desktop/build/install/stillwave-core/bin/stillwave-core.bat',
+  ];
+  for (final path in candidates) {
+    if (path != null && path.isNotEmpty && io.File(path).existsSync()) {
+      final data = env['LOCALAPPDATA'] ?? env['TEMP'] ?? '.';
+      return (
+        // cmd.exe reads `/` in a relative path as a switch; hand it a full path.
+        executable: io.File(path).absolute.path,
+        arguments: ['--data-dir=$data${io.Platform.pathSeparator}Stillwave${io.Platform.pathSeparator}core'],
+      );
+    }
+  }
+  return null;
+}
+
+/// Points [MetrolistPlatform] at the sidecar when this platform uses one.
+void installProviderSidecar() {
+  if (!Features.current.has(Feature.providerSidecar)) return;
+  final command = locateCoreCommand();
+  MetrolistPlatform.useTransport(CoreProcessTransport(() async {
+    if (command == null) {
+      throw StateError('The provider is not installed');
+    }
+    return startCoreProcess(command.executable, command.arguments);
+  }));
+}

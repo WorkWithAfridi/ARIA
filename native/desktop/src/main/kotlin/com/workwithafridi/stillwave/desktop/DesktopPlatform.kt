@@ -1,0 +1,76 @@
+package com.workwithafridi.stillwave.desktop
+
+import com.metrolist.innertubex.cipher.PlayerConfigRepository
+import com.metrolist.innertubex.extraction.PoTokenResult
+import com.metrolist.innertubex.extraction.TokenProvider
+import com.metrolist.innertubex.sabr.SabrBootstrap
+import com.workwithafridi.stillwave.core.CorePlatform
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import java.io.File
+
+/** Windows (and any JVM desktop) pieces for the shared core. */
+class DesktopPlatform(dataDir: File) : CorePlatform {
+    override val playerConfigRepository: PlayerConfigRepository = FilePlayerConfigRepository(File(dataDir, "player-config.json"))
+
+    /** No attestation tokens yet; the client InnerTubeX picks first does not need one. */
+    override val tokenProvider: TokenProvider = object : TokenProvider {
+        override suspend fun getPoToken(videoId: String, visitorData: String, cookie: String?): PoTokenResult? = null
+    }
+
+    override val callbackDispatcher: CoroutineDispatcher = Dispatchers.Default
+
+    // SABR needs the loopback stream server (docs/WINDOWS.md 3.3).
+    override val supportsSabr = false
+    override fun registerSabr(bootstrap: SabrBootstrap): String? = null
+}
+
+/** The player config cache as one small JSON file. */
+internal class FilePlayerConfigRepository(private val file: File) : PlayerConfigRepository {
+    private val lock = Any()
+
+    override val enabled: Boolean = true
+    override val sourceUrl: String = DEFAULT_SOURCE_URL
+    override val defaultSourceUrl: String = DEFAULT_SOURCE_URL
+
+    private fun read(): JsonObject = synchronized(lock) {
+        runCatching { Json.parseToJsonElement(file.readText()).jsonObject }.getOrDefault(JsonObject(emptyMap()))
+    }
+
+    private fun write(key: String, value: Any) = synchronized(lock) {
+        val next = read().toMutableMap()
+        next[key] = value.toJson()
+        runCatching {
+            file.parentFile?.mkdirs()
+            val temp = File(file.parentFile, file.name + ".tmp")
+            temp.writeText(JsonObject(next).toString())
+            temp.renameTo(file) || run { file.writeText(temp.readText()); temp.delete() }
+        }
+        Unit
+    }
+
+    private fun text(key: String) = read()[key]?.jsonPrimitive?.contentOrNull.orEmpty()
+
+    override var cachedJson: String
+        get() = text("json")
+        set(value) = write("json", value)
+    override var cachedAtMs: Long
+        get() = text("fetchedAt").toLongOrNull() ?: 0L
+        set(value) = write("fetchedAt", value.toString())
+    override var cachedSourceUrl: String
+        get() = text("sourceUrl")
+        set(value) = write("sourceUrl", value)
+    override var cachedEtag: String
+        get() = text("etag")
+        set(value) = write("etag", value)
+
+    private companion object {
+        const val DEFAULT_SOURCE_URL =
+            "https://raw.githubusercontent.com/MetrolistGroup/faraday/master/registry/player_configs.json"
+    }
+}

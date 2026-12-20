@@ -14,6 +14,10 @@ enum Feature {
   /// Kotlin core (Android channel `stillwave/metrolist`; Windows sidecar).
   nativeProvider,
 
+  /// The same provider logic as [nativeProvider], run as a sidecar process
+  /// that Flutter talks to with JSON lines (Windows).
+  providerSidecar,
+
   /// The service-owned native player (Media3 on Android).
   nativePlayback,
 
@@ -71,7 +75,9 @@ enum FeatureStage {
 const _featureTable = <Feature, Map<TargetPlatform, FeatureStage>>{
   Feature.nativeProvider: {
     TargetPlatform.android: FeatureStage.stable,
-    TargetPlatform.windows: FeatureStage.off,
+  },
+  Feature.providerSidecar: {
+    TargetPlatform.windows: FeatureStage.preview,
   },
   Feature.nativePlayback: {
     TargetPlatform.android: FeatureStage.stable,
