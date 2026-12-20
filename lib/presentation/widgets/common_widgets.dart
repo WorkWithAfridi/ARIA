@@ -146,7 +146,7 @@ class Brand extends StatelessWidget {
   Widget build(BuildContext context) =>
       Row(mainAxisSize: MainAxisSize.min, children: [
         if (showMark) ...[
-          const WaveMark(size: 26),
+          const BrandIcon(size: 26),
           const SizedBox(width: 8),
         ],
         Flexible(

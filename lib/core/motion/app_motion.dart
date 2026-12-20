@@ -208,7 +208,8 @@ class _AnimatedTabStackState extends State<AnimatedTabStack>
   Widget build(BuildContext context) => AnimatedBuilder(
       animation: _controller,
       builder: (context, _) {
-        final progress = Curves.easeInOutCubicEmphasized.transform(_controller.value);
+        final progress =
+            Curves.easeInOutCubicEmphasized.transform(_controller.value);
         final transitioning = _previousIndex != widget.index && progress < 1;
         final width = MediaQuery.sizeOf(context).width;
         return Stack(clipBehavior: Clip.hardEdge, children: [
@@ -219,8 +220,8 @@ class _AnimatedTabStackState extends State<AnimatedTabStack>
                       offset: transitioning
                           ? Offset(_direction * width * (1 - progress), 0)
                           : Offset.zero,
-                      child: TickerMode(
-                          enabled: true, child: widget.children[i])))
+                      child:
+                          TickerMode(enabled: true, child: widget.children[i])))
             else if (transitioning && i == _previousIndex)
               Positioned.fill(
                   child: IgnorePointer(
@@ -236,6 +237,26 @@ class _AnimatedTabStackState extends State<AnimatedTabStack>
                           enabled: false, child: widget.children[i])))
         ]);
       });
+}
+
+/// The Stillwave app icon (dark tile, lime bars) with rounded corners, used
+/// for the splash, onboarding and loading states. Corner radius follows the
+/// platform launcher shape (~22.5% of the size).
+class BrandIcon extends StatelessWidget {
+  const BrandIcon({super.key, this.size = 64});
+  final double size;
+  @override
+  Widget build(BuildContext context) => Semantics(
+      label: 'Stillwave',
+      image: true,
+      child: ClipRRect(
+          borderRadius: BorderRadius.circular(size * .225),
+          child: Image.asset('assets/brand/stillwave-icon.png',
+              width: size,
+              height: size,
+              fit: BoxFit.cover,
+              excludeFromSemantics: true,
+              filterQuality: FilterQuality.medium)));
 }
 
 class WaveMark extends StatelessWidget {

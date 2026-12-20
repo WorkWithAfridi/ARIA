@@ -206,6 +206,11 @@ not "Are you sure". Counts read `51 songs`, `3 tracks`. No exclamation marks.
 - [ ] Loading, empty, error and offline states exist.
 - [ ] Reduced motion and large text still work; widget test added or updated.
 
+### Brand icon
+The app icon is `assets/brand/stillwave-icon.png` (source of every launcher icon).
+In the UI always use `BrandIcon` (rounded corners, 22.5% radius) for the splash,
+onboarding and branding; `WaveMark` (bars only) is just the artwork placeholder.
+
 ## 8. Known deviations (clean up when touching these files)
 - Literal `Color(0xFF24373B)` is repeated in several files; it should become one
   shared constant next to `WaveMark`.

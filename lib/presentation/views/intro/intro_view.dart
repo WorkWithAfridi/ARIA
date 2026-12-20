@@ -66,9 +66,9 @@ class SplashPage extends StatelessWidget {
               if (s.hasCurrent)
                 TrackBackdrop(song: s.current, surfaceColor: surface),
               const Center(
-                  child: Row(mainAxisSize: MainAxisSize.min, children: [
-                WaveMark(size: 30, animated: true),
-                SizedBox(width: 10),
+                  child: Column(mainAxisSize: MainAxisSize.min, children: [
+                BrandIcon(size: 96),
+                SizedBox(height: 20),
                 Brand(showMark: false, fontSize: 24),
               ])),
             ]));
@@ -465,8 +465,8 @@ class _IntroWelcome extends StatelessWidget {
               ]),
           children: [
             const Row(children: [
-              WaveMark(size: 28),
-              SizedBox(width: 10),
+              BrandIcon(size: 40),
+              SizedBox(width: 12),
               Flexible(child: Brand(showMark: false, fontSize: 20)),
             ]),
             const SizedBox(height: 28),
@@ -1047,7 +1047,7 @@ class _IntroBuilding extends StatelessWidget {
                     mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const WaveMark(size: 36, animated: true),
+                      const BrandIcon(size: 48),
                       const SizedBox(height: 20),
                       Semantics(
                           header: true,

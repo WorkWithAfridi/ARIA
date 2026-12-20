@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The five Stillwave bars, scaled from the 1024 artboard into the 108dp adaptive canvas. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp" android:viewportWidth="1024" android:viewportHeight="1024">
+    <path android:fillColor="#C6F000" android:pathData="M288,452a32,32 0 0 1 32,32v56a32,32 0 0 1 -64,0v-56a32,32 0 0 1 32,-32zM400,369a32,32 0 0 1 32,32v222a32,32 0 0 1 -64,0v-222a32,32 0 0 1 32,-32zM512,292a32,32 0 0 1 32,32v376a32,32 0 0 1 -64,0v-376a32,32 0 0 1 32,-32zM624,369a32,32 0 0 1 32,32v222a32,32 0 0 1 -64,0v-222a32,32 0 0 1 32,-32zM736,452a32,32 0 0 1 32,32v56a32,32 0 0 1 -64,0v-56a32,32 0 0 1 32,-32z" />
+</vector>
