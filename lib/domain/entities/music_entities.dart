@@ -108,12 +108,16 @@ class ListeningEvent {
     required this.durationMs,
     required this.outcome,
     this.autoplay = false,
+    this.explore = false,
   });
 
   final String songId, artistKey;
 
   /// The app picked this song (autoplay) rather than the listener.
   final bool autoplay;
+
+  /// A short Explore preview, not a chosen play: it counts for less.
+  final bool explore;
 
   /// Milliseconds since the Unix epoch when playback began.
   final int startedAt;
@@ -131,6 +135,7 @@ class ListeningEvent {
         'dur': durationMs,
         'o': outcome.index,
         if (autoplay) 'auto': true,
+        if (explore) 'x': true,
       };
 
   static ListeningEvent? tryParse(Object? value) {
@@ -151,6 +156,7 @@ class ListeningEvent {
         listenedMs: (value['ms'] as num?)?.toInt() ?? 0,
         durationMs: (value['dur'] as num?)?.toInt() ?? 0,
         autoplay: value['auto'] == true,
+        explore: value['x'] == true,
         outcome: ListeningOutcome.values[outcome]);
   }
 }

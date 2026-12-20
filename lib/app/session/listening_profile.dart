@@ -29,8 +29,11 @@ class ListeningProfile {
         ListeningOutcome.skipped => skippedWeight,
       };
       // Songs the app chose (autoplay) say less about taste than chosen ones.
-      final weight =
-          event.autoplay && base > 0 ? base * autoplayWeight : base;
+      final weight = event.explore
+          ? base * exploreWeight
+          : event.autoplay && base > 0
+              ? base * autoplayWeight
+              : base;
       _observe(event.songId, event.artistKey, age, weight);
       if (event.qualified) {
         qualifiedEvents.update(event.songId, (count) => count + 1,
@@ -102,6 +105,10 @@ class ListeningProfile {
 
   /// Positive weight multiplier for listens the app picked (autoplay).
   static const autoplayWeight = 0.6;
+
+  /// Multiplier for Explore previews: a 20 s clip is not a full listen, and
+  /// a quick swipe past is a softer "no" than skipping a chosen song.
+  static const exploreWeight = 0.3;
   static const likeBonus = 12.0;
   static const daypartMinimumEvents = 30;
   static const maxDaypartBoost = 0.15;

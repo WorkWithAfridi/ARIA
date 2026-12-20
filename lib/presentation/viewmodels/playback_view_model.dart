@@ -318,6 +318,19 @@ class PlaybackViewModel extends Cubit<PlaybackState> {
   /// Closes the current listen. [abandoned] means the listener moved on.
   /// Unqualified listens that end any other way (errors, app exit, seeking
   /// to the end) say nothing about taste and are dropped.
+  /// Adds a listen that did not come from this player (Explore previews).
+  void recordListening(ListeningEvent event) {
+    final cutoff = _clock().subtract(maxEventAge).millisecondsSinceEpoch;
+    final events = [
+      ...state.events.where((e) => e.startedAt >= cutoff),
+      event,
+    ];
+    emit(state.copyWith(
+        events: events.length > maxStoredEvents
+            ? events.sublist(events.length - maxStoredEvents)
+            : events));
+  }
+
   void _finishListening({required bool abandoned}) {
     final song = _listenSong;
     _listenSong = null;
