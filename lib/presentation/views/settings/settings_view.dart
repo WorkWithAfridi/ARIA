@@ -93,35 +93,7 @@ class SettingsPage extends StatelessWidget {
                       trailing: PhosphorAssetIcon.fromMaterialIcon(Icons.chevron_right),
                       onTap: () => openScreen(context, StatusPage(s: s))),
                 ]);
-            return ListTileTheme(
-                data: ListTileThemeData(
-                    contentPadding: const EdgeInsets.symmetric(vertical: 4),
-                    iconColor: Theme.of(context).colorScheme.onSurfaceVariant,
-                    tileColor: Colors.transparent),
-                child: ListView(
-                    key: const PageStorageKey('settings-scroll'),
-                    padding: pagePadding,
-                    children: [
-                      if (box.maxWidth >= 900)
-                        Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Expanded(child: experience),
-                              const SizedBox(width: 40),
-                              Expanded(child: connection),
-                            ])
-                      else ...[
-                        experience,
-                        const SizedBox(height: 28),
-                        connection
-                      ],
-                      if (Features.current.has(Feature.trayPlayback) ||
-                          Features.current.has(Feature.desktopShell)) ...[
-                        const SizedBox(height: 28),
-                        const DesktopSettingsSection(),
-                      ],
-                      const SizedBox(height: 28),
-                      _FlatSettingsSection(title: 'Make it yours', children: [
+            final makeItYours = _FlatSettingsSection(title: 'Make it yours', children: [
                         ListTile(
                             leading: PhosphorAssetIcon.fromMaterialIcon(Icons.auto_awesome_outlined),
                             title: const Text('Replay introduction'),
@@ -168,10 +140,120 @@ class SettingsPage extends StatelessWidget {
                                 Icons.chevron_right),
                             onTap: () => openScreen(
                                 context, LibraryBackupPage(s: s))),
-                      ]),
+                      ]);
+            final desktopSection = Features.current.has(Feature.trayPlayback) ||
+                    Features.current.has(Feature.desktopShell)
+                ? const DesktopSettingsSection()
+                : null;
+            final tileTheme = ListTileThemeData(
+                contentPadding: const EdgeInsets.symmetric(vertical: 4),
+                iconColor: Theme.of(context).colorScheme.onSurfaceVariant,
+                tileColor: Colors.transparent);
+            // A wide window lists the groups on the left and shows one at a
+            // time on the right.
+            if (Features.current.has(Feature.desktopLayouts) &&
+                box.maxWidth >= 900) {
+              return ListTileTheme(
+                  data: tileTheme,
+                  child: _SettingsSplit(sections: [
+                    (
+                      title: 'Your experience',
+                      icon: 'sliders-horizontal',
+                      body: experience
+                    ),
+                    (
+                      title: 'Downloads & connection',
+                      icon: 'download-simple',
+                      body: connection
+                    ),
+                    if (desktopSection != null)
+                      (title: 'Desktop', icon: 'desktop', body: desktopSection),
+                    (title: 'Make it yours', icon: 'sparkle', body: makeItYours),
+                  ]));
+            }
+            return ListTileTheme(
+                data: tileTheme,
+                child: ListView(
+                    key: const PageStorageKey('settings-scroll'),
+                    padding: pagePadding,
+                    children: [
+                      if (box.maxWidth >= 900)
+                        Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Expanded(child: experience),
+                              const SizedBox(width: 40),
+                              Expanded(child: connection),
+                            ])
+                      else ...[
+                        experience,
+                        const SizedBox(height: 28),
+                        connection
+                      ],
+                      if (desktopSection != null) ...[
+                        const SizedBox(height: 28),
+                        desktopSection,
+                      ],
+                      const SizedBox(height: 28),
+                      makeItYours,
                       const SizedBox(height: 16),
                     ]));
           })));
+}
+
+typedef _SettingsGroup = ({String title, String icon, Widget body});
+
+/// Settings on a wide window: groups down the left, the chosen one on the
+/// right. Pages the groups open still push on top as before.
+class _SettingsSplit extends StatefulWidget {
+  const _SettingsSplit({required this.sections});
+  final List<_SettingsGroup> sections;
+  @override
+  State<_SettingsSplit> createState() => _SettingsSplitState();
+}
+
+class _SettingsSplitState extends State<_SettingsSplit> {
+  int _selected = 0;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final index = min(_selected, widget.sections.length - 1);
+    return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      SizedBox(
+          width: 260,
+          child: ListView(
+              key: const ValueKey('settings-groups'),
+              padding: const EdgeInsets.fromLTRB(16, 8, 8, 16),
+              children: [
+                for (var i = 0; i < widget.sections.length; i++)
+                  Padding(
+                      padding: const EdgeInsets.only(bottom: 4),
+                      child: ListTile(
+                          key: ValueKey(
+                              'settings-group-${widget.sections[i].title}'),
+                          selected: i == index,
+                          selectedTileColor:
+                              theme.colorScheme.primary.withValues(alpha: .12),
+                          selectedColor: theme.colorScheme.primary,
+                          shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(16)),
+                          leading:
+                              PhosphorAssetIcon(name: widget.sections[i].icon),
+                          title: Text(widget.sections[i].title),
+                          onTap: () => setState(() => _selected = i))),
+              ])),
+      Expanded(
+          child: ListView(
+              key: PageStorageKey('settings-pane-$index'),
+              padding: const EdgeInsets.fromLTRB(16, 8, 24, 24),
+              children: [
+            ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 640),
+                child: widget.sections[index].body),
+          ])),
+    ]);
+  }
 }
 
 /// Adds the home screen widgets: Android asks the launcher to pin each one.

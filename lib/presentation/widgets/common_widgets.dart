@@ -741,11 +741,36 @@ class TrackRow extends StatelessWidget {
       required this.song,
       required this.s,
       this.onPlay,
-      this.showDownload = false});
+      this.showDownload = false,
+      this.columns = false});
   final Song song;
   final MusicSession s;
   final VoidCallback? onPlay;
   final bool showDownload;
+
+  /// Desktop table form: an album column and a time column, with the hover
+  /// buttons taking the place of the time. Pair it with [TrackTableHeader].
+  final bool columns;
+  /// Play next and More, shown while the mouse is on the row.
+  List<Widget> _hoverButtons(BuildContext context) => [
+        IconButton(
+            tooltip: 'Play next',
+            constraints: const BoxConstraints.tightFor(width: 40, height: 40),
+            padding: EdgeInsets.zero,
+            icon: const PhosphorAssetIcon(
+                name: 'arrow-bend-down-right', size: 20),
+            onPressed: () => s.addToQueue(song, next: true)),
+        Builder(
+            builder: (buttonContext) => IconButton(
+                tooltip: 'More',
+                constraints:
+                    const BoxConstraints.tightFor(width: 40, height: 40),
+                padding: EdgeInsets.zero,
+                icon: const PhosphorAssetIcon(name: 'dots-three', size: 20),
+                onPressed: () => showActionMenuFor(
+                    buttonContext, trackActions(context, s, song)))),
+      ];
+
   @override
   Widget build(BuildContext context) => SessionView(
       session: s,
@@ -789,6 +814,7 @@ class TrackRow extends StatelessWidget {
                               child: Art(song: song, size: 64)),
                           const SizedBox(width: 12),
                           Expanded(
+                              flex: columns ? 3 : 1,
                               child: Column(
                                   mainAxisSize: MainAxisSize.min,
                                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -821,27 +847,39 @@ class TrackRow extends StatelessWidget {
                                       overflow: TextOverflow.ellipsis,
                                       style: const TextStyle(fontSize: 12)),
                               ])),
-                          if (hovered) ...[
-                            IconButton(
-                                tooltip: 'Play next',
-                                constraints: const BoxConstraints.tightFor(
-                                    width: 40, height: 40),
-                                padding: EdgeInsets.zero,
-                                icon: const PhosphorAssetIcon(
-                                    name: 'arrow-bend-down-right', size: 20),
-                                onPressed: () => s.addToQueue(song, next: true)),
-                            Builder(
-                                builder: (buttonContext) => IconButton(
-                                    tooltip: 'More',
-                                    constraints: const BoxConstraints.tightFor(
-                                        width: 40, height: 40),
-                                    padding: EdgeInsets.zero,
-                                    icon: const PhosphorAssetIcon(
-                                        name: 'dots-three', size: 20),
-                                    onPressed: () => showActionMenuFor(
-                                        buttonContext,
-                                        trackActions(context, s, song)))),
-                          ],
+                          if (columns) ...[
+                            Expanded(
+                                flex: 2,
+                                child: Text(song.album,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .bodyMedium
+                                        ?.copyWith(
+                                            color: Theme.of(context)
+                                                .colorScheme
+                                                .onSurfaceVariant))),
+                            SizedBox(
+                                width: TrackTableHeader.timeWidth,
+                                child: hovered
+                                    ? Row(
+                                        mainAxisAlignment:
+                                            MainAxisAlignment.end,
+                                        children: _hoverButtons(context))
+                                    : Align(
+                                        alignment: Alignment.centerRight,
+                                        child: Padding(
+                                            padding: const EdgeInsets.only(
+                                                right: 8),
+                                            child: Text(
+                                                formatSongDuration(
+                                                    song.duration),
+                                                style: Theme.of(context)
+                                                    .textTheme
+                                                    .bodySmall)))),
+                          ] else if (hovered)
+                            ..._hoverButtons(context),
                           if (showDownload)
                             IconButton(
                                 tooltip: progress != null
@@ -873,6 +911,66 @@ class TrackRow extends StatelessWidget {
                                   : Icons.play_arrow_rounded))
                         ])))))));
       });
+}
+
+/// "m:ss" for a song length in seconds; empty when unknown.
+String formatSongDuration(int seconds) => seconds <= 0
+    ? ''
+    : '${seconds ~/ 60}:${(seconds % 60).toString().padLeft(2, '0')}';
+
+/// Column titles for a list of [TrackRow]s in table form. [sort] and
+/// [onSort] make Title and Artist clickable where the list can sort.
+class TrackTableHeader extends StatelessWidget {
+  const TrackTableHeader(
+      {super.key,
+      required this.showDownload,
+      this.sort,
+      this.onSort});
+  final bool showDownload;
+  final SongSort? sort;
+  final void Function(SongSort sort)? onSort;
+
+  static const timeWidth = 84.0;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final style = theme.textTheme.labelMedium
+        ?.copyWith(color: theme.colorScheme.onSurfaceVariant);
+    Widget cell(String label, {SongSort? by, int flex = 1}) {
+      final active = by != null && sort == by;
+      final text = Text(label,
+          style: active
+              ? style?.copyWith(color: theme.colorScheme.primary)
+              : style);
+      return Expanded(
+          flex: flex,
+          child: by == null || onSort == null
+              ? text
+              : Align(
+                  alignment: Alignment.centerLeft,
+                  child: InkWell(
+                      onTap: () => onSort!(by),
+                      child: Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 8),
+                          child: text))));
+    }
+
+    return Padding(
+        padding: EdgeInsets.fromLTRB(
+            8 + 64 + 12, 0, 8 + 48 + (showDownload ? 44 : 0), 0),
+        child: Row(children: [
+          cell('Title', by: SongSort.title, flex: 3),
+          cell('Album', flex: 2),
+          SizedBox(
+              width: timeWidth,
+              child: Align(
+                  alignment: Alignment.centerRight,
+                  child: Padding(
+                      padding: const EdgeInsets.only(right: 8),
+                      child: Text('Time', style: style)))),
+        ]));
+  }
 }
 
 class _DownloadMotionIcon extends StatelessWidget {

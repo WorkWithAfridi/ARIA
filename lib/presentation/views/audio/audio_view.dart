@@ -88,11 +88,33 @@ class _EqualizerPageState extends State<EqualizerPage> {
                                 s.equalizer.setComparing(false),
                             onPointerCancel: (_) =>
                                 s.equalizer.setComparing(false),
-                            child: FilledButton.tonalIcon(
-                                onPressed: state.enabled ? () {} : null,
-                                icon: PhosphorAssetIcon.fromMaterialIcon(
-                                    Icons.graphic_eq),
-                                label: const Text('Compare'))),
+                            child: Focus(
+                                // Holding Space or Enter compares, like a
+                                // held click or touch.
+                                canRequestFocus: false,
+                                skipTraversal: true,
+                                onKeyEvent: (node, event) {
+                                  if (!Features.current
+                                          .has(Feature.desktopInput) ||
+                                      !state.enabled ||
+                                      (event.logicalKey !=
+                                              LogicalKeyboardKey.space &&
+                                          event.logicalKey !=
+                                              LogicalKeyboardKey.enter)) {
+                                    return KeyEventResult.ignored;
+                                  }
+                                  if (event is KeyDownEvent) {
+                                    s.equalizer.setComparing(true);
+                                  } else if (event is KeyUpEvent) {
+                                    s.equalizer.setComparing(false);
+                                  }
+                                  return KeyEventResult.handled;
+                                },
+                                child: FilledButton.tonalIcon(
+                                    onPressed: state.enabled ? () {} : null,
+                                    icon: PhosphorAssetIcon.fromMaterialIcon(
+                                        Icons.graphic_eq),
+                                    label: const Text('Compare')))),
                       ]),
                       const SizedBox(height: 20),
                       Row(children: [

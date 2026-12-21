@@ -672,10 +672,17 @@ class _CollectionPageState extends State<CollectionPage> {
         subtitle: Text(song.artist, maxLines: 1, overflow: TextOverflow.ellipsis));
   }
 
-  Widget _songRow(BuildContext context, Song song, List<Song> list) => TrackRow(
+  bool get _showDownloads => kind == 'Album' || kind == 'Playlist' || kind == 'Artist' || kind == 'Downloads' || kind == 'Offline library';
+
+  /// A wide desktop window shows song lists as a table.
+  bool _table(BuildContext context) =>
+      Features.current.has(Feature.desktopLayouts) && MediaQuery.sizeOf(context).width >= 1000;
+
+  Widget _songRow(BuildContext context, Song song, List<Song> list, {bool table = true}) => TrackRow(
       song: song,
       s: s,
-      showDownload: kind == 'Album' || kind == 'Playlist' || kind == 'Artist' || kind == 'Downloads' || kind == 'Offline library',
+      columns: table && _table(context),
+      showDownload: _showDownloads,
       onPlay: () => s.playFromCollection(song, list, source: _queueSource));
 
   /// Local playlists reorder by dragging and remove by swiping or the button.
@@ -719,7 +726,7 @@ class _CollectionPageState extends State<CollectionPage> {
                 child: PhosphorAssetIcon.fromMaterialIcon(Icons.delete_outline)),
             onDismissed: (_) => removeRow(),
             child: Row(children: [
-              Expanded(child: _songRow(context, song, list)),
+              Expanded(child: _songRow(context, song, list, table: false)),
               IconButton(
                   tooltip: 'Remove ${song.title} from playlist',
                   onPressed: removeRow,
@@ -909,8 +916,14 @@ class _CollectionPageState extends State<CollectionPage> {
                   ...list.map((song) => _selectableRow(context, song))
                 else if (_localPlaylist && list.isNotEmpty)
                   _playlistRows(context, list)
-                else
+                else ...[
+                  if (_table(context) && list.isNotEmpty)
+                    TrackTableHeader(
+                        showDownload: _showDownloads,
+                        sort: kind == 'Favorites' ? _songSort : null,
+                        onSort: kind == 'Favorites' ? (sort) => setState(() => _songSort = sort) : null),
                   ...list.map((song) => _songRow(context, song, list)),
+                ],
                 if (kind == 'Artist' && _providerDescription.isNotEmpty) ...[
                   const SizedBox(height: 28),
                   const SectionTitle('About the artist'),
