@@ -367,16 +367,49 @@ the flag still at `preview` until the ear checklist passes on that platform.
 
 ## 8. Done list
 
-- [ ] A0 spike notes added to this file (float output result, measured
-      codec/bitrate across 20 tracks, libmpv build size)
-- [ ] A1 `AudioPipelineSpec` + `EqResponse` + parser, unit tests; UI draws the
-      true curve
-- [ ] A2 Android DSP behind `dspEngine`; JVM DSP tests; device ear checklist
-- [ ] A3 Windows libmpv build in CI; `AfChain` v2 + fallback; exclusive mode
-- [ ] A4 Parametric editor (touch and desktop), 15/31 bands, import/export
-- [ ] A5 Headphone correction + tone/space controls
-- [ ] A6 Analyzer on Android
-- [ ] A7 Quality setting, Opus preference, Original downloads, MP3 320/V0,
-      Normalization 2.0
-- [ ] STREAMING.md, PLAYER_QUEUE.md, WINDOWS.md, PLATFORM_FEATURES.md updated
-      as each phase lands
+- [x] A0 findings (partial, see 8.1). Not yet measured on a device: float
+      output, codec/bitrate across 20 tracks.
+- [x] A1 `AudioEqualizerSettings.pipeline` (the spec), `EqFilter`,
+      `EqResponse`, `ParametricEqText`, `GraphicLayout`; headroom from the
+      real response (`eq_pipeline.dart`, `eq_pipeline_test`).
+- [x] A2 Android DSP behind `dspEngine`: `native/core/.../dsp/StillwaveDsp.kt`
+      (biquads with click-free crossfade, gain ramp, crossfeed, width,
+      balance, mono, look-ahead limiter, TPDF dither) in
+      `StillwaveDspAudioProcessor`; JVM tests (`StillwaveDspTest`, 7).
+      **Device ear checklist not done.**
+- [~] A3 `AfChain` v2 renders the pipeline with a filter probe
+      (`LibmpvFilters`) and a fitted 31-band fallback; exclusive mode setting.
+      **The custom libmpv build is not done** (see 8.1).
+- [x] A4 Parametric node editor (touch, mouse wheel, keys), 10/15/31 bands,
+      APO import/export, saved curves (`eq_editor.dart`).
+- [~] A5 AutoEQ search and per-output correction, bass/treble, balance,
+      width, crossfeed. Loudness compensation and the limiter indicator are
+      not done.
+- [~] A6 Android PCM tap + FFT (`SpectrumTap`) drawn behind the curve, polled
+      over the method channel (not an EventChannel). Windows: none.
+- [~] A7 Auto/High/Data saver with metered Auto (Android), Opus first for
+      progressive players, stream info readout, Original downloads (default)
+      and MP3 320k. Not done: V0, Opus cover art, Media3 buffer tuning,
+      Normalization 2.0.
+- [x] STREAMING.md and PLATFORM_FEATURES.md updated.
+
+### 8.1 Findings so far
+
+- **What plays.** InnerTubeX's `AudioQuality.HIGH` already prefers Opus/WebM
+  (itag 251, about 130–160 kbps, 48 kHz): its format score is WebM 100,
+  MP4 50, then stereo, bitrate and sample rate (checked in the pinned jar).
+  The Dart progressive path (`selectAudioSources`) ranked AAC first; with
+  `audioQuality` it now ranks Opus first when WebM is allowed.
+- **libmpv filters.** The stock media_kit audio libmpv has only `equalizer`.
+  media_kit's *video* libmpv also lacks `lowshelf`, `highshelf`, `lowpass`,
+  `highpass`, `alimiter`, `crossfeed`, `extrastereo` and `stereotools`. So the
+  full Windows chain needs our own FFmpeg/libmpv build. Until then
+  `AfChain` fits the whole pipeline to 31 peaks (within 0.8 dB in tests) and
+  skips the limiter, crossfeed and width.
+- **macOS.** `LibmpvFilters.probe` also looks for `libmpv.2.dylib`, and the
+  audio flags are off on Apple platforms, so a macOS build starts from the
+  same fallback.
+- **Downloads.** `-c:a copy -f opus` (WebM to Ogg Opus) and
+  `-c:a copy -movflags +faststart -f ipod` (AAC to M4A) were checked with the
+  bundled ffmpeg.exe: tags kept, no re-encode. Android writes `audio/ogg` and
+  `audio/mp4` to MediaStore; not yet checked on a device.

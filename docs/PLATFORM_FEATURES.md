@@ -65,3 +65,21 @@ All Windows desktop features are `stable` (`providerSidecar`, `mpvEngine`,
 They are in Windows' shipped set in `test/platform_features_test.dart`, and the
 same test fails if any of them turns on for another platform. To roll one
 back for a build: `--dart-define=STILLWAVE_FEATURES=-mpvEngine` (or any name).
+
+## Audio rollout (docs/AUDIO.md)
+
+The audio flags are `preview` and off on iOS, macOS, Linux and web (a test in
+`test/platform_features_test.dart` checks Apple platforms):
+
+| Flag | Android | Windows | What it turns on |
+| --- | --- | --- | --- |
+| `dspEngine` | preview | — | Stillwave DSP in the Media3 sink instead of `DynamicsProcessing` |
+| `desktopDsp` | — | preview | `AfChain` v2 filter probe and the exclusive output setting |
+| `parametricEq` | preview | preview | 15/31 bands, parametric editor, tone and stereo controls |
+| `headphoneCorrection` | preview | preview | AutoEQ search and per-output correction |
+| `audioAnalyzer` | preview | — | Live spectrum behind the curve |
+| `audioQuality` | preview | preview | Auto/High/Data saver, Opus first, stream info |
+| `originalDownloads` | preview | preview | Original downloads (default) and MP3 at 320 kbps |
+
+Turn them on for a build with
+`--dart-define=STILLWAVE_FEATURES=+dspEngine,+parametricEq` (or any names).
