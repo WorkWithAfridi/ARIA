@@ -196,7 +196,7 @@ class MpvAudioEngine
           _reportedSuccessIndex != _sourceIndex) {
         _reportedSuccessIndex = _sourceIndex;
         unawaited(
-            MetrolistPlatform.reportPlaybackSuccess(_sources[_sourceIndex]));
+            CatalogPlatform.reportPlaybackSuccess(_sources[_sourceIndex]));
       }
       _status = PlaybackStatus.playing;
       _cancelWatchdog();
@@ -293,9 +293,9 @@ class MpvAudioEngine
       if (_sourceIndex >= 0 && _sourceIndex < _sources.length) {
         // The source we were on failed (not the first attempt).
         if (!identical(lastError, _noError)) {
-          unawaited(MetrolistPlatform.reportPlaybackFailure(
+          unawaited(CatalogPlatform.reportPlaybackFailure(
               _sources[_sourceIndex],
-              httpStatus: MetrolistPlatform.httpStatusFrom(lastError)));
+              httpStatus: CatalogPlatform.httpStatusFrom(lastError)));
         }
       }
       if (++_sourceIndex >= _sources.length) {

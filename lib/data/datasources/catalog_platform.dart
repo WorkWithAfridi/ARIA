@@ -1,8 +1,8 @@
 part of '../../app/app.dart';
 
-/// Android bridge to the pinned InnerTubeX stack used by Metrolist.
-class MetrolistPlatform {
-  static ProviderTransport _channel = MethodChannelTransport('stillwave/metrolist');
+/// Catalog bridge backed by the Android channel or Windows sidecar.
+class CatalogPlatform {
+  static ProviderTransport _channel = MethodChannelTransport('stillwave/catalog');
 
   /// Replaces how provider calls travel. Android keeps the method channel;
   /// Windows uses the sidecar process. Tests pass a fake.

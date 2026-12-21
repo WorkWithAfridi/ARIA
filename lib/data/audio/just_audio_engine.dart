@@ -127,7 +127,7 @@ class JustAudioEngine implements PositionedAudioEngine, EqualizerAudioEngine {
         _reportedSuccessIndex != _sourceIndex) {
       _reportedSuccessIndex = _sourceIndex;
       unawaited(
-          MetrolistPlatform.reportPlaybackSuccess(_sources[_sourceIndex]));
+          CatalogPlatform.reportPlaybackSuccess(_sources[_sourceIndex]));
     }
     switch (state.processingState) {
       case ja.ProcessingState.ready:
@@ -238,9 +238,9 @@ class JustAudioEngine implements PositionedAudioEngine, EqualizerAudioEngine {
         }
         return;
       } catch (error) {
-        unawaited(MetrolistPlatform.reportPlaybackFailure(
+        unawaited(CatalogPlatform.reportPlaybackFailure(
           source,
-          httpStatus: MetrolistPlatform.httpStatusFrom(error),
+          httpStatus: CatalogPlatform.httpStatusFrom(error),
         ));
         if (kDebugMode && operation == _operation) {
           debugPrint('Audio load failed (${source.container}): '

@@ -4,7 +4,7 @@ Read this before changing `search_view.dart`, `search_view_model.dart`, `library
 
 ## 1. How Search works today
 
-**Flow.** `SearchPage` (`lib/presentation/views/search/search_view.dart`) → `SearchViewModel` (`lib/presentation/viewmodels/search_view_model.dart`) → `TypedMusicSearchRepository` (`searchItems`, `searchMore`, `searchSuggestions`) → `MetrolistPlatform` → `MetrolistBridge.kt` (`searchTyped`, `searchMore`, `suggestions`).
+**Flow.** `SearchPage` (`lib/presentation/views/search/search_view.dart`) → `SearchViewModel` (`lib/presentation/viewmodels/search_view_model.dart`) → `TypedMusicSearchRepository` (`searchItems`, `searchMore`, `searchSuggestions`) → `CatalogPlatform` → `CatalogBridge.kt` (`searchTyped`, `searchMore`, `suggestions`).
 
 - **Typing** (≥ 2 characters, 300 ms debounce) loads suggestions: up to 8 query completions and up to 6 "related items" songs from YouTube Music's suggestion endpoint. A generation counter discards stale responses.
 - **Submitting** remembers the query (12 recent searches, persisted as `recent`), then loads typed results. Short pages are filled to about 30 items through up to 3 continuations. Scrolling near the end loads more.

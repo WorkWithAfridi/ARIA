@@ -520,7 +520,7 @@ void main() {
   });
 
   group('platform bridge parsing', () {
-    const channel = MethodChannel('stillwave/metrolist');
+    const channel = MethodChannel('stillwave/catalog');
     late TargetPlatform? previous;
     setUp(() {
       previous = debugDefaultTargetPlatformOverride;
@@ -572,7 +572,7 @@ void main() {
           ],
         };
       });
-      final page = await MetrolistPlatform.home();
+      final page = await CatalogPlatform.home();
       expect(seen!.method, 'home');
       expect(page.sections.map((section) => section.id), ['charts-0']);
       final section = page.sections.single;
@@ -604,9 +604,9 @@ void main() {
         }
         return {'sections': [], 'chips': []};
       });
-      await MetrolistPlatform.home(chip: 'p9');
+      await CatalogPlatform.home(chip: 'p9');
       expect(calls.single.arguments, {'chip': 'p9'});
-      final related = await MetrolistPlatform.relatedPage('x');
+      final related = await CatalogPlatform.relatedPage('x');
       expect(related.tracks.single.videoId, 'r');
       expect(related.sections.single.artists.single.title, 'Near');
       expect(calls.last.arguments, {'videoId': 'x'});
@@ -618,7 +618,7 @@ void main() {
         called = true;
         return null;
       });
-      final related = await MetrolistPlatform.relatedPage('');
+      final related = await CatalogPlatform.relatedPage('');
       expect(related.tracks, isEmpty);
       expect(called, false);
     });

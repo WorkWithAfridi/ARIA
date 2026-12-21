@@ -25,7 +25,7 @@ below, this section wins.
     about 100 markers of `{startMillis, durationMillis,
     intensityScoreNormalized}`, with the millis as strings. Checked on
     2026-12-20 with a public video id. The bridge method `hook` on
-    `stillwave/metrolist` walks the JSON for those keys, so the exact path
+    `stillwave/catalog` walks the JSON for those keys, so the exact path
     may move without breaking it.
   - Samples browse id: not looked at; not needed.
   - Preload: **a pool of three ExoPlayers instead of
@@ -94,7 +94,7 @@ below, this section wins.
 
 ## 1. What we already have
 
-- **Candidates, for free:** InnerTubeX (the open-source Metrolist library we
+- **Candidates, for free:** InnerTubeX (the open-source library we
   already ship) exposes:
   - `next`, for radio and up-next lists;
   - `browse(browseId, params)`, the generic call;

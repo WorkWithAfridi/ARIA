@@ -109,7 +109,7 @@ the generic desktop fallback.
 
 | Feature | Android | Windows today |
 | --- | --- | --- |
-| Search, typed search, suggestions, continuations | `MetrolistPlatform` → `MetrolistBridge.kt` → `StillwaveCore` | Same core through the sidecar (debug builds). Release: `searchCategory` song fallback only |
+| Search, typed search, suggestions, continuations | `CatalogPlatform` → `CatalogBridge.kt` → `StillwaveCore` | Same core through the sidecar (debug builds). Release: `searchCategory` song fallback only |
 | Home + chips, moods, related, radio, album/artist/playlist pages, Explore `hook` | same core | Same core through the sidecar (debug). Release: empty |
 | Stream resolution | InnerTubeX extractor, client health, failure reports, SABR | Core resolve, direct URLs only (no SABR). Falls back to `youtube_explode_dart` |
 | Playback engine | `NativeMedia3AudioEngine`: Positioned, Equalizer, RemoteTransport, Transition, Gapless, OutputAware | `JustAudioEngine` over `just_audio_media_kit`: Positioned, Equalizer (bypassed). No gapless, no remote transport, no output detection |
@@ -179,7 +179,7 @@ request. No PoToken was needed for the client InnerTubeX picked.
 
 ```
 Flutter (Dart: shared views + view models; desktop frame behind Feature.desktopShell)
- ├─ MetrolistPlatform ──ProviderTransport──┬─ Android: MethodChannel stillwave/metrolist → MetrolistBridge.kt (adapter)
+ ├─ CatalogPlatform ──ProviderTransport──┬─ Android: MethodChannel stillwave/catalog → CatalogBridge.kt (adapter)
  │                                         └─ Windows: CoreProcessTransport (JSON lines) → stillwave-core (javaw)
  │                                                           └─ both call StillwaveCore (native/core, InnerTubeX)
  ├─ DownloadsViewModel ──same transport idea── stillwave/downloads → StillwaveDownloads.kt | core + ffmpeg.exe
@@ -193,7 +193,7 @@ Flutter (Dart: shared views + view models; desktop frame behind Feature.desktopS
 
 - `StillwaveCore.handle(CoreCall, CoreResult)` holds the whole bridge. The
   method names and the returned maps are the same as before, so the Dart
-  parsing in `metrolist_platform.dart` is reused unchanged.
+  parsing in `catalog_platform.dart` is reused unchanged.
 - Platform pieces come through `CorePlatform`: `playerConfigRepository`
   (SharedPreferences on Android, `player-config.json` on Windows),
   `tokenProvider` (`AndroidTokenProvider`; none on Windows until D5),
@@ -779,7 +779,7 @@ confirm in D6.
 - One provider implementation. Never fork bridge logic into Dart or a second
   Kotlin copy. Behaviour changes go into `native/core` and ship to both
   platforms. `native/core` never imports `android.*` or `io.flutter.*`.
-- Keep the method names and map shapes of `stillwave/metrolist`,
+- Keep the method names and map shapes of `stillwave/catalog`,
   `stillwave/downloads` and the engine contracts. Windows adds transports,
   not new contracts. Sidecar message shape changes bump `protocol`.
 - Every Windows difference is a `Feature` flag starting at `preview` on

@@ -15,17 +15,17 @@ void main() {
         platform: TargetPlatform.windows));
     final transport = CoreProcessTransport(
         () => startCoreProcess(command!.executable, command.arguments));
-    MetrolistPlatform.useTransport(transport);
+    CatalogPlatform.useTransport(transport);
     addTearDown(() async {
       Features.debugUse(null);
       await transport.close();
     });
 
-    final songs = await MetrolistPlatform.search('daft punk');
+    final songs = await CatalogPlatform.search('daft punk');
     expect(songs, isNotEmpty);
-    final home = await MetrolistPlatform.home();
+    final home = await CatalogPlatform.home();
     expect(home.sections, isNotEmpty);
-    final sources = await MetrolistPlatform.resolve(songs.first, {}, true);
+    final sources = await CatalogPlatform.resolve(songs.first, {}, true);
     expect(sources, isNotEmpty);
     expect(sources.first.uri.scheme, 'https');
   }, skip: command == null ? 'set STILLWAVE_LIVE=true and build the core' : false,

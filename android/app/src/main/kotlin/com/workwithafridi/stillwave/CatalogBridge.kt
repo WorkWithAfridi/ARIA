@@ -4,7 +4,7 @@ import android.content.Context
 import com.metrolist.innertubex.cipher.PlayerConfigRepository
 import com.metrolist.innertubex.extraction.TokenProvider
 import com.metrolist.innertubex.sabr.SabrBootstrap
-import com.metrolist.shared.youtube.playback.AndroidTokenProvider
+import com.workwithafridi.stillwave.provider.AndroidTokenProvider
 import com.workwithafridi.stillwave.core.CoreCall
 import com.workwithafridi.stillwave.core.CorePlatform
 import com.workwithafridi.stillwave.core.CoreResult
@@ -16,10 +16,10 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 
 /**
- * Android adapter for [StillwaveCore]: the `stillwave/metrolist` channel. All
+ * Android adapter for [StillwaveCore]: the `stillwave/catalog` channel. All
  * provider logic lives in the shared core (`native/core`); keep this file thin.
  */
-internal class MetrolistBridge(context: Context, engine: FlutterEngine) : AutoCloseable {
+internal class CatalogBridge(context: Context, engine: FlutterEngine) : AutoCloseable {
     private val core = StillwaveCore(AndroidCorePlatform(context.applicationContext))
     private val channel = MethodChannel(engine.dartExecutor.binaryMessenger, CHANNEL)
 
@@ -43,7 +43,7 @@ internal class MetrolistBridge(context: Context, engine: FlutterEngine) : AutoCl
     }
 
     private companion object {
-        const val CHANNEL = "stillwave/metrolist"
+        const val CHANNEL = "stillwave/catalog"
     }
 }
 

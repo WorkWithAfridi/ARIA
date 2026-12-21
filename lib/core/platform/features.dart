@@ -11,7 +11,7 @@ part of '../../app/app.dart';
 /// `kIsWeb`.
 enum Feature {
   /// Search, Home, collections and stream resolution through the shared
-  /// Kotlin core (Android channel `stillwave/metrolist`; Windows sidecar).
+  /// Kotlin core (Android channel `stillwave/catalog`; Windows sidecar).
   nativeProvider,
 
   /// The same provider logic as [nativeProvider], run as a sidecar process

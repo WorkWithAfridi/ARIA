@@ -1,14 +1,14 @@
 part of '../../app/app.dart';
 
 /// How provider calls reach the shared Kotlin core. The three methods mirror
-/// `MethodChannel`, so [MetrolistPlatform] reads the same on every platform.
+/// `MethodChannel`, so [CatalogPlatform] reads the same on every platform.
 abstract interface class ProviderTransport {
   Future<T?> invokeMethod<T>(String method, [Object? arguments]);
   Future<List<T>?> invokeListMethod<T>(String method, [Object? arguments]);
   Future<Map<K, V>?> invokeMapMethod<K, V>(String method, [Object? arguments]);
 }
 
-/// Android: the `stillwave/metrolist` method channel.
+/// Android: the `stillwave/catalog` method channel.
 class MethodChannelTransport implements ProviderTransport {
   MethodChannelTransport(String name) : _channel = MethodChannel(name);
   final MethodChannel _channel;
@@ -259,7 +259,7 @@ class _IoCoreProcess implements CoreProcessHandle {
   return null;
 }
 
-/// Points [MetrolistPlatform] at the sidecar when this platform uses one.
+/// Points [CatalogPlatform] at the sidecar when this platform uses one.
 /// Returns the transport (null when this platform has no sidecar) for checks.
 CoreProcessTransport? installProviderSidecar() {
   if (!Features.current.has(Feature.providerSidecar)) return null;
@@ -285,6 +285,6 @@ CoreProcessTransport? installProviderSidecar() {
   };
   platform.webviewEvents.listen((event) => unawaited(
       transport.sendHostEvent(event).catchError((Object _) {})));
-  MetrolistPlatform.useTransport(transport);
+  CatalogPlatform.useTransport(transport);
   return transport;
 }

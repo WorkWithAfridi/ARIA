@@ -1035,7 +1035,7 @@ void main() {
     });
 
     test('platform bridge parses tiles and mood pages', () async {
-      const channel = MethodChannel('stillwave/metrolist');
+      const channel = MethodChannel('stillwave/catalog');
       final previous = debugDefaultTargetPlatformOverride;
       debugDefaultTargetPlatformOverride = TargetPlatform.android;
       addTearDown(() {
@@ -1088,12 +1088,12 @@ void main() {
           ]
         };
       });
-      final groups = await MetrolistPlatform.moods();
+      final groups = await CatalogPlatform.moods();
       expect(groups.length, 1);
       expect(groups.single.tiles.single.title, 'Chill');
       expect(groups.single.tiles.single.params, 'p');
       final sections =
-          await MetrolistPlatform.moodPage(groups.single.tiles.single);
+          await CatalogPlatform.moodPage(groups.single.tiles.single);
       expect(sections.single.title, 'Calm');
       expect(calls.last.arguments, {'browseId': 'FEmood', 'params': 'p'});
     });

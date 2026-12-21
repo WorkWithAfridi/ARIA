@@ -1,4 +1,7 @@
-package com.metrolist.shared.youtube.playback
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Adapted from the GPL-3.0 Metrolist project (https://github.com/MetrolistGroup);
+// modified for Stillwave. See THIRD_PARTY_NOTICES.md.
+package com.workwithafridi.stillwave.provider
 
 import android.content.ComponentName
 import android.content.Context
@@ -12,7 +15,6 @@ import android.os.Message
 import android.os.Messenger
 import com.metrolist.innertubex.extraction.PoTokenResult
 import com.metrolist.innertubex.extraction.potoken.PoTokenException
-import com.metrolist.shared.youtube.logging.YtLogger
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.withTimeoutOrNull
 import java.util.UUID
@@ -66,7 +68,7 @@ internal class RemotePoTokenMinter(
                     )
                     val data = response.await()
                     data.getString(PoTokenIpc.FAILURE_STAGE)?.let { failureStage ->
-                        YtLogger.w("RemotePoTokenMinter", "PoToken service mint failed stage=$failureStage")
+                        ProviderLogger.w("RemotePoTokenMinter", "PoToken service mint failed stage=$failureStage")
                         throw PoTokenException("PoToken service mint failed")
                     }
                     MintedPoToken(
@@ -79,7 +81,7 @@ internal class RemotePoTokenMinter(
                         expiresAtMs = data.getLong(PoTokenIpc.EXPIRES_AT),
                     )
                 } ?: run {
-                    YtLogger.w("RemotePoTokenMinter", "PoToken service timed out stage=$stage")
+                    ProviderLogger.w("RemotePoTokenMinter", "PoToken service timed out stage=$stage")
                     throw PoTokenException("PoToken service timed out")
                 }
             handler.postDelayed(idleUnbind, minOf(IDLE_TIMEOUT_MS, (minted.expiresAtMs - System.currentTimeMillis()).coerceAtLeast(0)))

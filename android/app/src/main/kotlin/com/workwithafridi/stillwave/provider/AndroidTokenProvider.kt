@@ -1,4 +1,7 @@
-package com.metrolist.shared.youtube.playback
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Adapted from the GPL-3.0 Metrolist project (https://github.com/MetrolistGroup);
+// modified for Stillwave. See THIRD_PARTY_NOTICES.md.
+package com.workwithafridi.stillwave.provider
 
 import android.content.Context
 import android.os.SystemClock
@@ -6,7 +9,6 @@ import com.metrolist.innertubex.extraction.PoTokenResult
 import com.metrolist.innertubex.extraction.TokenProvider
 import com.metrolist.innertubex.extraction.TokenProviderCapabilities
 import com.metrolist.innertubex.extraction.strategy.PoTokenProviderKind
-import com.metrolist.shared.youtube.logging.YtLogger
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -48,7 +50,7 @@ class AndroidTokenProvider(
                 remote.prewarm()
             } catch (error: Exception) {
                 remote.close()
-                YtLogger.d(TAG, "PoToken prewarm failed type=${error::class.simpleName}")
+                ProviderLogger.d(TAG, "PoToken prewarm failed type=${error::class.simpleName}")
             }
         }
     }
@@ -109,7 +111,7 @@ class AndroidTokenProvider(
                 cookie == unavailableCookie &&
                 elapsedNowMs < unavailableUntilMs
             ) {
-                YtLogger.d(TAG, "getPoToken unavailable cooldown hit target=video")
+                ProviderLogger.d(TAG, "getPoToken unavailable cooldown hit target=video")
                 return@withLock null
             }
 
@@ -127,7 +129,7 @@ class AndroidTokenProvider(
                         result = result,
                         expiresAtMs = minOf(nowMs + TOKEN_CACHE_TTL_MS, minted.expiresAtMs),
                     )
-                YtLogger.d(
+                ProviderLogger.d(
                     TAG,
                     "getPoToken success target=video elapsed=${SystemClock.elapsedRealtime() - elapsedNowMs}ms",
                 )
@@ -136,7 +138,7 @@ class AndroidTokenProvider(
                 resetMinter()
                 throw error
             } catch (error: Exception) {
-                YtLogger.w(
+                ProviderLogger.w(
                     TAG,
                     "getPoToken failed target=video elapsed=${SystemClock.elapsedRealtime() - elapsedNowMs}ms type=${error::class.simpleName}",
                 )
@@ -169,7 +171,7 @@ class AndroidTokenProvider(
         resultCache[videoId]
             ?.takeIf { it.visitorData == visitorData && it.cookie == cookie && System.currentTimeMillis() < it.expiresAtMs }
             ?.result
-            ?.also { YtLogger.d(TAG, "getPoToken cache hit target=video") }
+            ?.also { ProviderLogger.d(TAG, "getPoToken cache hit target=video") }
 
     private fun resetMinter() {
         remote.close()

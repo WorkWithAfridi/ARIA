@@ -146,12 +146,12 @@ void main() {
     await expectLater(transport.invokeMethod<String>('x'), throwsStateError);
   });
 
-  test('MetrolistPlatform decodes search rows through any transport', () async {
+  test('CatalogPlatform decodes search rows through any transport', () async {
     Features.debugUse(Features.only({Feature.providerSidecar},
         platform: TargetPlatform.windows));
     addTearDown(() {
       Features.debugUse(null);
-      MetrolistPlatform.useTransport(MethodChannelTransport('stillwave/metrolist'));
+      CatalogPlatform.useTransport(MethodChannelTransport('stillwave/catalog'));
     });
     final core = _FakeCore();
     core.onRequest = (r) => [
@@ -163,8 +163,8 @@ void main() {
             'artist': 'Artist',
           }
         ];
-    MetrolistPlatform.useTransport(CoreProcessTransport(() async => core));
-    final songs = await MetrolistPlatform.search('x');
+    CatalogPlatform.useTransport(CoreProcessTransport(() async => core));
+    final songs = await CatalogPlatform.search('x');
     expect(songs.single.title, 'Title');
     expect(core.requests.single['method'], 'search');
   });

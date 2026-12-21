@@ -1543,7 +1543,7 @@ class _SessionExploreHost implements ExploreHost {
     final videoId = song.videoId;
     if (videoId != null) {
       try {
-        final hook = await MetrolistPlatform.hook(videoId);
+        final hook = await CatalogPlatform.hook(videoId);
         if (hook != null) return hook;
       } catch (_) {}
     }

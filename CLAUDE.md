@@ -2,7 +2,7 @@
 
 # Claude Code quick context
 
-Stillwave is a Flutter music player (Bloc/Cubit, MVVM naming) that streams YouTube Music audio. Android is the main target for real streaming. It uses a native Media3 service, InnerTubeX (Metrolist) for search and stream resolution, SABR, and FFmpegKit for MP3 downloads. Other platforms use `just_audio` / `media_kit`, and demo mode is fully offline.
+Stillwave is a Flutter music player (Bloc/Cubit, MVVM naming) that streams YouTube Music audio. Android is the main target for real streaming. It uses a native Media3 service, InnerTubeX for search and stream resolution, SABR, and FFmpegKit for MP3 downloads. Other platforms use `just_audio` / `media_kit`, and demo mode is fully offline.
 
 The long-form docs are the source of truth. Read the relevant one before a non-trivial change:
 - `docs/ARCHITECTURE.md`: layers, which ViewModel owns which state, Home/Library feed ranking, persistence, UI/motion rules.
@@ -18,7 +18,7 @@ The long-form docs are the source of truth. Read the relevant one before a non-t
 - `docs/PLATFORM_FEATURES.md`: the feature-flag table that keeps platforms apart. **Never read the platform outside `lib/core/platform/features.dart`**; use `Features.current.has(Feature.x)`. A guard test enforces it.
 - `docs/WINDOWS.md`: Windows parity research and the phased plan (D0–D6 + DL: shared Kotlin core in a JVM sidecar, libmpv engine with EQ/gapless, desktop layout and shortcuts, SMTC/tray/jump list, downloads, packaging, CI, flag rollout). Read it before any Windows or `native/` work.
 - `docs/DESKTOP_UI.md`: adapting touch/gesture UI for mouse and keyboard (audit of swipes, long-presses, sheets, shelves, hover, focus; phases U0–U7, flags `desktopInput`/`desktopMenus`/`desktopExplore`/`desktopPlayer`/`desktopLayouts`). Read it before changing desktop input or layouts.
-- `docs/RELEASE.md`: application ID `com.workwithafridi.stillwave`, the committed Android release keystore, and release build commands. Read it before changing signing or the package name.
+- `docs/RELEASE.md`: application ID `com.workwithafridi.stillwave`, release signing from a folder outside the repo, and release build commands. Read it before changing signing or the package name.
 - `docs/ONBOARDING.md`: the intro/onboarding audit and the phased plan (O1–O4: welcome and feature tour, artist taste picker, setup and building, What's new). Read it before touching `intro_view.dart`, `IntroViewModel` or `seedHomeFromSong`.
 - `.github/agents/*.agent.md`: focused guardrails for playback, discovery/catalog and Flutter UI work. Follow the one that matches the task.
 
@@ -39,8 +39,8 @@ The long-form docs are the source of truth. Read the relevant one before a non-t
 | --- | --- |
 | Domain contracts | `lib/domain/repositories/music_repository.dart`, `lib/domain/playback/audio_contracts.dart` |
 | Entities | `lib/domain/entities/music_entities.dart` |
-| YouTube repo / discovery | `lib/data/repositories/youtube_music_repository.dart`, `lib/data/datasources/youtube_music_discovery.dart` |
-| Android provider bridge | `lib/data/datasources/metrolist_platform.dart` ↔ `MetrolistBridge.kt` (channel `stillwave/metrolist`) |
+| Streaming catalog repo / discovery | `lib/data/repositories/youtube_music_repository.dart`, `lib/data/datasources/youtube_music_discovery.dart` |
+| Android provider bridge | `lib/data/datasources/catalog_platform.dart` ↔ `CatalogBridge.kt` (channel `stillwave/catalog`) |
 | Android playback | `lib/data/audio/native_media3_audio_engine.dart` ↔ `StillwaveMedia3Bridge.kt` / `StillwavePlaybackService.kt` (channels `stillwave/media3`, `stillwave/media3/events`) |
 | Android downloads | `DownloadsViewModel` ↔ `StillwaveDownloads.kt` / `StillwaveDownloadService.kt` / `StillwaveMp3Encoder.kt` (channel `stillwave/downloads`) |
 | SABR | `android/.../stillwave/sabr/` |

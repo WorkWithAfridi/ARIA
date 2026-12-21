@@ -9,7 +9,7 @@ plugins {
 dependencies {
     // Audio-only FFmpeg build includes LAME for real MP3 conversion.
     implementation("dev.ffmpegkit-maintained:ffmpeg-kit-audio:8.1.9")
-    // Pinned to the exact InnerTubeX revision used by the inspected Metrolist checkout.
+    // InnerTubeX (GPL-3.0) powers search, browse and stream resolution; pinned to a known-good revision.
     implementation("com.github.MetrolistGroup.innertubex:innertubex:1956379e0a4518760b667e673e5ab60460314842")
     implementation("io.ktor:ktor-client-okhttp:3.6.2")
     implementation("com.squareup.okhttp3:okhttp:5.5.1")

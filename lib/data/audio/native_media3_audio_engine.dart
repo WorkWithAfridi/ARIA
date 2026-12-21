@@ -233,7 +233,7 @@ class NativeMedia3AudioEngine
         _reportedSuccessIndex != _sourceIndex) {
       _reportedSuccessIndex = _sourceIndex;
       unawaited(
-          MetrolistPlatform.reportPlaybackSuccess(_sources[_sourceIndex]));
+          CatalogPlatform.reportPlaybackSuccess(_sources[_sourceIndex]));
     }
     _emit();
   }
@@ -241,7 +241,7 @@ class NativeMedia3AudioEngine
   Future<void> _advanceOrFail(Object error, {int? httpStatus}) async {
     if (_closed) return;
     if (_sourceIndex + 1 < _sources.length) {
-      await MetrolistPlatform.reportPlaybackFailure(_sources[_sourceIndex],
+      await CatalogPlatform.reportPlaybackFailure(_sources[_sourceIndex],
           httpStatus: httpStatus);
       _sourceIndex++;
       _position = Duration.zero;
@@ -249,7 +249,7 @@ class NativeMedia3AudioEngine
       return;
     }
     if (_sources.isNotEmpty) {
-      await MetrolistPlatform.reportPlaybackFailure(_sources[_sourceIndex],
+      await CatalogPlatform.reportPlaybackFailure(_sources[_sourceIndex],
           httpStatus: httpStatus);
     }
     _status = PlaybackStatus.error;

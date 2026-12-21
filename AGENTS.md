@@ -6,7 +6,7 @@
 - `lib/data/` implements discovery, persistence, repositories, and audio engines.
 - `lib/app/` composes repositories and view models into the application session and playback orchestration.
 - `lib/presentation/` contains view models, screens, and reusable widgets. Follow the existing `part`/`part of` structure when editing Dart files.
-- `android/app/src/main/kotlin/com/workwithafridi/stillwave/` contains the Android platform bridge, Media3 service, and SABR data source. `com/metrolist/shared/youtube/` contains supporting token code.
+- `android/app/src/main/kotlin/com/workwithafridi/stillwave/` contains the Android platform bridge, Media3 service, and SABR data source. `provider/` contains the proof-of-origin token helpers.
 - `docs/STREAMING.md` and `docs/ARCHITECTURE.md` describe the streaming integration and layer boundaries.
 
 ## Working rules

@@ -59,6 +59,32 @@ class Song {
         'explicit': explicit,
         'musicVideoType': musicVideoType,
       };
+
+  /// Builds a song from a catalog row (search, browse or collection result).
+  /// Returns null when the row has no playable id or title.
+  static Song? fromRow(Map<Object?, Object?> row) {
+    final videoId = row['videoId'] as String? ?? row['id'] as String?;
+    final title = row['title'] as String?;
+    if (videoId == null || title == null) return null;
+    return Song(
+      'yt:$videoId',
+      title,
+      row['artist'] as String? ?? 'Unknown artist',
+      row['album'] as String? ?? title,
+      const Color(0xFF24373B),
+      Icons.music_note,
+      (row['duration'] as num?)?.toInt() ?? 0,
+      videoId: videoId,
+      artworkUrl: officialTrackArtwork(row['artworkUrl'] as String?),
+      providerAlbumId: row['albumId'] as String?,
+      providerArtistId: row['artistId'] as String?,
+      providerPlaylistId: row['providerPlaylistId'] as String?,
+      providerPlaylistName: row['providerPlaylistName'] as String?,
+      explicit: row['explicit'] as bool? ?? false,
+      musicVideoType: row['musicVideoType'] as String?,
+    );
+  }
+
   factory Song.fromJson(Map<String, dynamic> data) {
     final id = data['id'] as String;
     if (data['videoId'] == null) {
@@ -245,7 +271,7 @@ class SearchHit {
     final kind =
         category == 'profiles' ? 'profile' : row['kind'] as String? ?? 'song';
     final title = row['title'] as String? ?? '';
-    final song = kind == 'song' ? MetrolistPlatform.songFromRow(row) : null;
+    final song = kind == 'song' ? Song.fromRow(row) : null;
     return SearchHit(
       kind: kind,
       id: row['id'] as String? ?? row['videoId'] as String? ?? title,
