@@ -107,12 +107,19 @@ Future<void> openPlayer(BuildContext context, MusicSession s,
         pageBuilder: (_, __, ___) => NowPlaying(s: s, artworkTag: artworkTag),
         transitionDuration: motionDuration(context, 420),
         reverseTransitionDuration: motionDuration(context, 340),
-        transitionsBuilder: (context, animation, _, child) => SlideTransition(
-            position: Tween<Offset>(
-                    begin: const Offset(0, 1), end: Offset.zero)
-                .animate(CurvedAnimation(
-                    parent: animation, curve: Curves.easeOutCubic)),
-            child: child)));
+        transitionsBuilder: (context, animation, _, child) =>
+            // A window fades the player in; a phone slides it up like a sheet.
+            Features.current.has(Feature.desktopPlayer)
+                ? FadeTransition(
+                    opacity: CurvedAnimation(
+                        parent: animation, curve: Curves.easeOutCubic),
+                    child: child)
+                : SlideTransition(
+                    position: Tween<Offset>(
+                            begin: const Offset(0, 1), end: Offset.zero)
+                        .animate(CurvedAnimation(
+                            parent: animation, curve: Curves.easeOutCubic)),
+                    child: child)));
 void openAlbum(BuildContext context, MusicSession s, Song song,
         {Object? artworkTag}) =>
     openScreen(

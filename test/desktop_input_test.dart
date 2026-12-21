@@ -145,4 +145,21 @@ void main() {
       expect(find.text('actions'), findsNothing);
     });
   });
+
+  group('theme', () {
+    Color? overlay(ThemeData theme, Set<WidgetState> states) =>
+        theme.iconButtonTheme.style!.overlayColor!.resolve(states);
+
+    test('buttons show hover and focus only where a pointer is in use', () {
+      final phone = stillwaveTheme(Brightness.dark);
+      expect(overlay(phone, {WidgetState.hovered}), Colors.transparent);
+      expect(overlay(phone, {WidgetState.focused}), Colors.transparent);
+
+      final desktop = stillwaveTheme(Brightness.dark, pointer: true);
+      expect(overlay(desktop, {WidgetState.hovered})!.a, greaterThan(0));
+      expect(overlay(desktop, {WidgetState.focused})!.a,
+          greaterThan(overlay(desktop, {WidgetState.hovered})!.a));
+      expect(overlay(desktop, {WidgetState.pressed}), Colors.transparent);
+    });
+  });
 }

@@ -1,7 +1,7 @@
 part of '../../app/app.dart';
 
 ThemeData stillwaveTheme(Brightness brightness,
-    {Color seedColor = defaultThemeSeedColor}) {
+    {Color seedColor = defaultThemeSeedColor, bool pointer = false}) {
   final scheme = ColorScheme.fromSeed(
       seedColor: seedColor,
       brightness: brightness,
@@ -13,6 +13,19 @@ ThemeData stillwaveTheme(Brightness brightness,
   final accent = scheme.primary;
   final radius =
       RoundedRectangleBorder(borderRadius: BorderRadius.circular(12));
+  // Buttons stay flat (no press ripple). With a mouse or keyboard they still
+  // show where the pointer and the focus are.
+  final overlay = pointer
+      ? WidgetStateProperty.resolveWith<Color?>((states) {
+          if (states.contains(WidgetState.focused)) {
+            return accent.withValues(alpha: .22);
+          }
+          if (states.contains(WidgetState.hovered)) {
+            return fg.withValues(alpha: .08);
+          }
+          return Colors.transparent;
+        })
+      : null;
   final textTheme = TextTheme(
           headlineLarge: TextStyle(
               fontSize: 28,
@@ -40,7 +53,8 @@ ThemeData stillwaveTheme(Brightness brightness,
       highlightColor: Colors.transparent,
       scaffoldBackgroundColor: surface,
       dividerColor: scheme.outline.withValues(alpha: .55),
-      focusColor: accent.withValues(alpha: .18),
+      focusColor: accent.withValues(alpha: pointer ? .22 : .18),
+      hoverColor: pointer ? fg.withValues(alpha: .06) : null,
       textTheme: textTheme,
       appBarTheme: AppBarTheme(
           backgroundColor: Colors.transparent,
@@ -77,25 +91,25 @@ ThemeData stillwaveTheme(Brightness brightness,
               textStyle: const TextStyle(
                   fontFamily: 'Manrope',
                   fontSize: 16,
-                  fontWeight: FontWeight.w500))),
+                  fontWeight: FontWeight.w500)).copyWith(overlayColor: overlay)),
       elevatedButtonTheme: ElevatedButtonThemeData(
           style: ElevatedButton.styleFrom(
               elevation: 0,
               shadowColor: Colors.transparent,
-              overlayColor: Colors.transparent)),
+              overlayColor: Colors.transparent).copyWith(overlayColor: overlay)),
       outlinedButtonTheme: OutlinedButtonThemeData(
           style: OutlinedButton.styleFrom(
               shadowColor: Colors.transparent,
-              overlayColor: Colors.transparent)),
+              overlayColor: Colors.transparent).copyWith(overlayColor: overlay)),
       textButtonTheme: TextButtonThemeData(
           style: TextButton.styleFrom(
               foregroundColor: fg,
               overlayColor: Colors.transparent,
-              minimumSize: const Size(48, 44))),
+              minimumSize: const Size(48, 44)).copyWith(overlayColor: overlay)),
       iconButtonTheme: IconButtonThemeData(
           style: IconButton.styleFrom(
               overlayColor: Colors.transparent,
-              minimumSize: const Size(48, 48))),
+              minimumSize: const Size(48, 48)).copyWith(overlayColor: overlay)),
       sliderTheme: SliderThemeData(
           activeTrackColor: accent,
           thumbColor: fg,

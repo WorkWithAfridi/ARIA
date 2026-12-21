@@ -241,8 +241,8 @@ class _StillwaveAppState extends State<StillwaveApp> {
                     debugShowCheckedModeBanner: false,
                     title: 'Stillwave',
                     themeMode: preferences.theme,
-                    theme: stillwaveTheme(Brightness.light, seedColor: seed),
-                    darkTheme: stillwaveTheme(Brightness.dark, seedColor: seed),
+                    theme: stillwaveTheme(Brightness.light, seedColor: seed, pointer: Features.current.has(Feature.desktopInput)),
+                    darkTheme: stillwaveTheme(Brightness.dark, seedColor: seed, pointer: Features.current.has(Feature.desktopInput)),
                     themeAnimationDuration:
                         WidgetsBinding.instance.platformDispatcher.accessibilityFeatures.disableAnimations ? Duration.zero : const Duration(milliseconds: 700),
                     themeAnimationCurve: Curves.easeInOutCubicEmphasized,

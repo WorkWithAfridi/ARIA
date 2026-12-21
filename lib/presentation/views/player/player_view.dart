@@ -233,7 +233,16 @@ class _PlayerDismissSwipeState extends State<_PlayerDismissSwipe> {
   double _distance = 0;
 
   @override
-  Widget build(BuildContext context) => GestureDetector(
+  Widget build(BuildContext context) {
+    // A mouse never swipes the player away; it has the close button and Esc.
+    if (Features.current.has(Feature.desktopPlayer) &&
+        InputModality.pointerFirst) {
+      return widget.child;
+    }
+    return _swipe(context);
+  }
+
+  Widget _swipe(BuildContext context) => GestureDetector(
       behavior: HitTestBehavior.translucent,
       onVerticalDragStart: (_) => _distance = 0,
       onVerticalDragUpdate: (details) => _distance += details.delta.dy,
@@ -347,91 +356,124 @@ class _CoverPlayerContent extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final screen = MediaQuery.sizeOf(context);
-    final width = min(screen.width - 48, 760.0);
-    final artSize = min(width * .64, 250.0).clamp(190.0, 250.0).toDouble();
+    // A wide window puts the cover and controls beside the lyrics and queue.
+    final wide =
+        Features.current.has(Feature.desktopPlayer) && screen.width >= 1000;
+    final width = min(screen.width - 48, wide ? 1100.0 : 760.0);
+    final artSize = wide
+        ? min(width * .4, 340.0)
+        : min(width * .64, 250.0).clamp(190.0, 250.0).toDouble();
     final theme = Theme.of(context);
+    final art = Center(
+        child: Semantics(
+            button: true,
+            label: 'Open album ${s.current.album}',
+            child: Tooltip(
+                message: 'View album',
+                child: InkWell(
+                    customBorder: RoundedRectangleBorder(
+                        borderRadius:
+                            BorderRadius.circular(artworkCornerRadius)),
+                    onTap: () => openAlbum(context, s, s.current),
+                    child: _artworkHero(
+                        context,
+                        artworkTag,
+                        ClipRRect(
+                            borderRadius:
+                                BorderRadius.circular(artworkCornerRadius),
+                            child: SizedBox.square(
+                                dimension: artSize,
+                                child: _PlayerCoverImage(
+                                    song: s.current,
+                                    slide: s.playback.state.trackSlide *
+                                        .18))))))));
+    final titles = [
+      Text(s.current.title,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          textAlign: TextAlign.center,
+          style: theme.textTheme.headlineSmall
+              ?.copyWith(fontWeight: FontWeight.w600)),
+      const SizedBox(height: 2),
+      Center(
+          child: _PlayerArtistLink(
+              session: s,
+              song: s.current,
+              style: theme.textTheme.titleSmall,
+              centered: true)),
+    ];
+    final lyricsPreview = SizedBox(
+        height: wide ? 380 : 176,
+        child:
+            _PlayerLyricsPreview(s: s, lyrics: lyrics, trackId: s.current.id));
+    final Widget controls = s.playbackError
+        ? StatePanel(
+            title: 'Playback failed',
+            message: s.offline
+                ? 'This track is not downloaded. Choose a song from your offline library.'
+                : s.playbackMessage.isNotEmpty
+                    ? '${s.playbackMessage}. Try another track or retry.'
+                    : 'This track could not be loaded. Choose another track or try again.',
+            icon: Icons.error_outline,
+            button: s.offline ? 'Offline library' : 'Retry',
+            onPressed: () {
+              if (s.offline) {
+                openScreen(
+                    context,
+                    CollectionPage(
+                        s: s,
+                        title: 'Offline library',
+                        items: const [],
+                        kind: 'Offline library'));
+              } else {
+                s.play(s.current);
+              }
+            })
+        : PlaybackControls(key: ValueKey(s.current.id), s: s);
     return Center(
         child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 760),
+            constraints: BoxConstraints(maxWidth: wide ? 1100 : 760),
             child: Padding(
                 padding: const EdgeInsets.fromLTRB(24, 12, 24, 24),
-                child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Center(
-                          child: Semantics(
-                              button: true,
-                              label: 'Open album ${s.current.album}',
-                              child: Tooltip(
-                                  message: 'View album',
-                                  child: InkWell(
-                                      customBorder: RoundedRectangleBorder(
-                                          borderRadius: BorderRadius.circular(
-                                              artworkCornerRadius)),
-                                      onTap: () =>
-                                          openAlbum(context, s, s.current),
-                                      child: _artworkHero(
-                                          context,
-                                          artworkTag,
-                                          ClipRRect(
-                                              borderRadius:
-                                                  BorderRadius.circular(
-                                                      artworkCornerRadius),
-                                              child: SizedBox.square(
-                                                  dimension: artSize,
-                                                  child: _PlayerCoverImage(
-                                                      song: s.current,
-                                                      slide: s.playback.state
-                                                              .trackSlide *
-                                                          .18)))))))),
-                      const SizedBox(height: 22),
-                      Text(s.current.title,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          textAlign: TextAlign.center,
-                          style: theme.textTheme.headlineSmall
-                              ?.copyWith(fontWeight: FontWeight.w600)),
-                      const SizedBox(height: 2),
-                      Center(
-                          child: _PlayerArtistLink(
-                              session: s,
-                              song: s.current,
-                              style: theme.textTheme.titleSmall,
-                              centered: true)),
-                      const SizedBox(height: 12),
-                      SizedBox(
-                          height: 176,
-                          child: _PlayerLyricsPreview(
-                              s: s, lyrics: lyrics, trackId: s.current.id)),
-                      const SizedBox(height: 12),
-                      if (s.playbackError)
-                        StatePanel(
-                            title: 'Playback failed',
-                            message: s.offline
-                                ? 'This track is not downloaded. Choose a song from your offline library.'
-                                : s.playbackMessage.isNotEmpty
-                                    ? '${s.playbackMessage}. Try another track or retry.'
-                                    : 'This track could not be loaded. Choose another track or try again.',
-                            icon: Icons.error_outline,
-                            button: s.offline ? 'Offline library' : 'Retry',
-                            onPressed: () {
-                              if (s.offline) {
-                                openScreen(
-                                    context,
-                                    CollectionPage(
-                                        s: s,
-                                        title: 'Offline library',
-                                        items: const [],
-                                        kind: 'Offline library'));
-                              } else {
-                                s.play(s.current);
-                              }
-                            })
-                      else
-                        PlaybackControls(key: ValueKey(s.current.id), s: s),
-                      const SizedBox(height: 24),
-                      _UpNextPreview(s: s),
-                    ]))));
+                child: wide
+                    ? Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                            Expanded(
+                                child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.stretch,
+                                    children: [
+                                  art,
+                                  const SizedBox(height: 22),
+                                  ...titles,
+                                  const SizedBox(height: 24),
+                                  controls,
+                                ])),
+                            const SizedBox(width: 40),
+                            Expanded(
+                                child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.stretch,
+                                    children: [
+                                  lyricsPreview,
+                                  const SizedBox(height: 24),
+                                  _UpNextPreview(s: s),
+                                ])),
+                          ])
+                    : Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                            art,
+                            const SizedBox(height: 22),
+                            ...titles,
+                            const SizedBox(height: 12),
+                            lyricsPreview,
+                            const SizedBox(height: 12),
+                            controls,
+                            const SizedBox(height: 24),
+                            _UpNextPreview(s: s),
+                          ]))));
   }
 }
 
@@ -783,8 +825,99 @@ class PlaybackControls extends StatefulWidget {
 
 class _PlaybackControlsState extends State<PlaybackControls> {
   double? _scrubPosition;
+  double? _hoverX;
   MusicSession get s => widget.s;
   String fmt(int v) => '${v ~/ 60}:${(v % 60).toString().padLeft(2, '0')}';
+
+  /// A tooltip with its shortcut where the desktop player is on.
+  String _hint(String text, String shortcut) =>
+      Features.current.has(Feature.desktopPlayer) ? '$text ($shortcut)' : text;
+
+  Widget _scrubBar(double width, bool canScrub, Widget bar) =>
+      Features.current.has(Feature.desktopPlayer)
+          ? _desktopScrub(bar, width, canScrub)
+          : bar;
+
+  void _seekBySeconds(int seconds) =>
+      s.seek((s.position + seconds).clamp(0, s.duration));
+
+  /// The scrub bar for a mouse and keyboard: a time under the pointer, the
+  /// wheel and the arrow keys.
+  Widget _desktopScrub(Widget bar, double width, bool canScrub) {
+    final duration = s.duration;
+    return Focus(
+        onKeyEvent: (node, event) {
+          if (!canScrub || event is KeyUpEvent) return KeyEventResult.ignored;
+          final key = event.logicalKey;
+          if (key == LogicalKeyboardKey.arrowRight) {
+            _seekBySeconds(5);
+          } else if (key == LogicalKeyboardKey.arrowLeft) {
+            _seekBySeconds(-5);
+          } else if (key == LogicalKeyboardKey.home) {
+            s.seek(0);
+          } else if (key == LogicalKeyboardKey.end) {
+            s.seek(max(0, duration - 1));
+          } else {
+            return KeyEventResult.ignored;
+          }
+          return KeyEventResult.handled;
+        },
+        child: Builder(builder: (context) {
+          final ring = Focus.of(context).hasFocus &&
+              InputModality.instance.keyboard;
+          return MouseRegion(
+              cursor:
+                  canScrub ? SystemMouseCursors.click : MouseCursor.defer,
+              onHover: (event) => setState(() => _hoverX = event.localPosition.dx),
+              onExit: (_) => setState(() => _hoverX = null),
+              child: Listener(
+                  onPointerSignal: (event) {
+                    if (!canScrub ||
+                        event is! PointerScrollEvent ||
+                        event.scrollDelta.dy == 0) {
+                      return;
+                    }
+                    GestureBinding.instance.pointerSignalResolver.register(
+                        event,
+                        (e) => _seekBySeconds(
+                            (e as PointerScrollEvent).scrollDelta.dy < 0
+                                ? 5
+                                : -5));
+                  },
+                  child: Stack(clipBehavior: Clip.none, children: [
+                    DecoratedBox(
+                        decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(8),
+                            border: Border.all(
+                                color: ring
+                                    ? Theme.of(context).colorScheme.primary
+                                    : Colors.transparent)),
+                        child: bar),
+                    if (_hoverX != null && canScrub && width > 0)
+                      Positioned(
+                          left: (_hoverX! - 22).clamp(0.0, max(0.0, width - 44)),
+                          top: -26,
+                          child: IgnorePointer(
+                              child: DecoratedBox(
+                                  decoration: BoxDecoration(
+                                      color: Theme.of(context)
+                                          .colorScheme
+                                          .surfaceContainerHighest,
+                                      borderRadius: BorderRadius.circular(6)),
+                                  child: Padding(
+                                      padding: const EdgeInsets.symmetric(
+                                          horizontal: 6, vertical: 2),
+                                      child: Text(
+                                          fmt(((_hoverX! / width)
+                                                      .clamp(0.0, 1.0) *
+                                                  duration)
+                                              .round()),
+                                          style: Theme.of(context)
+                                              .textTheme
+                                              .labelSmall))))),
+                  ])));
+        }));
+  }
 
   void _updateScrubPosition(double x, double width) {
     if (width <= 0) return;
@@ -828,7 +961,7 @@ class _PlaybackControlsState extends State<PlaybackControls> {
                     onDecrease: canScrub
                         ? () => s.seek((s.position - 5).clamp(0, s.duration))
                         : null,
-                    child: GestureDetector(
+                    child: _scrubBar(constraints.maxWidth, canScrub, GestureDetector(
                         behavior: HitTestBehavior.opaque,
                         onTapDown: canScrub
                             ? (details) => update(details.localPosition)
@@ -855,7 +988,7 @@ class _PlaybackControlsState extends State<PlaybackControls> {
                                     progress: progress,
                                     playedColor: theme.colorScheme.primary,
                                     unplayedColor: theme.colorScheme.onSurface
-                                        .withValues(alpha: .78))))));
+                                        .withValues(alpha: .78)))))));
               });
             }),
             Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
@@ -867,7 +1000,7 @@ class _PlaybackControlsState extends State<PlaybackControls> {
             const SizedBox(height: 8),
             Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
               IconButton(
-                  tooltip: 'Shuffle',
+                  tooltip: _hint('Shuffle', 'Ctrl+S'),
                   isSelected: s.shuffle,
                   onPressed: () {
                     s.setShuffle(!s.shuffle);
@@ -877,15 +1010,15 @@ class _PlaybackControlsState extends State<PlaybackControls> {
                           ? Theme.of(context).colorScheme.secondary
                           : null)),
               IconButton(
-                  tooltip: 'Previous',
+                  tooltip: _hint('Previous', 'Ctrl+←'),
                   onPressed: () => s.next(-1),
                   icon: PhosphorAssetIcon.fromMaterialIcon(Icons.skip_previous)),
               IconButton.filled(
                   tooltip: s.busy
                       ? 'Loading'
                       : s.playing
-                          ? 'Pause'
-                          : 'Play',
+                          ? _hint('Pause', 'Space')
+                          : _hint('Play', 'Space'),
                   onPressed: s.busy ? null : s.toggle,
                   icon: s.busy
                       ? SizedBox.square(
@@ -905,15 +1038,15 @@ class _PlaybackControlsState extends State<PlaybackControls> {
                       shape: const CircleBorder()),
                   iconSize: 32),
               IconButton(
-                  tooltip: 'Next',
+                  tooltip: _hint('Next', 'Ctrl+→'),
                   onPressed: () => s.next(),
                   icon: PhosphorAssetIcon.fromMaterialIcon(Icons.skip_next)),
               IconButton(
-                  tooltip: switch (s.repeatMode) {
+                  tooltip: _hint(switch (s.repeatMode) {
                     QueueRepeat.off => 'Repeat queue',
                     QueueRepeat.all => 'Repeat track',
                     QueueRepeat.one => 'Turn repeat off',
-                  },
+                  }, 'Ctrl+R'),
                   isSelected: s.repeatMode != QueueRepeat.off,
                   onPressed: s.cycleRepeat,
                   icon: PhosphorAssetIcon.fromMaterialIcon(

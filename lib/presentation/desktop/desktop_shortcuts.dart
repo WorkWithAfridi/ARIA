@@ -135,6 +135,18 @@ class DesktopShortcuts extends StatelessWidget {
         return KeyEventResult.handled;
       }
     }
+    if (key == LogicalKeyboardKey.escape &&
+        !shift &&
+        Features.current.has(Feature.desktopPlayer)) {
+      // Esc backs out of the page in front: the player, an artist page, a
+      // dialog or a menu.
+      final navigator = navigatorKey.currentState;
+      if (navigator != null && navigator.canPop()) {
+        unawaited(navigator.maybePop());
+        return KeyEventResult.handled;
+      }
+      return KeyEventResult.ignored;
+    }
     if (key == LogicalKeyboardKey.space && !shift) {
       if (!s.busy) s.toggle();
       return KeyEventResult.handled;
@@ -172,7 +184,7 @@ const desktopShortcutHelp = <(String, String)>[
   ('Ctrl+F', 'Search'),
   ('Ctrl+P', 'Open or close the player'),
   ('Ctrl+Q / Ctrl+Y', 'Queue / lyrics panel'),
-  ('Alt+←', 'Back'),
+  ('Alt+← / Esc', 'Back, or close the player'),
   ('F5', 'Refresh Home'),
   ('↓ / J / PageDown', 'Explore: next song'),
   ('↑ / K / PageUp', 'Explore: previous song'),
