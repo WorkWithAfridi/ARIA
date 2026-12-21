@@ -59,9 +59,15 @@ plan below, this section wins.
 - **Baseline:** `flutter analyze` is clean. 39 tests fail and all failed
   before this work (stale tests that look for the removed `MiniPlayer`);
   untouched pending a decision to update or delete them.
+- **Packaging:** `tool/build_windows.ps1` builds the core, stages a jlink
+  runtime (37 MB) with the jars, optionally ffmpeg, and CMake installs them
+  beside `stillwave.exe`; the locator prefers `core\\runtime\\bin\\javaw.exe`.
+  Needs a JDK with jmods (Temurin 21 works; Android Studio's JBR does not).
+  The release build starts. Verified by hand that the bundled runtime answers
+  a search.
 - **Not done:** output-device picker, jump list, taskbar toolbar, mini-player
-  window, `backupFiles`, packaging (`tool/build_windows.ps1`, jlink runtime,
-  minimal ffmpeg of a few MB instead of the 127 MB build), CI, loopback SABR
+  window, `backupFiles`, a minimal ffmpeg of a few MB instead of the 127 MB
+  build, CI, loopback SABR
   (`supportsSabr` is false, so only direct URLs are used), PoToken, installer,
   signing, release-build, DPI and Narrator checks.
 

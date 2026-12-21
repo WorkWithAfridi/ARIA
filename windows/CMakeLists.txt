@@ -102,6 +102,19 @@ install(CODE "
 install(DIRECTORY "${PROJECT_BUILD_DIR}/${FLUTTER_ASSET_DIR_NAME}"
   DESTINATION "${INSTALL_BUNDLE_DATA_DIR}" COMPONENT Runtime)
 
+# Bundled provider sidecar (jlink runtime + jars) and ffmpeg, staged by
+# tool/build_windows.ps1. Absent in plain debug builds; the app then finds the
+# development copies (docs/WINDOWS.md section 8).
+set(STILLWAVE_STAGE "${PROJECT_BUILD_DIR}windows_stage")
+if(EXISTS "${STILLWAVE_STAGE}/core")
+  install(DIRECTORY "${STILLWAVE_STAGE}/core"
+    DESTINATION "${CMAKE_INSTALL_PREFIX}" COMPONENT Runtime)
+endif()
+if(EXISTS "${STILLWAVE_STAGE}/ffmpeg")
+  install(DIRECTORY "${STILLWAVE_STAGE}/ffmpeg"
+    DESTINATION "${CMAKE_INSTALL_PREFIX}" COMPONENT Runtime)
+endif()
+
 # Install the AOT library on non-Debug builds only.
 install(FILES "${AOT_LIBRARY}" DESTINATION "${INSTALL_BUNDLE_DATA_DIR}"
   CONFIGURATIONS Profile;Release

@@ -132,7 +132,8 @@ class CoreProcessTransport implements ProviderTransport {
     final failed = _pending.values.toList();
     _pending.clear();
     for (final call in failed) {
-      if (!call.isCompleted) call.completeError(StateError('The provider exited'));
+      if (!call.isCompleted)
+        call.completeError(StateError('The provider exited'));
     }
   }
 
@@ -198,23 +199,45 @@ class _IoCoreProcess implements CoreProcessHandle {
 }
 
 /// Where the sidecar lives and where it keeps its cache, or null when it is
-/// not installed. Looks at `STILLWAVE_CORE` first, then `core/` beside the app,
-/// then the local Gradle output used during development.
+/// not installed. Looks at `STILLWAVE_CORE` first, then the bundled runtime
+/// (`core/runtime` + `core/lib`) beside the app, then `core/bin`, then the
+/// local Gradle output used during development.
 ({String executable, List<String> arguments})? locateCoreCommand() {
   final env = io.Platform.environment;
+  final sep = io.Platform.pathSeparator;
   final appDir = io.File(io.Platform.resolvedExecutable).parent.path;
+  final data = env['LOCALAPPDATA'] ?? env['TEMP'] ?? '.';
+  final dataArgument = '--data-dir=$data${sep}Stillwave${sep}core';
+
+  // Packaged: javaw.exe never opens a console window.
+  final javaw =
+      io.File('$appDir${sep}core${sep}runtime${sep}bin${sep}javaw.exe');
+  final lib = io.Directory('$appDir${sep}core${sep}lib');
+  if (env['STILLWAVE_CORE'] == null && javaw.existsSync() && lib.existsSync()) {
+    return (
+      executable: javaw.path,
+      arguments: [
+        '-Xmx256m',
+        '-XX:+UseSerialGC',
+        '-XX:TieredStopAtLevel=1',
+        '-cp',
+        '${lib.path}$sep*',
+        'com.workwithafridi.stillwave.desktop.MainKt',
+        dataArgument,
+      ],
+    );
+  }
   final candidates = [
     env['STILLWAVE_CORE'],
-    '$appDir${io.Platform.pathSeparator}core${io.Platform.pathSeparator}bin${io.Platform.pathSeparator}stillwave-core.bat',
+    '$appDir${sep}core${sep}bin${sep}stillwave-core.bat',
     'native/desktop/build/install/stillwave-core/bin/stillwave-core.bat',
   ];
   for (final path in candidates) {
     if (path != null && path.isNotEmpty && io.File(path).existsSync()) {
-      final data = env['LOCALAPPDATA'] ?? env['TEMP'] ?? '.';
       return (
         // cmd.exe reads `/` in a relative path as a switch; hand it a full path.
         executable: io.File(path).absolute.path,
-        arguments: ['--data-dir=$data${io.Platform.pathSeparator}Stillwave${io.Platform.pathSeparator}core'],
+        arguments: [dataArgument],
       );
     }
   }
