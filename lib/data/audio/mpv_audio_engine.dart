@@ -415,7 +415,13 @@ class MpvAudioEngine
       {bool immediately = false, double? loudnessDb}) async {
     if (_closed) return;
     final loudness = loudnessDb ?? _loudness;
-    final chain = AfChain.build(_eqSettings);
+    // The full chain needs a libmpv with more FFmpeg filters (docs/AUDIO.md
+    // A3); the stock build gets the peak-only rendering.
+    final filters = Features.current.has(Feature.desktopDsp)
+        ? await LibmpvFilters.probe()
+        : const {'equalizer'};
+    if (_closed) return;
+    final chain = AfChain.build(_eqSettings, filters: filters);
     final channels = AfChain.channels(_eqSettings);
     final native = _player.platform;
     try {
@@ -431,7 +437,7 @@ class MpvAudioEngine
       }
       _loudnessDb = loudness;
       await _pushVolume();
-      _setEqStatus(AfChain.isActive(_eqSettings, loudness)
+      _setEqStatus(AfChain.isActive(_eqSettings, loudness, filters: filters)
           ? EqualizerProcessingStatus.active
           : EqualizerProcessingStatus.bypassed);
     } catch (_) {
@@ -448,6 +454,16 @@ class MpvAudioEngine
     if (_closed || status == _eqStatus) return;
     _eqStatus = status;
     _eqStatuses.add(status);
+  }
+
+  /// WASAPI exclusive mode: no system mixer between Stillwave and the device
+  /// (docs/AUDIO.md A3). Other apps go silent while it is on.
+  Future<void> setExclusive(bool value) async {
+    final native = _player.platform;
+    if (native is! mk.NativePlayer) return;
+    try {
+      await native.setProperty('audio-exclusive', value ? 'yes' : 'no');
+    } catch (_) {}
   }
 
   // --- remote transport, transition, volume ---------------------------------
