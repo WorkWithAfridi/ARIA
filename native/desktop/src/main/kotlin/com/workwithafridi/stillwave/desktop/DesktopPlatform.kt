@@ -28,6 +28,11 @@ class DesktopPlatform(dataDir: File) : CorePlatform {
     // SABR needs the loopback stream server (docs/WINDOWS.md 3.3).
     override val supportsSabr = false
     override fun registerSabr(bootstrap: SabrBootstrap): String? = null
+
+    private val streams by lazy { StreamServer() }
+
+    override fun wrapDirectStream(url: String, headers: Map<String, String>, mimeType: String): String =
+        streams.register(url, headers, mimeType)
 }
 
 /** The player config cache as one small JSON file. */

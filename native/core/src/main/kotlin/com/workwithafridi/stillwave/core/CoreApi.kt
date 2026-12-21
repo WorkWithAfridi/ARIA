@@ -40,4 +40,10 @@ interface CorePlatform {
      * or null when the platform cannot play it.
      */
     fun registerSabr(bootstrap: SabrBootstrap): String?
+
+    /**
+     * Lets the platform serve a direct stream URL itself (Windows does, through
+     * a loopback server, to keep requests bounded). The default plays [url] as is.
+     */
+    fun wrapDirectStream(url: String, headers: Map<String, String>, mimeType: String): String = url
 }

@@ -865,7 +865,7 @@ class StillwaveCore(private val platform: CorePlatform) : AutoCloseable {
             ))
         }
         if (audioUrl.isNotBlank()) add(mapOf(
-            "url" to audioUrl,
+            "url" to platform.wrapDirectStream(audioUrl, headers, mimeType.orEmpty()),
             "headers" to headers,
             "container" to mimeType.orEmpty().substringBefore(';').substringAfter('/', "audio"),
             "mimeType" to mimeType.orEmpty(),
