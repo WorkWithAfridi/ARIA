@@ -58,6 +58,7 @@ void main() {
       Feature.trayPlayback,
       Feature.windowChrome,
       Feature.desktopDownloads,
+      Feature.pooledPreview,
     ];
     for (final feature in windowsOnly) {
       expect(
@@ -105,8 +106,8 @@ void main() {
     debugDefaultTargetPlatformOverride = TargetPlatform.windows;
     addTearDown(() => debugDefaultTargetPlatformOverride = null);
     expect(Features.current.platform, TargetPlatform.windows);
-    expect(Features.current.has(Feature.downloads), isFalse);
-    Features.debugUse(Features.only({Feature.downloads}));
-    expect(Features.current.has(Feature.downloads), isTrue);
+    expect(Features.current.has(Feature.nativePreview), isFalse);
+    Features.debugUse(Features.only({Feature.nativePreview}));
+    expect(Features.current.has(Feature.nativePreview), isTrue);
   });
 }

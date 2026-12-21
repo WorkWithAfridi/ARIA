@@ -52,6 +52,9 @@ enum Feature {
   /// volume. Replaces `just_audio` on desktop.
   mpvEngine,
 
+  /// Explore clips through a pool of parked libmpv players (desktop).
+  pooledPreview,
+
   /// Downloads saved by Dart file I/O and a bundled ffmpeg (desktop).
   desktopDownloads,
 
@@ -140,6 +143,9 @@ const _featureTable = <Feature, Map<TargetPlatform, FeatureStage>>{
     TargetPlatform.windows: FeatureStage.preview,
   },
   Feature.desktopShell: {
+    TargetPlatform.windows: FeatureStage.preview,
+  },
+  Feature.pooledPreview: {
     TargetPlatform.windows: FeatureStage.preview,
   },
   Feature.desktopDownloads: {

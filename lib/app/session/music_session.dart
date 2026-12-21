@@ -113,7 +113,9 @@ class MusicSession {
                 ? DemoPreviewEngine()
                 : Features.current.has(Feature.nativePreview)
                     ? NativePreviewEngine()
-                    : JustAudioPreviewEngine());
+                    : Features.current.has(Feature.pooledPreview)
+                        ? MediaKitPreviewEngine()
+                        : JustAudioPreviewEngine());
     ready = _initialize();
     _widgets = widgets;
     if (widgets != null) {

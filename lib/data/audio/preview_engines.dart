@@ -74,6 +74,156 @@ class NativePreviewEngine implements PreviewEngine {
   }
 }
 
+/// Desktop: a pool of up to three parked libmpv players, mirroring
+/// `StillwavePreviewPlayer.kt`. Each prepared clip is opened paused at its
+/// start so a swipe plays it at once, with a fade in and out.
+class MediaKitPreviewEngine implements PreviewEngine {
+  MediaKitPreviewEngine({mk.Player Function()? create})
+      : _create = create ??
+            (() => mk.Player(
+                configuration: const mk.PlayerConfiguration(
+                    bufferSize: 8 * 1024 * 1024, title: 'Stillwave preview')));
+  final mk.Player Function() _create;
+  final _players = <String, (mk.Player, Duration)>{};
+  final _events = StreamController<PreviewEvent>.broadcast();
+  String? _current;
+  Duration _clip = ExploreEngine.defaultClip;
+  bool _loop = false;
+  Timer? _ticker;
+
+  @override
+  Stream<PreviewEvent> get events => _events.stream;
+
+  @override
+  Future<void> load(String id, AudioSourceCandidate source,
+      {required Duration start}) async {
+    if (_players.containsKey(id)) return;
+    while (_players.length >= 3) {
+      final oldest =
+          _players.keys.firstWhere((key) => key != _current, orElse: () => '');
+      if (oldest.isEmpty) break;
+      await _release(oldest);
+    }
+    final player = _create();
+    _players[id] = (player, start);
+    try {
+      await player.setVolume(0);
+      await player
+          .open(
+              mk.Media(source.uri.toString(),
+                  httpHeaders: source.headers.isEmpty ? null : source.headers,
+                  start: start),
+              play: false)
+          .timeout(const Duration(seconds: 15));
+      if (!_events.isClosed && _players.containsKey(id)) {
+        _events.add(PreviewEvent(id, PreviewStatus.ready));
+      }
+    } catch (error) {
+      if (!_events.isClosed) {
+        _events.add(
+            PreviewEvent(id, PreviewStatus.error, error: sanitizeError(error)));
+      }
+    }
+  }
+
+  @override
+  Future<void> play(String id,
+      {required Duration start,
+      required Duration clip,
+      bool loop = false}) async {
+    final entry = _players[id];
+    if (entry == null) return;
+    for (final other in _players.entries) {
+      if (other.key != id) unawaited(other.value.$1.pause());
+    }
+    _players[id] = (entry.$1, start);
+    _current = id;
+    _clip = clip;
+    _loop = loop;
+    await entry.$1.setVolume(0);
+    await entry.$1.seek(start);
+    unawaited(entry.$1.play());
+    _tick(DateTime.now());
+  }
+
+  void _tick(DateTime started) {
+    _ticker?.cancel();
+    _ticker = Timer.periodic(const Duration(milliseconds: 100), (_) {
+      final id = _current;
+      final entry = id == null ? null : _players[id];
+      if (id == null || entry == null || !entry.$1.state.playing) return;
+      final (player, start) = entry;
+      final position = player.state.position;
+      final elapsed = position - start;
+      final fadeIn = (DateTime.now().difference(started).inMilliseconds / 350)
+          .clamp(0.0, 1.0);
+      final fadeOut = _loop
+          ? 1.0
+          : ((_clip - elapsed).inMilliseconds / 900).clamp(0.0, 1.0);
+      unawaited(player.setVolume(min(fadeIn, fadeOut) * 100));
+      if (elapsed >= _clip) {
+        if (_loop) {
+          unawaited(player.seek(start));
+          started = DateTime.now();
+        } else {
+          unawaited(player.pause());
+          _events.add(PreviewEvent(id, PreviewStatus.ended, position: position));
+          _ticker?.cancel();
+          return;
+        }
+      }
+      final duration = player.state.duration;
+      _events.add(PreviewEvent(id, PreviewStatus.playing,
+          position: position,
+          duration: duration > Duration.zero ? duration : null));
+    });
+  }
+
+  @override
+  Future<void> pause() async {
+    final entry = _players[_current];
+    _ticker?.cancel();
+    await entry?.$1.pause();
+    if (_current != null) {
+      _events.add(PreviewEvent(_current!, PreviewStatus.paused));
+    }
+  }
+
+  @override
+  Future<void> resume() async {
+    final entry = _players[_current];
+    if (entry == null) return;
+    unawaited(entry.$1.play());
+    _tick(DateTime.now());
+  }
+
+  @override
+  Future<void> keepOnly(Set<String> ids) async {
+    for (final id in _players.keys.where((id) => !ids.contains(id)).toList()) {
+      await _release(id);
+    }
+  }
+
+  Future<void> _release(String id) async {
+    final entry = _players.remove(id);
+    if (id == _current) {
+      _current = null;
+      _ticker?.cancel();
+    }
+    await entry?.$1.dispose();
+  }
+
+  @override
+  Future<void> stop() => keepOnly(const {});
+
+  @override
+  Future<void> dispose() async {
+    _ticker?.cancel();
+    await stop();
+    await _events.close();
+  }
+}
+
 /// Other platforms: one just_audio player per prepared clip, at most three.
 class JustAudioPreviewEngine implements PreviewEngine {
   final _players = <String, (ja.AudioPlayer, Duration)>{};

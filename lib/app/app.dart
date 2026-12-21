@@ -111,7 +111,8 @@ void initializePlatformRuntime() {
   }
   installProviderSidecar();
   if (features.has(Feature.mediaKitRuntime) ||
-      features.has(Feature.mpvEngine)) {
+      features.has(Feature.mpvEngine) ||
+      features.has(Feature.pooledPreview)) {
     mk.MediaKit.ensureInitialized();
   }
 }
