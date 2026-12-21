@@ -44,7 +44,7 @@
 
 ## Download
 
-Grab the latest APK from [Releases](https://github.com/WorkWithAfridi/Stillwave/releases/latest) (`arm64-v8a` fits most phones; `universal` works everywhere). Every push to `main` also builds an APK, attached to its [CI run](https://github.com/WorkWithAfridi/Stillwave/actions/workflows/ci.yml). See [CHANGELOG.md](CHANGELOG.md) for what changed.
+Grab the latest APK from [Releases](https://github.com/WorkWithAfridi/Stillwave/releases/latest) (`arm64-v8a` fits most phones; `universal` works everywhere). Every push to `main` with user-facing changes publishes a new release automatically. See [CHANGELOG.md](CHANGELOG.md) for what changed.
 
 ## Getting started
 
@@ -144,7 +144,7 @@ Issues and pull requests are welcome.
 
 1. Read [AGENTS.md](AGENTS.md) for the working rules and the doc that matches your change.
 2. Follow the [design system](docs/DESIGN_SYSTEM.md) for any UI work.
-3. Keep commits focused, using conventional messages with a scope (`feat(player): …`, `fix(search): …`). They become the changelog and release notes.
+3. Keep commits focused, using conventional messages with a scope (`feat(player): …`, `fix(search): …`). They decide the next version and become the changelog and release notes.
 4. Run format, analyze and tests before opening a PR.
 
 Note: every Dart file under `lib/` is a `part` of `lib/app/app.dart`. Add new files there, and put package imports only in that file.

@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Cut a Stillwave release: bump pubspec, regenerate CHANGELOG.md, commit and tag.
 # Usage: scripts/release.sh 1.1.0        (or 1.2.0-beta.1 for a pre-release)
+# Use for exact or pre-release versions; normal releases happen automatically on push to main.
 # Then push:  git push origin main --follow-tags
 set -euo pipefail
 

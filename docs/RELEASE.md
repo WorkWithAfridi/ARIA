@@ -24,26 +24,24 @@ under `android/app/src/main/kotlin/com/workwithafridi/stillwave/`.
 
 - **CI** (`.github/workflows/ci.yml`) runs on every push to `main` and every PR:
   `flutter analyze` (blocking), a format report and `flutter test` (reported, not
-  blocking yet because the suite has known failures). Pushes to `main` also build a
-  release APK (build number = run number) and attach it to the run as an artifact
-  (`stillwave-<version>-build<run>-<sha>.apk`, kept 30 days).
-- **Releases** (`.github/workflows/release.yml`) run when a `v*.*.*` tag is pushed.
-  The tag must match `version:` in `pubspec.yaml`. They build a universal APK,
-  per-ABI APKs, the AAB and `SHA256SUMS.txt`, write notes from the commits since
-  the previous tag (git-cliff, `cliff.toml`) and publish a GitHub Release. Tags with
-  a suffix (`v1.2.0-beta.1`) become pre-releases. The run can be repeated from the
-  Actions tab with an existing tag.
-- **Changelog.** `CHANGELOG.md` is generated from conventional commit messages
-  (`feat`, `fix`, `ui`, `perf`, `refactor`, `docs`, ...). Write good commit subjects:
-  they are the release notes.
-
-### Cutting a release
-
-```sh
-brew install git-cliff          # once (or: pip install git-cliff)
-scripts/release.sh 1.1.0        # bumps pubspec (build number +1), updates CHANGELOG.md, commits, tags
-git push origin main --follow-tags
-```
+  blocking yet because the suite has known failures).
+- **Automatic releases** (`.github/workflows/release.yml`) run on every push to `main`:
+  1. Read the conventional commits since the last `v*` tag and pick the bump:
+     breaking (`type!:` or `BREAKING CHANGE`) → major, `feat` → minor,
+     `fix`/`perf`/`ui`/`style`/`refactor` → patch. Pushes with only
+     `docs`/`ci`/`test`/`chore`/`build` commits are skipped.
+  2. Set `version:` in `pubspec.yaml` to the new version with build number +1,
+     regenerate `CHANGELOG.md` (git-cliff, `cliff.toml`), commit
+     `chore(release): vX.Y.Z` to `main` as `github-actions[bot]` and tag it.
+  3. Build the signed universal APK, per-ABI APKs, the AAB and `SHA256SUMS.txt`, and
+     publish a GitHub Release with notes generated from those commits.
+  Bot commits never retrigger the workflow. If `main` moves during a run, its push
+  fails and the newer run releases everything instead.
+- **Manual control:** Actions → Release → *Run workflow* forces a `patch`/`minor`/`major`
+  release. Pushing a `v*.*.*` tag (for example from `scripts/release.sh 2.0.0-beta.1`)
+  releases exactly that version; tags with a suffix become pre-releases.
+- **Changelog.** Commit subjects are the release notes, so write them for users.
+  After an automatic release, run `git pull` before your next commit.
 
 ### Signing secrets (repository settings → Secrets and variables → Actions)
 
