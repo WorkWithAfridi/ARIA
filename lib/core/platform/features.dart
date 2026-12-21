@@ -105,7 +105,7 @@ const _featureTable = <Feature, Map<TargetPlatform, FeatureStage>>{
     TargetPlatform.android: FeatureStage.stable,
   },
   Feature.providerSidecar: {
-    TargetPlatform.windows: FeatureStage.preview,
+    TargetPlatform.windows: FeatureStage.stable,
   },
   Feature.nativePlayback: {
     TargetPlatform.android: FeatureStage.stable,
@@ -118,7 +118,7 @@ const _featureTable = <Feature, Map<TargetPlatform, FeatureStage>>{
   },
   Feature.downloads: {
     TargetPlatform.android: FeatureStage.stable,
-    TargetPlatform.windows: FeatureStage.preview,
+    TargetPlatform.windows: FeatureStage.stable,
   },
   Feature.homeWidgets: {
     TargetPlatform.android: FeatureStage.stable,
@@ -143,28 +143,28 @@ const _featureTable = <Feature, Map<TargetPlatform, FeatureStage>>{
     TargetPlatform.android: FeatureStage.stable,
   },
   Feature.mpvEngine: {
-    TargetPlatform.windows: FeatureStage.preview,
+    TargetPlatform.windows: FeatureStage.stable,
   },
   Feature.desktopShell: {
-    TargetPlatform.windows: FeatureStage.preview,
+    TargetPlatform.windows: FeatureStage.stable,
   },
   Feature.pooledPreview: {
-    TargetPlatform.windows: FeatureStage.preview,
+    TargetPlatform.windows: FeatureStage.stable,
   },
   Feature.desktopDownloads: {
-    TargetPlatform.windows: FeatureStage.preview,
+    TargetPlatform.windows: FeatureStage.stable,
   },
   Feature.systemMediaControls: {
-    TargetPlatform.windows: FeatureStage.preview,
+    TargetPlatform.windows: FeatureStage.stable,
   },
   Feature.trayPlayback: {
-    TargetPlatform.windows: FeatureStage.preview,
+    TargetPlatform.windows: FeatureStage.stable,
   },
   Feature.windowChrome: {
-    TargetPlatform.windows: FeatureStage.preview,
+    TargetPlatform.windows: FeatureStage.stable,
   },
   Feature.jumpList: {
-    TargetPlatform.windows: FeatureStage.preview,
+    TargetPlatform.windows: FeatureStage.stable,
   },
 };
 

@@ -18,7 +18,20 @@ const _shipped = <TargetPlatform, Set<Feature>>{
     Feature.webmAudio,
     Feature.mediaKitRuntime,
   },
-  TargetPlatform.windows: {Feature.webmAudio, Feature.justAudioMediaKit},
+  TargetPlatform.windows: {
+    Feature.webmAudio,
+    Feature.justAudioMediaKit,
+    Feature.providerSidecar,
+    Feature.downloads,
+    Feature.mpvEngine,
+    Feature.desktopShell,
+    Feature.pooledPreview,
+    Feature.desktopDownloads,
+    Feature.systemMediaControls,
+    Feature.trayPlayback,
+    Feature.windowChrome,
+    Feature.jumpList,
+  },
   TargetPlatform.linux: {Feature.webmAudio, Feature.justAudioMediaKit},
   TargetPlatform.iOS: <Feature>{},
   TargetPlatform.macOS: <Feature>{},
@@ -49,7 +62,7 @@ void main() {
     expect(android.enabled, _shipped[TargetPlatform.android]);
   });
 
-  test('Windows previews its new features without shipping them', () {
+  test('Windows ships its desktop features and no other platform gets them', () {
     const windowsOnly = [
       Feature.providerSidecar,
       Feature.mpvEngine,
@@ -68,7 +81,7 @@ void main() {
           reason: feature.name);
       expect(
           Features.resolve(TargetPlatform.windows, preview: false).has(feature),
-          isFalse,
+          isTrue,
           reason: feature.name);
       for (final other
           in TargetPlatform.values.where((p) => p != TargetPlatform.windows)) {
