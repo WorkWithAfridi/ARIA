@@ -2,6 +2,103 @@
 
 All notable changes to Stillwave. Generated from commit messages by [git-cliff](https://git-cliff.org).
 
+## [1.1.0] - 2026-12-21
+
+### Features
+
+- **platform:** Feature flag table so one platform's changes cannot reach another ([483fa9f](https://github.com/WorkWithAfridi/Stillwave/commit/483fa9fa0b3b513bebd647bbc084759d0332358d))
+- **windows:** Provider sidecar and Dart transport behind the providerSidecar flag ([f386838](https://github.com/WorkWithAfridi/Stillwave/commit/f386838df612d3f551bfb21410749e6419a887ab))
+- **windows:** Libmpv playback engine behind the mpvEngine flag ([473c797](https://github.com/WorkWithAfridi/Stillwave/commit/473c797598c6a3f8a79dd057b94a0c13142b859e))
+- **desktop:** Now-playing bar, queue/lyrics panel, shortcuts and context menu ([43435ca](https://github.com/WorkWithAfridi/Stillwave/commit/43435ca9354fb78542840a858898932052429bcc))
+- **windows:** System media controls, tray, window state and single instance ([aa9c905](https://github.com/WorkWithAfridi/Stillwave/commit/aa9c9050afb0953b50384fded0d9e595557505d3))
+- **windows:** Downloads in Dart with ranged fetches and ffmpeg MP3 encoding ([138f45b](https://github.com/WorkWithAfridi/Stillwave/commit/138f45b4fd31312529a37ffed2f10db70d0f49b1))
+- **windows:** Pooled libmpv preview engine for Explore behind pooledPreview ([1164938](https://github.com/WorkWithAfridi/Stillwave/commit/116493857f3c6218e8cea0c8aed542a949444fd2))
+- **windows:** Audio output picker and taskbar jump list ([372fc9f](https://github.com/WorkWithAfridi/Stillwave/commit/372fc9f8d360728da59d632be351ad730128fb3b))
+- **windows:** Promote the Windows desktop features to stable ([a0de7bc](https://github.com/WorkWithAfridi/Stillwave/commit/a0de7bc6c59f963444056d80c2ee1e08a2748e81))
+- **windows:** Backup files through the native file dialogs ([dd8baca](https://github.com/WorkWithAfridi/Stillwave/commit/dd8bacad035c6381bd0f2f1c79780461fa95cf01))
+- **windows:** Port SABR to the shared core and serve it through the loopback server ([98b37c6](https://github.com/WorkWithAfridi/Stillwave/commit/98b37c6640f2a6d3efc6a5cf8b100b06efe9ed4e))
+- **windows:** Hidden WebView2 host for BotGuard behind the potoken channel ([845e278](https://github.com/WorkWithAfridi/Stillwave/commit/845e278875f8bcd742e686d95e33901f363efb05))
+- **windows:** PoToken provider through a hidden WebView2 ([70e7c89](https://github.com/WorkWithAfridi/Stillwave/commit/70e7c8983f6b2c40b6feea017a74026e77a68626))
+- **desktop:** Input modality, hover widgets and shelf arrows ([5728919](https://github.com/WorkWithAfridi/Stillwave/commit/5728919a96f1c6f21e612b50ae1b6e66ecc1baff))
+- **desktop:** Hover actions, right-click menus and safe rows for the mouse ([a59ac3f](https://github.com/WorkWithAfridi/Stillwave/commit/a59ac3ff7eca4a601a518ac8226979c3288a116f))
+- **desktop:** Explore with the wheel, keys, chevrons and an up-next list ([45aa61c](https://github.com/WorkWithAfridi/Stillwave/commit/45aa61cd1273098b025922117f2e447e1f423b2e))
+- **desktop:** Sheets become dialogs for a mouse ([6c4a645](https://github.com/WorkWithAfridi/Stillwave/commit/6c4a645ef5bee6376e43d13b250b245f55bf46c0))
+- **desktop:** Player scrub hover, wheel and keys, two columns, Esc, focus feedback ([3f13609](https://github.com/WorkWithAfridi/Stillwave/commit/3f1360912cdde49508b1250c89f96c1d54877a24))
+- **desktop:** Two-pane Settings, song tables and keyboard compare ([5f707e4](https://github.com/WorkWithAfridi/Stillwave/commit/5f707e48768955077833274dfccbf90b82161d52))
+- **desktop:** Complete Windows mouse and keyboard interactions ([30dcb3c](https://github.com/WorkWithAfridi/Stillwave/commit/30dcb3c0f1334f2961bfba7f7b73ad7f2fddc6b2))
+- **desktop:** Settings and Equalizer on the navigation rail ([16c53de](https://github.com/WorkWithAfridi/Stillwave/commit/16c53debd5be845f661151dc6fe1e09ac8a51a3b))
+- **desktop:** Shelves and chip rows become wrapping grids on wide windows ([3d6f510](https://github.com/WorkWithAfridi/Stillwave/commit/3d6f5101f5ad889e051962afc0294caea21dea5b))
+- **desktop:** Spotify-style Now playing panel beside the page ([e39029b](https://github.com/WorkWithAfridi/Stillwave/commit/e39029bcc6817eb216840e17c9074a9eb6588700))
+- **desktop:** One Now playing side menu with lyrics, queue and credits ([6e9d93b](https://github.com/WorkWithAfridi/Stillwave/commit/6e9d93b79b2b19f1b0407919af3349a965da61df))
+- **audio:** Shared EQ pipeline model, true response and audio feature flags ([37c811f](https://github.com/WorkWithAfridi/Stillwave/commit/37c811f29d43145a47bed3f2dffa43133718dea1))
+- **audio:** Stillwave DSP in the Media3 sink behind dspEngine ([173bbdf](https://github.com/WorkWithAfridi/Stillwave/commit/173bbdf9007868e9ba7b13a27ccdeebb8f52d541))
+- **eq:** Parametric, 15/31-band, tone, stereo and correction state ([66bb3fd](https://github.com/WorkWithAfridi/Stillwave/commit/66bb3fdc633cbf8f7b71722ee004ece1df29a797))
+- **desktop:** AfChain v2 renders the parametric pipeline for libmpv ([0b6f2ba](https://github.com/WorkWithAfridi/Stillwave/commit/0b6f2ba3154a6b5464247ed399b11473bf5ec83c))
+- **eq:** AutoEQ headphone correction search and profiles ([9fd55e1](https://github.com/WorkWithAfridi/Stillwave/commit/9fd55e13862ee78ea1377835d3a7d63137bf81f1))
+- **eq:** Parametric editor, true response curve, tone and headphone correction UI ([0d7194c](https://github.com/WorkWithAfridi/Stillwave/commit/0d7194c487d83038f90ed2d91889cad664e03053))
+- **audio:** Auto, High and Data saver streaming quality with Opus preference ([bda09ab](https://github.com/WorkWithAfridi/Stillwave/commit/bda09ab5b54b1f1437c67a1269fa951211f1b634))
+- **downloads:** Original format without re-encoding, MP3 at 320 kbps ([a812335](https://github.com/WorkWithAfridi/Stillwave/commit/a812335d9ba92942e8dc5963fddfbf1d0b1eb88c))
+- **audio:** Stream info readout on the equalizer page ([8ca8ea0](https://github.com/WorkWithAfridi/Stillwave/commit/8ca8ea0f5b435276b904b86b4c4521dcbc20b4a6))
+- **desktop:** Exclusive audio output setting ([de51c1b](https://github.com/WorkWithAfridi/Stillwave/commit/de51c1b111a1cec3f1db8487dba9dbabba18b78c))
+- **audio:** Enable verified audio features in release builds ([ae2d435](https://github.com/WorkWithAfridi/Stillwave/commit/ae2d435da97b880134d8d91b6bdf78dee9a594d2))
+
+### Bug fixes
+
+- **player:** Announce scrub values for the progress slider and clean analyzer baseline ([a0c006c](https://github.com/WorkWithAfridi/Stillwave/commit/a0c006caff637f6ecb0dfb32a039fc834455cf55))
+- **windows:** Serve streams through a loopback server in bounded ranges ([8e5ad6b](https://github.com/WorkWithAfridi/Stillwave/commit/8e5ad6bc87a8dd7d5f0ceb6c33246f69e582760c))
+- **desktop:** Grids show whole rows so no lone item sits on the last row ([f97bbf2](https://github.com/WorkWithAfridi/Stillwave/commit/f97bbf252d3cd3c0814abdcfd945f2d8763809e1))
+- **desktop:** The dock heart follows like toggles ([55c9206](https://github.com/WorkWithAfridi/Stillwave/commit/55c9206556de55281b56492898443758c49eb7dc))
+- **desktop:** Backdrop cover runs the full height instead of cutting off halfway ([b476c8c](https://github.com/WorkWithAfridi/Stillwave/commit/b476c8c627d43671c846a752cbb9999bb403c1d5))
+- **audio:** DSP stereo controls follow EQ bypass and Compare ([ea3964e](https://github.com/WorkWithAfridi/Stillwave/commit/ea3964e10e73e35cb4df9a9a1c50b5096dfffa2f))
+- **eq:** Level-matched hold to compare ([2eabdb7](https://github.com/WorkWithAfridi/Stillwave/commit/2eabdb75e4512abffa67d1210ef4afa16bfc56bd))
+- **audio:** No mpv volume boost above 100% without a limiter ([166fa03](https://github.com/WorkWithAfridi/Stillwave/commit/166fa03dd3e91ed964e48aff30dd899aa58f9b78))
+- **dsp:** Smooth limiter attack and slower release ([930b7e8](https://github.com/WorkWithAfridi/Stillwave/commit/930b7e8f2472ace4f3d65c1c7d34b08d9a30e7a4))
+- **desktop:** Plain shortcuts no longer fire while typing in a text field ([063b730](https://github.com/WorkWithAfridi/Stillwave/commit/063b73093aa422c5564c58ce1c4db75f6ef2dcb2))
+- **ci:** Track the Gradle wrapper for clean builds ([76068b0](https://github.com/WorkWithAfridi/Stillwave/commit/76068b03471c2479e61745e75724e48af03c549b))
+- **ci:** Stage release assets outside the checkout ([d9469c8](https://github.com/WorkWithAfridi/Stillwave/commit/d9469c80096c0ad6a42db6983082b5681c8dca82))
+
+### Design
+
+- **desktop:** Trim the dock to like, queue, output and volume ([ea6a5a5](https://github.com/WorkWithAfridi/Stillwave/commit/ea6a5a52b19ff5d3a6918a858184e57c1c1f4141))
+- **desktop:** Child screen title bar sits in the middle column ([121c7eb](https://github.com/WorkWithAfridi/Stillwave/commit/121c7eb607cd7ae4e4b4e84918c57749de5abf81))
+- **player:** Centre the full screen player vertically on wide windows ([bdee207](https://github.com/WorkWithAfridi/Stillwave/commit/bdee20720dfbea995eeb57fd6fd361b7152fb9db))
+
+### Refactoring
+
+- **android:** Move provider logic into a shared Kotlin core ([229fa64](https://github.com/WorkWithAfridi/Stillwave/commit/229fa64046bb791525d0185b533ead189bf10ab6))
+- **audio:** Remove loudness normalization ([d30cddd](https://github.com/WorkWithAfridi/Stillwave/commit/d30cddd5a2c91ce187804779e430b432a278dab3))
+
+### Documentation
+
+- **windows:** Research and phased plan for Windows parity ([c59f8d8](https://github.com/WorkWithAfridi/Stillwave/commit/c59f8d8212bc81986735db993614b3cc8ddb4004))
+- **platform:** Document the feature flag rules and record Windows D0/D1 status ([9c860de](https://github.com/WorkWithAfridi/Stillwave/commit/9c860de7be8fc19bfa13ffd87d68e6f36f2ee79f))
+- **windows:** Full plan with desktop layout, flag rollout, build/CI and task breakdown ([ae414cf](https://github.com/WorkWithAfridi/Stillwave/commit/ae414cf593bad5c2e21cc23c787149f5dbcb97c3))
+- **windows:** Update status to what is built and what remains ([0fd883e](https://github.com/WorkWithAfridi/Stillwave/commit/0fd883e5b47192a97c44d6562a5fc2ea8410034d))
+- **windows:** Release candidate status, Windows release steps and rollout ([8f89127](https://github.com/WorkWithAfridi/Stillwave/commit/8f89127232c7890a4c447b138fa36a47aaefef16))
+- **desktop:** Plan for adapting touch and gesture UI to mouse and keyboard ([a714bc3](https://github.com/WorkWithAfridi/Stillwave/commit/a714bc3c2777b98f352015ac650e1fd49f358e49))
+- **release:** Describe automatic releases ([da6dd4c](https://github.com/WorkWithAfridi/Stillwave/commit/da6dd4c13fbb85f246a0c4a2e65b256494a2dccb))
+- **readme:** Give the README a banner, feature cards and a friendlier voice ([7793ca9](https://github.com/WorkWithAfridi/Stillwave/commit/7793ca9857882e9e854b36b77da35ad96f223d16))
+- **readme:** Drop the duplicate screenshots section ([3fdcb0b](https://github.com/WorkWithAfridi/Stillwave/commit/3fdcb0ba04a6df71f8bcffde8a93a0a0ceb87100))
+- **audio:** Research and plan for audio quality and a parametric equalizer ([13206fc](https://github.com/WorkWithAfridi/Stillwave/commit/13206fc2be9d51e142d84164083b0fd81d550f85))
+- **audio:** Record what landed, findings and remaining work ([cf78325](https://github.com/WorkWithAfridi/Stillwave/commit/cf783250e4ba906b00b4fc4abbef4359dcdf0b36))
+- **readme:** Showcase the Windows build ([6fd91da](https://github.com/WorkWithAfridi/Stillwave/commit/6fd91da138a5d89c76290b37e36e73684cdeba6d))
+
+### Build and CI
+
+- **windows:** Release script staging a jlink core runtime and ffmpeg ([7316f26](https://github.com/WorkWithAfridi/Stillwave/commit/7316f26c79cf2c4efc0335f55cdcabf9747a11f6))
+- **windows:** Analyze, desktop tests, core build and release build ([aa3323f](https://github.com/WorkWithAfridi/Stillwave/commit/aa3323f640f957b87f31b1c8bd46152b2fffb475))
+- **windows:** Inno Setup installer, portable zip and optional signing ([690f6bf](https://github.com/WorkWithAfridi/Stillwave/commit/690f6bfe50b20b535ae6d1bd1c8b449e9b08e068))
+- **release:** Release automatically on every push to main ([fe7737c](https://github.com/WorkWithAfridi/Stillwave/commit/fe7737ca7814b425e392626b35faa06bb32bfb45))
+- **release:** Publish Windows installer and portable ZIP ([a30579e](https://github.com/WorkWithAfridi/Stillwave/commit/a30579e94eabc28dc99dd42c3857b857399204fd))
+
+### Dependencies
+
+- **deps:** Bump flutter_bloc from 9.1.3 to 9.1.4 ([fc974d2](https://github.com/WorkWithAfridi/Stillwave/commit/fc974d2aae43be9454805d8c5d9947943f86b3fe))
+
+### Maintenance
+
+- **ci:** Bump actions/checkout from 4 to 7 ([835faa2](https://github.com/WorkWithAfridi/Stillwave/commit/835faa256ef51ec4a92f45f8e3b82877e812bc95))
+
 ## [1.0.0] - 2026-12-21
 
 ### Features
@@ -79,6 +176,7 @@ All notable changes to Stillwave. Generated from commit messages by [git-cliff](
 - **nav:** Align active marker across five items ([0a95995](https://github.com/WorkWithAfridi/Stillwave/commit/0a959954451163e18c5e822f489b6eb9906d86fd))
 - **player:** Make the player options sheet scrollable ([7e479cd](https://github.com/WorkWithAfridi/Stillwave/commit/7e479cd3c74b0b61526642230777473d7fa965c7))
 - **android:** Center the adaptive launcher icon ([a00833e](https://github.com/WorkWithAfridi/Stillwave/commit/a00833ec630fa12ec6df91ea94d288d804f5dfcf))
+- **test:** Make flutter analyze clean so CI can gate on it ([12f1edb](https://github.com/WorkWithAfridi/Stillwave/commit/12f1edb36fccfc66eab8b07a62d3c821b4c62948))
 
 ### Design
 
@@ -159,10 +257,16 @@ All notable changes to Stillwave. Generated from commit messages by [git-cliff](
 - **onboarding:** Record the as-built onboarding and permissions channel ([26be70a](https://github.com/WorkWithAfridi/Stillwave/commit/26be70aa16a323a2ad128e10f982bc489448f8ee))
 - Describe the catalog bridge and layers without upstream app names ([725278f](https://github.com/WorkWithAfridi/Stillwave/commit/725278f6dd5e3191a1e01ef4f96ccfa48cd64ee0))
 - **readme:** Rewrite the README for open source with screenshots ([bae55a8](https://github.com/WorkWithAfridi/Stillwave/commit/bae55a8c0e605ef54f038783a2ef1262c9335dba))
+- **release:** Document CI, the release flow and signing secrets ([1066a9c](https://github.com/WorkWithAfridi/Stillwave/commit/1066a9c9c00d4074b804d6f6b2c20c16db6a5879))
 
 ### Tests
 
 - **player:** Assert artwork opens without hero motion ([b600961](https://github.com/WorkWithAfridi/Stillwave/commit/b600961f726ec354a717a835431f13b4bc4f1bf9))
+
+### Build and CI
+
+- Analyze, test and build an APK on every push to main ([75fe858](https://github.com/WorkWithAfridi/Stillwave/commit/75fe8588db701c051bfe9b60654180b16cec1324))
+- **release:** Publish tagged releases with signed builds and generated notes ([be6822b](https://github.com/WorkWithAfridi/Stillwave/commit/be6822b668491074a5beaa4af5a52c6712bd21fc))
 
 ### Maintenance
 
@@ -171,3 +275,5 @@ All notable changes to Stillwave. Generated from commit messages by [git-cliff](
 - **branding:** Clean font license whitespace ([0255aaf](https://github.com/WorkWithAfridi/Stillwave/commit/0255aafc4c4b0750e357feb5b956607fb6225a14))
 - **branding:** Use the new app icon everywhere and show it rounded in the app ([2258f9a](https://github.com/WorkWithAfridi/Stillwave/commit/2258f9a59e3bd8d6c74ec473441aa81eb80881e6))
 - **license:** License Stillwave under GPL-3.0 and credit third-party work ([c0c495e](https://github.com/WorkWithAfridi/Stillwave/commit/c0c495ed0d25c272abe0112ec34429f083266585))
+
+
