@@ -39,7 +39,7 @@ Tests: `test/home_signals_test.dart` (profile maths, event recording, hides, rot
 
 | Task | What it fetches | Where |
 | --- | --- | --- |
-| `catalog.discover(query, personalized, seeded)` | **Provider shelves** come from native `home` (`MetrolistBridge.kt`). That call does 4 hard-coded global *searches* ("Trending worldwide" = `global hit songs`, "New music", "Sounds around the world", "Artists to discover"), plus the anonymous InnerTube `home()` feed. A shelf that only holds an album or playlist is expanded into songs. **Personal search**: only when a `tasteSeed` exists, a plain search for `homeDiscoveryQuery` (for example `"<artist> <title> similar songs"`), stored as section `taste-seed`. | `catalog_view_model.dart`, `MetrolistBridge.kt` `"home"` |
+| `catalog.discover(query, personalized, seeded)` | **Provider shelves** come from native `home` (`CatalogBridge.kt`). That call does 4 hard-coded global *searches* ("Trending worldwide" = `global hit songs`, "New music", "Sounds around the world", "Artists to discover"), plus the anonymous InnerTube `home()` feed. A shelf that only holds an album or playlist is expanded into songs. **Personal search**: only when a `tasteSeed` exists, a plain search for `homeDiscoveryQuery` (for example `"<artist> <title> similar songs"`), stored as section `taste-seed`. | `catalog_view_model.dart`, `CatalogBridge.kt` `"home"` |
 | `_warmRelatedTracks()` | Up to 5 seeds (taste seed, 3 recent, 3 most played, 3 likes) get a YouTube Music **radio** (`watchQueue(RDAMVM<id>)`) of at most 24 tracks. If the radio fails, a "similar songs" search is used. **The result is cached forever per seed.** | `music_session.dart` |
 | `catalog.discoverItems(query)` | Typed artist/album/playlist search for the top taste artist, used for the "Artists for you" and "Albums & playlists" grids. | `catalog_view_model.dart` |
 
@@ -86,8 +86,8 @@ Each problem is ranked by impact on someone opening the app every day.
 
 ## 3. Research notes: what works elsewhere
 
-- **YouTube Music / Metrolist** (the reference project Stillwave already depends on for InnerTubeX):
-  - Metrolist stores an `Event` row per play (song id, timestamp, `playTime`).
+- **YouTube Music and open-source clients built on InnerTubeX:**
+  - Typical clients store an `Event` row per play (song id, timestamp, `playTime`).
   - Its *Quick picks* are radio/related tracks of the most-played songs **in a recent time window**, mixed with forgotten favorites (often played earlier, not recently).
   - Its Home also shows *Keep listening* (recent songs, albums and artists), *Similar to …* (from each top artist's related page) and the provider's chips.
   - Stillwave's model is close to this. What's missing is the event log and the time window.
@@ -103,14 +103,14 @@ Each problem is ranked by impact on someone opening the app every day.
   - Rotate and penalise recently *shown* items so the feed changes daily.
   - Keep explicit negative feedback as a hard filter.
   - Build one candidate pool per surface instead of one global pool.
-- **Licensing.** Metrolist is GPL-3.0. Reuse its *ideas* and the InnerTubeX library dependency that is already approved, but don't copy its Kotlin ranking code into the app without a licensing decision.
+- **Licensing.** Stillwave is GPL-3.0 (InnerTubeX is GPL-3.0). Reuse *ideas* from other clients, but write our own ranking code.
 
 ## 4. Plan
 
 Every phase stays inside the existing architecture:
 - Signals live in `PlaybackViewModel` / `MusicSession`.
 - Ranking stays a pure projection in `home_feed.dart`, so it remains testable without the network.
-- Provider calls go behind the domain repository contracts, with the Android work in `MetrolistBridge.kt`.
+- Provider calls go behind the domain repository contracts, with the Android work in `CatalogBridge.kt`.
 - Nothing new runs on progress ticks.
 
 ### Phase 1: Trustworthy signals (Dart only, highest value)

@@ -128,7 +128,7 @@ Device checks still worth doing by ear:
 
 ## 3. Research notes
 
-- **YouTube Music / Metrolist / InnerTune**: tapping a song starts a *watch
+- **YouTube Music and open-source clients**: tapping a song starts a *watch
   queue* (`RDAMVM<videoId>` radio). The rest is fetched with continuations as
   the listener nears the end. A context queue (album or playlist) plays its
   tracks, then "Autoplay" continues with radio seeded from the last track.

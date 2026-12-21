@@ -17,7 +17,7 @@ The UI and feature ViewModels remain shared. Local metadata persistence makes li
 
 ## Android provider strategy
 
-Android search, home shelves, and stream resolution use the pinned Metrolist InnerTubeX stack through `stillwave/metrolist`. The bridge uses its InnerTube client, remote player configuration and cipher services, BotGuard PO-token provider, content-aware client fallback, and client health feedback. Resolved direct audio streams and their required request headers are passed to Stillwave's existing audio engine. Stream URLs stay transient in memory.
+Android search, home shelves, and stream resolution use the pinned InnerTubeX library through `stillwave/catalog`. The bridge uses its InnerTube client, remote player configuration and cipher services, BotGuard PO-token provider, content-aware client fallback, and client health feedback. Resolved direct audio streams and their required request headers are passed to Stillwave's existing audio engine. Stream URLs stay transient in memory.
 
 Android resolution enables InnerTubeX SABR and passes its bootstrap into a seekable, disk-backed Media3 data source. SABR is attempted first when available, with the direct stream retained as a fallback candidate. The prior VisionOS InnerTube and Android SDK-less strategy remains the fallback implementation on non-Android targets. Android search applies InnerTubeX song, album, artist, and featured-playlist filters; provider-backed album, artist, and playlist pages load continuation pages as the user scrolls. Home also expands collection cards within its shelves.
 
@@ -71,7 +71,7 @@ Home preview sizes are independent of generated playlist contents. `GeneratedPla
 
 Search fills short initial category pages toward 30 unique items and preserves provider continuations for both categorized and All searches. All-search cursors retain each category's continuation. Failed page requests keep their retryable cursor and loaded items; query/category generations reject stale responses. Paging fetches real provider results rather than repeating a small preview.
 
-Search "Browse all" uses two bridge methods on `stillwave/metrolist`: `moods` (InnerTubeX `moodsAndGenres()`, tiles with title, `browseId`, `params`, colour; cached a day in `YoutubeMusicRepository`) and `moodPage` (`browsePage(browseId, params)`, expanded into `DiscoverySection`s). `stillwave/downloads` also answers `size` (file size of a downloaded track) for the Downloads page. The provider's unfiltered search page is not used because it omits songs and albums; All search stays a per-category fan-out.
+Search "Browse all" uses two bridge methods on `stillwave/catalog`: `moods` (InnerTubeX `moodsAndGenres()`, tiles with title, `browseId`, `params`, colour; cached a day in `YoutubeMusicRepository`) and `moodPage` (`browsePage(browseId, params)`, expanded into `DiscoverySection`s). `stillwave/downloads` also answers `size` (file size of a downloaded track) for the Downloads page. The provider's unfiltered search page is not used because it omits songs and albums; All search stays a per-category fan-out.
 
 Network/emulator checks: `flutter test integration_test/discovery_paging_test.dart -d <android-id>`. The background integration test additionally expects the host to send Home, media-next, pause and play at its logged stages; inspect `dumpsys media_session`, `dumpsys notification` and the service while locked, then return to the app before teardown. It does not change system volume or clear user preferences.
 
@@ -127,7 +127,7 @@ The Explore feed ([EXPLORE.md](EXPLORE.md)) plays clips on a separate player so 
 - `StillwavePreviewPlayer.kt` keeps up to three ExoPlayers (the card on screen and its neighbours). It is created with the playback engine in `StillwaveApplication` and uses the same SABR (`stillwave-sabr`) and HTTP data sources, so it plays every stream the main player can.
 - Channel `stillwave/preview`: `load {id, url, headers, startMs}`, `play {id, startMs, clipMs, loop}`, `pause`, `resume`, `release {keep}`, `stop`. Events on `stillwave/preview/events`: `{id, state: ready|playing|paused|ended|error|position, positionMs, durationMs}`. A 100 ms ticker does the fades, the clip end and the loop.
 - It requests audio focus and pauses on becoming noisy. Dart pauses the main player before a clip starts.
-- `stillwave/metrolist` method `hook(videoId)` reads the "Most replayed" heat markers from `next` (WEB client) and returns `{startMs, durationMs, score, markers}` or null.
+- `stillwave/catalog` method `hook(videoId)` reads the "Most replayed" heat markers from `next` (WEB client) and returns `{startMs, durationMs, score, markers}` or null.
 
 ### Library backup files (Android)
 
