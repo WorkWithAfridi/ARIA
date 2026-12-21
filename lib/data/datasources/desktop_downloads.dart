@@ -1,0 +1,356 @@
+part of '../../app/app.dart';
+
+/// How the downloads view model talks to the platform that saves files.
+/// Same method names on every platform: `download`, `cancel`, `size`,
+/// `exists`, `delete`, `share`; progress arrives through [onProgress].
+abstract interface class DownloadsChannel {
+  Future<T?> invokeMethod<T>(String method, [Object? arguments]);
+
+  /// Receives `{id, progress, stage}` maps while a download runs.
+  void onProgress(void Function(Map<String, Object?> event) handler);
+}
+
+/// Android: the `stillwave/downloads` channel (`StillwaveDownloads.kt`).
+class MethodChannelDownloads implements DownloadsChannel {
+  const MethodChannelDownloads(
+      [this._channel = const MethodChannel('stillwave/downloads')]);
+  final MethodChannel _channel;
+
+  @override
+  Future<T?> invokeMethod<T>(String method, [Object? arguments]) =>
+      _channel.invokeMethod<T>(method, arguments);
+
+  @override
+  void onProgress(void Function(Map<String, Object?> event) handler) {
+    _channel.setMethodCallHandler((call) async {
+      if (call.method == 'progress') {
+        handler(Map<String, Object?>.from(call.arguments as Map));
+      }
+      return null;
+    });
+  }
+}
+
+/// Where a bundled `ffmpeg.exe` is, if one is.
+String? locateFfmpeg() {
+  final sep = io.Platform.pathSeparator;
+  final appDir = io.File(io.Platform.resolvedExecutable).parent.path;
+  final candidates = [
+    io.Platform.environment['STILLWAVE_FFMPEG'],
+    '$appDir${sep}ffmpeg${sep}ffmpeg.exe',
+    '$appDir${sep}ffmpeg.exe',
+    'native/desktop/third_party/ffmpeg/ffmpeg.exe',
+  ];
+  for (final path in candidates) {
+    if (path != null && path.isNotEmpty && io.File(path).existsSync()) {
+      return io.File(path).absolute.path;
+    }
+  }
+  return null;
+}
+
+/// Desktop downloads in Dart: stream the audio into a temporary file, then
+/// encode it to MP3 192k with a bundled `ffmpeg.exe` (the same arguments as
+/// Android's FFmpegKit) and move it into `Music\Stillwave`. Without ffmpeg
+/// the original audio is saved as it came (`.m4a` or `.webm`).
+class DesktopDownloads implements DownloadsChannel {
+  DesktopDownloads(
+      {io.Directory? musicDirectory, String? ffmpeg, bool findFfmpeg = true})
+      : _music = musicDirectory,
+        _ffmpeg = ffmpeg ?? (findFfmpeg ? locateFfmpeg() : null);
+
+  final io.Directory? _music;
+  final String? _ffmpeg;
+  final _jobs = <String, _DownloadJob>{};
+  void Function(Map<String, Object?>)? _progress;
+
+  io.Directory get _folder {
+    final configured = _music;
+    if (configured != null) return configured;
+    final profile = io.Platform.environment['USERPROFILE'] ??
+        io.Platform.environment['HOME'] ??
+        '.';
+    return io.Directory(
+        '$profile${io.Platform.pathSeparator}Music${io.Platform.pathSeparator}Stillwave');
+  }
+
+  @override
+  void onProgress(void Function(Map<String, Object?> event) handler) =>
+      _progress = handler;
+
+  void _report(String id, double progress, [String stage = 'downloading']) =>
+      _progress?.call({'id': id, 'progress': progress, 'stage': stage});
+
+  static String _path(Object? uri) {
+    final text = uri as String? ?? '';
+    return text.startsWith('file:') ? Uri.parse(text).toFilePath() : text;
+  }
+
+  @override
+  Future<T?> invokeMethod<T>(String method, [Object? arguments]) async {
+    final args = arguments is Map
+        ? Map<String, Object?>.from(arguments)
+        : const <String, Object?>{};
+    final Object? result = switch (method) {
+      'download' => await _download(args),
+      'cancel' => _cancel(args['id'] as String? ?? ''),
+      'exists' => await _exists(_path(args['uri'])),
+      'size' => await _size(_path(args['uri'])),
+      'delete' => await _delete(_path(args['uri'])),
+      'share' => await _reveal(_path(args['uri'])),
+      _ => throw MissingPluginException(method),
+    };
+    return result as T?;
+  }
+
+  Object? _cancel(String id) {
+    final job = _jobs[id];
+    job?.cancelled = true;
+    job?.client?.close(force: true);
+    job?.process?.kill();
+    return null;
+  }
+
+  Future<bool> _exists(String path) async {
+    try {
+      final file = io.File(path);
+      return await file.exists() && await file.length() > 0;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<int> _size(String path) async {
+    try {
+      return await io.File(path).length();
+    } catch (_) {
+      return 0;
+    }
+  }
+
+  Future<bool> _delete(String path) async {
+    try {
+      final file = io.File(path);
+      if (!await file.exists()) return false;
+      await file.delete();
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// "Share" on desktop shows the file in Explorer.
+  Future<Object?> _reveal(String path) async {
+    try {
+      await io.Process.run('explorer.exe', ['/select,', path]);
+    } catch (_) {}
+    return null;
+  }
+
+  static String _fileName(String artist, String title, String id) {
+    final name =
+        '$artist - $title [$id]'.replaceAll(RegExp(r'[\\/:*?"<>|]'), '_');
+    return name.length > 180 ? name.substring(0, 180) : name;
+  }
+
+  Never _fail(String message) =>
+      throw PlatformException(code: 'download_failed', message: message);
+
+  Future<String> _download(Map<String, Object?> args) async {
+    final id = args['id'] as String? ?? '';
+    final uri = Uri.tryParse(args['url'] as String? ?? '');
+    if (id.isEmpty ||
+        uri == null ||
+        !(uri.scheme == 'https' ||
+            (uri.scheme == 'http' && uri.host == '127.0.0.1'))) {
+      _fail('No downloadable audio source available.');
+    }
+    final job = _jobs[id] = _DownloadJob();
+    final temp = io.Directory.systemTemp.createTempSync('stillwave-download-');
+    try {
+      final webm = args['container'] == 'webm';
+      final staged = io.File(
+          '${temp.path}${io.Platform.pathSeparator}source.${webm ? 'webm' : 'm4a'}');
+      await _fetch(
+          job,
+          id,
+          uri,
+          Map<String, String>.from((args['headers'] as Map?) ?? const {}),
+          staged);
+      if (job.cancelled) _fail('Download cancelled.');
+
+      final folder = _folder..createSync(recursive: true);
+      final name = _fileName(args['artist'] as String? ?? 'Unknown artist',
+          args['title'] as String? ?? 'Unknown', id);
+      final ffmpeg = _ffmpeg;
+      final io.File destination;
+      if (ffmpeg != null) {
+        destination =
+            io.File('${folder.path}${io.Platform.pathSeparator}$name.mp3');
+        final encoded =
+            io.File('${temp.path}${io.Platform.pathSeparator}encoded.mp3');
+        await _encode(job, id, ffmpeg, staged, encoded, args);
+        if (job.cancelled) _fail('Download cancelled.');
+        await _move(encoded, destination);
+      } else {
+        destination = io.File(
+            '${folder.path}${io.Platform.pathSeparator}$name.${webm ? 'webm' : 'm4a'}');
+        await _move(staged, destination);
+      }
+      if (await destination.length() == 0) _fail('Saved audio file is empty.');
+      return destination.uri.toString();
+    } on PlatformException {
+      rethrow;
+    } catch (error) {
+      _fail(job.cancelled
+          ? 'Download cancelled.'
+          : 'Download failed. Tap to retry.');
+    } finally {
+      _jobs.remove(id);
+      job.client?.close(force: true);
+      try {
+        temp.deleteSync(recursive: true);
+      } catch (_) {}
+    }
+  }
+
+  Future<void> _move(io.File from, io.File to) async {
+    try {
+      await from.rename(to.path);
+    } on io.FileSystemException {
+      await from.copy(to.path);
+    }
+  }
+
+  /// Largest range asked for at once. Whole-file requests to the stream
+  /// servers are throttled to playback speed; ranged ones are not.
+  static const _chunk = 4 * 1024 * 1024;
+
+  Future<void> _fetch(_DownloadJob job, String id, Uri uri,
+      Map<String, String> headers, io.File into) async {
+    final client = job.client = io.HttpClient()
+      ..connectionTimeout = const Duration(seconds: 20);
+    final sink = into.openWrite();
+    var bytes = 0;
+    int? total;
+    var last = DateTime.fromMillisecondsSinceEpoch(0);
+    try {
+      while (total == null || bytes < total) {
+        if (job.cancelled) _fail('Download cancelled.');
+        final request = await client.getUrl(uri);
+        headers.forEach(request.headers.set);
+        request.headers.set('range', 'bytes=$bytes-${bytes + _chunk - 1}');
+        final response = await request.close();
+        if (response.statusCode != 200 && response.statusCode != 206) {
+          await response.drain<void>();
+          _fail('Download server returned ${response.statusCode}.');
+        }
+        final type = response.headers.contentType?.mimeType ?? '';
+        if (type.contains('text') || type.contains('json')) {
+          await response.drain<void>();
+          _fail('Server did not return audio.');
+        }
+        final range = response.headers.value('content-range');
+        final match = range == null
+            ? null
+            : RegExp(r'bytes (\d+)-(\d+)/(\d+)').firstMatch(range);
+        if (response.statusCode == 206) {
+          if (match == null || int.parse(match.group(1)!) != bytes) {
+            await response.drain<void>();
+            _fail('Server returned the wrong part of the audio. Try again.');
+          }
+          total = int.parse(match.group(3)!);
+        } else {
+          // The server ignored the range and sent everything.
+          if (bytes != 0) {
+            await response.drain<void>();
+            _fail('Server returned the wrong part of the audio. Try again.');
+          }
+          total = response.contentLength > 0 ? response.contentLength : null;
+        }
+        var received = 0;
+        await for (final part in response) {
+          if (job.cancelled) _fail('Download cancelled.');
+          sink.add(part);
+          received += part.length;
+          bytes += part.length;
+          final now = DateTime.now();
+          if (total != null && now.difference(last).inMilliseconds > 250) {
+            last = now;
+            _report(id, bytes / total * .85);
+          }
+        }
+        if (received == 0) _fail('Incomplete audio file.');
+        // A 200 for the whole file ends the loop; ranged answers continue.
+        if (response.statusCode == 200) {
+          total ??= bytes;
+          break;
+        }
+      }
+    } finally {
+      await sink.close();
+    }
+    if (bytes == 0 || bytes != total) {
+      _fail('Incomplete audio file.');
+    }
+  }
+
+  Future<void> _encode(_DownloadJob job, String id, String ffmpeg,
+      io.File source, io.File destination, Map<String, Object?> args) async {
+    _report(id, .85, 'converting');
+    final seconds = (args['duration'] as num?)?.toDouble() ?? 0;
+    final process = job.process = await io.Process.start(ffmpeg, [
+      '-nostdin',
+      '-y',
+      '-nostats',
+      '-progress',
+      'pipe:1',
+      '-i',
+      source.path,
+      '-map',
+      '0:a:0',
+      '-vn',
+      '-c:a',
+      'libmp3lame',
+      '-b:a',
+      '192k',
+      '-id3v2_version',
+      '3',
+      '-metadata',
+      'title=${args['title'] ?? ''}',
+      '-metadata',
+      'artist=${args['artist'] ?? ''}',
+      '-metadata',
+      'album=${args['album'] ?? ''}',
+      '-f',
+      'mp3',
+      destination.path,
+    ]);
+    unawaited(process.stderr.drain<void>());
+    final lines = process.stdout
+        .transform(utf8.decoder)
+        .transform(const LineSplitter())
+        .listen((line) {
+      final match = RegExp(r'^out_time_(?:us|ms)=(\d+)').firstMatch(line);
+      if (match != null && seconds > 0) {
+        final fraction =
+            (int.parse(match.group(1)!) / 1e6 / seconds).clamp(0.0, 1.0);
+        _report(id, .85 + fraction * .14, 'converting');
+      }
+    });
+    final code = await process.exitCode;
+    await lines.cancel();
+    if (job.cancelled) _fail('Download cancelled.');
+    if (code != 0 ||
+        !destination.existsSync() ||
+        destination.lengthSync() == 0) {
+      _fail('Could not convert audio to MP3. Tap download to retry.');
+    }
+  }
+}
+
+class _DownloadJob {
+  bool cancelled = false;
+  io.HttpClient? client;
+  io.Process? process;
+}

@@ -33,6 +33,7 @@ part '../data/audio/af_chain.dart';
 part '../data/audio/mpv_audio_engine.dart';
 part '../data/audio/native_media3_audio_engine.dart';
 part '../data/audio/preview_engines.dart';
+part '../data/datasources/desktop_downloads.dart';
 part '../data/datasources/lyrics_repository.dart';
 part '../data/datasources/metrolist_platform.dart';
 part '../data/datasources/backup_files.dart';

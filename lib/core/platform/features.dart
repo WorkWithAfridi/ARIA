@@ -52,6 +52,9 @@ enum Feature {
   /// volume. Replaces `just_audio` on desktop.
   mpvEngine,
 
+  /// Downloads saved by Dart file I/O and a bundled ffmpeg (desktop).
+  desktopDownloads,
+
   /// System media controls (the Windows media flyout, media keys, lock
   /// screen and headset buttons) for the current song.
   systemMediaControls,
@@ -109,6 +112,7 @@ const _featureTable = <Feature, Map<TargetPlatform, FeatureStage>>{
   },
   Feature.downloads: {
     TargetPlatform.android: FeatureStage.stable,
+    TargetPlatform.windows: FeatureStage.preview,
   },
   Feature.homeWidgets: {
     TargetPlatform.android: FeatureStage.stable,
@@ -136,6 +140,9 @@ const _featureTable = <Feature, Map<TargetPlatform, FeatureStage>>{
     TargetPlatform.windows: FeatureStage.preview,
   },
   Feature.desktopShell: {
+    TargetPlatform.windows: FeatureStage.preview,
+  },
+  Feature.desktopDownloads: {
     TargetPlatform.windows: FeatureStage.preview,
   },
   Feature.systemMediaControls: {

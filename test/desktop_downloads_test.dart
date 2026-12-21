@@ -1,0 +1,190 @@
+import 'dart:io';
+import 'dart:math';
+import 'dart:typed_data';
+
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:stillwave/main.dart';
+
+void main() {
+  late HttpServer server;
+  late Directory music;
+  final audio =
+      Uint8List.fromList(List.generate(9 * 1024 * 1024 + 123, (i) => i % 251));
+  var behaviour = 'ok';
+
+  setUp(() async {
+    behaviour = 'ok';
+    music = Directory.systemTemp.createTempSync('sw-music-');
+    server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    server.listen((request) async {
+      switch (behaviour) {
+        case 'json':
+          request.response
+            ..headers.contentType = ContentType.json
+            ..write('{}');
+        case 'error':
+          request.response.statusCode = 403;
+        case 'slow':
+          request.response
+            ..headers.contentType = ContentType('audio', 'mp4')
+            ..contentLength = audio.length
+            ..add(audio.sublist(0, 1000));
+          await request.response.flush();
+          await Future<void>.delayed(const Duration(seconds: 30));
+        case 'noranges':
+          request.response
+            ..headers.contentType = ContentType('audio', 'mp4')
+            ..contentLength = audio.length
+            ..add(audio);
+        default:
+          // Honour Range like the stream servers do.
+          final range = request.headers.value('range');
+          final match = range == null
+              ? null
+              : RegExp(r'bytes=(\d+)-(\d+)').firstMatch(range);
+          if (match == null) {
+            request.response
+              ..headers.contentType = ContentType('audio', 'mp4')
+              ..contentLength = audio.length
+              ..add(audio);
+          } else {
+            final from = int.parse(match.group(1)!);
+            final to = min(int.parse(match.group(2)!), audio.length - 1);
+            request.response
+              ..statusCode = 206
+              ..headers.contentType = ContentType('audio', 'mp4')
+              ..headers.set('content-range', 'bytes $from-$to/${audio.length}')
+              ..contentLength = to - from + 1
+              ..add(audio.sublist(from, to + 1));
+          }
+      }
+      await request.response.close().catchError((_) {});
+    });
+  });
+
+  tearDown(() async {
+    await server.close(force: true);
+    music.deleteSync(recursive: true);
+  });
+
+  Map<String, Object?> args() => {
+        'id': 'abc',
+        'url': 'http://127.0.0.1:${server.port}/a',
+        'headers': <String, String>{},
+        'title': 'A: Song?',
+        'artist': 'Some/One',
+        'album': 'Album',
+        'container': 'mp4',
+        'duration': 10,
+      };
+
+  test('saves the audio under a safe name and reports progress', () async {
+    final downloads =
+        DesktopDownloads(musicDirectory: music, findFfmpeg: false);
+    final events = <Map<String, Object?>>[];
+    downloads.onProgress(events.add);
+    final uri = await downloads.invokeMethod<String>('download', args());
+    expect(uri, isNotNull);
+    final file = File(Uri.parse(uri!).toFilePath());
+    expect(file.existsSync(), isTrue);
+    expect(file.lengthSync(), audio.length);
+    expect(file.uri.pathSegments.last, 'Some_One - A_ Song_ [abc].m4a');
+    expect(await downloads.invokeMethod<bool>('exists', {'uri': uri}), isTrue);
+    expect(
+        await downloads.invokeMethod<int>('size', {'uri': uri}), audio.length);
+    expect(await downloads.invokeMethod<bool>('delete', {'uri': uri}), isTrue);
+    expect(await downloads.invokeMethod<bool>('exists', {'uri': uri}), isFalse);
+    expect(music.listSync().whereType<File>(), isEmpty);
+  });
+
+  test('a server that ignores ranges still downloads everything', () async {
+    behaviour = 'noranges';
+    final downloads =
+        DesktopDownloads(musicDirectory: music, findFfmpeg: false);
+    final uri = await downloads.invokeMethod<String>('download', args());
+    expect(File(Uri.parse(uri!).toFilePath()).lengthSync(), audio.length);
+  });
+
+  test('refuses anything that is not audio over https or loopback', () async {
+    final downloads =
+        DesktopDownloads(musicDirectory: music, findFfmpeg: false);
+    expect(
+        () => downloads.invokeMethod<String>(
+            'download', {...args(), 'url': 'http://example.com/a'}),
+        throwsA(isA<PlatformException>()));
+    behaviour = 'json';
+    expect(() => downloads.invokeMethod<String>('download', args()),
+        throwsA(isA<PlatformException>()));
+    behaviour = 'error';
+    expect(
+        () => downloads.invokeMethod<String>('download', args()),
+        throwsA(isA<PlatformException>()
+            .having((e) => e.message, 'message', contains('403'))));
+  });
+
+  test('a cancelled download publishes nothing', () async {
+    behaviour = 'slow';
+    final downloads =
+        DesktopDownloads(musicDirectory: music, findFfmpeg: false);
+    final result = downloads.invokeMethod<String>('download', args());
+    final failure = expectLater(result, throwsA(isA<PlatformException>()));
+    await Future<void>.delayed(const Duration(milliseconds: 400));
+    await downloads.invokeMethod<void>('cancel', {'id': 'abc'});
+    await failure;
+    expect(music.listSync(), isEmpty);
+  });
+
+  test('encodes to MP3 with ffmpeg when it is installed', () async {
+    final ffmpeg = locateFfmpeg();
+    if (ffmpeg == null) {
+      markTestSkipped('No ffmpeg.exe (set STILLWAVE_FFMPEG).');
+      return;
+    }
+    // A real WAV is needed for ffmpeg to decode; serve one.
+    final wav = BytesBuilder();
+    void i32(int v) => wav
+        .add(Uint8List(4)..buffer.asByteData().setInt32(0, v, Endian.little));
+    void i16(int v) => wav
+        .add(Uint8List(2)..buffer.asByteData().setInt16(0, v, Endian.little));
+    const rate = 44100, n = rate * 2;
+    wav.add('RIFF'.codeUnits);
+    i32(36 + n * 4);
+    wav.add('WAVEfmt '.codeUnits);
+    i32(16);
+    i16(1);
+    i16(2);
+    i32(rate);
+    i32(rate * 4);
+    i16(4);
+    i16(16);
+    wav.add('data'.codeUnits);
+    i32(n * 4);
+    for (var k = 0; k < n; k++) {
+      final v = 6000 * (k % 100 < 50 ? 1 : -1);
+      i16(v);
+      i16(v);
+    }
+    final body = wav.toBytes();
+    await server.close(force: true);
+    server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    server.listen((request) async {
+      request.response
+        ..headers.contentType = ContentType('audio', 'wav')
+        ..contentLength = body.length
+        ..add(body);
+      await request.response.close();
+    });
+    final downloads = DesktopDownloads(musicDirectory: music, ffmpeg: ffmpeg);
+    final events = <Map<String, Object?>>[];
+    downloads.onProgress(events.add);
+    final uri = await downloads
+        .invokeMethod<String>('download', {...args(), 'duration': 2});
+    final file = File(Uri.parse(uri!).toFilePath());
+    expect(file.path, endsWith('.mp3'));
+    expect(file.lengthSync(), greaterThan(1000));
+    final head = file.readAsBytesSync().sublist(0, 3);
+    expect(String.fromCharCodes(head), 'ID3');
+    expect(events.any((e) => e['stage'] == 'converting'), isTrue);
+  });
+}

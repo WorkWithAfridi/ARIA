@@ -57,6 +57,7 @@ void main() {
       Feature.systemMediaControls,
       Feature.trayPlayback,
       Feature.windowChrome,
+      Feature.desktopDownloads,
     ];
     for (final feature in windowsOnly) {
       expect(

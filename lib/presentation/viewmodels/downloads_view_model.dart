@@ -32,22 +32,32 @@ class DownloadsState {
 
 class DownloadsViewModel extends Cubit<DownloadsState> {
   DownloadsViewModel() : super(DownloadsState()) {
-    _channel.setMethodCallHandler((call) async {
-      if (call.method == 'progress' && !isClosed) {
-        final data = Map<String, dynamic>.from(call.arguments as Map);
-        final id = data['id'] as String;
-        if (state.progress.containsKey(id))
-          emit(state.copyWith(stages: {
-            ...state.stages,
-            id: data['stage'] as String? ?? 'downloading'
-          }, progress: {
-            ...state.progress,
-            id: (data['progress'] as num).toDouble().clamp(0, .99)
-          }));
+    _channel.onProgress((data) {
+      if (isClosed) return;
+      final id = data['id'] as String;
+      if (state.progress.containsKey(id)) {
+        emit(state.copyWith(stages: {
+          ...state.stages,
+          id: data['stage'] as String? ?? 'downloading'
+        }, progress: {
+          ...state.progress,
+          id: (data['progress'] as num).toDouble().clamp(0, .99)
+        }));
       }
     });
   }
-  static const _channel = MethodChannel('stillwave/downloads');
+  static DownloadsChannel? _platform;
+
+  /// The channel that saves files: Android's native service, or Dart file
+  /// I/O with ffmpeg on desktop.
+  static DownloadsChannel get _channel => _platform ??=
+      Features.current.has(Feature.desktopDownloads)
+          ? DesktopDownloads()
+          : const MethodChannelDownloads();
+
+  /// Replaces the channel; tests only.
+  static void debugUseChannel(DownloadsChannel? channel) => _platform = channel;
+
   Future<void> _queue = Future.value();
   final _cancelled = <String>{};
   Future<void> toggle(Song song,
