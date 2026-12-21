@@ -2,6 +2,12 @@ package com.workwithafridi.stillwave.desktop
 
 import com.sun.net.httpserver.HttpExchange
 import com.sun.net.httpserver.HttpServer
+import com.metrolist.innertubex.sabr.ExperimentalSabrApi
+import com.metrolist.innertubex.sabr.SabrAudioStream
+import com.metrolist.innertubex.sabr.SabrBootstrap
+import com.workwithafridi.stillwave.sabr.SabrInputStream
+import io.ktor.client.HttpClient
+import io.ktor.client.engine.okhttp.OkHttp
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.io.IOException
@@ -20,19 +26,25 @@ import java.util.concurrent.TimeUnit
  * seek is just another range. It listens on 127.0.0.1 only and ids are random.
  */
 class StreamServer(
+    private val cacheDir: java.io.File = java.io.File(System.getProperty("java.io.tmpdir"), "stillwave-sabr"),
     private val client: OkHttpClient = OkHttpClient.Builder()
         .connectTimeout(10, TimeUnit.SECONDS)
         .readTimeout(20, TimeUnit.SECONDS)
         .retryOnConnectionFailure(true)
         .build(),
 ) {
+    private class SabrSource(val bootstrap: SabrBootstrap, val stream: SabrInputStream)
+
     private class Source(val url: String, val headers: Map<String, String>, val mime: String, var length: Long?)
 
     private val sources = ConcurrentHashMap<String, Source>()
+    private val sabrSources = ConcurrentHashMap<String, SabrSource>()
+    private val sabrClient by lazy { HttpClient(OkHttp) }
     private val order = ArrayDeque<String>()
     private val server: HttpServer = HttpServer.create(InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 16).apply {
         executor = Executors.newCachedThreadPool { runnable -> Thread(runnable, "stream-server").apply { isDaemon = true } }
         createContext("/s/") { exchange -> serve(exchange) }
+        createContext("/a/") { exchange -> serveSabr(exchange) }
         start()
     }
 
@@ -50,7 +62,124 @@ class StreamServer(
         return "http://127.0.0.1:$port/s/$id"
     }
 
-    fun close() = server.stop(0)
+    /**
+     * Makes a SABR stream playable: libmpv reads `/a/<id>` with ordinary range
+     * requests and [SabrInputStream] turns them into SABR requests, the same
+     * stream Android feeds Media3. Null when the size is unknown (a range
+     * server needs it); the caller then keeps the direct URL.
+     */
+    @OptIn(ExperimentalSabrApi::class)
+    fun registerSabr(bootstrap: SabrBootstrap): String? {
+        val size = bootstrap.contentLengthBytes ?: return null
+        val id = UUID.randomUUID().toString()
+        val stream = SabrInputStream(
+            mediaSize = size,
+            expectedDurationMs = bootstrap.durationMs,
+            streamFactory = { initialPlayerTimeMs, position ->
+                SabrAudioStream(
+                    httpClient = sabrClient,
+                    bootstrap = bootstrap,
+                    maxRequestsWithoutProgress = 2,
+                    playbackPositionMs = position,
+                    initialPlayerTimeMs = initialPlayerTimeMs,
+                    tokenSupplier = { bootstrap.poToken?.takeIf { it.isNotEmpty() } },
+                ).chunks()
+            },
+            startImmediately = false,
+            tempDirectory = cacheDir.apply { mkdirs() },
+        )
+        sabrSources[id] = SabrSource(bootstrap, stream)
+        synchronized(order) {
+            order.addLast("a:$id")
+            while (order.size > MAX_SOURCES) {
+                val old = order.removeFirst()
+                if (old.startsWith("a:")) sabrSources.remove(old.drop(2))?.stream?.close() else sources.remove(old)
+            }
+        }
+        return "http://127.0.0.1:$port/a/$id"
+    }
+
+    private fun serveSabr(exchange: HttpExchange) {
+        try {
+            val source = sabrSources[exchange.requestURI.path.removePrefix("/a/")]
+            val total = source?.stream?.mediaSize
+            if (source == null || total == null || total <= 0) {
+                exchange.sendResponseHeaders(404, -1)
+                return
+            }
+            val (start, end, ranged) = parseRange(exchange.requestHeaders.getFirst("Range"), total)
+                ?: run {
+                    exchange.responseHeaders.add("Content-Range", "bytes */$total")
+                    exchange.sendResponseHeaders(416, -1)
+                    return
+                }
+            val mime = source.bootstrap.mimeType.substringBefore(';').ifBlank { "audio/webm" }
+            exchange.responseHeaders.add("Content-Type", mime)
+            exchange.responseHeaders.add("Accept-Ranges", "bytes")
+            if (ranged) exchange.responseHeaders.add("Content-Range", "bytes $start-$end/$total")
+            val length = end - start + 1
+            if (exchange.requestMethod == "HEAD") {
+                exchange.responseHeaders.add("Content-Length", length.toString())
+                exchange.sendResponseHeaders(if (ranged) 206 else 200, -1)
+                return
+            }
+            val stream = source.stream
+            stream.seekToMediaPosition(start)
+            val buffer = ByteArray(64 * 1024)
+            var position = start
+            // Read before answering so a failed SABR stream is an error status.
+            var count = try {
+                stream.readAtMediaPosition(position, buffer, 0, minOf(buffer.size.toLong(), end - position + 1).toInt())
+            } catch (_: IOException) {
+                exchange.sendResponseHeaders(502, -1)
+                return
+            }
+            if (count <= 0) {
+                exchange.sendResponseHeaders(502, -1)
+                return
+            }
+            exchange.sendResponseHeaders(if (ranged) 206 else 200, length)
+            exchange.responseBody.use { out ->
+                while (count > 0) {
+                    out.write(buffer, 0, count)
+                    position += count
+                    // The player's position is not known here; where it reads is close enough.
+                    source.bootstrap.durationMs?.let { stream.updatePlaybackPosition((position.toDouble() / total * it).toLong()) }
+                    if (position > end) break
+                    count = stream.readAtMediaPosition(position, buffer, 0, minOf(buffer.size.toLong(), end - position + 1).toInt())
+                }
+            }
+        } catch (_: IOException) {
+            // The player closed the connection or the stream failed mid-way.
+        } catch (error: Throwable) {
+            System.err.println("sabr server: ${error.message}")
+        } finally {
+            exchange.close()
+        }
+    }
+
+    /** `(start, end, ranged)` for a Range header over [total] bytes, or null when unsatisfiable. */
+    private fun parseRange(header: String?, total: Long): Triple<Long, Long, Boolean>? {
+        if (header == null || !header.startsWith("bytes=")) return Triple(0L, total - 1, false)
+        val parts = header.removePrefix("bytes=").substringBefore(',').split('-')
+        val first = parts.getOrNull(0).orEmpty()
+        val last = parts.getOrNull(1).orEmpty()
+        var start = 0L
+        var end = total - 1
+        when {
+            first.isEmpty() && last.isNotEmpty() -> start = (total - (last.toLongOrNull() ?: 0)).coerceAtLeast(0)
+            first.isNotEmpty() -> {
+                start = first.toLongOrNull() ?: return null
+                if (last.isNotEmpty()) end = minOf(end, last.toLongOrNull() ?: return null)
+            }
+        }
+        return if (start >= total || start > end) null else Triple(start, end, true)
+    }
+
+    fun close() {
+        sabrSources.values.forEach { it.stream.close() }
+        server.stop(0)
+    }
 
     private fun serve(exchange: HttpExchange) {
         try {

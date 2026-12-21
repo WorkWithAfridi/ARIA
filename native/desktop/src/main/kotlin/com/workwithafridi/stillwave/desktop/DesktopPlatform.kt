@@ -15,7 +15,7 @@ import kotlinx.serialization.json.jsonPrimitive
 import java.io.File
 
 /** Windows (and any JVM desktop) pieces for the shared core. */
-class DesktopPlatform(dataDir: File) : CorePlatform {
+class DesktopPlatform(private val dataDir: File) : CorePlatform {
     override val playerConfigRepository: PlayerConfigRepository = FilePlayerConfigRepository(File(dataDir, "player-config.json"))
 
     /** No attestation tokens yet; the client InnerTubeX picks first does not need one. */
@@ -25,11 +25,11 @@ class DesktopPlatform(dataDir: File) : CorePlatform {
 
     override val callbackDispatcher: CoroutineDispatcher = Dispatchers.Default
 
-    // SABR needs the loopback stream server (docs/WINDOWS.md 3.3).
-    override val supportsSabr = false
-    override fun registerSabr(bootstrap: SabrBootstrap): String? = null
+    // SABR plays through the loopback stream server (docs/WINDOWS.md 3.3).
+    override val supportsSabr = true
+    override fun registerSabr(bootstrap: SabrBootstrap): String? = streams.registerSabr(bootstrap)
 
-    private val streams by lazy { StreamServer() }
+    private val streams by lazy { StreamServer(File(dataDir, "sabr")) }
 
     override fun wrapDirectStream(url: String, headers: Map<String, String>, mimeType: String): String =
         streams.register(url, headers, mimeType)

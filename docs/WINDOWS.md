@@ -65,6 +65,15 @@ section wins.
   Needs a JDK with jmods (Temurin 21 works; Android Studio's JBR does not).
   The release build starts. Verified by hand that the bundled runtime answers
   a search.
+- **Streams (loopback server):** the sidecar hands libmpv a `127.0.0.1` URL
+  and fetches the real stream in 4 MB ranges (`StreamServer.kt`). googlevideo
+  throttles a request with no `Range` header to ~30 KB/s, which made 11 of 12
+  test songs stall; now 12 of 12 start (`integration_test/windows_reliability_test.dart`).
+  SABR is ported too: `SabrInputStream` moved from `android/` into
+  `native/core` (Android compiles it from there, unchanged) and the same server
+  serves it to libmpv. It only engages when the extractor picks a token-gated
+  client; today it picks VISIONOS (no token), so the SABR path is built but has
+  not carried a real stream yet. It needs a desktop PoToken provider (D5).
 - **Output devices:** libmpv's device list in a picker (bar button and
   Settings), remembered, back to the system default when the device goes, and
   feeding per-output EQ presets. Integration test on real hardware.
@@ -75,8 +84,7 @@ section wins.
   ffmpeg), plus a portable zip. Silent install, launch and uninstall verified.
   See `docs/RELEASE.md`. The core exits when the app does.
 - **Not done:** a minimal ffmpeg of a few MB instead of the 127 MB build,
-  loopback SABR (`supportsSabr` is false, so only direct URLs are used),
-  PoToken, code signing (needs a certificate), taskbar toolbar and progress,
+  PoToken (so SABR and tokenized clients stay unused), code signing (needs a certificate), taskbar toolbar and progress,
   mini-player window, an update check, DPI/Narrator passes, and a CI run of
   `.github/workflows/windows.yml`. The Android device check after the shared
   core refactor is also still owed.
