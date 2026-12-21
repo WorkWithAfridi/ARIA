@@ -275,6 +275,15 @@ class DesktopSettingsSection extends StatelessWidget {
                             orElse: () => AudioDeviceChoice.auto)
                         .label),
                     onTap: () => showOutputPicker(context)),
+              if (desktop.canUseExclusive)
+                SwitchListTile(
+                    secondary: const PhosphorAssetIcon(name: 'headphones'),
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Exclusive audio output'),
+                    subtitle: const Text(
+                        'Send audio straight to the device, skipping the Windows mixer. Other apps go silent while Stillwave plays.'),
+                    value: desktop.exclusiveAudio,
+                    onChanged: desktop.setExclusiveAudio),
               if (Features.current.has(Feature.desktopShell))
                 ListTile(
                     leading: const PhosphorAssetIcon(name: 'list-plus'),

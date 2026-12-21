@@ -28,6 +28,10 @@ class DesktopController extends ChangeNotifier {
 
   /// The saved output device id; `auto` follows the system default.
   String audioDevice = 'auto';
+
+  /// WASAPI exclusive mode (desktopDsp): bit-perfect output, other apps muted.
+  bool exclusiveAudio = false;
+  MpvAudioEngine? _mpv;
   bool _loaded = false;
   VolumeAudioEngine? _engine;
   AudioDeviceAudioEngine? _devices;
@@ -43,6 +47,7 @@ class DesktopController extends ChangeNotifier {
     final engine = session._engine;
     _engine = engine is VolumeAudioEngine ? engine : null;
     _devices = engine is AudioDeviceAudioEngine ? engine : null;
+    _mpv = engine is MpvAudioEngine ? engine : null;
     await _deviceSubscription?.cancel();
     _deviceSubscription = _devices?.audioDeviceChanges.listen((_) {
       final engine = _devices!;
@@ -79,6 +84,7 @@ class DesktopController extends ChangeNotifier {
           muted = map['muted'] as bool? ?? false;
           closeToTray = map['closeToTray'] as bool? ?? true;
           audioDevice = map['audioDevice'] as String? ?? 'auto';
+          exclusiveAudio = map['exclusiveAudio'] as bool? ?? false;
         }
       } catch (_) {
         // Defaults are fine.
@@ -86,6 +92,9 @@ class DesktopController extends ChangeNotifier {
       notifyListeners();
     }
     await _engine?.setVolume(effectiveVolume);
+    if (exclusiveAudio && Features.current.has(Feature.desktopDsp)) {
+      await _mpv?.setExclusive(true);
+    }
     final picker = _devices;
     if (picker != null && audioDevice != 'auto') {
       if (picker.audioDevices.any((d) => d.id == audioDevice)) {
@@ -108,6 +117,7 @@ class DesktopController extends ChangeNotifier {
             'muted': muted,
             'closeToTray': closeToTray,
             'audioDevice': audioDevice,
+            'exclusiveAudio': exclusiveAudio,
           }));
     } catch (_) {}
   }
@@ -139,6 +149,17 @@ class DesktopController extends ChangeNotifier {
     volume = value.clamp(0.0, 1.0);
     if (volume > 0) muted = false;
     unawaited(_engine?.setVolume(effectiveVolume));
+    _changed();
+  }
+
+  /// Whether this engine can take the device exclusively.
+  bool get canUseExclusive =>
+      _mpv != null && Features.current.has(Feature.desktopDsp);
+
+  void setExclusiveAudio(bool value) {
+    if (exclusiveAudio == value) return;
+    exclusiveAudio = value;
+    unawaited(_mpv?.setExclusive(value));
     _changed();
   }
 
