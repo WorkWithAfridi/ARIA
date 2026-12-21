@@ -209,6 +209,9 @@ class ExploreViewModel extends Cubit<ExploreState> {
     }
   }
 
+  /// One card forward or back: the wheel, the arrow keys and the chevrons.
+  Future<void> step(int delta) => show(state.index + delta);
+
   /// Moves to card [index] (a swipe, or the clip ending).
   Future<void> show(int index) async {
     if (_closed || index < 0) return;

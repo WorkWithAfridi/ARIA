@@ -151,7 +151,10 @@ class _ExplorePageState extends State<ExplorePage> {
                     }
                     final card = state.cards[i];
                     final onScreen = i == state.index;
-                    return _ExploreCardView(
+                    return WheelStep(
+                        enabled: Features.current.has(Feature.desktopExplore),
+                        onStep: (delta) => unawaited(_vm.step(delta)),
+                        child: _ExploreCardView(
                         key: ValueKey('explore-card-${card.song.id}'),
                         s: s,
                         card: card,
@@ -166,20 +169,89 @@ class _ExplorePageState extends State<ExplorePage> {
                             _vm.markLiked(card, true);
                           }
                         },
-                        leaveFor: _leaveFor);
+                        leaveFor: _leaveFor));
                   });
             }
             // The artwork backdrop is drawn by the shell ([ExploreBackdrop])
             // so it runs under the status bar.
-            return Stack(fit: StackFit.expand, children: [
-              body,
-              Positioned(
-                  top: 0,
-                  left: 0,
-                  right: 0,
-                  child: _ExploreHeader(state: state, vm: _vm)),
-            ]);
+            return LayoutBuilder(builder: (context, box) {
+              final wide = Features.current.has(Feature.desktopExplore) &&
+                  box.maxWidth >= 900 &&
+                  state.cards.isNotEmpty;
+              return Stack(fit: StackFit.expand, children: [
+                if (wide)
+                  Row(children: [
+                    Expanded(child: body),
+                    _UpNextPanel(s: s, state: state, vm: _vm),
+                  ])
+                else
+                  body,
+                Positioned(
+                    top: 0,
+                    left: 0,
+                    right: 0,
+                    child: _ExploreHeader(state: state, vm: _vm)),
+              ]);
+            });
           }));
+}
+
+/// Desktop: the songs coming next, beside the card. Click one to jump to it.
+class _UpNextPanel extends StatelessWidget {
+  const _UpNextPanel({required this.s, required this.state, required this.vm});
+  final MusicSession s;
+  final ExploreState state;
+  final ExploreViewModel vm;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final upcoming = [
+      for (var i = state.index + 1;
+          i < state.cards.length && i <= state.index + 8;
+          i++)
+        i
+    ];
+    return SizedBox(
+        width: 340,
+        child: Padding(
+            padding: const EdgeInsets.fromLTRB(0, 64, 16, 12),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Padding(
+                  padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
+                  child: Text('Up next', style: theme.textTheme.titleMedium)),
+              Expanded(
+                  child: upcoming.isEmpty
+                      ? Padding(
+                          padding: const EdgeInsets.all(8),
+                          child: Text('Looking for more songs…',
+                              style: theme.textTheme.bodyMedium?.copyWith(
+                                  color: theme.colorScheme.onSurfaceVariant)))
+                      : ListView(children: [
+                          for (final i in upcoming)
+                            ActionMenuArea(
+                                key: ValueKey('upnext-${state.cards[i].song.id}'),
+                                actions: (menuContext) => trackActions(
+                                    menuContext, s, state.cards[i].song),
+                                child: ListTile(
+                                    contentPadding:
+                                        const EdgeInsets.symmetric(horizontal: 8),
+                                    shape: RoundedRectangleBorder(
+                                        borderRadius: BorderRadius.circular(16)),
+                                    leading: ClipRRect(
+                                        borderRadius: BorderRadius.circular(10),
+                                        child: Art(
+                                            song: state.cards[i].song, size: 48)),
+                                    title: Text(state.cards[i].song.title,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis),
+                                    subtitle: Text(state.cards[i].song.artist,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis),
+                                    onTap: () => unawaited(vm.show(i)))),
+                        ])),
+            ])));
+  }
 }
 
 /// The blurred artwork of the card on screen, full screen behind the shell's
@@ -230,6 +302,19 @@ class _ExploreHeader extends StatelessWidget {
                         showCheckmark: false,
                         onSelected: (_) => vm.setMode(mode))),
             ]))),
+        if (Features.current.has(Feature.desktopExplore) && state.cards.isNotEmpty) ...[
+          IconButton(
+              key: const ValueKey('explore-previous'),
+              tooltip: 'Previous song (↑)',
+              onPressed: state.index > 0 ? () => unawaited(vm.step(-1)) : null,
+              icon: const PhosphorAssetIcon(name: 'caret-up')),
+          IconButton(
+              key: const ValueKey('explore-next'),
+              tooltip: 'Next song (↓)',
+              onPressed: () => unawaited(vm.step(1)),
+              icon: const PhosphorAssetIcon(name: 'caret-down')),
+          const SizedBox(width: 8),
+        ],
       ]));
 }
 
@@ -265,7 +350,10 @@ class _ExploreCardView extends StatelessWidget {
       final width = min(constraints.maxWidth, 480.0);
       // The art shrinks on short screens so the details and actions fit.
       final art = max(120.0, min(width - 48, constraints.maxHeight - 56 - 260));
-      return Center(
+      return ActionMenuArea(
+          actions: (menuContext) =>
+              _exploreActions(menuContext, s, card, leaveFor),
+          child: Center(
           child: SizedBox(
               width: width,
               child: Padding(
@@ -281,9 +369,15 @@ class _ExploreCardView extends StatelessWidget {
                                     onTap:
                                         onScreen ? s.explore.togglePlay : null,
                                     onDoubleTap: onDoubleTap,
-                                    onLongPress: () => _showExploreActions(
-                                        context, s, card, leaveFor),
-                                    child: SizedBox.square(
+                                    onLongPress: Features.current
+                                                .has(Feature.desktopExplore) &&
+                                            InputModality.pointerFirst
+                                        ? null
+                                        : () => _showExploreActions(
+                                            context, s, card, leaveFor),
+                                    child: MouseRegion(
+                                        cursor: SystemMouseCursors.click,
+                                        child: SizedBox.square(
                                         dimension: art,
                                         child: Stack(
                                             fit: StackFit.expand,
@@ -315,7 +409,7 @@ class _ExploreCardView extends StatelessWidget {
                                               Center(
                                                   child: _HeartBurst(
                                                       count: burst)),
-                                            ])))))),
+                                            ]))))))),
                     const SizedBox(height: 16),
                     Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
                       Expanded(
@@ -375,7 +469,7 @@ class _ExploreCardView extends StatelessWidget {
                                 builder: (context, value, _) =>
                                     _ClipProgress(value: value))
                             : const _ClipProgress(value: 0)),
-                  ]))));
+                  ])))));
     });
   }
 }
@@ -526,12 +620,13 @@ class _ActionRail extends StatelessWidget {
             s.explore.markSaved(card);
             showPlaylistPicker(context, s, song);
           }),
-      _RailButton(
-          key: const ValueKey('explore-more'),
-          icon: 'dots-three',
-          label: 'More',
-          tooltip: 'More options',
-          onPressed: () => _showExploreActions(context, s, card, leaveFor)),
+      Builder(
+          builder: (anchor) => _RailButton(
+              key: const ValueKey('explore-more'),
+              icon: 'dots-three',
+              label: 'More',
+              tooltip: 'More options',
+              onPressed: () => _showExploreActions(anchor, s, card, leaveFor))),
     ]);
   }
 }
@@ -578,61 +673,100 @@ class _RailButton extends StatelessWidget {
   }
 }
 
+typedef _ExploreItem = ({
+  String icon,
+  String title,
+  String? subtitle,
+  VoidCallback run
+});
+
+/// What a card can do, for the phone sheet and the desktop menu alike.
+List<_ExploreItem> _exploreItems(BuildContext context, MusicSession s,
+    ExploreCard card, Future<void> Function(Future<void> Function()) leaveFor) {
+  final song = card.song;
+  final artistKey = homeArtistKey(song);
+  _ExploreItem item(String icon, String title, VoidCallback run,
+          {String? subtitle}) =>
+      (icon: icon, title: title, subtitle: subtitle, run: run);
+  return [
+    item(
+        s.explore.state.loop ? 'repeat-once' : 'repeat',
+        s.explore.state.loop ? 'Stop looping clips' : 'Loop this clip',
+        () => s.explore.setLoop(!s.explore.state.loop)),
+    item('queue', 'Play next', () => s.addToQueue(song, next: true)),
+    item('list-plus', 'Add to playlist', () {
+      s.explore.markSaved(card);
+      showPlaylistPicker(context, s, song);
+    }),
+    if (song.videoId != null)
+      item('copy', 'Copy link', () {
+        Clipboard.setData(ClipboardData(
+            text: 'https://music.youtube.com/watch?v=${song.videoId}'));
+        ScaffoldMessenger.maybeOf(context)
+            ?.showSnackBar(const SnackBar(content: Text('Link copied')));
+      }),
+    item('user', 'Go to artist',
+        () => leaveFor(() async => openArtist(context, s, song))),
+    if (song.providerAlbumId != null || song.albumId.isNotEmpty)
+      item('vinyl-record', 'Go to album',
+          () => leaveFor(() async => openAlbum(context, s, song))),
+    item('eye-slash', 'Not interested', () {
+      s.hideTrack(song);
+      s.explore.reject(card);
+      _showHideUndo(context, 'You won\'t see this song again',
+          () => s.unhideTrack(song.id));
+    }, subtitle: 'Hide this song everywhere'),
+    if (artistKey.isNotEmpty)
+      item('minus-circle', 'Don\'t recommend ${song.artist}', () {
+        s.hideArtist(song);
+        s.explore.reject(card);
+        _showHideUndo(
+            context, '${song.artist} hidden', () => s.unhideArtist(artistKey));
+      }),
+  ];
+}
+
+/// The card's actions as menu entries.
+List<TrackAction> _exploreActions(BuildContext context, MusicSession s,
+        ExploreCard card, Future<void> Function(Future<void> Function()) leaveFor) =>
+    [
+      for (final item in _exploreItems(context, s, card, leaveFor))
+        (label: item.title, run: item.run)
+    ];
+
 void _showExploreActions(BuildContext context, MusicSession s, ExploreCard card,
     Future<void> Function(Future<void> Function()) leaveFor) {
   final song = card.song;
-  final artistKey = homeArtistKey(song);
+  // A mouse gets a menu at the button instead of a sheet.
+  if (Features.current.has(Feature.desktopExplore) &&
+      InputModality.pointerFirst) {
+    unawaited(
+        showActionMenuFor(context, _exploreActions(context, s, card, leaveFor)));
+    return;
+  }
+  final items = _exploreItems(context, s, card, leaveFor)
+      .where((item) => item.title != 'Add to playlist' && item.title != 'Go to artist')
+      .toList();
   showModalBottomSheet<void>(
       context: context,
       showDragHandle: true,
-      builder: (c) {
-        Widget item(String icon, String title, VoidCallback onTap,
-                {String? subtitle}) =>
+      builder: (c) => SafeArea(
+              child: ListView(shrinkWrap: true, children: [
             ListTile(
-                leading: PhosphorAssetIcon(name: icon),
-                title: Text(title),
-                subtitle: subtitle == null ? null : Text(subtitle),
-                onTap: () {
-                  Navigator.pop(c);
-                  onTap();
-                });
-        return SafeArea(
-            child: ListView(shrinkWrap: true, children: [
-          ListTile(
-              title: Text(song.title,
-                  maxLines: 1, overflow: TextOverflow.ellipsis),
-              subtitle: Text(card.reason,
-                  maxLines: 1, overflow: TextOverflow.ellipsis)),
-          item(
-              s.explore.state.loop ? 'repeat-once' : 'repeat',
-              s.explore.state.loop ? 'Stop looping clips' : 'Loop this clip',
-              () => s.explore.setLoop(!s.explore.state.loop)),
-          item('queue', 'Play next', () => s.addToQueue(song, next: true)),
-          if (song.videoId != null)
-            item('copy', 'Copy link', () {
-              Clipboard.setData(ClipboardData(
-                  text: 'https://music.youtube.com/watch?v=${song.videoId}'));
-              ScaffoldMessenger.maybeOf(context)
-                  ?.showSnackBar(const SnackBar(content: Text('Link copied')));
-            }),
-          if (song.providerAlbumId != null || song.albumId.isNotEmpty)
-            item('vinyl-record', 'Go to album',
-                () => leaveFor(() async => openAlbum(context, s, song))),
-          item('eye-slash', 'Not interested', () {
-            s.hideTrack(song);
-            s.explore.reject(card);
-            _showHideUndo(context, 'You won\'t see this song again',
-                () => s.unhideTrack(song.id));
-          }, subtitle: 'Hide this song everywhere'),
-          if (artistKey.isNotEmpty)
-            item('minus-circle', 'Don\'t recommend ${song.artist}', () {
-              s.hideArtist(song);
-              s.explore.reject(card);
-              _showHideUndo(context, '${song.artist} hidden',
-                  () => s.unhideArtist(artistKey));
-            }),
-        ]));
-      });
+                title: Text(song.title,
+                    maxLines: 1, overflow: TextOverflow.ellipsis),
+                subtitle: Text(card.reason,
+                    maxLines: 1, overflow: TextOverflow.ellipsis)),
+            for (final item in items)
+              ListTile(
+                  leading: PhosphorAssetIcon(name: item.icon),
+                  title: Text(item.title),
+                  subtitle: item.subtitle == null ? null : Text(item.subtitle!),
+                  onTap: () {
+                    Navigator.pop(c);
+                    item.run();
+                  }),
+          ])));
 }
 
 class _ExploreLoading extends StatelessWidget {

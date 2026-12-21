@@ -67,6 +67,7 @@ part '../presentation/viewmodels/search_view_model.dart';
 part '../presentation/viewmodels/sleep_timer_view_model.dart';
 part '../presentation/viewmodels/track_theme_view_model.dart';
 part '../presentation/desktop/desktop_controller.dart';
+part '../presentation/desktop/desktop_pager.dart';
 part '../presentation/desktop/desktop_shortcuts.dart';
 part '../presentation/desktop/hover_widgets.dart';
 part '../presentation/desktop/input_modality.dart';

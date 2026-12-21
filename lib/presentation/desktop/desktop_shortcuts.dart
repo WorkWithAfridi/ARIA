@@ -15,10 +15,6 @@ class DesktopShortcuts extends StatelessWidget {
   static bool get _typing =>
       FocusManager.instance.primaryFocus?.context?.widget is EditableText;
 
-  VoidCallback _plain(VoidCallback action) => () {
-        if (!_typing) action();
-      };
-
   void _showHelp() {
     final context = navigatorKey.currentContext;
     if (context != null) showShortcutHelp(context);
@@ -56,15 +52,6 @@ class DesktopShortcuts extends StatelessWidget {
   Widget build(BuildContext context) {
     final desktop = DesktopController.instance;
     return CallbackShortcuts(bindings: {
-      const SingleActivator(LogicalKeyboardKey.space): _plain(() {
-        if (!s.busy) s.toggle();
-      }),
-      const SingleActivator(LogicalKeyboardKey.keyM):
-          _plain(desktop.toggleMute),
-      const SingleActivator(LogicalKeyboardKey.arrowRight, shift: true):
-          _plain(() => _seekBy(5)),
-      const SingleActivator(LogicalKeyboardKey.arrowLeft, shift: true):
-          _plain(() => _seekBy(-5)),
       const SingleActivator(LogicalKeyboardKey.arrowUp, control: true): () =>
           desktop.nudgeVolume(.05),
       const SingleActivator(LogicalKeyboardKey.arrowDown, control: true): () =>
@@ -94,14 +81,81 @@ class DesktopShortcuts extends StatelessWidget {
           desktop.togglePanel(DesktopPanel.lyrics),
       const SingleActivator(LogicalKeyboardKey.slash, control: true): () =>
           _showHelp(),
-      const SingleActivator(LogicalKeyboardKey.slash, shift: true):
-          _plain(_showHelp),
       const SingleActivator(LogicalKeyboardKey.arrowLeft, alt: true): () =>
           navigatorKey.currentState?.maybePop(),
       const SingleActivator(LogicalKeyboardKey.f5): _refresh,
       const SingleActivator(LogicalKeyboardKey.keyR, control: true,
           shift: true): _refresh,
-    }, child: child);
+    }, child: Focus(
+        canRequestFocus: false,
+        skipTraversal: true,
+        onKeyEvent: _plainKey,
+        child: child));
+  }
+
+  /// True while Explore is the page in front.
+  bool get _onExplore =>
+      Features.current.has(Feature.desktopExplore) &&
+      s.tab == NavigationViewModel.explore &&
+      !(navigatorKey.currentState?.canPop() ?? false);
+
+  /// Keys with no modifier. They act only when no text field has focus, and
+  /// they are *ignored* then (not swallowed), so typing a space or an M in
+  /// search still types it.
+  KeyEventResult _plainKey(FocusNode node, KeyEvent event) {
+    if (event is! KeyDownEvent && event is! KeyRepeatEvent) {
+      return KeyEventResult.ignored;
+    }
+    if (_typing) return KeyEventResult.ignored;
+    final key = event.logicalKey;
+    final keyboard = HardwareKeyboard.instance;
+    final shift = keyboard.isShiftPressed;
+    final modified = keyboard.isControlPressed ||
+        keyboard.isAltPressed ||
+        keyboard.isMetaPressed;
+    if (modified) return KeyEventResult.ignored;
+    final desktop = DesktopController.instance;
+
+    if (_onExplore && !shift) {
+      final explore = s.explore;
+      if (key == LogicalKeyboardKey.arrowDown ||
+          key == LogicalKeyboardKey.keyJ ||
+          key == LogicalKeyboardKey.pageDown) {
+        unawaited(explore.step(1));
+        return KeyEventResult.handled;
+      }
+      if (key == LogicalKeyboardKey.arrowUp ||
+          key == LogicalKeyboardKey.keyK ||
+          key == LogicalKeyboardKey.pageUp) {
+        unawaited(explore.step(-1));
+        return KeyEventResult.handled;
+      }
+      if (key == LogicalKeyboardKey.space) {
+        unawaited(explore.togglePlay());
+        return KeyEventResult.handled;
+      }
+    }
+    if (key == LogicalKeyboardKey.space && !shift) {
+      if (!s.busy) s.toggle();
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.keyM && !shift) {
+      desktop.toggleMute();
+      return KeyEventResult.handled;
+    }
+    if (shift && key == LogicalKeyboardKey.arrowRight) {
+      _seekBy(5);
+      return KeyEventResult.handled;
+    }
+    if (shift && key == LogicalKeyboardKey.arrowLeft) {
+      _seekBy(-5);
+      return KeyEventResult.handled;
+    }
+    if (shift && key == LogicalKeyboardKey.slash) {
+      _showHelp();
+      return KeyEventResult.handled;
+    }
+    return KeyEventResult.ignored;
   }
 }
 
@@ -120,6 +174,9 @@ const desktopShortcutHelp = <(String, String)>[
   ('Ctrl+Q / Ctrl+Y', 'Queue / lyrics panel'),
   ('Alt+←', 'Back'),
   ('F5', 'Refresh Home'),
+  ('↓ / J / PageDown', 'Explore: next song'),
+  ('↑ / K / PageUp', 'Explore: previous song'),
+  ('Space (in Explore)', 'Play or pause the clip'),
   ('? or Ctrl+/', 'This list'),
 ];
 
