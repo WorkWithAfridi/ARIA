@@ -1,0 +1,106 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:stillwave/main.dart';
+
+import 'screen_audit_test.dart' show captureUi;
+
+Future<MusicSession> _pump(WidgetTester tester, Size size, Set<Feature> features,
+    {GlobalKey? boundary}) async {
+  SharedPreferences.setMockInitialValues({});
+  tester.view.physicalSize = size;
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.resetPhysicalSize);
+  addTearDown(tester.view.resetDevicePixelRatio);
+  Features.debugUse(Features.only(features));
+  final s = MusicSession(persist: false);
+  await tester.pumpWidget(RepaintBoundary(
+      key: boundary,
+      child: SessionScope(
+          session: s,
+          child: MaterialApp(
+              theme: stillwaveTheme(Brightness.dark),
+              home: Shell(state: s)))));
+  await tester.pump(const Duration(milliseconds: 100));
+  return s;
+}
+
+Future<void> _finish(WidgetTester tester, MusicSession s) async {
+  await tester.pumpWidget(const SizedBox());
+  await tester.pump(const Duration(seconds: 13));
+  s.dispose();
+}
+
+const _desktop = {
+  Feature.desktopShell,
+  Feature.desktopInput,
+  Feature.desktopPlayer,
+  Feature.desktopLayouts,
+};
+
+void main() {
+  setUp(() {
+    final d = DesktopController.instance;
+    d.panelOpen = true;
+    d.panel = DesktopPanel.nowPlaying;
+  });
+  tearDown(() => Features.debugUse(null));
+
+  testWidgets('the docked panel opens on Now playing with artwork and cards',
+      (tester) async {
+    final key = GlobalKey();
+    final s = await _pump(tester, const Size(1440, 900), _desktop,
+        boundary: key);
+    s.play(s.current);
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.byType(NowPlayingPanel), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    if (const bool.fromEnvironment('CAPTURE_UI')) {
+      await captureUi(tester, key, 'windows-1440-now-playing-panel', true);
+    }
+    await tester.scrollUntilVisible(find.text('Next in queue'), 200,
+        scrollable: find.descendant(
+            of: find.byType(NowPlayingPanel),
+            matching: find.byType(Scrollable)));
+    expect(find.text('Credits'), findsOneWidget);
+    await tester.scrollUntilVisible(find.text('About the artist'), -200,
+        scrollable: find.descendant(
+            of: find.byType(NowPlayingPanel),
+            matching: find.byType(Scrollable)));
+    await _finish(tester, s);
+  });
+
+  testWidgets('the bar track toggles the panel and a button goes full screen',
+      (tester) async {
+    final s = await _pump(tester, const Size(1440, 900), _desktop);
+    s.play(s.current);
+    await tester.pump(const Duration(seconds: 1));
+    await tester.tap(find.descendant(
+        of: find.byType(NowPlayingBar), matching: find.text(s.current.title)));
+    await tester.pump();
+    expect(find.byType(NowPlayingPanel), findsNothing);
+    await tester.tap(find.byTooltip('Now playing view'));
+    await tester.pump();
+    expect(find.byType(NowPlayingPanel), findsOneWidget);
+    await tester.tap(find.byTooltip('Full screen player'));
+    await tester.pumpAndSettle(const Duration(milliseconds: 100));
+    expect(find.byType(NowPlaying), findsOneWidget);
+    await _finish(tester, s);
+  });
+
+  testWidgets('a narrow window overlays the panel; phones never get it',
+      (tester) async {
+    var s = await _pump(tester, const Size(1000, 800), _desktop);
+    s.play(s.current);
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.byType(NowPlayingPanel), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await _finish(tester, s);
+    s = await _pump(tester, const Size(390, 844), {});
+    s.play(s.current);
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.byType(NowPlayingPanel), findsNothing);
+    expect(find.byType(NowPlayingBar), findsNothing);
+    await _finish(tester, s);
+  });
+}

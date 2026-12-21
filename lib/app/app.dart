@@ -73,6 +73,7 @@ part '../presentation/desktop/desktop_shortcuts.dart';
 part '../presentation/desktop/hover_widgets.dart';
 part '../presentation/desktop/input_modality.dart';
 part '../presentation/desktop/now_playing_bar.dart';
+part '../presentation/desktop/now_playing_panel.dart';
 part '../presentation/desktop/output_picker.dart';
 part '../presentation/desktop/player_side_panel.dart';
 part '../presentation/views/audio/audio_view.dart';

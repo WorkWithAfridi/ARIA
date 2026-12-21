@@ -59,7 +59,11 @@ class _BarTrack extends StatelessWidget {
     final style = Theme.of(context).textTheme;
     return InkWell(
         borderRadius: BorderRadius.circular(12),
-        onTap: () => openPlayer(context, s),
+        // A window keeps browsing beside the song (Now playing panel); the
+        // full-screen player is the button at the end of the bar.
+        onTap: () => Features.current.has(Feature.desktopPlayer)
+            ? DesktopController.instance.togglePanel(DesktopPanel.nowPlaying)
+            : openPlayer(context, s),
         child: Row(children: [
           ClipRRect(
               borderRadius: BorderRadius.circular(10),
@@ -288,14 +292,33 @@ class _BarActions extends StatelessWidget {
     return LayoutBuilder(
         builder: (context, box) => ListenableBuilder(
             listenable: desktop,
-            builder: (context, _) =>
-                Row(mainAxisAlignment: MainAxisAlignment.end, children: [
+            builder: (context, _) => FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerRight,
+                child: IconButtonTheme(
+                    data: IconButtonThemeData(
+                        style: IconButton.styleFrom(
+                            minimumSize: const Size.square(40),
+                            tapTargetSize: MaterialTapTargetSize.shrinkWrap)),
+                    child: Row(mainAxisSize: MainAxisSize.min, children: [
                   IconButton(
                       tooltip: s.liked ? 'Unlike (Ctrl+L)' : 'Like (Ctrl+L)',
                       onPressed: () => s.like(s.current),
                       icon: PhosphorAssetIcon.fromMaterialIcon(
                           s.liked ? Icons.favorite : Icons.favorite_border,
                           color: s.liked ? scheme.secondary : null)),
+                  IconButton(
+                      tooltip: 'Now playing view',
+                      isSelected: desktop.panelOpen &&
+                          desktop.panel == DesktopPanel.nowPlaying,
+                      onPressed: () =>
+                          desktop.togglePanel(DesktopPanel.nowPlaying),
+                      icon: PhosphorAssetIcon.fromMaterialIcon(
+                          Icons.play_circle_outline,
+                          color: desktop.panelOpen &&
+                                  desktop.panel == DesktopPanel.nowPlaying
+                              ? scheme.secondary
+                              : null)),
                   IconButton(
                       tooltip: 'Lyrics (Ctrl+Y)',
                       isSelected: desktop.panelOpen &&
@@ -330,7 +353,7 @@ class _BarActions extends StatelessWidget {
                           name: desktop.effectiveVolume == 0
                               ? 'speakerSlash'
                               : 'speakerHigh')),
-                  if (box.maxWidth >= 300)
+                  if (box.maxWidth >= (desktop.devices.length > 1 ? 400 : 360))
                     SizedBox(
                         width: 104,
                         child: SliderTheme(
@@ -345,6 +368,10 @@ class _BarActions extends StatelessWidget {
                                     '${(v * 100).round()} percent',
                                 value: desktop.effectiveVolume,
                                 onChanged: desktop.setVolume))),
-                ])));
+                  IconButton(
+                      tooltip: 'Full screen player',
+                      onPressed: () => openPlayer(context, s),
+                      icon: const PhosphorAssetIcon(name: 'corners-out')),
+                ])))));
   }
 }

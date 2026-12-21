@@ -25,12 +25,25 @@ class PlayerSidePanel extends StatelessWidget {
                     width: width,
                     child: Column(children: [
                       Padding(
-                          padding: const EdgeInsets.fromLTRB(16, 12, 8, 4),
+                          padding: const EdgeInsets.fromLTRB(12, 12, 4, 4),
                           child: Row(children: [
                             Expanded(
-                                child: SegmentedButton<DesktopPanel>(
+                                child: FittedBox(
+                                    fit: BoxFit.scaleDown,
+                                    alignment: Alignment.centerLeft,
+                                    child: SegmentedButton<DesktopPanel>(
                                     showSelectedIcon: false,
+                                    style: const ButtonStyle(
+                                        visualDensity: VisualDensity.compact,
+                                        textStyle: WidgetStatePropertyAll(
+                                            TextStyle(fontSize: 13)),
+                                        padding: WidgetStatePropertyAll(
+                                            EdgeInsets.symmetric(
+                                                horizontal: 2))),
                                     segments: const [
+                                      ButtonSegment(
+                                          value: DesktopPanel.nowPlaying,
+                                          label: Text('Playing')),
                                       ButtonSegment(
                                           value: DesktopPanel.queue,
                                           label: Text('Queue')),
@@ -40,16 +53,18 @@ class PlayerSidePanel extends StatelessWidget {
                                     ],
                                     selected: {desktop.panel},
                                     onSelectionChanged: (value) =>
-                                        desktop.togglePanel(value.first))),
+                                        desktop.togglePanel(value.first)))),
                             IconButton(
                                 tooltip: 'Close panel',
                                 onPressed: desktop.closePanel,
                                 icon: PhosphorAssetIcon(name: 'x')),
                           ])),
                       Expanded(
-                          child: desktop.panel == DesktopPanel.queue
-                              ? _PanelQueue(s: s)
-                              : _PanelLyrics(s: s)),
+                          child: switch (desktop.panel) {
+                        DesktopPanel.nowPlaying => NowPlayingPanel(s: s),
+                        DesktopPanel.queue => _PanelQueue(s: s),
+                        DesktopPanel.lyrics => _PanelLyrics(s: s),
+                      }),
                     ])))));
   }
 }

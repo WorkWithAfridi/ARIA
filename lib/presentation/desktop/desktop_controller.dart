@@ -1,6 +1,6 @@
 part of '../../app/app.dart';
 
-enum DesktopPanel { queue, lyrics }
+enum DesktopPanel { nowPlaying, queue, lyrics }
 
 /// Desktop-only view state: the side panel and the output volume. Remembered
 /// between launches under its own preferences key so the main snapshot and
@@ -12,7 +12,7 @@ class DesktopController extends ChangeNotifier {
   static const _key = 'stillwave.desktop';
 
   bool panelOpen = true;
-  DesktopPanel panel = DesktopPanel.queue;
+  DesktopPanel panel = DesktopPanel.nowPlaying;
   double volume = 1;
   bool muted = false;
 
