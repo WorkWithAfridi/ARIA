@@ -88,7 +88,6 @@ class MpvAudioEngine
       AudioEqualizerSettings(enabled: true, bands: List.filled(10, 0.0));
   EqualizerProcessingStatus _eqStatus = EqualizerProcessingStatus.idle;
   String _appliedAf = '\u0000', _appliedChannels = '';
-  double? _loudnessDb;
   bool canNext = false, canPrevious = false;
 
   /// Called when the transport availability changes (used by the system media
@@ -309,7 +308,7 @@ class MpvAudioEngine
       final source = _sources[_sourceIndex];
       try {
         _opening = true;
-        await _applyEqualizer(immediately: true, loudnessDb: source.loudnessDb);
+        await _applyEqualizer(immediately: true);
         await _player
             .open(
                 mk.Media(source.uri.toString(),
@@ -396,10 +395,6 @@ class MpvAudioEngine
 
   // --- equalizer ----------------------------------------------------------
 
-  double? get _loudness => _sourceIndex >= 0 && _sourceIndex < _sources.length
-      ? _sources[_sourceIndex].loudnessDb
-      : null;
-
   @override
   void updateEqualizer(AudioEqualizerSettings settings) {
     _eqSettings = settings;
@@ -412,9 +407,8 @@ class MpvAudioEngine
   }
 
   Future<void> _applyEqualizer(
-      {bool immediately = false, double? loudnessDb}) async {
+      {bool immediately = false}) async {
     if (_closed) return;
-    final loudness = loudnessDb ?? _loudness;
     // The full chain needs a libmpv with more FFmpeg filters (docs/AUDIO.md
     // A3); the stock build gets the peak-only rendering.
     final filters = Features.current.has(Feature.desktopDsp)
@@ -436,9 +430,8 @@ class MpvAudioEngine
           await native.setProperty('audio-channels', channels);
         }
       }
-      _loudnessDb = loudness;
       await _pushVolume();
-      _setEqStatus(AfChain.isActive(_eqSettings, loudness, filters: filters)
+      _setEqStatus(AfChain.isActive(_eqSettings, filters: filters)
           ? EqualizerProcessingStatus.active
           : EqualizerProcessingStatus.bypassed);
     } catch (_) {
@@ -447,9 +440,9 @@ class MpvAudioEngine
     }
   }
 
-  /// The user's volume with the normalization and preamp gain folded in.
+  /// The user's volume with the preamp gain folded in.
   Future<void> _pushVolume() => _player.setVolume(AfChain.outputVolume(
-      _eqSettings, _loudnessDb, _volume,
+      _eqSettings, _volume,
       limiter: _limiter));
 
   /// Whether the current `af` ends in a limiter, so boosts are safe.

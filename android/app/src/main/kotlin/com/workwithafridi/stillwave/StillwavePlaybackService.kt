@@ -253,7 +253,6 @@ class StillwavePlaybackService : MediaSessionService() {
             .zip(intent.getStringArrayListExtra(EXTRA_HEADER_VALUES).orEmpty())
             .toMap()
         generation = intent.getLongExtra(EXTRA_GENERATION, generation)
-        loudnessDb = intent.getDoubleExtra(EXTRA_LOUDNESS, Double.NaN)
         applyEqualizer()
         val (mediaSource, sabrId) = buildSource(
             url = url,
@@ -309,7 +308,6 @@ class StillwavePlaybackService : MediaSessionService() {
     // at most one song is ever queued behind the current one.
     private var nextGeneration: Long? = null
     private var nextSabrId: String? = null
-    private var nextLoudnessDb = Double.NaN
 
     internal fun enqueueNext(arguments: Map<*, *>) {
         clearNext()
@@ -330,7 +328,6 @@ class StillwavePlaybackService : MediaSessionService() {
         player.addMediaSource(source)
         nextGeneration = (arguments["generation"] as? Number)?.toLong()
         nextSabrId = sabrId
-        nextLoudnessDb = (arguments["loudnessDb"] as? Number)?.toDouble() ?: Double.NaN
     }
 
     internal fun clearNext() {
@@ -344,7 +341,6 @@ class StillwavePlaybackService : MediaSessionService() {
         if (nextSabrId != activeSabrId) StillwaveSabrResources.release(nextSabrId)
         nextSabrId = null
         nextGeneration = null
-        nextLoudnessDb = Double.NaN
     }
 
     private fun promoteQueuedNext() {
@@ -352,7 +348,6 @@ class StillwavePlaybackService : MediaSessionService() {
         val previousSabrId = activeSabrId
         generation = next
         activeSabrId = nextSabrId
-        loudnessDb = nextLoudnessDb
         applyEqualizer()
         nextGeneration = null
         nextSabrId = null
@@ -421,8 +416,6 @@ class StillwavePlaybackService : MediaSessionService() {
     private var eqBands = DoubleArray(BAND_COUNT)
     private var preampDb = 0.0
     private var autoHeadroom = true
-    private var normalize = true
-    private var loudnessDb = Double.NaN
     private var eqStatus = "idle"
 
     internal fun configureEqualizer(intent: Intent): String {
@@ -430,7 +423,6 @@ class StillwavePlaybackService : MediaSessionService() {
         eqBands = intent.getDoubleArrayExtra(EXTRA_EQ_BANDS)?.takeIf { it.size == BAND_COUNT } ?: DoubleArray(BAND_COUNT)
         preampDb = intent.getDoubleExtra(EXTRA_EQ_PREAMP, 0.0).coerceIn(-12.0, MAX_PREAMP_DB)
         autoHeadroom = intent.getBooleanExtra(EXTRA_EQ_HEADROOM, true)
-        normalize = intent.getBooleanExtra(EXTRA_NORMALIZE, true)
         monoAudio = intent.getBooleanExtra(EXTRA_MONO, false)
         dspProcessor.mono = monoAudio
         dspMode = intent.getBooleanExtra(EXTRA_DSP, false)
@@ -457,12 +449,11 @@ class StillwavePlaybackService : MediaSessionService() {
         publishState()
     }
 
-    /** Track loudness, then the EQ preamp: one gain stage, so they never stack into clipping. */
+    /** The EQ preamp; tracks otherwise play at their own level. */
     private fun totalGainDb(): Double {
-        val level = if (normalize && loudnessDb.isFinite()) (-loudnessDb).coerceIn(-12.0, MAX_PREAMP_DB) else 0.0
-        if (!eqEnabled) return level
+        if (!eqEnabled) return 0.0
         val headroom = -(eqBands.maxOrNull() ?: 0.0).coerceAtLeast(0.0)
-        return level + if (autoHeadroom) min(preampDb, headroom) else preampDb
+        return if (autoHeadroom) min(preampDb, headroom) else preampDb
     }
 
     private fun volumeFor(gainDb: Double) = 10.0.pow(min(gainDb, 0.0) / 20).toFloat().coerceIn(0f, 1f)
@@ -512,10 +503,9 @@ class StillwavePlaybackService : MediaSessionService() {
      */
     private fun applyDsp() {
         if (dynamics != null || equalizer != null) releaseEqualizer()
-        val level = if (normalize && loudnessDb.isFinite()) (-loudnessDb).coerceIn(-12.0, MAX_PREAMP_DB) else 0.0
         dspProcessor.spec = DspSpec(
             filters = if (eqEnabled) dspFilters else emptyList(),
-            gainDb = level + if (eqEnabled) dspPreampDb else 0.0,
+            gainDb = if (eqEnabled) dspPreampDb else 0.0,
             // Compare and EQ off bypass the stereo controls too (mono stays,
             // it is an accessibility setting).
             balance = if (eqEnabled) dspStereo[0] else 0.0,
@@ -717,8 +707,6 @@ class StillwavePlaybackService : MediaSessionService() {
         const val EXTRA_HEADER_VALUES = "headerValues"
         const val EXTRA_GENERATION = "generation"
         const val EXTRA_TRANSITIONED = "transitioned"
-        const val EXTRA_LOUDNESS = "loudnessDb"
-        const val EXTRA_NORMALIZE = "normalize"
         const val EXTRA_MONO = "mono"
         const val EXTRA_DSP = "dsp"
         const val EXTRA_DSP_FILTERS = "dspFilters"

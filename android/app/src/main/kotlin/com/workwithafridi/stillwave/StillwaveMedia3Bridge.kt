@@ -121,7 +121,6 @@ internal class StillwaveMedia3Bridge(
                 intent.putExtra(StillwavePlaybackService.EXTRA_ALBUM, arguments["album"] as? String)
                 intent.putExtra(StillwavePlaybackService.EXTRA_ARTWORK, arguments["artwork"] as? String)
                 intent.putExtra(StillwavePlaybackService.EXTRA_VIDEO_ID, arguments["videoId"] as? String)
-                intent.putExtra(StillwavePlaybackService.EXTRA_LOUDNESS, (arguments["loudnessDb"] as? Number)?.toDouble() ?: Double.NaN)
                 intent.putExtra(StillwavePlaybackService.EXTRA_POSITION, (arguments["position"] as? Number)?.toLong() ?: 0L)
                 intent.putExtra(StillwavePlaybackService.EXTRA_GENERATION, (arguments["generation"] as? Number)?.toLong() ?: 0L)
                 val headers = arguments["headers"] as? Map<*, *> ?: emptyMap<Any, Any>()
@@ -153,7 +152,6 @@ internal class StillwaveMedia3Bridge(
             (raw?.get("preampDb") as? Number)?.toDouble()?.takeIf { it.isFinite() }
                 ?.coerceIn(-12.0, StillwavePlaybackService.MAX_PREAMP_DB) ?: 0.0)
         intent.putExtra(StillwavePlaybackService.EXTRA_EQ_HEADROOM, raw?.get("autoHeadroom") as? Boolean ?: true)
-        intent.putExtra(StillwavePlaybackService.EXTRA_NORMALIZE, raw?.get("normalize") as? Boolean ?: true)
         intent.putExtra(StillwavePlaybackService.EXTRA_MONO, raw?.get("mono") as? Boolean ?: false)
         // Stillwave's own DSP (Feature.dspEngine): the full filter list,
         // stereo and the preamp after Dart's automatic headroom.

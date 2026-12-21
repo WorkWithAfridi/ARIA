@@ -241,13 +241,6 @@ class _EqualizerPageState extends State<EqualizerPage> {
                       const Divider(height: 1),
                       const SizedBox(height: 20),
                       const SectionTitle('Output level'),
-                      SwitchListTile(
-                          contentPadding: EdgeInsets.zero,
-                          title: const Text('Normalize volume'),
-                          subtitle: const Text(
-                              'Play every song at a similar loudness'),
-                          value: state.normalize,
-                          onChanged: s.equalizer.setNormalize),
                       Text('Preamp · ${state.preampDb.toStringAsFixed(1)} dB',
                           style: theme.textTheme.bodyMedium),
                       Slider(

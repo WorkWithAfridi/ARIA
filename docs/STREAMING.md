@@ -39,15 +39,15 @@ Future provider adapters should implement MusicRepository and PlaybackResolver, 
 
 ## Equalizer processing
 
-`EqualizerAudioEngine` carries ten band gains (31 Hz to 16 kHz, `AudioEqualizerSettings.frequencies`), master bypass, preamp (−12 to +6 dB), automatic headroom, volume normalization and mono, independently of playback snapshots. MusicSession applies changed configurations only; progress and processing-status events do not trigger DSP updates. Preferences keep up to 20 named curves; five-band curves from older snapshots are spread over ten bands on a log-frequency scale (`AudioEqualizerSettings.expandBands`).
+`EqualizerAudioEngine` carries ten band gains (31 Hz to 16 kHz, `AudioEqualizerSettings.frequencies`), master bypass, preamp (−12 to +6 dB), automatic headroom and mono, independently of playback snapshots. MusicSession applies changed configurations only; progress and processing-status events do not trigger DSP updates. Preferences keep up to 20 named curves; five-band curves from older snapshots are spread over ten bands on a log-frequency scale (`AudioEqualizerSettings.expandBands`).
 
-Android Media3 playback runs one gain stage: track loudness plus the EQ preamp (minus automatic headroom), so normalization and EQ never stack into clipping.
+Android Media3 playback runs one gain stage: the EQ preamp (minus automatic headroom).
 - **Android 9+:** a session-scoped `DynamicsProcessing` effect with ten fixed pre-EQ bands (cutoffs halfway between centres), an input gain that can boost, and a limiter at −1 dBFS.
 - **Older devices, or if `DynamicsProcessing` fails:** `android.media.audiofx.Equalizer`, with each device band read off the ten-band curve; the gain can then only cut, through player volume.
 
 Effects are recreated with audio-session changes and released on loss of control. EQ updates are coalesced at 50 ms and never start the playback service. Latest settings accompany each play request.
 
-**Loudness normalization.** InnerTubeX's `ExtractedStream.loudnessDb` (YouTube's `playerConfig.audioConfig.loudnessDb`, the track's level relative to YouTube's reference, positive = louder) is returned by `resolve` as `loudnessDb` and carried on `AudioSourceCandidate`. The service applies `−loudnessDb`, clamped to −12…+6 dB, when "Normalize volume" is on (default). Queued gapless items carry their own loudness, applied at the transition. Tracks without a value play at unity.
+**No loudness normalization.** Every track plays at its own level. The "Normalize volume" setting was removed: it lowered most tracks by several dB and, on Windows, could push quiet ones past 100% into clipping. InnerTubeX still returns `loudnessDb` and `AudioSourceCandidate` still carries it, but no engine applies it; an old `normalizeVolume` key in saved data is ignored.
 
 **Mono and Stillwave DSP.** `StillwaveDspAudioProcessor` sits in the ExoPlayer audio sink. Without a spec it is the old mono processor (averages stereo 16-bit PCM, toggles live). With `dspEngine` (Android, preview) the bridge sends the whole pipeline (`EXTRA_DSP_FILTERS` as `[type, hz, gain, q]`, stereo, preamp) and the processor runs `StillwaveDsp` from `native/core` (biquads, crossfeed, width, balance, look-ahead limiter, dither); `DynamicsProcessing` and the legacy equalizer are released while it runs and remain the fallback. The bridge also answers `spectrum` / `spectrumStop` (64 log bands from a PCM tap, only while the equalizer page polls) and `networkMetered`. See `docs/AUDIO.md`.
 

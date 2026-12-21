@@ -19,15 +19,10 @@ class AfChain {
   /// largest boost is +6 dB (x2).
   static const volumeMaxPercent = 200.0;
 
-  /// The total gain applied around the equalizer: preamp (with automatic
-  /// headroom) plus the track's loudness normalization.
-  static double gainDb(AudioEqualizerSettings s, double? loudnessDb) {
-    final preamp = s.enabled ? s.effectivePreampDb : 0.0;
-    final normalize = s.normalize
-        ? AudioEqualizerSettings.normalizationGainDb(loudnessDb)
-        : 0.0;
-    return preamp + normalize;
-  }
+  /// The total gain applied around the equalizer: the preamp, with
+  /// automatic headroom. Tracks play at their own level (no normalization).
+  static double gainDb(AudioEqualizerSettings s) =>
+      s.enabled ? s.effectivePreampDb : 0.0;
 
   /// libmpv `volume` in percent for a user volume of [volume] (0 to 1).
   ///
@@ -35,11 +30,11 @@ class AfChain {
   /// libmpv) the gain never goes above 0 dB: mpv's software volume past 100%
   /// clips. Quiet tracks then stay quiet instead of distorting.
   static double outputVolume(
-          AudioEqualizerSettings s, double? loudnessDb, double volume,
+          AudioEqualizerSettings s, double volume,
           {bool limiter = false}) =>
       (volume.clamp(0.0, 1.0) *
               100 *
-              pow(10, min(gainDb(s, loudnessDb), limiter ? 6.0 : 0.0) / 20)
+              pow(10, min(gainDb(s), limiter ? 6.0 : 0.0) / 20)
                   .toDouble())
           .clamp(0.0, volumeMaxPercent);
 
@@ -127,10 +122,10 @@ class AfChain {
       s.mono ? 'mono' : 'auto-safe';
 
   /// Whether anything is being processed.
-  static bool isActive(AudioEqualizerSettings s, double? loudnessDb,
+  static bool isActive(AudioEqualizerSettings s,
           {Set<String> filters = const {'equalizer'}}) =>
       build(s, filters: filters).isNotEmpty ||
-      gainDb(s, loudnessDb).abs() >= _flat ||
+      gainDb(s).abs() >= _flat ||
       s.mono;
 
   static String _n(double v) {

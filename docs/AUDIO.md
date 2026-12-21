@@ -61,6 +61,7 @@ How the format was checked: `javap` on the pinned InnerTubeX jar
 - Ten bands, 31 Hz to 16 kHz.
 - Preamp −12…+6 dB, automatic headroom.
 - Loudness normalization from YouTube's `loudnessDb`, clamped −12…+6 dB.
+  **Removed** after testing: tracks now play at their own level.
 - Mono.
 - Up to 20 named curves.
 - A remembered preset per output device.
@@ -389,8 +390,8 @@ the flag still at `preview` until the ear checklist passes on that platform.
       over the method channel (not an EventChannel). Windows: none.
 - [~] A7 Auto/High/Data saver with metered Auto (Android), Opus first for
       progressive players, stream info readout, Original downloads (default)
-      and MP3 320k. Not done: V0, Opus cover art, Media3 buffer tuning,
-      Normalization 2.0.
+      and MP3 320k. Not done: V0, Opus cover art, Media3 buffer tuning.
+      Normalization was removed instead of reworked (see STREAMING.md).
 - [x] STREAMING.md and PLATFORM_FEATURES.md updated.
 
 ### 8.1 Findings so far

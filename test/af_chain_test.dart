@@ -6,7 +6,6 @@ AudioEqualizerSettings eq({
   List<double>? bands,
   double preamp = 0,
   bool autoHeadroom = false,
-  bool normalize = false,
   bool mono = false,
 }) =>
     AudioEqualizerSettings(
@@ -14,14 +13,13 @@ AudioEqualizerSettings eq({
         bands: bands ?? List.filled(10, 0.0),
         preampDb: preamp,
         autoHeadroom: autoHeadroom,
-        normalize: normalize,
         mono: mono);
 
 void main() {
   test('a flat, neutral setting bypasses the chain', () {
     expect(AfChain.build(eq()), '');
-    expect(AfChain.isActive(eq(), null), isFalse);
-    expect(AfChain.outputVolume(eq(), null, 1), 100);
+    expect(AfChain.isActive(eq()), isFalse);
+    expect(AfChain.outputVolume(eq(), 1), 100);
   });
 
   test('bands become equalizer filters at the band centres', () {
@@ -43,48 +41,33 @@ void main() {
   test('auto headroom lowers the gain below the loudest boost', () {
     final bands = List.filled(10, 0.0)..[3] = 4;
     final settings = eq(bands: bands, autoHeadroom: true);
-    expect(AfChain.gainDb(settings, null), -4);
-    expect(AfChain.outputVolume(settings, null, 1), closeTo(63.1, .1));
+    expect(AfChain.gainDb(settings), -4);
+    expect(AfChain.outputVolume(settings, 1), closeTo(63.1, .1));
   });
 
-  test('normalization follows the loudness and is clamped', () {
-    expect(AfChain.gainDb(eq(normalize: true), 3.5), -3.5);
-    expect(AfChain.gainDb(eq(normalize: true), -20),
-        AudioEqualizerSettings.maxPreampDb);
-    expect(AfChain.gainDb(eq(normalize: true), 30), -12);
-    expect(AfChain.gainDb(eq(normalize: true), null), 0);
-    expect(AfChain.gainDb(eq(normalize: false), 3.5), 0);
-  });
-
-  test('a disabled equalizer still normalizes', () {
-    final settings = eq(
-        enabled: false,
-        bands: List.filled(10, 6.0),
-        preamp: 3,
-        normalize: true);
+  test('a disabled equalizer plays at the track\'s own level', () {
+    final settings =
+        eq(enabled: false, bands: List.filled(10, 6.0), preamp: 3);
     expect(AfChain.build(settings), '');
-    expect(AfChain.gainDb(settings, 2), -2);
-    expect(AfChain.isActive(settings, 2), isTrue);
+    expect(AfChain.gainDb(settings), 0);
+    expect(AfChain.isActive(settings), isFalse);
   });
 
   test('volume scales the gain and stays within the allowed range', () {
-    expect(
-        AfChain.outputVolume(eq(normalize: true), 3.5, .5), closeTo(33.5, .1));
-    expect(AfChain.outputVolume(eq(normalize: true), -30, 1),
-        lessThanOrEqualTo(200));
-    // A quiet track's boost would clip mpv's software volume without a
-    // limiter, so it stops at 100%; with alimiter in the chain it may boost.
-    expect(AfChain.outputVolume(eq(normalize: true), -4, 1), 100);
-    expect(AfChain.outputVolume(eq(normalize: true), -4, 1, limiter: true),
+    expect(AfChain.outputVolume(eq(preamp: -3.5), .5), closeTo(33.4, .1));
+    // A boost would clip mpv's software volume without a limiter, so it
+    // stops at 100%; with alimiter in the chain it may boost.
+    expect(AfChain.outputVolume(eq(preamp: 4), 1), 100);
+    expect(AfChain.outputVolume(eq(preamp: 4), 1, limiter: true),
         closeTo(158.5, .1));
-    expect(AfChain.outputVolume(eq(), null, 0), 0);
-    expect(AfChain.outputVolume(eq(), null, 2), 100);
+    expect(AfChain.outputVolume(eq(), 0), 0);
+    expect(AfChain.outputVolume(eq(), 2), 100);
   });
 
   test('mono selects the mono channel layout', () {
     expect(AfChain.channels(eq(mono: true)), 'mono');
     expect(AfChain.channels(eq()), 'auto-safe');
-    expect(AfChain.isActive(eq(mono: true), null), isTrue);
+    expect(AfChain.isActive(eq(mono: true)), isTrue);
   });
 
   test('legacy five band curves never overrun the frequency table', () {

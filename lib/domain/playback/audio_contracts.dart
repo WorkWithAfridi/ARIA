@@ -94,7 +94,6 @@ class AudioEqualizerSettings {
       required Iterable<double> bands,
       this.preampDb = 0,
       this.autoHeadroom = true,
-      this.normalize = true,
       this.mono = false,
       Iterable<EqFilter>? curve,
       Iterable<EqFilter> correction = const [],
@@ -190,14 +189,7 @@ class AudioEqualizerSettings {
           (gainAt(five, hz) * 2).roundToDouble() / 2
       ];
 
-  /// Volume-only normalization: the gain that brings a track to the
-  /// reference level, limited so quiet tracks are not boosted into noise.
-  static double normalizationGainDb(double? loudnessDb) =>
-      loudnessDb == null || !loudnessDb.isFinite
-          ? 0
-          : (-loudnessDb).clamp(-12.0, maxPreampDb);
-
-  final bool enabled, autoHeadroom, normalize, mono;
+  final bool enabled, autoHeadroom, mono;
   final List<double> bands;
   final double preampDb;
   /// Preamp after automatic headroom. Headroom follows the peak of the real
@@ -216,7 +208,6 @@ class AudioEqualizerSettings {
         'bands': legacyBands,
         'preampDb': preampDb,
         'autoHeadroom': autoHeadroom,
-        'normalize': normalize,
         'mono': mono,
         'filters': [for (final f in pipeline) f.toMap()],
         'effectivePreampDb': effectivePreampDb,
@@ -229,7 +220,6 @@ class AudioEqualizerSettings {
       enabled == other.enabled &&
       preampDb == other.preampDb &&
       autoHeadroom == other.autoHeadroom &&
-      normalize == other.normalize &&
       mono == other.mono &&
       listEquals(bands, other.bands) &&
       listEquals(curve, other.curve) &&
@@ -243,7 +233,6 @@ class AudioEqualizerSettings {
       enabled,
       preampDb,
       autoHeadroom,
-      normalize,
       mono,
       Object.hashAll(bands),
       curve == null ? null : Object.hashAll(curve!),

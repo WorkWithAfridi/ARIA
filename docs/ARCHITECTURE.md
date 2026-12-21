@@ -50,7 +50,7 @@ Known deviations, kept on purpose for now:
 | LibraryBrowseViewModel | Local library query, collection category and title sorting |
 | DownloadsViewModel | Completed downloads, progress, cancellable simulation timers |
 | PreferencesViewModel | Theme, quality, offline mode, Wi-Fi download preference |
-| EqualizerViewModel | Enabled state, live processing status, ten-band curves, named presets, preamp, automatic headroom, volume normalization, mono, hold-to-compare, current output and per-output presets |
+| EqualizerViewModel | Enabled state, live processing status, ten-band curves, named presets, preamp, automatic headroom, mono, hold-to-compare, current output and per-output presets |
 | SearchViewModel | Debounced query, loading/results/errors, result category, search history and recently opened items (`recentItems`) |
 | LibraryBrowseViewModel | Library filter, sort, grid/list layout and text query; filter, sort and layout persist as `libraryView` |
 | CatalogViewModel | Discovered metadata, Home shelves, loading and recovery |
@@ -97,7 +97,7 @@ The YouTube repository attaches authoritative album/playlist context to collecti
 
 Explore fields (all optional): `exploreSeen`, `exploreArms`, `exploreMode`, `exploreLoop`. Listening events may carry `x: true` (an Explore preview). `lastBackupAt` records the last library backup.
 
-Queue fields (all optional): `repeatMode` (the old `repeat` bool is still written and read), `autoplay`, `queueSource`, `userQueued`, `autoplayQueued`, `playbackHistory`, `playbackPosition` (resume point). Sound fields: `normalizeVolume`, `monoAudio`, `perOutputEq`, `outputPresets`; `bands` and preset curves are ten values, and five-value snapshots are expanded on restore.
+Queue fields (all optional): `repeatMode` (the old `repeat` bool is still written and read), `autoplay`, `queueSource`, `userQueued`, `autoplayQueued`, `playbackHistory`, `playbackPosition` (resume point). Sound fields: `monoAudio`, `perOutputEq`, `outputPresets`; `bands` and preset curves are ten values, and five-value snapshots are expanded on restore.
 
 ## UI and motion
 

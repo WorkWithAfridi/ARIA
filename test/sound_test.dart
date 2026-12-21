@@ -17,13 +17,10 @@ void main() {
         AudioEqualizerSettings.gainAt([0, 0, 0, 0, 0, 0, 0, 0, 0, 0], 440), 0);
   });
 
-  test('normalization brings loud tracks down and quiet ones up, bounded', () {
-    expect(AudioEqualizerSettings.normalizationGainDb(null), 0);
-    expect(AudioEqualizerSettings.normalizationGainDb(double.nan), 0);
-    expect(AudioEqualizerSettings.normalizationGainDb(4.5), -4.5);
-    expect(AudioEqualizerSettings.normalizationGainDb(-3), 3);
-    expect(AudioEqualizerSettings.normalizationGainDb(-30), 6);
-    expect(AudioEqualizerSettings.normalizationGainDb(30), -12);
+  test('tracks play at their own level: no normalization is sent', () {
+    final map = AudioEqualizerSettings(enabled: true, bands: List.filled(10, 0))
+        .toMap();
+    expect(map.containsKey('normalize'), isFalse);
   });
 
   test('presets are remembered per output and follow it', () async {
@@ -53,9 +50,8 @@ void main() {
     final original = vm.state.settings;
     expect(original.bands.every((b) => b == 0), isTrue);
     expect(AfChain.build(original), isEmpty);
-    expect(original.normalize, isTrue);
     expect(original.effectivePreampDb, closeTo(eq.effectivePreampDb, 1e-9));
-    expect(AfChain.gainDb(original, 4), closeTo(AfChain.gainDb(eq, 4), 1e-9));
+    expect(AfChain.gainDb(original), closeTo(AfChain.gainDb(eq), 1e-9));
     expect(vm.state.enabled, isTrue);
     expect(vm.state.bands, EqualizerViewModel.presets['Rock']);
     vm.setComparing(false);
@@ -77,7 +73,6 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     final s = MusicSession(persist: false);
     s.equalizer
-      ..setNormalize(false)
       ..setMono(true)
       ..setPreamp(4)
       ..setOutput(const AudioOutputDevice('wired'))
@@ -86,13 +81,11 @@ void main() {
     final restored = MusicSession(persist: false);
     await restored.restore();
     final state = restored.equalizer.state;
-    expect(state.normalize, isFalse);
     expect(state.mono, isTrue);
     expect(state.preampDb, 4);
     expect(state.outputPresets, {'wired': 'Vocal'});
 
     final legacy = EqualizerViewModel()..restore({'preampDb': 3, 'eq': true});
-    expect(legacy.state.normalize, isTrue);
     expect(legacy.state.mono, isFalse);
     expect(legacy.state.perOutput, isTrue);
     expect(legacy.state.preampDb, 3);

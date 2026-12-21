@@ -59,9 +59,6 @@ class EqualizerState {
   final double preampDb;
   final bool autoHeadroom;
 
-  /// Level every track to the same loudness (on by default).
-  final bool normalize;
-
   /// Mix both channels into each ear (accessibility).
   final bool mono;
 
@@ -111,9 +108,8 @@ class EqualizerState {
       };
 
   /// What the engine plays. Hold to compare is a level-matched A/B: the curve,
-  /// tone, stereo and correction drop out, but normalization and the preamp
-  /// (with its automatic headroom) stay, so the original is not simply
-  /// louder. A louder version always sounds better, which hid what the EQ did.
+  /// tone, stereo and correction drop out, but the preamp (with its
+  /// automatic headroom) stays, so the original is not simply louder. A louder version always sounds better, which hid what the EQ did.
   AudioEqualizerSettings get settings {
     final full = _settings;
     if (!comparing || !enabled) return full;
@@ -122,7 +118,6 @@ class EqualizerState {
         bands: List.filled(bands.length, 0.0),
         preampDb: full.effectivePreampDb,
         autoHeadroom: false,
-        normalize: normalize,
         mono: mono,
         dsp: full.dsp);
   }
@@ -132,7 +127,6 @@ class EqualizerState {
       bands: bands,
       preampDb: preampDb,
       autoHeadroom: autoHeadroom,
-      normalize: normalize,
       mono: mono,
       curve: curve,
       correction: correction?.filters ?? const [],
@@ -148,7 +142,6 @@ class EqualizerState {
       List<double>? customBands,
       this.preampDb = 0,
       this.autoHeadroom = true,
-      this.normalize = true,
       this.mono = false,
       this.comparing = false,
       this.perOutput = true,
@@ -188,7 +181,6 @@ class EqualizerState {
           List<double>? customBands,
           double? preampDb,
           bool? autoHeadroom,
-          bool? normalize,
           bool? mono,
           bool? comparing,
           bool? perOutput,
@@ -212,7 +204,6 @@ class EqualizerState {
           customBands: customBands ?? this.customBands,
           preampDb: preampDb ?? this.preampDb,
           autoHeadroom: autoHeadroom ?? this.autoHeadroom,
-          normalize: normalize ?? this.normalize,
           mono: mono ?? this.mono,
           comparing: comparing ?? this.comparing,
           perOutput: perOutput ?? this.perOutput,
@@ -343,7 +334,6 @@ class EqualizerViewModel extends Cubit<EqualizerState> {
   }
 
   void setAutoHeadroom(bool value) => emit(state.copyWith(autoHeadroom: value));
-  void setNormalize(bool value) => emit(state.copyWith(normalize: value));
   void setMono(bool value) => emit(state.copyWith(mono: value));
   void setPerOutput(bool value) {
     final key = state.output?.key;
@@ -354,7 +344,7 @@ class EqualizerViewModel extends Cubit<EqualizerState> {
             : null));
   }
 
-  /// Hold-to-compare: bypasses EQ and normalization while [value] is true.
+  /// Hold-to-compare: bypasses the EQ (level-matched) while [value] is true.
   void setComparing(bool value) {
     if (state.comparing != value) emit(state.copyWith(comparing: value));
   }
@@ -580,7 +570,6 @@ class EqualizerViewModel extends Cubit<EqualizerState> {
         'preampDb': state.preampDb,
         'autoHeadroom': state.autoHeadroom,
         'equalizerPresets': state.savedPresets,
-        'normalizeVolume': state.normalize,
         'monoAudio': state.mono,
         'perOutputEq': state.perOutput,
         'outputPresets': state.outputPresets,
@@ -665,7 +654,6 @@ class EqualizerViewModel extends Cubit<EqualizerState> {
                 .clamp(-12.0, AudioEqualizerSettings.maxPreampDb)
             : 0,
         autoHeadroom: flag('autoHeadroom') ?? true,
-        normalize: flag('normalizeVolume') ?? true,
         mono: flag('monoAudio') ?? false,
         perOutput: flag('perOutputEq') ?? true,
         outputPresets: outputs,
