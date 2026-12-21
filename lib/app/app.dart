@@ -63,6 +63,10 @@ part '../presentation/viewmodels/preferences_view_model.dart';
 part '../presentation/viewmodels/search_view_model.dart';
 part '../presentation/viewmodels/sleep_timer_view_model.dart';
 part '../presentation/viewmodels/track_theme_view_model.dart';
+part '../presentation/desktop/desktop_controller.dart';
+part '../presentation/desktop/desktop_shortcuts.dart';
+part '../presentation/desktop/now_playing_bar.dart';
+part '../presentation/desktop/player_side_panel.dart';
 part '../presentation/views/audio/audio_view.dart';
 part '../presentation/views/explore/explore_view.dart';
 part '../presentation/views/home/home_view.dart';
@@ -133,6 +137,14 @@ class _StillwaveAppState extends State<StillwaveApp> {
   late final state = widget.session ?? MusicSession();
   late final trackTheme = TrackThemeViewModel(state.playback, state.preferences);
   final _navigatorKey = GlobalKey<NavigatorState>();
+
+  /// Desktop keyboard control and state around the app; nothing elsewhere.
+  Widget _desktopFrame(Widget child) => Features.current.has(Feature.desktopShell)
+      ? DesktopHost(
+          s: state,
+          child: DesktopShortcuts(
+              s: state, navigatorKey: _navigatorKey, child: child))
+      : child;
   StreamSubscription<TrackThemeState>? _seedSubscription;
   @override
   void initState() {
@@ -215,7 +227,7 @@ class _StillwaveAppState extends State<StillwaveApp> {
                             },
                             child: Shortcuts(
                                 shortcuts: const {SingleActivator(LogicalKeyboardKey.select): ActivateIntent()},
-                                child: FocusTraversalGroup(child: DisplayFeatureSubScreen(child: child!)))),
+                                child: FocusTraversalGroup(child: _desktopFrame(DisplayFeatureSubScreen(child: child!))))),
                     home: EntryPage(s: state));
               })));
 }
@@ -246,33 +258,53 @@ class Shell extends StatelessWidget {
                     ? ExploreBackdrop(s: state)
                     : TrackBackdrop(song: state.current),
                 SafeArea(
-                  child: Row(
-                    children: [
-                      if (wide) AppNavigation(s: state, rail: true),
-                      Expanded(
-                        child: Column(
-                          children: [
-                            Expanded(
-                              child: AnimatedTabStack(
-                                index: state.tab,
-                                children: [
-                                  HomePage(s: state),
-                                  SearchPage(s: state),
-                                  LibraryPage(s: state),
-                                  ExplorePage(s: state),
-                                ],
-                              ),
-                            ),
-                            if (!wide) AppNavigation(s: state),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
+                  child: _shellBody(context, state, wide),
                 ),
               ],
             ),
           ),
         );
       });
+}
+
+/// The page area of the shell: navigation, the current tab, and on desktop the
+/// now-playing bar and queue/lyrics panel. Without the desktop flag this is
+/// the rail-or-bottom-bar arrangement the app always had.
+Widget _shellBody(BuildContext context, MusicSession state, bool wide) {
+  final desktop = Features.current.has(Feature.desktopShell);
+  final tabs = AnimatedTabStack(
+    index: state.tab,
+    children: [
+      HomePage(s: state),
+      SearchPage(s: state),
+      LibraryPage(s: state),
+      ExplorePage(s: state),
+    ],
+  );
+  final page = Expanded(
+    child: Column(
+      children: [
+        Expanded(child: tabs),
+        if (desktop && !wide) NowPlayingBar.maybe(state, compact: true),
+        if (!wide) AppNavigation(s: state),
+      ],
+    ),
+  );
+  final row = Row(
+    children: [
+      if (wide) AppNavigation(s: state, rail: true),
+      page,
+      if (desktop) DesktopPanelSlot(s: state),
+    ],
+  );
+  if (!desktop) return row;
+  final withPanel = Stack(fit: StackFit.expand, children: [
+    row,
+    DesktopPanelOverlay(s: state),
+  ]);
+  if (!wide) return withPanel;
+  return Column(children: [
+    Expanded(child: withPanel),
+    NowPlayingBar.maybe(state, compact: false),
+  ]);
 }

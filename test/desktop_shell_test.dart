@@ -1,0 +1,89 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:stillwave/main.dart';
+
+final _navigatorKey = GlobalKey<NavigatorState>();
+
+Future<MusicSession> _pump(WidgetTester tester, Size size,
+    {required bool desktop}) async {
+  SharedPreferences.setMockInitialValues({});
+  tester.view.physicalSize = size;
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.resetPhysicalSize);
+  addTearDown(tester.view.resetDevicePixelRatio);
+  Features.debugUse(Features.only(desktop ? {Feature.desktopShell} : {}));
+  final s = MusicSession(persist: false);
+  await tester.pumpWidget(SessionScope(
+      session: s,
+      child: MaterialApp(
+          navigatorKey: _navigatorKey,
+          theme: stillwaveTheme(Brightness.dark),
+          builder: (context, child) => DesktopShortcuts(
+              s: s, navigatorKey: _navigatorKey, child: child!),
+          home: Shell(state: s))));
+  await tester.pump(const Duration(milliseconds: 100));
+  return s;
+}
+
+Future<void> _finish(WidgetTester tester, MusicSession s) async {
+  await tester.pumpWidget(const SizedBox());
+  // Artwork colour extraction leaves a 12 second timer behind.
+  await tester.pump(const Duration(seconds: 13));
+  s.dispose();
+}
+
+void main() {
+  tearDown(() => Features.debugUse(null));
+
+  testWidgets('phones and Android never get the desktop frame', (tester) async {
+    final s = await _pump(tester, const Size(1440, 900), desktop: false);
+    s.play(s.current);
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.byType(NowPlayingBar), findsNothing);
+    expect(find.byType(PlayerSidePanel), findsNothing);
+    await _finish(tester, s);
+  });
+
+  testWidgets('the desktop shell shows the bar and a docked panel',
+      (tester) async {
+    final s = await _pump(tester, const Size(1440, 900), desktop: true);
+    s.play(s.current);
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.byType(NowPlayingBar), findsOneWidget);
+    expect(find.byType(PlayerSidePanel), findsOneWidget);
+    DesktopController.instance.closePanel();
+    await tester.pump();
+    expect(find.byType(PlayerSidePanel), findsNothing);
+    await _finish(tester, s);
+  });
+
+  testWidgets('a narrow window overlays the panel and keeps the bar compact',
+      (tester) async {
+    final s = await _pump(tester, const Size(1000, 800), desktop: true);
+    s.play(s.current);
+    DesktopController.instance.togglePanel(DesktopPanel.queue);
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.byType(NowPlayingBar), findsOneWidget);
+    expect(find.byType(DesktopPanelOverlay), findsOneWidget);
+    await _finish(tester, s);
+  });
+
+  testWidgets('keyboard shortcuts control playback', (tester) async {
+    final s = await _pump(tester, const Size(1440, 900), desktop: true);
+    s.play(s.current);
+    await tester.pump(const Duration(seconds: 1));
+    final before = s.playing;
+    await tester.sendKeyEvent(LogicalKeyboardKey.space);
+    await tester.pump();
+    expect(s.playing, !before);
+    final shuffle = s.shuffle;
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyS);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+    await tester.pump();
+    expect(s.shuffle, !shuffle);
+    await _finish(tester, s);
+  });
+}

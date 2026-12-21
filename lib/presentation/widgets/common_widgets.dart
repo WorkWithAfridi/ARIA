@@ -650,6 +650,39 @@ class DetailFrame extends StatelessWidget {
   final List<Widget> actions;
   final bool transport;
   final bool section;
+
+  Widget _detailBody(BuildContext context) {
+    final wide = MediaQuery.sizeOf(context).width >= desktopRailWidth;
+    final desktop = Features.current.has(Feature.desktopShell) && transport;
+    final content = Expanded(
+        child: Column(children: [
+      Expanded(
+          child: Center(
+              child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: contentWidth),
+                  child: section
+                      ? Page(title: title, child: child)
+                      : Entrance(child: child)))),
+      if (desktop && !wide) NowPlayingBar.maybe(s, compact: true),
+      if (transport && !wide) AppNavigation(s: s, nested: true)
+    ]));
+    final row = Row(children: [
+      if (transport && wide) AppNavigation(s: s, rail: true, nested: true),
+      content,
+      if (desktop) DesktopPanelSlot(s: s),
+    ]);
+    if (!desktop) return row;
+    final withPanel = Stack(fit: StackFit.expand, children: [
+      Positioned.fill(child: row),
+      DesktopPanelOverlay(s: s),
+    ]);
+    if (!wide) return withPanel;
+    return Column(children: [
+      Expanded(child: withPanel),
+      NowPlayingBar.maybe(s, compact: false),
+    ]);
+  }
+
   @override
   Widget build(BuildContext context) => SessionView(
       session: s,
@@ -690,25 +723,7 @@ class DetailFrame extends StatelessWidget {
                                 ? 0
                                 : MediaQuery.paddingOf(context).top +
                                     kToolbarHeight),
-                        child: Row(children: [
-                          if (transport &&
-                              MediaQuery.sizeOf(context).width >= 760)
-                            AppNavigation(s: s, rail: true, nested: true),
-                          Expanded(
-                              child: Column(children: [
-                            Expanded(
-                                child: Center(
-                                    child: ConstrainedBox(
-                                        constraints: const BoxConstraints(
-                                            maxWidth: contentWidth),
-                                        child: section
-                                            ? Page(title: title, child: child)
-                                            : Entrance(child: child)))),
-                            if (transport &&
-                                MediaQuery.sizeOf(context).width < 760)
-                              AppNavigation(s: s, nested: true)
-                          ]))
-                        ])),
+                        child: _detailBody(context)),
                 )
               ]))));
 }
@@ -750,6 +765,10 @@ class TrackRow extends StatelessWidget {
                     borderRadius: BorderRadius.circular(16),
                     onTap: onPlay ?? () => s.play(song),
                     onLongPress: () => showTrackActions(context, s, song),
+                    onSecondaryTapUp: Features.current.has(Feature.desktopShell)
+                        ? (details) => showTrackMenu(
+                            context, s, song, details.globalPosition)
+                        : null,
                     child: Padding(
                         padding: const EdgeInsets.symmetric(
                             horizontal: 8, vertical: 8),
@@ -893,7 +912,53 @@ void _showHideUndo(BuildContext context, String message, VoidCallback undo) {
         action: SnackBarAction(label: 'Undo', onPressed: undo)));
 }
 
+typedef TrackAction = ({String label, VoidCallback run});
+
+/// The actions for a song, in order. The phone sheet and the desktop
+/// right-click menu both read this list, so they cannot drift apart.
+List<TrackAction> trackActions(
+    BuildContext context, MusicSession s, Song song) {
+  TrackAction action(String label, VoidCallback run) =>
+      (label: label, run: run);
+  return [
+    action('Play now', () => s.play(song)),
+    if (song.isStream || !s.repository.isOnline)
+      action('Start radio', () => s.startRadio(song)),
+    action('Play next', () => s.addToQueue(song, next: true)),
+    action('Add to queue', () => s.addToQueue(song)),
+    action('Add to playlist', () => showPlaylistPicker(context, s, song)),
+    action(s.likes.contains(song.id) ? 'Unfavorite' : 'Favorite',
+        () => s.like(song)),
+    action('Go to artist', () => openArtist(context, s, song)),
+    action('Go to album', () => openAlbum(context, s, song)),
+    action('Not interested', () {
+      s.hideTrack(song);
+      _showHideUndo(context, 'Hidden from Home recommendations',
+          () => s.unhideTrack(song.id));
+    }),
+    if (homeArtistKey(song).isNotEmpty)
+      action('Don\'t recommend this artist', () {
+        s.hideArtist(song);
+        _showHideUndo(context, '${song.artist} hidden from Home',
+            () => s.unhideArtist(homeArtistKey(song)));
+      }),
+    if (s.downloaded.contains(song.id))
+      action(
+          'Share audio file',
+          () => DownloadsViewModel._channel
+              .invokeMethod<void>('share', {'uri': s.downloads.state.files[song.id]})),
+    action(
+        s.downloading.containsKey(song.id)
+            ? 'Cancel download'
+            : s.downloaded.contains(song.id)
+                ? 'Remove download'
+                : 'Download',
+        () => requestTrackDownload(context, s, song)),
+  ];
+}
+
 void showTrackActions(BuildContext context, MusicSession s, Song song) {
+  final actions = trackActions(context, s, song);
   showModalBottomSheet<void>(
       context: context,
       showDragHandle: true,
@@ -909,84 +974,31 @@ void showTrackActions(BuildContext context, MusicSession s, Song song) {
                         Text(song.title,
                             style: Theme.of(c).textTheme.titleLarge),
                         const SizedBox(height: 8),
-                        for (final item in [
-                          'Play now',
-                          if (song.isStream || !s.repository.isOnline)
-                            'Start radio',
-                          'Play next',
-                          'Add to queue',
-                          'Add to playlist',
-                          s.likes.contains(song.id) ? 'Unfavorite' : 'Favorite',
-                          'Go to artist',
-                          'Go to album',
-                          'Not interested',
-                          if (homeArtistKey(song).isNotEmpty)
-                            'Don\'t recommend this artist',
-                          if (s.downloaded.contains(song.id))
-                            'Share audio file',
-                          s.downloading.containsKey(song.id)
-                              ? 'Cancel download'
-                              : s.downloaded.contains(song.id)
-                                  ? 'Remove download'
-                                  : 'Download'
-                        ])
+                        for (final item in actions)
                           ListTile(
                               contentPadding: EdgeInsets.zero,
-                              title: Text(item),
+                              title: Text(item.label),
                               onTap: () {
                                 Navigator.pop(c);
-                                switch (item) {
-                                  case 'Play now':
-                                    s.play(song);
-                                    break;
-                                  case 'Start radio':
-                                    s.startRadio(song);
-                                    break;
-                                  case 'Play next':
-                                    s.addToQueue(song, next: true);
-                                    break;
-                                  case 'Add to queue':
-                                    s.addToQueue(song);
-                                    break;
-                                  case 'Favorite':
-                                  case 'Unfavorite':
-                                    s.like(song);
-                                    break;
-                                  case 'Go to artist':
-                                    openArtist(context, s, song);
-                                    break;
-                                  case 'Go to album':
-                                    openAlbum(context, s, song);
-                                    break;
-                                  case 'Share audio file':
-                                    DownloadsViewModel._channel
-                                        .invokeMethod<void>('share', {
-                                      'uri': s.downloads.state.files[song.id]
-                                    });
-                                    break;
-                                  case 'Add to playlist':
-                                    showPlaylistPicker(context, s, song);
-                                    break;
-                                  case 'Not interested':
-                                    s.hideTrack(song);
-                                    _showHideUndo(
-                                        context,
-                                        'Hidden from Home recommendations',
-                                        () => s.unhideTrack(song.id));
-                                    break;
-                                  case 'Don\'t recommend this artist':
-                                    s.hideArtist(song);
-                                    _showHideUndo(
-                                        context,
-                                        '${song.artist} hidden from Home',
-                                        () => s.unhideArtist(
-                                            homeArtistKey(song)));
-                                    break;
-                                  default:
-                                    requestTrackDownload(context, s, song);
-                                }
+                                item.run();
                               })
                       ])))));
+}
+
+/// Desktop: the same actions as a menu at the pointer (right-click).
+Future<void> showTrackMenu(BuildContext context, MusicSession s, Song song,
+    Offset position) async {
+  final actions = trackActions(context, s, song);
+  final overlay = Overlay.of(context).context.findRenderObject()! as RenderBox;
+  final chosen = await showMenu<TrackAction>(
+      context: context,
+      position: RelativeRect.fromRect(
+          position & const Size(1, 1), Offset.zero & overlay.size),
+      items: [
+        for (final item in actions)
+          PopupMenuItem(value: item, height: 40, child: Text(item.label))
+      ]);
+  chosen?.run();
 }
 
 Future<String?> playlistNameDialog(BuildContext context, MusicSession s,

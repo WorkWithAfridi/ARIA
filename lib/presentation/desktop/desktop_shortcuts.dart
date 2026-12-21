@@ -1,0 +1,159 @@
+part of '../../app/app.dart';
+
+/// Keyboard control for the desktop shell. Bindings without a modifier are
+/// ignored while a text field has focus, so typing never triggers playback.
+class DesktopShortcuts extends StatelessWidget {
+  const DesktopShortcuts(
+      {super.key,
+      required this.s,
+      required this.navigatorKey,
+      required this.child});
+  final MusicSession s;
+  final GlobalKey<NavigatorState> navigatorKey;
+  final Widget child;
+
+  static bool get _typing =>
+      FocusManager.instance.primaryFocus?.context?.widget is EditableText;
+
+  VoidCallback _plain(VoidCallback action) => () {
+        if (!_typing) action();
+      };
+
+  void _tab(int tab) {
+    navigatorKey.currentState?.popUntil((r) => r.isFirst);
+    s.selectTab(tab);
+  }
+
+  void _seekBy(int seconds) {
+    if (s.busy) return;
+    s.seek((s.position + seconds).clamp(0, s.duration));
+  }
+
+  void _togglePlayer() {
+    final navigator = navigatorKey.currentState;
+    if (navigator == null) return;
+    if (navigator.canPop()) {
+      navigator.maybePop();
+    } else if (s.hasCurrent) {
+      openPlayer(navigator.context, s);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final desktop = DesktopController.instance;
+    return CallbackShortcuts(bindings: {
+      const SingleActivator(LogicalKeyboardKey.space): _plain(() {
+        if (!s.busy) s.toggle();
+      }),
+      const SingleActivator(LogicalKeyboardKey.keyM):
+          _plain(desktop.toggleMute),
+      const SingleActivator(LogicalKeyboardKey.arrowRight, shift: true):
+          _plain(() => _seekBy(5)),
+      const SingleActivator(LogicalKeyboardKey.arrowLeft, shift: true):
+          _plain(() => _seekBy(-5)),
+      const SingleActivator(LogicalKeyboardKey.arrowUp, control: true): () =>
+          desktop.nudgeVolume(.05),
+      const SingleActivator(LogicalKeyboardKey.arrowDown, control: true): () =>
+          desktop.nudgeVolume(-.05),
+      const SingleActivator(LogicalKeyboardKey.keyS, control: true): () =>
+          s.setShuffle(!s.shuffle),
+      const SingleActivator(LogicalKeyboardKey.keyR, control: true):
+          s.cycleRepeat,
+      const SingleActivator(LogicalKeyboardKey.keyL, control: true): () {
+        if (s.hasCurrent) s.like(s.current);
+      },
+      const SingleActivator(LogicalKeyboardKey.digit1, control: true): () =>
+          _tab(NavigationViewModel.home),
+      const SingleActivator(LogicalKeyboardKey.digit2, control: true): () =>
+          _tab(NavigationViewModel.search),
+      const SingleActivator(LogicalKeyboardKey.digit3, control: true): () =>
+          _tab(NavigationViewModel.library),
+      const SingleActivator(LogicalKeyboardKey.digit4, control: true): () =>
+          _tab(NavigationViewModel.explore),
+      const SingleActivator(LogicalKeyboardKey.keyF, control: true): () =>
+          _tab(NavigationViewModel.search),
+      const SingleActivator(LogicalKeyboardKey.keyP, control: true):
+          _togglePlayer,
+      const SingleActivator(LogicalKeyboardKey.keyQ, control: true): () =>
+          desktop.togglePanel(DesktopPanel.queue),
+      const SingleActivator(LogicalKeyboardKey.keyY, control: true): () =>
+          desktop.togglePanel(DesktopPanel.lyrics),
+      const SingleActivator(LogicalKeyboardKey.slash, control: true): () =>
+          _showHelp(),
+      const SingleActivator(LogicalKeyboardKey.slash, shift: true):
+          _plain(_showHelp),
+      const SingleActivator(LogicalKeyboardKey.arrowLeft, alt: true): () =>
+          navigatorKey.currentState?.maybePop(),
+    }, child: child);
+  }
+
+  void _showHelp() {
+    final context = navigatorKey.currentContext;
+    if (context == null) return;
+    showDialog<void>(
+        context: context,
+        builder: (c) => AlertDialog(
+                title: const Text('Keyboard shortcuts'),
+                content: SizedBox(
+                    width: 420,
+                    child: SingleChildScrollView(
+                        child: Column(mainAxisSize: MainAxisSize.min, children: [
+                      for (final row in desktopShortcutHelp)
+                        Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 4),
+                            child: Row(children: [
+                              Expanded(child: Text(row.$2)),
+                              Text(row.$1,
+                                  style: Theme.of(c).textTheme.labelLarge),
+                            ])),
+                    ]))),
+                actions: [
+                  TextButton(
+                      onPressed: () => Navigator.pop(c),
+                      child: const Text('Close'))
+                ]));
+  }
+}
+
+/// Key label and what it does, for the help dialog and the docs.
+const desktopShortcutHelp = <(String, String)>[
+  ('Space', 'Play or pause'),
+  ('Ctrl+→ / Ctrl+←', 'Next / previous song'),
+  ('Shift+→ / Shift+←', 'Seek 5 seconds'),
+  ('Ctrl+↑ / Ctrl+↓', 'Volume up / down'),
+  ('M', 'Mute'),
+  ('Ctrl+S / Ctrl+R', 'Shuffle / repeat'),
+  ('Ctrl+L', 'Like the current song'),
+  ('Ctrl+1 … Ctrl+4', 'Home, Search, Library, Explore'),
+  ('Ctrl+F', 'Search'),
+  ('Ctrl+P', 'Open or close the player'),
+  ('Ctrl+Q / Ctrl+Y', 'Queue / lyrics panel'),
+  ('Alt+←', 'Back'),
+  ('? or Ctrl+/', 'This list'),
+];
+
+/// Keeps the volume and side panel state in step with the session.
+class DesktopHost extends StatefulWidget {
+  const DesktopHost({super.key, required this.s, required this.child});
+  final MusicSession s;
+  final Widget child;
+  @override
+  State<DesktopHost> createState() => _DesktopHostState();
+}
+
+class _DesktopHostState extends State<DesktopHost> {
+  bool _attached = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_attached) return;
+    _attached = true;
+    unawaited(DesktopController.instance.attach(widget.s,
+        dockable: MediaQuery.sizeOf(context).width >= desktopDockWidth));
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
+}
