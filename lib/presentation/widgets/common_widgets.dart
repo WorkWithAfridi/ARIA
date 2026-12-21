@@ -955,7 +955,7 @@ class TrackRow extends StatelessWidget {
                                                     const SizedBox(height: 3),
                                                     if (progress != null) ...[
                                                       Text(
-                                                          '${s.downloads.state.stages[song.id] == 'converting' ? 'Converting to MP3' : 'Downloading'} ${(progress * 100).round()}%',
+                                                          '${switch (s.downloads.state.stages[song.id]) { 'converting' => 'Converting to MP3', 'saving' => 'Saving', _ => 'Downloading' }} ${(progress * 100).round()}%',
                                                           maxLines: 1,
                                                           overflow: TextOverflow
                                                               .ellipsis,

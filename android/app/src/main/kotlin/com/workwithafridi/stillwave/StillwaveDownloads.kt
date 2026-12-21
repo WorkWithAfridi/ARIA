@@ -122,13 +122,15 @@ class StillwaveDownloads(private val context: Context, engine: FlutterEngine) {
                             inputs[id] = input
                             try {
                                 val webm = call.argument<String>("container") == "webm"
-                                val extension = "mp3"
+                                val format = call.argument<String>("format") ?: "mp3"
+                                val bitrate = call.argument<String>("mp3Bitrate") ?: "192k"
+                                val extension = StillwaveMp3Encoder.extension(format, webm)
                                 val values = ContentValues().apply {
                                     put(MediaStore.Audio.Media.DISPLAY_NAME, (call.argument<String>("artist") + " - " + call.argument<String>("title") + " [" + id + "]").replace(Regex("[\\\\/:*?\"<>|]"), "_").take(180) + "." + extension)
                                     put(MediaStore.Audio.Media.TITLE, call.argument<String>("title"))
                                     put(MediaStore.Audio.Media.ARTIST, call.argument<String>("artist"))
                                     put(MediaStore.Audio.Media.ALBUM, call.argument<String>("album"))
-                                    put(MediaStore.Audio.Media.MIME_TYPE, "audio/mpeg")
+                                    put(MediaStore.Audio.Media.MIME_TYPE, StillwaveMp3Encoder.mimeType(format, webm))
                                     put(MediaStore.Audio.Media.RELATIVE_PATH, Environment.DIRECTORY_MUSIC + "/Stillwave")
                                     put(MediaStore.Audio.Media.IS_PENDING, 1)
                                     put(MediaStore.Audio.Media.IS_MUSIC, 1)
@@ -138,7 +140,7 @@ class StillwaveDownloads(private val context: Context, engine: FlutterEngine) {
                                 var bytes = 0L
                                 var lastUpdate = 0L
                                 val staging = File.createTempFile("stillwave-download-", if (webm) ".webm" else ".m4a", context.cacheDir)
-                                val encoded = File.createTempFile("stillwave-encoded-", ".mp3", context.cacheDir)
+                                val encoded = File.createTempFile("stillwave-encoded-", ".$extension", context.cacheDir)
                                 try {
                                     staging.outputStream().use { output ->
                                         input.use { input ->
@@ -164,11 +166,11 @@ class StillwaveDownloads(private val context: Context, engine: FlutterEngine) {
                                     check(!cancelled.contains(id)) { "Download cancelled." }
                                     encodeMp3(staging, encoded, id, call.argument<String>("title").orEmpty(),
                                         call.argument<String>("artist").orEmpty(), call.argument<String>("album").orEmpty(),
-                                        call.argument<Number>("duration")?.toLong() ?: 0L)
+                                        call.argument<Number>("duration")?.toLong() ?: 0L, format, webm, bitrate)
                                     check(!cancelled.contains(id)) { "Download cancelled." }
                                     context.contentResolver.openOutputStream(uri!!)?.use { output ->
                                         encoded.inputStream().use { it.copyTo(output) }
-                                    } ?: error("Could not save MP3 file.")
+                                    } ?: error("Could not save the audio file.")
                                 } finally { staging.delete(); encoded.delete() }
                                 val metadata = android.media.MediaMetadataRetriever()
                                 try {
@@ -191,18 +193,20 @@ class StillwaveDownloads(private val context: Context, engine: FlutterEngine) {
         }
     }
     private suspend fun encodeMp3(source: File, destination: File, id: String,
-        title: String, artist: String, album: String, durationSeconds: Long) {
+        title: String, artist: String, album: String, durationSeconds: Long,
+        format: String, webm: Boolean, bitrate: String) {
+        val stage = if (format == "original") "saving" else "converting"
         withContext(Dispatchers.Main) {
-            channel.invokeMethod("progress", mapOf("id" to id, "progress" to .85, "stage" to "converting"))
+            channel.invokeMethod("progress", mapOf("id" to id, "progress" to .85, "stage" to stage))
         }
         try {
-            StillwaveMp3Encoder.encode(source, destination, title, artist, album,
+            StillwaveMp3Encoder.encode(source, destination, title, artist, album, format, webm, bitrate,
                 isCancelled = { cancelled.contains(id) },
                 onSession = { conversions[id] = it },
                 onProgress = { time ->
                     val fraction = if (durationSeconds > 0) (time / (durationSeconds * 1000.0)).coerceIn(0.0, 1.0) else 0.0
                     scope.launch(Dispatchers.Main) { channel.invokeMethod("progress", mapOf(
-                        "id" to id, "progress" to (.85 + fraction * .14), "stage" to "converting")) }
+                        "id" to id, "progress" to (.85 + fraction * .14), "stage" to stage)) }
                 })
         } finally { conversions.remove(id) }
     }

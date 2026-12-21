@@ -62,6 +62,20 @@ class SettingsPage extends StatelessWidget {
                       title: const Text('Wi-Fi downloads only'),
                       value: s.wifiOnly,
                       onChanged: s.setWifiOnly),
+                  if (Features.current.has(Feature.originalDownloads))
+                    SwitchListTile(
+                        secondary: PhosphorAssetIcon.fromMaterialIcon(
+                            Icons.audio_file_outlined),
+                        contentPadding: EdgeInsets.zero,
+                        title: const Text('Convert downloads to MP3'),
+                        subtitle: Text(s.downloads.state.format ==
+                                DownloadFormat.mp3
+                            ? 'MP3 at 320 kbps, plays everywhere'
+                            : 'Off: keep the original Opus or AAC stream, no quality loss'),
+                        value: s.downloads.state.format == DownloadFormat.mp3,
+                        onChanged: (value) => s.downloads.setFormat(value
+                            ? DownloadFormat.mp3
+                            : DownloadFormat.original)),
                   ListTile(
                       leading: PhosphorAssetIcon.fromMaterialIcon(Icons.download_outlined),
                       title: const Text('Downloads'),

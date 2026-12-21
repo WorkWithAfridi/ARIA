@@ -1295,6 +1295,7 @@ class MusicSession {
         if (_exploreHintPending) 'exploreHint': true,
         'downloads': downloaded.toList(),
         'downloadFiles': downloads.state.files,
+        ...downloads.persisted,
         'playlists': playlists,
         'tracks': playlistTracks,
         'playlistIds': playlistIds,

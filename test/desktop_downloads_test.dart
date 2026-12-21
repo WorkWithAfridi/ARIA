@@ -187,4 +187,64 @@ void main() {
     expect(String.fromCharCodes(head), 'ID3');
     expect(events.any((e) => e['stage'] == 'converting'), isTrue);
   });
+
+  test('original keeps the streamed codec and only rewrites the container',
+      () {
+    final opus = downloadFfmpegArguments(
+        format: 'original', webm: true, input: 'in', output: 'out');
+    expect(opus, containsAllInOrder(['-c:a', 'copy', '-f', 'opus', 'out']));
+    expect(opus, isNot(contains('libmp3lame')));
+    final aac = downloadFfmpegArguments(
+        format: 'original', webm: false, input: 'in', output: 'out');
+    expect(aac, containsAllInOrder(['-c:a', 'copy', '-f', 'ipod']));
+    final mp3 = downloadFfmpegArguments(
+        format: 'mp3', webm: true, input: 'in', output: 'out', bitrate: '320k');
+    expect(mp3, containsAllInOrder(['libmp3lame', '-b:a', '320k']));
+    expect(downloadExtension('original', true), 'opus');
+    expect(downloadExtension('original', false), 'm4a');
+    expect(downloadExtension('mp3', true), 'mp3');
+  });
+
+  test('saves the original Opus with ffmpeg when it is installed', () async {
+    final ffmpeg = locateFfmpeg();
+    if (ffmpeg == null) {
+      markTestSkipped('No ffmpeg.exe (set STILLWAVE_FFMPEG).');
+      return;
+    }
+    final scratch = Directory.systemTemp.createTempSync('stillwave-opus-');
+    addTearDown(() => scratch.deleteSync(recursive: true));
+    final source = '${scratch.path}${Platform.pathSeparator}source.webm';
+    final made = await Process.run(ffmpeg, [
+      '-nostdin', '-y', '-loglevel', 'error', '-f', 'lavfi', //
+      '-i', 'sine=frequency=440:duration=2', '-ac', '2', //
+      '-c:a', 'libopus', '-b:a', '160k', '-f', 'webm', source,
+    ]);
+    if (made.exitCode != 0) {
+      markTestSkipped('This ffmpeg cannot encode Opus.');
+      return;
+    }
+    final body = File(source).readAsBytesSync();
+    await server.close(force: true);
+    server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    server.listen((request) async {
+      request.response
+        ..headers.contentType = ContentType('audio', 'webm')
+        ..contentLength = body.length
+        ..add(body);
+      await request.response.close();
+    });
+    final downloads = DesktopDownloads(musicDirectory: music, ffmpeg: ffmpeg);
+    final events = <Map<String, Object?>>[];
+    downloads.onProgress(events.add);
+    final uri = await downloads.invokeMethod<String>('download', {
+      ...args(),
+      'duration': 2,
+      'container': 'webm',
+      'format': 'original',
+    });
+    final file = File(Uri.parse(uri!).toFilePath());
+    expect(file.path, endsWith('.opus'));
+    expect(String.fromCharCodes(file.readAsBytesSync().sublist(0, 4)), 'OggS');
+    expect(events.any((e) => e['stage'] == 'saving'), isTrue);
+  });
 }

@@ -1,5 +1,9 @@
 part of '../../app/app.dart';
 
+/// How a download is saved. [original] keeps the streamed Opus or AAC and
+/// only rewrites the container with tags; [mp3] re-encodes.
+enum DownloadFormat { original, mp3 }
+
 @immutable
 class DownloadsState {
   DownloadsState(
@@ -7,7 +11,8 @@ class DownloadsState {
       Map<String, double>? progress,
       Map<String, String>? files,
       Map<String, String>? errors,
-      Map<String, String>? stages})
+      Map<String, String>? stages,
+      this.format = DownloadFormat.original})
       : completed = Set.unmodifiable(completed ?? const {}),
         progress = Map.unmodifiable(progress ?? const {}),
         files = Map.unmodifiable(files ?? const {}),
@@ -16,13 +21,16 @@ class DownloadsState {
   final Set<String> completed;
   final Map<String, double> progress;
   final Map<String, String> files, errors, stages;
+  final DownloadFormat format;
   DownloadsState copyWith(
           {Set<String>? completed,
           Map<String, double>? progress,
           Map<String, String>? files,
           Map<String, String>? errors,
-          Map<String, String>? stages}) =>
+          Map<String, String>? stages,
+          DownloadFormat? format}) =>
       DownloadsState(
+          format: format ?? this.format,
           completed: completed ?? this.completed,
           progress: progress ?? this.progress,
           files: files ?? this.files,
@@ -57,6 +65,16 @@ class DownloadsViewModel extends Cubit<DownloadsState> {
 
   /// Replaces the channel; tests only.
   static void debugUseChannel(DownloadsChannel? channel) => _platform = channel;
+
+  /// The format sent to the platform. Without `originalDownloads` every
+  /// download is the original MP3 at 192 kbps.
+  DownloadFormat get format => Features.current.has(Feature.originalDownloads)
+      ? state.format
+      : DownloadFormat.mp3;
+
+  void setFormat(DownloadFormat value) => emit(state.copyWith(format: value));
+
+  Map<String, Object> get persisted => {'downloadFormat': state.format.name};
 
   Future<void> _queue = Future.value();
   final _cancelled = <String>{};
@@ -129,6 +147,10 @@ class DownloadsViewModel extends Cubit<DownloadsState> {
           'container': source.container,
           'duration': song.duration,
           'wifiOnly': wifiOnly,
+          'format': format.name,
+          'mp3Bitrate': Features.current.has(Feature.originalDownloads)
+              ? '320k'
+              : '192k',
         });
         if (uri != null)
           emit(state.copyWith(
@@ -190,7 +212,11 @@ class DownloadsViewModel extends Cubit<DownloadsState> {
       if (await _channel.invokeMethod<bool>('exists', {'uri': entry.value}) ==
           true) files[entry.key] = entry.value;
     }
-    emit(state.copyWith(files: files, completed: files.keys.toSet()));
+    final format = DownloadFormat.values
+        .where((value) => value.name == data['downloadFormat'])
+        .firstOrNull;
+    emit(state.copyWith(
+        files: files, completed: files.keys.toSet(), format: format));
   }
 }
 

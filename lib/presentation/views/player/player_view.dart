@@ -123,7 +123,7 @@ class _NowPlayingState extends State<NowPlaying> {
                       title: Text(downloaded
                           ? 'Downloaded'
                           : progress != null
-                              ? '${s.downloads.state.stages[song.id] == 'converting' ? 'Converting to MP3' : 'Downloading'} · ${(progress * 100).round()}%'
+                              ? '${switch (s.downloads.state.stages[song.id]) { 'converting' => 'Converting to MP3', 'saving' => 'Saving', _ => 'Downloading' }} · ${(progress * 100).round()}%'
                               : 'Download'),
                       subtitle: progress != null
                           ? const Text('Tap to cancel download')

@@ -49,10 +49,58 @@ String? locateFfmpeg() {
   return null;
 }
 
+/// File extension for a saved download: MP3, or the original stream's codec
+/// in its own container (`.opus` for WebM/Opus, `.m4a` for AAC).
+String downloadExtension(String format, bool webm) =>
+    format == 'original' ? (webm ? 'opus' : 'm4a') : 'mp3';
+
+/// FFmpeg arguments for a download, shared in shape with Android's FFmpegKit
+/// call. Original copies the audio packets into a tagged Ogg or MP4 file
+/// without re-encoding; MP3 encodes with LAME at [bitrate].
+List<String> downloadFfmpegArguments(
+    {required String format,
+    required bool webm,
+    required String input,
+    required String output,
+    String bitrate = '192k',
+    String title = '',
+    String artist = '',
+    String album = ''}) {
+  final tags = [
+    '-metadata',
+    'title=$title',
+    '-metadata',
+    'artist=$artist',
+    '-metadata',
+    'album=$album',
+  ];
+  final codec = format == 'original'
+      ? [
+          '-c:a',
+          'copy',
+          ...tags,
+          if (!webm) ...['-movflags', '+faststart'],
+          '-f',
+          webm ? 'opus' : 'ipod',
+        ]
+      : [
+          '-c:a',
+          'libmp3lame',
+          '-b:a',
+          bitrate,
+          '-id3v2_version',
+          '3',
+          ...tags,
+          '-f',
+          'mp3',
+        ];
+  return ['-i', input, '-map', '0:a:0', '-vn', ...codec, output];
+}
+
 /// Desktop downloads in Dart: stream the audio into a temporary file, then
-/// encode it to MP3 192k with a bundled `ffmpeg.exe` (the same arguments as
-/// Android's FFmpegKit) and move it into `Music\Stillwave`. Without ffmpeg
-/// the original audio is saved as it came (`.m4a` or `.webm`).
+/// remux it (Original) or encode it to MP3 with a bundled `ffmpeg.exe` (the
+/// same arguments as Android's FFmpegKit) and move it into `Music\Stillwave`.
+/// Without ffmpeg the original audio is saved as it came (`.m4a` or `.webm`).
 class DesktopDownloads implements DownloadsChannel {
   DesktopDownloads(
       {io.Directory? musicDirectory, String? ffmpeg, bool findFfmpeg = true})
@@ -185,10 +233,12 @@ class DesktopDownloads implements DownloadsChannel {
       final ffmpeg = _ffmpeg;
       final io.File destination;
       if (ffmpeg != null) {
-        destination =
-            io.File('${folder.path}${io.Platform.pathSeparator}$name.mp3');
-        final encoded =
-            io.File('${temp.path}${io.Platform.pathSeparator}encoded.mp3');
+        final extension = downloadExtension(
+            args['format'] as String? ?? 'mp3', webm);
+        destination = io.File(
+            '${folder.path}${io.Platform.pathSeparator}$name.$extension');
+        final encoded = io.File(
+            '${temp.path}${io.Platform.pathSeparator}encoded.$extension');
         await _encode(job, id, ffmpeg, staged, encoded, args);
         if (job.cancelled) _fail('Download cancelled.');
         await _move(encoded, destination);
@@ -297,7 +347,9 @@ class DesktopDownloads implements DownloadsChannel {
 
   Future<void> _encode(_DownloadJob job, String id, String ffmpeg,
       io.File source, io.File destination, Map<String, Object?> args) async {
-    _report(id, .85, 'converting');
+    final format = args['format'] as String? ?? 'mp3';
+    final stage = format == 'original' ? 'saving' : 'converting';
+    _report(id, .85, stage);
     final seconds = (args['duration'] as num?)?.toDouble() ?? 0;
     final process = job.process = await io.Process.start(ffmpeg, [
       '-nostdin',
@@ -305,26 +357,15 @@ class DesktopDownloads implements DownloadsChannel {
       '-nostats',
       '-progress',
       'pipe:1',
-      '-i',
-      source.path,
-      '-map',
-      '0:a:0',
-      '-vn',
-      '-c:a',
-      'libmp3lame',
-      '-b:a',
-      '192k',
-      '-id3v2_version',
-      '3',
-      '-metadata',
-      'title=${args['title'] ?? ''}',
-      '-metadata',
-      'artist=${args['artist'] ?? ''}',
-      '-metadata',
-      'album=${args['album'] ?? ''}',
-      '-f',
-      'mp3',
-      destination.path,
+      ...downloadFfmpegArguments(
+          format: format,
+          webm: args['container'] == 'webm',
+          input: source.path,
+          output: destination.path,
+          bitrate: args['mp3Bitrate'] as String? ?? '192k',
+          title: '${args['title'] ?? ''}',
+          artist: '${args['artist'] ?? ''}',
+          album: '${args['album'] ?? ''}'),
     ]);
     unawaited(process.stderr.drain<void>());
     final lines = process.stdout
@@ -335,7 +376,7 @@ class DesktopDownloads implements DownloadsChannel {
       if (match != null && seconds > 0) {
         final fraction =
             (int.parse(match.group(1)!) / 1e6 / seconds).clamp(0.0, 1.0);
-        _report(id, .85 + fraction * .14, 'converting');
+        _report(id, .85 + fraction * .14, stage);
       }
     });
     final code = await process.exitCode;
@@ -344,7 +385,9 @@ class DesktopDownloads implements DownloadsChannel {
     if (code != 0 ||
         !destination.existsSync() ||
         destination.lengthSync() == 0) {
-      _fail('Could not convert audio to MP3. Tap download to retry.');
+      _fail(format == 'original'
+          ? 'Could not save the audio file. Tap download to retry.'
+          : 'Could not convert audio to MP3. Tap download to retry.');
     }
   }
 }
