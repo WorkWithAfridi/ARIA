@@ -1,42 +1,119 @@
 name: Release
 
+# Every push to main publishes a release when it contains user-facing commits:
+#   feat -> minor, fix/perf/ui/style/refactor -> patch, "!" or BREAKING CHANGE -> major.
+# docs/ci/test/chore-only pushes are skipped. The bot commits the version bump and
+# CHANGELOG.md back to main ("chore(release): vX.Y.Z"), tags it, builds signed
+# APKs + AAB and publishes a GitHub Release with generated notes.
+# Pushing a v*.*.* tag by hand (scripts/release.sh) still works.
+
 on:
   push:
+    branches: [main]
     tags: ["v*.*.*"]
   workflow_dispatch:
     inputs:
-      tag:
-        description: Existing tag to (re)publish, e.g. v1.1.0
-        required: true
+      bump:
+        description: Force a release with this bump (leave empty for automatic)
+        type: choice
+        options: ["", patch, minor, major]
+        default: ""
 
 permissions:
   contents: write
 
 concurrency:
-  group: release-${{ github.ref }}
+  group: release
+  cancel-in-progress: false
 
 jobs:
   release:
     runs-on: ubuntu-latest
     timeout-minutes: 60
-    env:
-      TAG: ${{ inputs.tag || github.ref_name }}
+    # Commits pushed by this workflow use GITHUB_TOKEN and never retrigger it;
+    # this guard covers release commits pushed by hand.
+    if: ${{ !startsWith(github.event.head_commit.message, 'chore(release):') }}
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-          ref: ${{ inputs.tag || github.ref }}
+          ref: ${{ github.ref }}
 
-      - name: Check tag matches pubspec version
+      - name: Install git-cliff
+        run: pipx install git-cliff
+
+      - name: Plan version
+        id: plan
+        env:
+          FORCE_BUMP: ${{ inputs.bump }}
         run: |
-          version=$(grep -m1 '^version:' pubspec.yaml | sed -E 's/version: *([^+]*).*/\1/')
-          if [ "v$version" != "$TAG" ]; then
-            echo "::error::Tag $TAG does not match pubspec version $version. Use scripts/release.sh."
-            exit 1
+          set -euo pipefail
+          current=$(grep -m1 '^version:' pubspec.yaml | sed -E 's/version: *//')
+          version=${current%%+*}; build=${current##*+}
+
+          if [[ "$GITHUB_REF" == refs/tags/* ]]; then
+            tag="$GITHUB_REF_NAME"
+            [[ "v$version" == "$tag" ]] || { echo "::error::Tag $tag != pubspec $version"; exit 1; }
+            echo "mode=tag" >> "$GITHUB_OUTPUT"
+          else
+            last=$(git describe --tags --abbrev=0 --match 'v[0-9]*' 2>/dev/null || true)
+            range=${last:+$last..HEAD}
+            subjects=$(git log --format='%s%n%b%n--END--' ${range:-HEAD})
+            bump="$FORCE_BUMP"
+            if [[ -z "$bump" ]]; then
+              if grep -qE '^[a-z]+(\([^)]*\))?!:|^BREAKING CHANGE' <<<"$subjects"; then bump=major
+              elif grep -qE '^feat(\([^)]*\))?:' <<<"$subjects"; then bump=minor
+              elif grep -qE '^(fix|perf|ui|style|refactor)(\([^)]*\))?:' <<<"$subjects"; then bump=patch
+              fi
+            fi
+            if [[ -z "$bump" ]]; then
+              echo "No user-facing commits since ${last:-the beginning}; skipping release."
+              echo "mode=skip" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            base=${last#v}; base=${base%%-*}; base=${base:-$version}
+            IFS=. read -r major minor patch <<<"$base"
+            case "$bump" in
+              major) major=$((major+1)); minor=0; patch=0;;
+              minor) minor=$((minor+1)); patch=0;;
+              patch) patch=$((patch+1));;
+            esac
+            version="$major.$minor.$patch"; build=$((build+1)); tag="v$version"
+            if git rev-parse -q --verify "refs/tags/$tag" >/dev/null; then
+              echo "::error::Tag $tag already exists"; exit 1
+            fi
+            echo "mode=auto" >> "$GITHUB_OUTPUT"
+            echo "Releasing $tag ($bump) build $build"
           fi
-          case "$TAG" in *-*) echo "PRERELEASE=true" >> "$GITHUB_ENV";; *) echo "PRERELEASE=false" >> "$GITHUB_ENV";; esac
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "build=$build" >> "$GITHUB_OUTPUT"
+          case "$tag" in *-*) echo "prerelease=true";; *) echo "prerelease=false";; esac >> "$GITHUB_OUTPUT"
+
+      - name: Commit version bump and changelog, then tag
+        if: steps.plan.outputs.mode == 'auto'
+        env:
+          TAG: ${{ steps.plan.outputs.tag }}
+          VERSION: ${{ steps.plan.outputs.version }}
+          BUILD: ${{ steps.plan.outputs.build }}
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          sed -i -E "s/^version: .*/version: $VERSION+$BUILD/" pubspec.yaml
+          git-cliff --config cliff.toml --tag "$TAG" --output CHANGELOG.md
+          git add pubspec.yaml CHANGELOG.md
+          git commit -m "chore(release): $TAG"
+          git tag -a "$TAG" -m "Stillwave $TAG"
+          # Fails (and stops the release) if main moved on; the newer push releases instead.
+          git push --atomic origin HEAD:main "refs/tags/$TAG"
+
+      - name: Skip
+        if: steps.plan.outputs.mode == 'skip'
+        run: echo "Nothing to release."
 
       - uses: ./.github/actions/android-setup
+        if: steps.plan.outputs.mode != 'skip'
         with:
           keystore-base64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           keystore-password: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
@@ -44,6 +121,7 @@ jobs:
           key-password: ${{ secrets.ANDROID_KEY_PASSWORD }}
 
       - name: Require production signing
+        if: steps.plan.outputs.mode != 'skip'
         run: |
           if [ -z "${STILLWAVE_SIGNING_DIR:-}" ]; then
             echo "::error::Release builds need the ANDROID_KEYSTORE_* secrets."
@@ -51,6 +129,7 @@ jobs:
           fi
 
       - name: Build
+        if: steps.plan.outputs.mode != 'skip'
         run: |
           flutter build apk --release
           cp build/app/outputs/flutter-apk/app-release.apk dist-universal.apk
@@ -58,6 +137,9 @@ jobs:
           flutter build appbundle --release
 
       - name: Collect assets
+        if: steps.plan.outputs.mode != 'skip'
+        env:
+          TAG: ${{ steps.plan.outputs.tag }}
         run: |
           mkdir dist
           out=build/app/outputs
@@ -70,32 +152,31 @@ jobs:
           ls -lh dist
 
       - name: Release notes
-        id: notes
-        uses: orhun/git-cliff-action@v4
-        with:
-          config: cliff.toml
-          args: --latest --strip header
+        if: steps.plan.outputs.mode != 'skip'
         env:
-          OUTPUT: RELEASE_NOTES.md
-
-      - name: Add install section
+          TAG: ${{ steps.plan.outputs.tag }}
+          BUILD: ${{ steps.plan.outputs.build }}
         run: |
+          git-cliff --config cliff.toml --latest --strip header --output RELEASE_NOTES.md
           {
             echo
             echo "### Install"
             echo
             echo "- Most phones: \`stillwave-$TAG-arm64-v8a.apk\`. Not sure? Use \`stillwave-$TAG-universal.apk\`."
+            echo "- Google Play: \`stillwave-$TAG.aab\` (build $BUILD)."
             echo "- Verify downloads with \`SHA256SUMS.txt\`."
             echo
             echo "**Full changelog:** [CHANGELOG.md](https://github.com/${{ github.repository }}/blob/$TAG/CHANGELOG.md)"
           } >> RELEASE_NOTES.md
+          cat RELEASE_NOTES.md
 
       - uses: softprops/action-gh-release@v2
+        if: steps.plan.outputs.mode != 'skip'
         with:
-          tag_name: ${{ env.TAG }}
-          name: Stillwave ${{ env.TAG }}
+          tag_name: ${{ steps.plan.outputs.tag }}
+          name: Stillwave ${{ steps.plan.outputs.tag }}
           body_path: RELEASE_NOTES.md
-          prerelease: ${{ env.PRERELEASE }}
+          prerelease: ${{ steps.plan.outputs.prerelease }}
           files: dist/*
 
       - name: Clean up signing files
