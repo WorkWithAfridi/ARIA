@@ -30,11 +30,14 @@ under `android/app/src/main/kotlin/com/workwithafridi/stillwave/`.
      breaking (`type!:` or `BREAKING CHANGE`) → major, `feat` → minor,
      `fix`/`perf`/`ui`/`style`/`refactor` → patch. Pushes with only
      `docs`/`ci`/`test`/`chore`/`build` commits are skipped.
-  2. Set `version:` in `pubspec.yaml` to the new version with build number +1,
-     regenerate `CHANGELOG.md` (git-cliff, `cliff.toml`), commit
-     `chore(release): vX.Y.Z` to `main` as `github-actions[bot]` and tag it.
-  3. Build the signed universal APK, per-ABI APKs, the AAB and `SHA256SUMS.txt`, and
-     publish a GitHub Release with notes generated from those commits.
+  2. Prepare `pubspec.yaml` with the new version and build number +1. Generate
+     `CHANGELOG.md` and release notes with git-cliff.
+  3. Build the signed universal APK, per-ABI APKs and AAB on Linux. Build the
+     Windows x64 installer and portable ZIP on Windows with JDK 21 and Inno Setup 6.
+     Both jobs use the same source revision and version files.
+  4. Once both builds pass, generate `SHA256SUMS.txt` for all packages, commit
+     `chore(release): vX.Y.Z` to `main` as `github-actions[bot]`, and push the commit
+     and tag together. Publish one GitHub Release with the assets for both platforms.
   Bot commits never retrigger the workflow. If `main` moves during a run, its push
   fails and the newer run releases everything instead.
 - **Manual control:** Actions → Release → *Run workflow* forces a `patch`/`minor`/`major`
@@ -76,7 +79,10 @@ apksigner verify --print-certs build/app/outputs/flutter-apk/app-release.apk
 ## Windows
 
 Windows ships as an installer (Inno Setup, per-user by default) and a portable
-zip. Nothing signs by default and no certificate lives in the repo.
+ZIP. The release workflow uploads `Stillwave-<version>-windows-x64-setup.exe`
+and `Stillwave-<version>-windows-x64.zip` alongside the Android assets under
+the same tag. GitHub Actions packages Windows without code signing or bundled
+FFmpeg. The app saves the source audio as `.m4a` or `.webm` when FFmpeg is absent.
 
 ```powershell
 # JDK with jmods (Temurin 21) for the trimmed core runtime; Inno Setup 6 for the installer.
@@ -85,10 +91,11 @@ pwsh tool/build_windows.ps1 -Installer -Zip -Ffmpeg C:\path\to\ffmpeg.exe
 # -> build\installer\Stillwave-<version>-windows-x64-setup.exe and ...-windows-x64.zip
 ```
 
-- The version comes from `pubspec.yaml` (`1.0.0+1` installs as `1.0.0`).
+- The package version comes from `pubspec.yaml`. Build numbers are omitted and
+  prerelease suffixes are kept (`1.2.0-beta.1+3` packages as `1.2.0-beta.1`).
 - `ffmpeg.exe` is optional and **not in the repo** (127 MB LGPL build from
-  BtbN is used for now). Without it, downloads keep the original m4a instead of
-  converting to MP3. Ship an LGPL build only, and keep its notices with the app.
+  BtbN is used locally). Supply FFmpeg to enable remuxing and MP3 conversion.
+  Ship an LGPL build and keep its notices with the app.
 - Signing is optional: set `STILLWAVE_SIGN_PFX` and `STILLWAVE_SIGN_PASSWORD`
   (environment only) and the script signs `stillwave.exe` and the setup with
   `signtool` (SHA-256, timestamped). Unsigned builds show SmartScreen.

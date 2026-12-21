@@ -127,7 +127,7 @@ It needs Android 7.0 or newer. Every push to `main` with user-facing changes shi
 
 ### Windows x64
 
-The Windows build is ready as a per-user installer or a portable ZIP. You can package both from source with the command in [Build on Windows](#build-on-windows).
+Windows releases include a per-user installer and a portable ZIP under the same tag as Android. Check [GitHub Releases](https://github.com/WorkWithAfridi/Stillwave/releases) for the packages, or package both from source with [Build on Windows](#build-on-windows).
 
 | File | How to use it |
 | --- | --- |

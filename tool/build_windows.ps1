@@ -55,12 +55,12 @@ $modules = "$modules,jdk.httpserver,jdk.crypto.ec,jdk.unsupported,java.sql"
   --compress=zip-9 --output "$stage\core\runtime"
 if ($LASTEXITCODE -ne 0) { throw 'jlink failed' }
 
-# 3. ffmpeg for MP3 downloads (optional; without it downloads keep the m4a).
+# 3. Optional FFmpeg for remuxing originals and converting downloads to MP3.
 if ($Ffmpeg -and (Test-Path $Ffmpeg)) {
   New-Item -ItemType Directory -Force "$stage\ffmpeg" | Out-Null
   Copy-Item $Ffmpeg "$stage\ffmpeg\ffmpeg.exe"
 } else {
-  Write-Warning 'No ffmpeg.exe given (-Ffmpeg or STILLWAVE_FFMPEG): downloads will save m4a.'
+  Write-Warning 'No ffmpeg.exe given (-Ffmpeg or STILLWAVE_FFMPEG): downloads will keep the source container.'
 }
 
 # 4. The app.
@@ -83,7 +83,9 @@ function Sign-File([string]$path) {
   if ($LASTEXITCODE -ne 0) { throw "signing failed: $path" }
 }
 
-$version = ((Select-String -Path "$root\pubspec.yaml" -Pattern '^version:\s*([0-9.]+)').Matches[0].Groups[1].Value)
+$versionLine = Select-String -Path "$root\pubspec.yaml" -Pattern '^version:\s*(\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)(?:\+\d+)?\s*$'
+if (-not $versionLine) { throw 'Invalid version in pubspec.yaml.' }
+$version = $versionLine.Matches[0].Groups[1].Value
 $release = "$root\build\windows\x64\runner\Release"
 if (-not $SkipFlutter) {
   Sign-File "$release\stillwave.exe"
