@@ -208,32 +208,24 @@ class _SearchPageState extends State<SearchPage> {
                     ...suggestions.map(suggestionTile),
                   ],
                   const SizedBox(height: 12),
-                  ShelfScroller(
-                      child: SingleChildScrollView(
-                          primary: true,
-                          scrollDirection: Axis.horizontal,
-                          child: Row(children: [
-                            for (final c in [
-                              ..._mainCategories,
-                              if (_moreCategories ||
-                                  _moreCategoryNames.contains(category))
-                                ..._moreCategoryNames
-                            ])
-                              Padding(
-                                  padding: const EdgeInsets.only(right: 8),
-                                  child: ChoiceChip(
-                                      label: Text(c),
-                                      selected: category == c,
-                                      onSelected: (_) => s.search.category(c))),
-                            if (!_moreCategories &&
-                                !_moreCategoryNames.contains(category))
-                              Padding(
-                                  padding: const EdgeInsets.only(right: 8),
-                                  child: ActionChip(
-                                      label: const Text('More'),
-                                      onPressed: () => setState(
-                                          () => _moreCategories = true))),
-                          ]))),
+                  ChipWrap(children: [
+                    for (final c in [
+                      ..._mainCategories,
+                      if (_moreCategories ||
+                          _moreCategoryNames.contains(category))
+                        ..._moreCategoryNames
+                    ])
+                      ChoiceChip(
+                          label: Text(c),
+                          selected: category == c,
+                          onSelected: (_) => s.search.category(c)),
+                    if (!_moreCategories &&
+                        !_moreCategoryNames.contains(category))
+                      ActionChip(
+                          label: const Text('More'),
+                          onPressed: () =>
+                              setState(() => _moreCategories = true)),
+                  ]),
                   const SizedBox(height: 20),
                   if (s.offline)
                     Padding(
@@ -263,13 +255,9 @@ class _SearchPageState extends State<SearchPage> {
                 ],
                 if (s.topArtistSongs().isNotEmpty) ...[
                   const SectionTitle('Your artists'),
-                  SizedBox(
-                      height: 112,
-                      child: ShelfScroller(child: ListView(primary: true, scrollDirection: Axis.horizontal, children: [
+                  ChipWrap(spacing: 16, children: [
                         for (final song in s.topArtistSongs())
-                          Padding(
-                              padding: const EdgeInsets.only(right: 16),
-                              child: InkWell(
+                          InkWell(
                                   borderRadius: BorderRadius.circular(40),
                                   onTap: () => openArtist(context, s, song),
                                   child: SizedBox(
@@ -278,8 +266,8 @@ class _SearchPageState extends State<SearchPage> {
                                         ClipOval(child: Art(song: song, size: 72)),
                                         const SizedBox(height: 6),
                                         Text(song.artist, maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: Theme.of(context).textTheme.bodySmall),
-                                      ])))),
-                      ]))),
+                                      ]))),
+                      ]),
                   const SizedBox(height: 16),
                 ],
                 if (s.recentTracks.isNotEmpty) ...[
@@ -459,13 +447,9 @@ class _SearchPageState extends State<SearchPage> {
       ],
       if (artists.isNotEmpty) ...[
         _sectionHeader('Artists', onSeeAll: artists.length > artistCap ? () => _seeAll('Artists') : null),
-        SizedBox(
-            height: 112,
-            child: ShelfScroller(child: ListView(primary: true, scrollDirection: Axis.horizontal, children: [
+        ChipWrap(spacing: 16, children: [
               for (final hit in artists.take(artistCap))
-                Padding(
-                    padding: const EdgeInsets.only(right: 16),
-                    child: InkWell(
+                InkWell(
                         borderRadius: BorderRadius.circular(40),
                         onTap: () => _openHit(context, s, hit),
                         child: SizedBox(
@@ -474,8 +458,8 @@ class _SearchPageState extends State<SearchPage> {
                               ClipOval(child: SizedBox.square(dimension: 72, child: _hitImage(context, hit, 72))),
                               const SizedBox(height: 6),
                               Text(hit.title, maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: Theme.of(context).textTheme.bodySmall),
-                            ])))),
-            ]))),
+                            ]))),
+            ]),
         const SizedBox(height: 16),
       ],
       if (albums.isNotEmpty) ...[

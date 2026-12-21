@@ -170,4 +170,55 @@ void main() {
     expect(find.byKey(const ValueKey('rail-settings')), findsNothing);
     await _finish(tester, s);
   });
+
+  group('shelves on desktop', () {
+    Widget shelf() => Scaffold(
+        body: SingleChildScrollView(
+            child: AdaptiveShelf(
+                shelfHeight: 100,
+                itemCount: 30,
+                itemWidth: 120,
+                heightFor: (w) => 60,
+                rows: 2,
+                itemBuilder: (_, i) => Text('cell $i'))));
+
+    testWidgets('a wide window wraps the items into rows with Show more',
+        (tester) async {
+      final s = await _pump(tester, const Size(1000, 900), (_) => shelf());
+      expect(find.text('cell 0'), findsOneWidget);
+      // 1000 px fits 7 columns of 120 px with 12 px gaps: two rows are 14.
+      expect(find.text('cell 13'), findsOneWidget);
+      expect(find.text('cell 14'), findsNothing);
+      expect(find.byType(ListView), findsNothing);
+      await tester.tap(find.byKey(const ValueKey('shelf-more')));
+      await tester.pump();
+      expect(find.text('cell 29'), findsOneWidget);
+      expect(find.text('Show less'), findsOneWidget);
+      await _finish(tester, s);
+    });
+
+    testWidgets('phones keep the sideways shelf', (tester) async {
+      final s = await _pump(tester, const Size(1000, 900), (_) => shelf(),
+          features: const {});
+      expect(find.byType(ListView), findsOneWidget);
+      expect(find.byKey(const ValueKey('shelf-more')), findsNothing);
+      await _finish(tester, s);
+    });
+
+    testWidgets('chips wrap on desktop and scroll sideways on phones',
+        (tester) async {
+      Widget chips() => Scaffold(
+          body: ChipWrap(children: [
+            for (var i = 0; i < 40; i++) Chip(label: Text('chip $i'))
+          ]));
+      var s = await _pump(tester, const Size(700, 900), (_) => chips());
+      expect(find.byType(Wrap), findsOneWidget);
+      await _finish(tester, s);
+      s = await _pump(tester, const Size(700, 900), (_) => chips(),
+          features: const {});
+      expect(find.byType(Wrap), findsNothing);
+      expect(find.byType(SingleChildScrollView), findsOneWidget);
+      await _finish(tester, s);
+    });
+  });
 }

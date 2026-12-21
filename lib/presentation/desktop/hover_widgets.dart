@@ -281,3 +281,116 @@ class SongDropTarget extends StatelessWidget {
                       : Theme.of(context).colorScheme.primary)),
           child: child));
 }
+
+/// A horizontal shelf on touch and a wrapping grid in a desktop window.
+///
+/// A mouse wheel cannot move a sideways list, so on desktop the same items
+/// lay out in rows that fill the width. Only [rows] rows show at first, with
+/// a button for the rest. [itemBuilder] gets tight constraints in the grid.
+class AdaptiveShelf extends StatefulWidget {
+  const AdaptiveShelf({
+    super.key,
+    required this.itemCount,
+    required this.itemBuilder,
+    required this.itemWidth,
+    required this.heightFor,
+    required this.shelfHeight,
+    this.spacing = 12,
+    this.rows = 2,
+  });
+
+  final int itemCount;
+  final Widget Function(BuildContext context, int index) itemBuilder;
+
+  /// The width an item has on the shelf; the grid uses it as the minimum.
+  final double itemWidth;
+
+  /// The height of an item given its width in the grid.
+  final double Function(double width) heightFor;
+
+  /// The height of the sideways shelf on touch.
+  final double shelfHeight;
+  final double spacing;
+
+  /// Rows shown before "Show more".
+  final int rows;
+
+  @override
+  State<AdaptiveShelf> createState() => _AdaptiveShelfState();
+}
+
+class _AdaptiveShelfState extends State<AdaptiveShelf> {
+  bool _expanded = false;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!Features.current.has(Feature.desktopLayouts)) return _shelf();
+    return LayoutBuilder(builder: (context, constraints) {
+      final available = constraints.maxWidth;
+      if (!available.isFinite) return _shelf();
+      final spacing = widget.spacing;
+      final columns =
+          max(1, ((available + spacing) / (widget.itemWidth + spacing)).floor());
+      final width = min(widget.itemWidth * 1.5,
+          (available - spacing * (columns - 1)) / columns);
+      final height = widget.heightFor(width);
+      final capacity = columns * widget.rows;
+      final overflow = widget.itemCount > capacity;
+      final shown = _expanded || !overflow ? widget.itemCount : capacity;
+      return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Wrap(spacing: spacing, runSpacing: spacing, children: [
+          for (var i = 0; i < shown; i++)
+            SizedBox(
+                width: width,
+                height: height,
+                child: widget.itemBuilder(context, i)),
+        ]),
+        if (overflow)
+          TextButton(
+              key: const ValueKey('shelf-more'),
+              onPressed: () => setState(() => _expanded = !_expanded),
+              child: Text(_expanded
+                  ? 'Show less'
+                  : 'Show ${widget.itemCount - capacity} more')),
+      ]);
+    });
+  }
+
+  Widget _shelf() => SizedBox(
+      height: widget.shelfHeight,
+      child: ShelfScroller(
+          child: ListView.separated(
+              primary: true,
+              scrollDirection: Axis.horizontal,
+              itemCount: widget.itemCount,
+              separatorBuilder: (_, __) => SizedBox(width: widget.spacing),
+              itemBuilder: (context, index) => SizedBox(
+                  width: widget.itemWidth,
+                  child: widget.itemBuilder(context, index)))));
+}
+
+/// Chips and other small controls: one sideways row on touch, wrapped rows
+/// in a desktop window.
+class ChipWrap extends StatelessWidget {
+  const ChipWrap(
+      {super.key, required this.children, this.spacing = 8, this.shelfKey});
+  final List<Widget> children;
+  final double spacing;
+  final PageStorageKey<String>? shelfKey;
+
+  @override
+  Widget build(BuildContext context) {
+    if (Features.current.has(Feature.desktopLayouts)) {
+      return Wrap(spacing: spacing, runSpacing: 8, children: children);
+    }
+    return ShelfScroller(
+        child: SingleChildScrollView(
+            key: shelfKey,
+            primary: true,
+            scrollDirection: Axis.horizontal,
+            child: Row(children: [
+              for (final child in children)
+                Padding(padding: EdgeInsets.only(right: spacing), child: child),
+            ])));
+  }
+}

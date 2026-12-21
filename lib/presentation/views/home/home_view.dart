@@ -66,13 +66,7 @@ class ArtistProfileStrip extends StatelessWidget {
   final List<SearchHit> artists;
 
   @override
-  Widget build(BuildContext context) => SizedBox(
-        height: 154,
-        child: ShelfScroller(child: ListView.separated(primary: true, 
-          scrollDirection: Axis.horizontal,
-          itemCount: artists.length,
-          separatorBuilder: (_, __) => const SizedBox(width: 14),
-          itemBuilder: (context, index) {
+  Widget build(BuildContext context) => AdaptiveShelf(shelfHeight: 154, itemCount: artists.length, spacing: 14, itemWidth: 104, heightFor: (_) => 154, rows: 1, itemBuilder: (context, index) {
             final artist = artists[index];
             return SizedBox(
               width: 104,
@@ -130,9 +124,7 @@ class ArtistProfileStrip extends StatelessWidget {
                 ]),
               ),
             );
-          },
-        )),
-      );
+          });
 }
 
 class HomePage extends StatelessWidget {
@@ -319,7 +311,15 @@ class _HomeChipRow extends StatelessWidget {
             onSelected: (_) => onTap()));
     return Padding(
         padding: const EdgeInsets.only(bottom: 16),
-        child: SizedBox(
+        child: Features.current.has(Feature.desktopLayouts)
+            ? ChipWrap(children: [
+                chip('All', state.selected == null,
+                    () => s.homeChips.select(null)),
+                for (final item in state.chips)
+                  chip(item.title, item == state.selected,
+                      () => s.homeChips.select(item)),
+              ])
+            : SizedBox(
             height: 40,
             child: ShelfScroller(child: ListView(primary: true, 
                 key: const PageStorageKey('home-chips'),
@@ -425,16 +425,10 @@ class _CuratedPlaylistCarousel extends StatelessWidget {
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       const SectionTitle('Curated & trending'),
       const SizedBox(height: 8),
-      SizedBox(
-          height: 196,
-          child: ShelfScroller(child: ListView.separated(primary: true, 
-              scrollDirection: Axis.horizontal,
-              itemCount: shelves.length,
-              separatorBuilder: (_, __) => const SizedBox(width: 12),
-              itemBuilder: (context, index) => SizedBox(
+      AdaptiveShelf(shelfHeight: 196, itemCount: shelves.length, spacing: 12, itemWidth: 350, heightFor: (_) => 196, rows: 1, itemBuilder: (context, index) => SizedBox(
                   width: 350,
                   child: _CuratedPlaylistCard(
-                      s: s, shelf: shelves[index]))))),
+                      s: s, shelf: shelves[index]))),
     ]);
   }
 }
@@ -621,6 +615,17 @@ class QuickPickGrid extends StatelessWidget {
     final tileHeight = 64.0 +
         max(0.0, MediaQuery.textScalerOf(context).scale(14) / 14 - 1) * 40;
     const spacing = 8.0;
+    if (Features.current.has(Feature.desktopLayouts)) {
+      return AdaptiveShelf(
+          shelfHeight: 0,
+          itemCount: tracks.length,
+          itemWidth: 280,
+          spacing: spacing,
+          rows: 3,
+          heightFor: (_) => tileHeight,
+          itemBuilder: (context, index) =>
+              _QuickPickTile(s: s, song: tracks[index], collection: tracks));
+    }
     return LayoutBuilder(builder: (context, constraints) {
       final visibleColumns = constraints.maxWidth >= 900 ? 3 : 2;
       final rowsPerColumn = min(3, (tracks.length / visibleColumns).ceil());
@@ -723,14 +728,8 @@ class HomeTrackStrip extends StatelessWidget {
   final MusicSession s;
   final List<Song> tracks;
   @override
-  Widget build(BuildContext context) => SizedBox(
-      height: 174 +
-          max(0, MediaQuery.textScalerOf(context).scale(14) / 14 - 1) * 64,
-      child: ShelfScroller(child: ListView.separated(primary: true, 
-          scrollDirection: Axis.horizontal,
-          itemCount: tracks.length,
-          separatorBuilder: (_, __) => const SizedBox(width: 12),
-          itemBuilder: (context, index) => SizedBox(
+  Widget build(BuildContext context) => AdaptiveShelf(shelfHeight: 174 +
+          max(0, MediaQuery.textScalerOf(context).scale(14) / 14 - 1) * 64, itemCount: tracks.length, spacing: 12, itemWidth: 120, heightFor: (w) => w + 54 + max(0, MediaQuery.textScalerOf(context).scale(14) / 14 - 1) * 64, rows: 2, itemBuilder: (context, index) => SizedBox(
               width: 120,
               child: ArtworkCard(
                   song: tracks[index],
@@ -743,7 +742,7 @@ class HomeTrackStrip extends StatelessWidget {
                   onPlay: () => s.playFromCollection(tracks[index], tracks,
                       source: const QueueSource('Home', '')),
                   onTap: () => s.playFromCollection(tracks[index], tracks,
-                      source: const QueueSource('Home', '')))))));
+                      source: const QueueSource('Home', '')))));
 }
 
 class SectionHeading extends StatelessWidget {

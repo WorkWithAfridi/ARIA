@@ -82,22 +82,18 @@ class _LibraryPageState extends State<LibraryPage> {
                               ? null
                               : IconButton(tooltip: 'Clear library search', onPressed: _clearSearch, icon: PhosphorAssetIcon.fromMaterialIcon(Icons.close)))),
                   const SizedBox(height: 16),
-                  ShelfScroller(child: SingleChildScrollView(primary: true, 
-                      scrollDirection: Axis.horizontal,
-                      child: Row(children: [
-                        for (final filter in LibraryFilter.values)
-                          Padding(
-                              padding: const EdgeInsets.only(right: 8),
-                              child: ChoiceChip(
-                                  label: Text(switch (filter) {
-                                    LibraryFilter.all => 'All',
-                                    LibraryFilter.playlists => 'Playlists',
-                                    LibraryFilter.albums => 'Albums',
-                                    LibraryFilter.artists => 'Artists',
-                                  }),
-                                  selected: state.filter == filter,
-                                  onSelected: (_) => _browse.filter(filter))),
-                      ]))),
+                  ChipWrap(children: [
+                    for (final filter in LibraryFilter.values)
+                      ChoiceChip(
+                          label: Text(switch (filter) {
+                            LibraryFilter.all => 'All',
+                            LibraryFilter.playlists => 'Playlists',
+                            LibraryFilter.albums => 'Albums',
+                            LibraryFilter.artists => 'Artists',
+                          }),
+                          selected: state.filter == filter,
+                          onSelected: (_) => _browse.filter(filter)),
+                  ]),
                   const SizedBox(height: 20),
                   if (home) ...[
                     CollectionPreviewGrid(s: s, items: feed.shortcuts),
