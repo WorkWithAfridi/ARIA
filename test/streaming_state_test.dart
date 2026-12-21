@@ -207,4 +207,21 @@ void main() {
     expect(vm.state.streamQuality, StreamQuality.high);
     vm.close();
   });
+
+  test('stream description names codec, bitrate and delivery', () {
+    expect(
+        describeStream(AudioSourceCandidate(
+            uri: Uri.parse('https://example.com/a'),
+            container: 'webm',
+            codec: 'opus',
+            bitrate: 160000)),
+        'Opus · 160 kbps · WebM');
+    expect(
+        describeStream(AudioSourceCandidate(
+            uri: Uri.parse('stillwave-sabr://abc'),
+            container: 'mp4',
+            codec: 'mp4a.40.2',
+            bitrate: 0)),
+        'AAC · MP4 · SABR');
+  });
 }

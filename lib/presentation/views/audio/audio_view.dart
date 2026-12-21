@@ -79,6 +79,24 @@ class _EqualizerPageState extends State<EqualizerPage> {
                           subtitle: Text(_status(state)),
                           value: state.enabled,
                           onChanged: s.setEq),
+                      if (Features.current.has(Feature.audioQuality))
+                        SessionView(
+                            session: s,
+                            aspects: const [SessionAspect.track],
+                            builder: (context) {
+                              final source = s.playback.activeSource;
+                              final info = source == null
+                                  ? ''
+                                  : describeStream(source);
+                              if (info.isEmpty) return const SizedBox.shrink();
+                              return Padding(
+                                  padding: const EdgeInsets.only(bottom: 4),
+                                  child: Text('Now streaming: $info',
+                                      style: theme.textTheme.bodySmall
+                                          ?.copyWith(
+                                              color: theme.colorScheme
+                                                  .onSurfaceVariant)));
+                            }),
                       const SizedBox(height: 12),
                       if (_rich)
                         EqCurveView(s: s, state: state, spectrum: _spectrum)

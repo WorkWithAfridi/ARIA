@@ -460,6 +460,37 @@ List<AudioSourceCandidate> selectAudioSources(
   }).toList();
 }
 
+/// A short, user-facing description of a stream: codec, bitrate and how it
+/// is delivered, e.g. "Opus · 160 kbps · WebM · SABR". Missing parts are
+/// left out rather than guessed.
+String describeStream(AudioSourceCandidate source) {
+  final codec = source.codec.toLowerCase();
+  final parts = <String>[
+    if (codec.contains('opus'))
+      'Opus'
+    else if (codec.startsWith('mp4a') || codec.contains('aac'))
+      'AAC'
+    else if (codec.contains('mp3') || codec.contains('mpeg'))
+      'MP3'
+    else if (codec.contains('flac'))
+      'FLAC'
+    else if (codec.isNotEmpty && codec != 'unknown')
+      source.codec,
+    if (source.bitrate > 0) '${(source.bitrate / 1000).round()} kbps',
+    switch (source.container.toLowerCase()) {
+      'webm' => 'WebM',
+      'mp4' || 'm4a' => 'MP4',
+      'ogg' => 'Ogg',
+      _ => '',
+    },
+    if (source.uri.scheme == 'stillwave-sabr')
+      'SABR'
+    else if (source.uri.scheme == 'file' || source.uri.scheme == 'content')
+      'Downloaded',
+  ];
+  return parts.where((part) => part.isNotEmpty).join(' · ');
+}
+
 /// Turns any error into a short, log-safe reason. URLs, cookies and tokens
 /// are never included.
 String sanitizeError(Object error) {

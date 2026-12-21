@@ -159,6 +159,10 @@ class StreamingPlaybackController {
   Duration? _pendingSeek;
   bool _bufferingAfterSeek = false;
   List<AudioSourceCandidate> _sources = const [];
+
+  /// The stream the engine was given first for the current track.
+  AudioSourceCandidate? get activeSource =>
+      _sources.isEmpty ? null : _sources.first;
   static const _playbackLimit = Duration(seconds: 22);
 
   StreamingPlaybackState get current => StreamingPlaybackState(

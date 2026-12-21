@@ -202,6 +202,9 @@ class PlaybackViewModel extends Cubit<PlaybackState> {
   final bool Function(Song) _canPlay;
   final DateTime Function() _clock;
   final StreamingPlaybackController? _streaming;
+
+  /// The stream behind the current track, for the stream info readout.
+  AudioSourceCandidate? get activeSource => _streaming?.activeSource;
   StreamSubscription<StreamingPlaybackState>? _streamSubscription;
   StreamSubscription<Song>? _transitionSubscription;
 
