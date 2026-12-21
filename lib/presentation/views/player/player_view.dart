@@ -44,7 +44,7 @@ class _NowPlayingState extends State<NowPlaying> {
     super.dispose();
   }
 
-  void _showPlayerOptions() => showModalBottomSheet<void>(
+  void _showPlayerOptions() => showAdaptiveSheet<void>(
       context: context,
       showDragHandle: true,
       isScrollControlled: true,
@@ -1144,7 +1144,7 @@ String? sleepTimerLabel(SleepTimerState state) {
 }
 
 void showSleepTimerSheet(BuildContext context, MusicSession s) =>
-    showModalBottomSheet<void>(
+    showAdaptiveSheet<void>(
         context: context,
         showDragHandle: true,
         builder: (sheet) => SafeArea(

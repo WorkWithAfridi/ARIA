@@ -747,7 +747,7 @@ void _showExploreActions(BuildContext context, MusicSession s, ExploreCard card,
   final items = _exploreItems(context, s, card, leaveFor)
       .where((item) => item.title != 'Add to playlist' && item.title != 'Go to artist')
       .toList();
-  showModalBottomSheet<void>(
+  showAdaptiveSheet<void>(
       context: context,
       showDragHandle: true,
       builder: (c) => SafeArea(

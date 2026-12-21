@@ -1093,7 +1093,7 @@ class _IntroBuilding extends StatelessWidget {
 /// Once per update: what changed since the listener last looked.
 Future<void> showWhatsNew(BuildContext context, MusicSession s) async {
   final widgets = Features.current.has(Feature.homeWidgets);
-  final tryExplore = await showModalBottomSheet<bool>(
+  final tryExplore = await showAdaptiveSheet<bool>(
       context: context,
       showDragHandle: true,
       isScrollControlled: true,

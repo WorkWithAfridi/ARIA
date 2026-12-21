@@ -984,7 +984,7 @@ List<TrackAction> trackActions(
 
 void showTrackActions(BuildContext context, MusicSession s, Song song) {
   final actions = trackActions(context, s, song);
-  showModalBottomSheet<void>(
+  showAdaptiveSheet<void>(
       context: context,
       showDragHandle: true,
       isScrollControlled: true,
@@ -1116,7 +1116,7 @@ Future<String?> playlistNameDialog(BuildContext context, MusicSession s,
 }
 
 void showPlaylistPicker(BuildContext context, MusicSession s, Song song) {
-  showModalBottomSheet<void>(
+  showAdaptiveSheet<void>(
       context: context,
       showDragHandle: true,
       builder: (c) => SafeArea(

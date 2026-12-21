@@ -518,7 +518,7 @@ class _CollectionPageState extends State<CollectionPage> {
 
   void _chooseCover() {
     final songs = s.tracksForPlaylist(title);
-    showModalBottomSheet<void>(
+    showAdaptiveSheet<void>(
         context: context,
         showDragHandle: true,
         builder: (c) => SafeArea(
@@ -630,7 +630,7 @@ class _CollectionPageState extends State<CollectionPage> {
   }
 
   void _pickPlaylistFor(BuildContext context, List<Song> songs, void Function(String) done) {
-    showModalBottomSheet<void>(
+    showAdaptiveSheet<void>(
         context: context,
         showDragHandle: true,
         builder: (c) => SafeArea(
@@ -1082,7 +1082,7 @@ class _CollectionPageState extends State<CollectionPage> {
   }
 
   void _addTracks(BuildContext context) {
-    showModalBottomSheet<void>(
+    showAdaptiveSheet<void>(
         context: context,
         showDragHandle: true,
         isScrollControlled: true,
