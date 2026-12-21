@@ -334,9 +334,13 @@ class _AdaptiveShelfState extends State<AdaptiveShelf> {
       final width = min(widget.itemWidth * 1.5,
           (available - spacing * (columns - 1)) / columns);
       final height = widget.heightFor(width);
-      final capacity = columns * widget.rows;
-      final overflow = widget.itemCount > capacity;
-      final shown = _expanded || !overflow ? widget.itemCount : capacity;
+      // Collapsed, show whole rows only: a lone item on the last row looks
+      // broken. A short tail is dropped; a longer one sits behind the button.
+      var collapsed = min(widget.itemCount, columns * widget.rows);
+      if (collapsed > columns) collapsed = collapsed ~/ columns * columns;
+      final hidden = widget.itemCount - collapsed;
+      final overflow = hidden >= (columns + 1) ~/ 2;
+      final shown = _expanded ? widget.itemCount : collapsed;
       return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Wrap(spacing: spacing, runSpacing: spacing, children: [
           for (var i = 0; i < shown; i++)
@@ -351,7 +355,7 @@ class _AdaptiveShelfState extends State<AdaptiveShelf> {
               onPressed: () => setState(() => _expanded = !_expanded),
               child: Text(_expanded
                   ? 'Show less'
-                  : 'Show ${widget.itemCount - capacity} more')),
+                  : 'Show $hidden more')),
       ]);
     });
   }

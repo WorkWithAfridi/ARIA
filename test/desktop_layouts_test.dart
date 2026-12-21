@@ -197,6 +197,30 @@ void main() {
       await _finish(tester, s);
     });
 
+    testWidgets('a short tail never leaves a lone item on the last row',
+        (tester) async {
+      Widget of(int count) => Scaffold(
+          body: SingleChildScrollView(
+              child: AdaptiveShelf(
+                  shelfHeight: 100,
+                  itemCount: count,
+                  itemWidth: 120,
+                  heightFor: (w) => 60,
+                  itemBuilder: (_, i) => Text('cell $i'))));
+      // 7 columns: 8 items would put one on a second row. Show the full row.
+      var s = await _pump(tester, const Size(1000, 900), (_) => of(8));
+      expect(find.text('cell 6'), findsOneWidget);
+      expect(find.text('cell 7'), findsNothing);
+      expect(find.byKey(const ValueKey('shelf-more')), findsNothing);
+      await _finish(tester, s);
+      // 11 items: one full row, and four more behind the button.
+      s = await _pump(tester, const Size(1000, 900), (_) => of(11));
+      expect(find.text('cell 6'), findsOneWidget);
+      expect(find.text('cell 7'), findsNothing);
+      expect(find.text('Show 4 more'), findsOneWidget);
+      await _finish(tester, s);
+    });
+
     testWidgets('phones keep the sideways shelf', (tester) async {
       final s = await _pump(tester, const Size(1000, 900), (_) => shelf(),
           features: const {});
