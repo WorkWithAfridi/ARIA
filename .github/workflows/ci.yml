@@ -63,7 +63,7 @@ jobs:
           mv build/app/outputs/flutter-apk/app-release.apk "$name.apk"
           sha256sum "$name.apk" > "$name.apk.sha256"
           echo "name=$name" >> "$GITHUB_OUTPUT"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: ${{ steps.name.outputs.name }}
           path: |
