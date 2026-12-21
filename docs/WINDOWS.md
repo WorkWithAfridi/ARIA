@@ -67,7 +67,8 @@ plan below, this section wins.
   a search.
 - **Not done:** output-device picker, jump list, taskbar toolbar, mini-player
   window, `backupFiles`, a minimal ffmpeg of a few MB instead of the 127 MB
-  build, CI, loopback SABR
+  build, CI verification (`.github\workflows\windows.yml` is written but has
+  not run yet), loopback SABR
   (`supportsSabr` is false, so only direct URLs are used), PoToken, installer,
   signing, release-build, DPI and Narrator checks.
 
