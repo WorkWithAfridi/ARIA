@@ -761,14 +761,18 @@ class TrackRow extends StatelessWidget {
                 color: Colors.transparent,
                 borderRadius: BorderRadius.circular(16),
                 clipBehavior: Clip.antiAlias,
-                child: InkWell(
+                child: HoverBuilder(
+                    builder: (context, hovered, pointer) => ActionMenuArea(
+                    actions: (menuContext) =>
+                        trackActions(menuContext, s, song),
+                    child: InkWell(
                     borderRadius: BorderRadius.circular(16),
                     onTap: onPlay ?? () => s.play(song),
-                    onLongPress: () => showTrackActions(context, s, song),
-                    onSecondaryTapUp: Features.current.has(Feature.desktopShell)
-                        ? (details) => showTrackMenu(
-                            context, s, song, details.globalPosition)
-                        : null,
+                    // A mouse has the right-click menu; a held click is not
+                    // a gesture there.
+                    onLongPress: pointer
+                        ? null
+                        : () => showTrackActions(context, s, song),
                     child: Padding(
                         padding: const EdgeInsets.symmetric(
                             horizontal: 8, vertical: 8),
@@ -810,6 +814,27 @@ class TrackRow extends StatelessWidget {
                                       overflow: TextOverflow.ellipsis,
                                       style: const TextStyle(fontSize: 12)),
                               ])),
+                          if (hovered) ...[
+                            IconButton(
+                                tooltip: 'Play next',
+                                constraints: const BoxConstraints.tightFor(
+                                    width: 40, height: 40),
+                                padding: EdgeInsets.zero,
+                                icon: const PhosphorAssetIcon(
+                                    name: 'arrow-bend-down-right', size: 20),
+                                onPressed: () => s.addToQueue(song, next: true)),
+                            Builder(
+                                builder: (buttonContext) => IconButton(
+                                    tooltip: 'More',
+                                    constraints: const BoxConstraints.tightFor(
+                                        width: 40, height: 40),
+                                    padding: EdgeInsets.zero,
+                                    icon: const PhosphorAssetIcon(
+                                        name: 'dots-three', size: 20),
+                                    onPressed: () => showActionMenuFor(
+                                        buttonContext,
+                                        trackActions(context, s, song)))),
+                          ],
                           if (showDownload)
                             IconButton(
                                 tooltip: progress != null
@@ -839,7 +864,7 @@ class TrackRow extends StatelessWidget {
                               icon: PhosphorAssetIcon.fromMaterialIcon(active && s.playing
                                   ? Icons.pause
                                   : Icons.play_arrow_rounded))
-                        ])))));
+                        ])))))));
       });
 }
 
@@ -987,8 +1012,17 @@ void showTrackActions(BuildContext context, MusicSession s, Song song) {
 
 /// Desktop: the same actions as a menu at the pointer (right-click).
 Future<void> showTrackMenu(BuildContext context, MusicSession s, Song song,
-    Offset position) async {
-  final actions = trackActions(context, s, song);
+        Offset position) =>
+    showActionMenu(context, trackActions(context, s, song), position);
+
+/// Whether right-click and key-opened menus are on for this platform.
+bool get contextMenusOn =>
+    Features.current.has(Feature.desktopShell) ||
+    Features.current.has(Feature.desktopMenus);
+
+/// A menu of [actions] with its top-left corner at [position].
+Future<void> showActionMenu(
+    BuildContext context, List<TrackAction> actions, Offset position) async {
   final overlay = Overlay.of(context).context.findRenderObject()! as RenderBox;
   final chosen = await showMenu<TrackAction>(
       context: context,
@@ -999,6 +1033,42 @@ Future<void> showTrackMenu(BuildContext context, MusicSession s, Song song,
           PopupMenuItem(value: item, height: 40, child: Text(item.label))
       ]);
   chosen?.run();
+}
+
+/// A menu of [actions] under the widget that [anchor] belongs to: for a
+/// button, or for the Menu key on a focused row.
+Future<void> showActionMenuFor(
+    BuildContext anchor, List<TrackAction> actions) {
+  final box = anchor.findRenderObject() as RenderBox?;
+  if (box == null || !box.attached) return Future.value();
+  final at = box.localToGlobal(Offset(box.size.width * .3, box.size.height));
+  return showActionMenu(anchor, actions, at);
+}
+
+/// Opens [actions] on right-click, the Menu key and Shift+F10. Does nothing
+/// when menus are off for the platform.
+class ActionMenuArea extends StatelessWidget {
+  const ActionMenuArea({super.key, required this.actions, required this.child});
+  final List<TrackAction> Function(BuildContext context) actions;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!contextMenusOn) return child;
+    return Builder(
+        builder: (inner) => CallbackShortcuts(
+            bindings: {
+              const SingleActivator(LogicalKeyboardKey.contextMenu): () =>
+                  showActionMenuFor(inner, actions(inner)),
+              const SingleActivator(LogicalKeyboardKey.f10, shift: true): () =>
+                  showActionMenuFor(inner, actions(inner)),
+            },
+            child: GestureDetector(
+                behavior: HitTestBehavior.translucent,
+                onSecondaryTapUp: (details) =>
+                    showActionMenu(inner, actions(inner), details.globalPosition),
+                child: child)));
+  }
 }
 
 Future<String?> playlistNameDialog(BuildContext context, MusicSession s,
@@ -1083,9 +1153,18 @@ class ArtworkCard extends StatelessWidget {
       this.order = 0,
       this.collectionKind,
       this.artworkTag,
-      this.animateEntrance = true});
+      this.animateEntrance = true,
+      this.onPlay,
+      this.actions});
   final Song song;
   final VoidCallback onTap;
+
+  /// Plays what the card stands for. Desktop shows it as a button over the
+  /// artwork while the mouse is on the card.
+  final VoidCallback? onPlay;
+
+  /// What the right-click menu offers; none for no menu.
+  final List<TrackAction> Function(BuildContext context)? actions;
   final String? title;
   final bool artist;
   final int order;
@@ -1096,13 +1175,15 @@ class ArtworkCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final card = Material(
         color: Colors.transparent,
-        child: _PressMotion(
+        child: HoverBuilder(
+            builder: (context, hovered, pointer) => _menuArea(_PressMotion(
             onTap: onTap,
             child:
                 Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               AspectRatio(
                   aspectRatio: 1,
-                  child: _artworkHero(
+                  child: Stack(fit: StackFit.expand, children: [
+                    _artworkHero(
                       context,
                       artworkTag,
                       collectionKind == null
@@ -1112,7 +1193,17 @@ class ArtworkCard extends StatelessWidget {
                           : collectionArtworkFrame(
                               kind: collectionKind!,
                               variant: order,
-                              child: Art(song: song, size: double.infinity)))),
+                              child: Art(song: song, size: double.infinity))),
+                    if (hovered && onPlay != null)
+                      Positioned(
+                          right: 8,
+                          bottom: 8,
+                          child: IconButton.filled(
+                              tooltip: 'Play',
+                              onPressed: onPlay,
+                              icon: PhosphorAssetIcon.fromMaterialIcon(
+                                  Icons.play_arrow_rounded))),
+                  ])),
               const SizedBox(height: 6),
               Text(title ?? (artist ? song.artist : song.album),
                   maxLines: 1,
@@ -1124,9 +1215,13 @@ class ArtworkCard extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                       color: Theme.of(context).colorScheme.onSurfaceVariant))
-            ])));
+            ])))));
     return animateEntrance ? Entrance(order: order, child: card) : card;
   }
+
+  Widget _menuArea(Widget child) => actions == null
+      ? child
+      : ActionMenuArea(actions: actions!, child: child);
 }
 
 class MiniPlayer extends StatefulWidget {

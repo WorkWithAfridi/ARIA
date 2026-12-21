@@ -76,12 +76,11 @@ class _PanelQueue extends StatelessWidget {
             ids.insert(to, ids.removeAt(from));
             s.playback.reorderSection(ids);
           },
-          itemBuilder: (context, i) => GestureDetector(
+          itemBuilder: (context, i) => QueueSongRow(
               key: ValueKey('panel-${songs[i].id}'),
-              behavior: HitTestBehavior.translucent,
-              onSecondaryTapUp: (d) =>
-                  showTrackMenu(context, s, songs[i], d.globalPosition),
-              child: QueueSongRow(s: s, song: songs[i], autoplay: autoplay))),
+              s: s,
+              song: songs[i],
+              autoplay: autoplay)),
     ]);
   }
 

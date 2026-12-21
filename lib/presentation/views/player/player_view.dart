@@ -1066,11 +1066,16 @@ class QueueSongRow extends StatelessWidget {
       required this.s,
       required this.song,
       this.autoplay = false,
-      this.trailing});
+      this.trailing,
+      this.hoverTrailing});
   final MusicSession s;
   final Song song;
   final bool autoplay;
   final Widget? trailing;
+
+  /// Extra controls that appear in front of [trailing] while the mouse is
+  /// over the row.
+  final Widget? hoverTrailing;
 
   /// Autoplay songs from a liked seed say why they are here.
   String get _subtitle {
@@ -1081,17 +1086,31 @@ class QueueSongRow extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) => ListTile(
-      contentPadding: const EdgeInsets.symmetric(horizontal: 8),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      leading: ClipRRect(
-          borderRadius: BorderRadius.circular(10),
-          child: Art(song: song, size: 48)),
-      title: Text(song.title, maxLines: 1, overflow: TextOverflow.ellipsis),
-      subtitle: Text(_subtitle, maxLines: 1, overflow: TextOverflow.ellipsis),
-      onTap: () => s.play(song),
-      onLongPress: () => showTrackActions(context, s, song),
-      trailing: trailing);
+  Widget build(BuildContext context) => HoverBuilder(
+      builder: (context, hovered, pointer) => ActionMenuArea(
+          actions: (menuContext) => trackActions(menuContext, s, song),
+          child: ListTile(
+              contentPadding: const EdgeInsets.symmetric(horizontal: 8),
+              shape:
+                  RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+              leading: ClipRRect(
+                  borderRadius: BorderRadius.circular(10),
+                  child: Art(song: song, size: 48)),
+              title:
+                  Text(song.title, maxLines: 1, overflow: TextOverflow.ellipsis),
+              subtitle:
+                  Text(_subtitle, maxLines: 1, overflow: TextOverflow.ellipsis),
+              onTap: () => s.play(song),
+              onLongPress:
+                  pointer ? null : () => showTrackActions(context, s, song),
+              trailing: trailing == null
+                  ? null
+                  : hoverTrailing != null && hovered
+                      ? Row(mainAxisSize: MainAxisSize.min, children: [
+                          hoverTrailing!,
+                          trailing!,
+                        ])
+                      : trailing)));
 }
 
 class _QueueStatusRow extends StatelessWidget {
@@ -1211,11 +1230,18 @@ class _QueuePageState extends State<QueuePage> {
               onPressed: () => s.playback.restoreQueue(before))));
   }
 
-  Widget _entry(Song song, int index, {required bool reorderable, required bool autoplay}) {
+  Widget _entry(Song song, int index,
+      {required bool reorderable,
+      required bool autoplay,
+      void Function(int delta)? move}) {
     final row = QueueSongRow(
         s: s,
         song: song,
         autoplay: autoplay,
+        hoverTrailing: IconButton(
+            tooltip: 'Remove from queue',
+            onPressed: () => _remove(song),
+            icon: const PhosphorAssetIcon(name: 'x', size: 20)),
         trailing: Row(mainAxisSize: MainAxisSize.min, children: [
           PopupMenuButton<String>(
               tooltip: 'Queue actions for ${song.title}',
@@ -1247,8 +1273,12 @@ class _QueuePageState extends State<QueuePage> {
                         label: 'Reorder ${song.title}',
                         child: PhosphorAssetIcon.fromMaterialIcon(Icons.drag_handle)))),
         ]));
-    return Dismissible(
+    return InputModalityBuilder(builder: (context, pointer) {
+      Widget entry = Dismissible(
         key: ValueKey('queue-${song.id}'),
+        // A mouse drag is never a swipe; it has the buttons and keys.
+        direction:
+            pointer ? DismissDirection.none : DismissDirection.horizontal,
         background: _swipeBackground(context, Icons.queue_play_next, 'Play next', Alignment.centerLeft),
         secondaryBackground: _swipeBackground(context, Icons.delete_outline, 'Remove', Alignment.centerRight),
         confirmDismiss: (direction) async {
@@ -1260,6 +1290,21 @@ class _QueuePageState extends State<QueuePage> {
           return false;
         },
         child: row);
+      if (pointer) {
+        entry = CallbackShortcuts(bindings: {
+          const SingleActivator(LogicalKeyboardKey.delete): () => _remove(song),
+          const SingleActivator(LogicalKeyboardKey.backspace): () =>
+              _remove(song),
+          if (move != null) ...{
+            const SingleActivator(LogicalKeyboardKey.arrowUp, alt: true): () =>
+                move(-1),
+            const SingleActivator(LogicalKeyboardKey.arrowDown, alt: true): () =>
+                move(1),
+          },
+        }, child: entry);
+      }
+      return entry;
+    });
   }
 
   Widget _swipeBackground(BuildContext context, IconData icon, String label, Alignment alignment) =>
@@ -1294,7 +1339,16 @@ class _QueuePageState extends State<QueuePage> {
           itemBuilder: (context, i) => Material(
               key: ValueKey('section-${songs[i].id}'),
               color: Colors.transparent,
-              child: _entry(songs[i], i, reorderable: true, autoplay: autoplay))),
+              child: _entry(songs[i], i,
+                  reorderable: true,
+                  autoplay: autoplay,
+                  move: (delta) {
+                    final to = i + delta;
+                    if (to < 0 || to >= songs.length) return;
+                    final ids = [for (final song in songs) song.id];
+                    ids.insert(to, ids.removeAt(i));
+                    s.playback.reorderSection(ids);
+                  }))),
     ];
   }
 

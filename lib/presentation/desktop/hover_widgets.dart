@@ -1,9 +1,57 @@
 part of '../../app/app.dart';
 
+/// Tells its builder whether the pointer is over it (or focus is inside it)
+/// and whether the mouse or keyboard is the way in right now. Without
+/// `desktopInput`, or on touch, [hovered] is always false and [pointer] is
+/// false, so one tree serves both.
+class HoverBuilder extends StatefulWidget {
+  const HoverBuilder({super.key, required this.builder});
+
+  final Widget Function(BuildContext context, bool hovered, bool pointer)
+      builder;
+
+  @override
+  State<HoverBuilder> createState() => _HoverBuilderState();
+}
+
+class _HoverBuilderState extends State<HoverBuilder> {
+  bool _hover = false;
+  bool _focus = false;
+
+  void _setHover(bool value) {
+    if (_hover != value) setState(() => _hover = value);
+  }
+
+  void _setFocus(bool value) {
+    if (_focus != value) setState(() => _focus = value);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!Features.current.has(Feature.desktopInput)) {
+      return widget.builder(context, false, false);
+    }
+    return ListenableBuilder(
+        listenable: InputModality.instance,
+        builder: (context, _) {
+          final pointer = InputModality.instance.hasPointer;
+          if (!pointer) return widget.builder(context, false, false);
+          return MouseRegion(
+              onEnter: (_) => _setHover(true),
+              onExit: (_) => _setHover(false),
+              child: Focus(
+                  canRequestFocus: false,
+                  skipTraversal: true,
+                  onFocusChange: _setFocus,
+                  child: widget.builder(context, _hover || _focus, true)));
+        });
+  }
+}
+
 /// Shows [reveal] over [child] while the pointer is over it or focus is
 /// inside it. On touch, or when `desktopInput` is off, only [child] shows
 /// and the touch gestures stay the way in.
-class HoverReveal extends StatefulWidget {
+class HoverReveal extends StatelessWidget {
   const HoverReveal({
     super.key,
     required this.child,
@@ -18,40 +66,15 @@ class HoverReveal extends StatefulWidget {
   final EdgeInsetsGeometry padding;
 
   @override
-  State<HoverReveal> createState() => _HoverRevealState();
-}
-
-class _HoverRevealState extends State<HoverReveal> {
-  bool _hover = false;
-  bool _focus = false;
-
-  @override
-  Widget build(BuildContext context) {
-    if (!Features.current.has(Feature.desktopInput)) return widget.child;
-    return ListenableBuilder(
-        listenable: InputModality.instance,
-        builder: (context, _) {
-          if (!InputModality.instance.hasPointer) return widget.child;
-          final show = _hover || _focus;
-          return MouseRegion(
-              onEnter: (_) => setState(() => _hover = true),
-              onExit: (_) => setState(() => _hover = false),
-              child: Focus(
-                  canRequestFocus: false,
-                  skipTraversal: true,
-                  onFocusChange: (focused) => setState(() => _focus = focused),
-                  child: Stack(children: [
-                    widget.child,
-                    if (show)
-                      Positioned.fill(
-                          child: Padding(
-                              padding: widget.padding,
-                              child: Align(
-                                  alignment: widget.alignment,
-                                  child: widget.reveal))),
-                  ])));
-        });
-  }
+  Widget build(BuildContext context) => HoverBuilder(
+      builder: (context, hovered, pointer) => Stack(children: [
+            child,
+            if (hovered)
+              Positioned.fill(
+                  child: Padding(
+                      padding: padding,
+                      child: Align(alignment: alignment, child: reveal))),
+          ]));
 }
 
 /// A horizontal shelf with desktop affordances: edge arrows while the

@@ -687,35 +687,49 @@ class _CollectionPageState extends State<CollectionPage> {
       onReorderItem: (from, to) => s.reorderPlaylistTrack(title, from, to),
       itemBuilder: (context, i) {
         final song = list[i];
-        return Dismissible(
-            key: ValueKey('playlist-row-${song.id}'),
-            direction: DismissDirection.endToStart,
+        void removeRow() {
+          final playlist = title;
+          s.removePlaylistTrack(playlist, song);
+          final messenger = ScaffoldMessenger.of(context);
+          messenger.hideCurrentSnackBar();
+          messenger.showSnackBar(SnackBar(
+              content: Text('Removed ${song.title}'),
+              action: SnackBarAction(label: 'Undo', onPressed: () => s.insertPlaylistTrack(playlist, song, i))));
+        }
+
+        return InputModalityBuilder(key: ValueKey('playlist-row-${song.id}'), builder: (context, pointer) => CallbackShortcuts(
+            bindings: {
+              if (pointer) ...{
+                const SingleActivator(LogicalKeyboardKey.delete): removeRow,
+                const SingleActivator(LogicalKeyboardKey.arrowUp, alt: true): () {
+                  if (i > 0) s.reorderPlaylistTrack(title, i, i - 1);
+                },
+                const SingleActivator(LogicalKeyboardKey.arrowDown, alt: true): () {
+                  if (i < list.length - 1) s.reorderPlaylistTrack(title, i, i + 1);
+                },
+              },
+            },
+            child: Dismissible(
+            key: ValueKey('playlist-dismiss-${song.id}'),
+            direction: pointer ? DismissDirection.none : DismissDirection.endToStart,
             background: Container(
                 alignment: Alignment.centerRight,
                 padding: const EdgeInsets.only(right: 24),
                 color: Theme.of(context).colorScheme.errorContainer,
                 child: PhosphorAssetIcon.fromMaterialIcon(Icons.delete_outline)),
-            onDismissed: (_) {
-              final playlist = title;
-              s.removePlaylistTrack(playlist, song);
-              final messenger = ScaffoldMessenger.of(context);
-              messenger.hideCurrentSnackBar();
-              messenger.showSnackBar(SnackBar(
-                  content: Text('Removed ${song.title}'),
-                  action: SnackBarAction(label: 'Undo', onPressed: () => s.insertPlaylistTrack(playlist, song, i))));
-            },
+            onDismissed: (_) => removeRow(),
             child: Row(children: [
               Expanded(child: _songRow(context, song, list)),
               IconButton(
                   tooltip: 'Remove ${song.title} from playlist',
-                  onPressed: () => s.removePlaylistTrack(title, song),
+                  onPressed: removeRow,
                   icon: PhosphorAssetIcon.fromMaterialIcon(Icons.remove_circle_outline)),
               ReorderableDragStartListener(
                   index: i,
                   child: Padding(
                       padding: const EdgeInsets.all(8),
                       child: Semantics(label: 'Reorder ${song.title}', child: PhosphorAssetIcon.fromMaterialIcon(Icons.drag_handle)))),
-            ]));
+            ]))));
       });
 
   Widget _songControls(BuildContext context, List<Song> list, {required bool search, required List<SongSort> sorts}) {
@@ -1021,7 +1035,8 @@ class _CollectionPageState extends State<CollectionPage> {
   }
 
   Widget _catalogGrid(BuildContext context) {
-    final entries = kind == 'Artists' ? s.artistGroups.map((a) => a.tracks.first).toList() : s.albumGroups.map((a) => a.tracks.first).toList();
+    final groups = kind == 'Artists' ? s.artistGroups.map((a) => a.tracks).toList() : s.albumGroups.map((a) => a.tracks).toList();
+    final entries = [for (final group in groups) group.first];
     return LayoutBuilder(builder: (context, box) {
       final columns = box.maxWidth >= 1000
           ? 5
@@ -1041,9 +1056,20 @@ class _CollectionPageState extends State<CollectionPage> {
           itemCount: entries.length,
           itemBuilder: (context, i) {
             final artworkTag = entries[i].albumId;
+            final tracks = groups[i];
+            final source = QueueSource(kind == 'Artists' ? 'Artist' : 'Album', kind == 'Artists' ? entries[i].artist : entries[i].album);
+            void open() => kind == 'Artists'
+                ? openArtist(context, s, entries[i])
+                : openAlbum(context, s, entries[i], artworkTag: artworkTag);
             return ArtworkCard(
                 song: entries[i],
                 order: i,
+                onPlay: () => s.playCollection(tracks, source: source),
+                actions: (menuContext) => [
+                      (label: 'Play', run: () => s.playCollection(tracks, source: source)),
+                      (label: 'Shuffle', run: () => s.playCollection(tracks, shuffled: true, source: source)),
+                      (label: 'Open', run: open),
+                    ],
                 artist: kind == 'Artists',
                 collectionKind: kind == 'Artists' ? 'Artist' : 'Album',
                 artworkTag: kind == 'Albums' ? artworkTag : null,
