@@ -171,6 +171,28 @@ void main() {
     await _finish(tester, s);
   });
 
+  testWidgets('the dock heart follows a like toggle', (tester) async {
+    final s = await _pump(
+        tester,
+        const Size(1100, 700),
+        (s) => Scaffold(
+            body: Align(
+                alignment: Alignment.bottomCenter,
+                child: NowPlayingBar(s: s))),
+        features: const {Feature.desktopShell});
+    expect(s.hasCurrent, isTrue);
+    final wasLiked = s.liked;
+    expect(find.byTooltip(wasLiked ? 'Unlike (Ctrl+L)' : 'Like (Ctrl+L)'),
+        findsOneWidget);
+    await tester.tap(
+        find.byTooltip(wasLiked ? 'Unlike (Ctrl+L)' : 'Like (Ctrl+L)'));
+    await tester.pump();
+    expect(s.liked, !wasLiked);
+    expect(find.byTooltip(wasLiked ? 'Like (Ctrl+L)' : 'Unlike (Ctrl+L)'),
+        findsOneWidget);
+    await _finish(tester, s);
+  });
+
   group('shelves on desktop', () {
     Widget shelf() => Scaffold(
         body: SingleChildScrollView(

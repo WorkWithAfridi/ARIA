@@ -27,7 +27,8 @@ class NowPlayingBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) => SessionView(
       session: s,
-      aspects: const [SessionAspect.track],
+      // `library` carries the liked set, so the heart follows a toggle.
+      aspects: const [SessionAspect.track, SessionAspect.library],
       builder: (context) {
         if (!s.hasCurrent) return const SizedBox.shrink();
         final scheme = Theme.of(context).colorScheme;
