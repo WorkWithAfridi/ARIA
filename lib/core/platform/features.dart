@@ -72,6 +72,9 @@ enum Feature {
   /// Taskbar jump list tasks that start Stillwave with a command.
   jumpList,
 
+  /// Backup files through the Windows file dialogs.
+  desktopBackup,
+
   /// The desktop frame: now-playing bar, side panel, context menus,
   /// keyboard shortcuts and scrollbars.
   desktopShell,
@@ -164,6 +167,9 @@ const _featureTable = <Feature, Map<TargetPlatform, FeatureStage>>{
     TargetPlatform.windows: FeatureStage.stable,
   },
   Feature.jumpList: {
+    TargetPlatform.windows: FeatureStage.stable,
+  },
+  Feature.desktopBackup: {
     TargetPlatform.windows: FeatureStage.stable,
   },
 };

@@ -31,6 +31,7 @@ const _shipped = <TargetPlatform, Set<Feature>>{
     Feature.trayPlayback,
     Feature.windowChrome,
     Feature.jumpList,
+    Feature.desktopBackup,
   },
   TargetPlatform.linux: {Feature.webmAudio, Feature.justAudioMediaKit},
   TargetPlatform.iOS: <Feature>{},
@@ -73,6 +74,7 @@ void main() {
       Feature.desktopDownloads,
       Feature.pooledPreview,
       Feature.jumpList,
+      Feature.desktopBackup,
     ];
     for (final feature in windowsOnly) {
       expect(

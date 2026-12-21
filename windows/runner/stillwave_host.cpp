@@ -8,8 +8,10 @@
 #include <string>
 #include <vector>
 
+#include "file_dialogs.h"
 #include "jump_list.h"
 #include "resource.h"
+#include "utils.h"
 
 namespace {
 
@@ -135,6 +137,20 @@ void StillwaveHost::OnMethod(
       ClearJumpList();
     }
     result->Success();
+  } else if (name == "pickFile" && args) {
+    // Dart reads or writes the file; this only asks where.
+    const bool save = GetBool(*args, "save");
+    try {
+      auto path = save ? PickSavePath(window_, GetString(*args, "name"))
+                       : PickOpenPath(window_);
+      if (path) {
+        result->Success(Value(Utf8FromUtf16(path->c_str())));
+      } else {
+        result->Success();
+      }
+    } catch (const std::exception& error) {
+      result->Error("dialog", error.what());
+    }
   } else if (name == "quit") {
     quitting_ = true;
     DestroyWindow(window_);
