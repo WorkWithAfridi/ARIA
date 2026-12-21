@@ -54,3 +54,12 @@ Native code follows the same split:
   re-check Android (`./gradlew :app:compileDebugKotlin`) and the sidecar.
 - Android-only code stays under `android/`. Windows-only code stays under
   `native/desktop` and `windows/`.
+
+## Windows rollout
+
+All Windows desktop features are `stable` (`providerSidecar`, `mpvEngine`,
+`desktopShell`, `systemMediaControls`, `trayPlayback`, `windowChrome`,
+`jumpList`, `desktopDownloads`, `desktopBackup`, `pooledPreview`, `downloads`).
+They are in Windows' shipped set in `test/platform_features_test.dart`, and the
+same test fails if any of them turns on for another platform. To roll one
+back for a build: `--dart-define=STILLWAVE_FEATURES=-mpvEngine` (or any name).

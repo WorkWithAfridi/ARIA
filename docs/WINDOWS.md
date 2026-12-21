@@ -22,10 +22,10 @@ and input · 5 Improvements · 6 Feature-flag rollout · 7 Repository layout ·
 
 ## Status (as built)
 
-The Windows build works (`flutter build windows --debug`) and the features
-below run on real Windows. Everything is behind `preview` flags, so it is on in
-debug/profile builds and off in release until D6. Where this differs from the
-plan below, this section wins.
+This is a release candidate. The Windows features below run on real Windows,
+in an AOT build against the packaged core, and every Windows flag is `stable`
+(shipped in release builds). Where this differs from the plan below, this
+section wins.
 
 - **Feature flags** (`docs/PLATFORM_FEATURES.md`): every platform check in
   `lib/` goes through `Features.current.has(Feature.x)`. Tests freeze each
@@ -65,12 +65,21 @@ plan below, this section wins.
   Needs a JDK with jmods (Temurin 21 works; Android Studio's JBR does not).
   The release build starts. Verified by hand that the bundled runtime answers
   a search.
-- **Not done:** output-device picker, jump list, taskbar toolbar, mini-player
-  window, `backupFiles`, a minimal ffmpeg of a few MB instead of the 127 MB
-  build, CI verification (`.github\workflows\windows.yml` is written but has
-  not run yet), loopback SABR
-  (`supportsSabr` is false, so only direct URLs are used), PoToken, installer,
-  signing, release-build, DPI and Narrator checks.
+- **Output devices:** libmpv's device list in a picker (bar button and
+  Settings), remembered, back to the system default when the device goes, and
+  feeding per-output EQ presets. Integration test on real hardware.
+- **Jump list:** play mix, shuffle liked, search, explore, downloads; the
+  tasks launch or reach the running instance through the launch arguments.
+- **Backup files:** native open/save dialogs; Dart reads and writes the file.
+- **Installer:** `installer/stillwave.iss` (Inno Setup, per-user, ~87 MB with
+  ffmpeg), plus a portable zip. Silent install, launch and uninstall verified.
+  See `docs/RELEASE.md`. The core exits when the app does.
+- **Not done:** a minimal ffmpeg of a few MB instead of the 127 MB build,
+  loopback SABR (`supportsSabr` is false, so only direct URLs are used),
+  PoToken, code signing (needs a certificate), taskbar toolbar and progress,
+  mini-player window, an update check, DPI/Narrator passes, and a CI run of
+  `.github/workflows/windows.yml`. The Android device check after the shared
+  core refactor is also still owed.
 
 ## 1. Where Windows stands today
 

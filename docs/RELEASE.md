@@ -38,6 +38,35 @@ Verify a signature:
 apksigner verify --print-certs build/app/outputs/flutter-apk/app-release.apk
 ```
 
+## Windows
+
+Windows ships as an installer (Inno Setup, per-user by default) and a portable
+zip. Nothing signs by default and no certificate lives in the repo.
+
+```powershell
+# JDK with jmods (Temurin 21) for the trimmed core runtime; Inno Setup 6 for the installer.
+$env:JAVA_HOME = 'C:\path\to\jdk-21'
+pwsh tool/build_windows.ps1 -Installer -Zip -Ffmpeg C:\path\to\ffmpeg.exe
+# -> build\installer\Stillwave-<version>-windows-x64-setup.exe and ...-windows-x64.zip
+```
+
+- The version comes from `pubspec.yaml` (`1.0.0+1` installs as `1.0.0`).
+- `ffmpeg.exe` is optional and **not in the repo** (127 MB LGPL build from
+  BtbN is used for now). Without it, downloads keep the original m4a instead of
+  converting to MP3. Ship an LGPL build only, and keep its notices with the app.
+- Signing is optional: set `STILLWAVE_SIGN_PFX` and `STILLWAVE_SIGN_PASSWORD`
+  (environment only) and the script signs `stillwave.exe` and the setup with
+  `signtool` (SHA-256, timestamped). Unsigned builds show SmartScreen.
+- `AppId` in `installer/stillwave.iss` must never change; it is how upgrades
+  find the installed copy. The application ID `com.workwithafridi.stillwave`
+  is the single-instance mutex name.
+- User data (`%APPDATA%`, `Music\Stillwave`, `%LOCALAPPDATA%\Stillwave`) stays
+  on uninstall except a rebuildable cache.
+- Checks before a release: `flutter drive --driver=test_driver/integration_test.dart
+  --target=integration_test/windows_playback_test.dart -d windows --profile`
+  (and `windows_downloads_test`, `windows_output_test`, `windows_preview_test`),
+  then a silent install to a scratch folder, launch and uninstall.
+
 ## Notes
 
 - Changing the application ID installs as a **separate app**. The old
