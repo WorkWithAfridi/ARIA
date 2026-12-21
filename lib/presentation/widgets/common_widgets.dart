@@ -274,6 +274,12 @@ class TrackBackdrop extends StatelessWidget {
   Widget build(BuildContext context) =>
       LayoutBuilder(builder: (context, constraints) {
         final surface = surfaceColor ?? Theme.of(context).colorScheme.surface;
+        // A phone fades the cover into a solid page 58% of the way down. A
+        // wide window is mostly short and wide, so that band reads as a hard
+        // edge: there the cover runs the full height and only the very
+        // bottom settles into the page colour.
+        final extendCover =
+            this.extendCover || Features.current.has(Feature.desktopLayouts);
         return Stack(fit: StackFit.expand, children: [
           Positioned(
               top: 0,

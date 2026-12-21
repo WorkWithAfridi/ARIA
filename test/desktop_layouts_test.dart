@@ -193,6 +193,29 @@ void main() {
     await _finish(tester, s);
   });
 
+  testWidgets('the backdrop cover runs the full height on desktop only',
+      (tester) async {
+    Future<double> coverHeight(Set<Feature> features) async {
+      final s = await _pump(
+          tester,
+          const Size(1200, 800),
+          (s) => SizedBox(
+              width: 1200,
+              height: 800,
+              child: TrackBackdrop(song: s.current)),
+          features: features);
+      final cover = tester.widget<Positioned>(find
+          .descendant(
+              of: find.byType(TrackBackdrop), matching: find.byType(Positioned))
+          .first);
+      await _finish(tester, s);
+      return cover.height!;
+    }
+
+    expect(await coverHeight({Feature.desktopLayouts}), 800);
+    expect(await coverHeight({}), closeTo(800 * .58, .01));
+  });
+
   group('shelves on desktop', () {
     Widget shelf() => Scaffold(
         body: SingleChildScrollView(
