@@ -1,43 +1,150 @@
-# Stillwave
+<p align="center">
+  <img src="assets/brand/stillwave-icon.png" width="96" alt="Stillwave icon" />
+</p>
 
-A compact Flutter music player with Bloc/Cubits and the Monochrome Glass design system. The default native app searches YouTube and plays resolved audio streams using the working client strategy adapted from the local YTM Player project.
+<h1 align="center">Stillwave</h1>
 
-Source code is organized into app, core, domain, data, and presentation layers. Presentation Cubits are named ViewModels; see [architecture](docs/ARCHITECTURE.md) for the layer map and migration notes.
+<p align="center">
+  A calm, artwork-led music player for Android, built with Flutter.<br/>
+  Stream almost any song, learn what you love, and keep listening without an account.
+</p>
 
-## Run
+<p align="center">
+  <a href="LICENSE"><img alt="License: GPL-3.0" src="https://img.shields.io/badge/license-GPL--3.0-blue.svg"></a>
+  <img alt="Flutter" src="https://img.shields.io/badge/Flutter-3.x-02569B?logo=flutter">
+  <img alt="Platform" src="https://img.shields.io/badge/platform-Android-3DDC84?logo=android">
+</p>
 
-    flutter pub get
-    flutter run -d <device-id>
+---
 
-No account, API key or backend is required. Search and streaming require an internet connection.
+## Screenshots
 
-For the fully offline UI demo with bundled artwork and simulated transport/downloads:
+| Home | Search | Player | Equalizer |
+| :---: | :---: | :---: | :---: |
+| <img src="docs/screenshots/home.jpg" width="200" alt="Home"> | <img src="docs/screenshots/search.jpg" width="200" alt="Search"> | <img src="docs/screenshots/player.jpg" width="200" alt="Now playing with synced lyrics"> | <img src="docs/screenshots/equalizer.jpg" width="200" alt="Equalizer"> |
 
-    flutter run --dart-define=STILLWAVE_DEMO=true
+| Library | Explore | Playlist |
+| :---: | :---: | :---: |
+| <img src="docs/screenshots/library.jpg" width="200" alt="Library"> | <img src="docs/screenshots/explore.jpg" width="200" alt="Explore swipe feed"> | <img src="docs/screenshots/playlist.jpg" width="200" alt="Generated playlist"> |
 
-Fresh installs show three introduction screens followed by a song picker. Users can skip the introduction slides, then choose a recent listening-vibe song to build their first Home feed. The choice is saved as a taste seed without starting audio or adding a play or like. Onboarding is replayable in Settings; users who completed an earlier introduction keep their existing launch behavior. Home, search/history, player/queue, likes, playlists, appearance and compact adaptive layouts share Cubit state. The Material 3 Expressive palette adapts to current track artwork in the dark theme by default; brightness remains selectable in Appearance. Likes, playlist membership, discovered track metadata, history, EQ and preferences persist locally.
+## Features
 
-## Verification
+- **Home that learns you.** Mixes, quick picks and shelves ranked on-device from what you play, skip, like and follow. Mood chips stay within your taste.
+- **Explore.** A vertical swipe feed of 30-second previews from artists you know and ones you don't yet, tuned by an on-device bandit.
+- **Search.** Top result, songs, albums, artists and playlists, with paging and recent searches.
+- **Endless queue.** Song radio keeps going in the same vibe for as long as you listen, with gapless transitions and loudness levelling.
+- **Player.** Synced lyrics, a waveform scrubber, sleep timer, and a 10-band equalizer with presets and A/B compare.
+- **Library.** Likes, playlists, followed artists, saved albums, generated mixes and offline MP3 downloads.
+- **Android native.** Background playback with Media3, lock-screen and headset controls, home-screen widgets and app shortcuts.
+- **Private by design.** No account, no backend and no analytics. Everything is stored on the device, with file backup and restore.
+- **Thoughtful onboarding.** Pick artists you love and Home is built for you on first launch.
+- **Accessible.** Reduced motion, large text and adaptive layouts from phones to wide screens.
 
-    dart format lib test integration_test
-    flutter analyze
-    flutter test
+## Getting started
 
-Explicit native streaming smoke test (network and a connected Android device required):
+Requirements: Flutter 3.x (Dart 3.3+), Android SDK with JDK 17, and an Android 7.0+ device for real streaming.
 
-    flutter test integration_test/streaming_device_test.dart -d <device-id>
+```sh
+git clone https://github.com/WorkWithAfridi/Stillwave.git
+cd Stillwave
+flutter pub get
 
-UI captures for the deterministic demo:
+# Live mode: real search and streaming (Android device, internet)
+flutter run -d <device-id>
 
-    flutter test test/screen_audit_test.dart --dart-define=CAPTURE_UI=true
+# Demo mode: fully offline, bundled artwork, simulated playback (any platform)
+flutter run --dart-define=STILLWAVE_DEMO=true
+```
 
-Keyboard shortcuts: Ctrl+Space to play/pause and Ctrl+Left/Right for previous/next. Layouts adapt from phones to navigation rails and multi-column desktop views, with reduced-motion and large-text support.
+No API key, account or server is needed.
 
-Android streaming supports background playback with a Media3 foreground service, artwork/metadata notifications, lock-screen seek and transport, and headset controls. The application-owned Flutter engine keeps queue resolution alive when the activity is detached. Casting and offline audio downloads are not implemented. Live output follows system routing; remote download actions explain availability. Android EQ maps the five saved bands to the output's supported frequency bands. Web playback depends on browser CORS/autoplay restrictions and is not the verified streaming target. YouTube search returns video/channel metadata; album and artist groupings reflect loaded results, rather than a dedicated album/artist API.
+### Release build
 
-See [architecture](docs/ARCHITECTURE.md) and [streaming integration](docs/STREAMING.md).
-Repository guidance for coding assistants and focused agent profiles is in [AGENTS.md](AGENTS.md) and [docs/AI_AGENTS.md](docs/AI_AGENTS.md).
+Release builds look for a signing folder outside the repository (`~/Desktop/stillwave-signing/`, or the folder named by `STILLWAVE_SIGNING_DIR`). Without it they fall back to debug signing, so anyone can build:
 
-The player toolbar opens the flat equalizer with ten built-in curves, named custom band presets, half-decibel adjustments, preamp attenuation and automatic headroom. Android Media3 applies these to the active audio session; unsupported outputs retain settings and report their status.
+```sh
+flutter build apk --release
+flutter build appbundle --release
+```
 
-Generated Home playlists open with up to 30 unique tracks and load further recommendation pages on scroll or with Load more. Compact Home previews remain short. Search fills short provider pages toward 30 results, keeps category and All continuations, and preserves loaded results when a later page needs retry. Provider availability determines the actual number of distinct tracks; missing results are never fabricated.
+See [docs/RELEASE.md](docs/RELEASE.md) for signing your own builds.
+
+## Architecture
+
+Stillwave follows **Clean Architecture** with **MVVM** presentation (view models are `Cubit`s from `flutter_bloc`).
+
+```text
+lib/
+├── app/            # Composition root, MusicSession coordinator, playback lifecycle, feed ranking
+├── core/           # Theme and motion
+├── domain/         # Entities, repository and audio contracts (no outward dependencies)
+├── data/
+│   ├── repositories/   # Contract implementations: streaming catalog, lyrics, demo
+│   ├── datasources/    # Platform channels and HTTP: catalog, widgets, permissions, backups
+│   └── audio/          # Native Media3, just_audio and media_kit engine adapters
+└── presentation/
+    ├── viewmodels/     # One view model per feature
+    ├── views/          # Screens: home, search, player, library, explore, settings, intro
+    └── widgets/        # Shared UI
+android/app/src/main/kotlin/com/workwithafridi/stillwave/
+├── CatalogBridge.kt          # Search, browse and stream resolution (channel stillwave/catalog)
+├── StillwavePlaybackService  # Media3 foreground playback service
+├── sabr/                     # Streaming data source
+├── provider/                 # Proof-of-origin token helpers
+└── widgets/                  # Home-screen widgets
+```
+
+```mermaid
+flowchart LR
+  V[Views] --> VM[View models]
+  VM --> S[MusicSession]
+  S --> D[Domain contracts]
+  R[Data repositories and engines] --> D
+  R --> P[Platform channels]
+  P --> K[Kotlin: catalog bridge, Media3 service]
+```
+
+Views get their view models through `SessionScope` and rebuild with selectors. All state is persisted locally as one JSON snapshot. Read more in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+
+## Documentation
+
+| Topic | Doc |
+| --- | --- |
+| Layers, state ownership, persistence | [ARCHITECTURE.md](docs/ARCHITECTURE.md) |
+| Design tokens and UI rules | [DESIGN_SYSTEM.md](docs/DESIGN_SYSTEM.md) |
+| Streaming, background playback, downloads | [STREAMING.md](docs/STREAMING.md) |
+| Home recommendations | [HOME_RECOMMENDATIONS.md](docs/HOME_RECOMMENDATIONS.md) |
+| Search and library | [SEARCH_LIBRARY.md](docs/SEARCH_LIBRARY.md) |
+| Player, queue and equalizer | [PLAYER_QUEUE.md](docs/PLAYER_QUEUE.md) |
+| Explore feed | [EXPLORE.md](docs/EXPLORE.md) |
+| Onboarding | [ONBOARDING.md](docs/ONBOARDING.md) |
+| Android widgets | [WIDGETS.md](docs/WIDGETS.md) |
+| Navigation and settings | [NAVIGATION_SETTINGS.md](docs/NAVIGATION_SETTINGS.md) |
+| Release and signing | [RELEASE.md](docs/RELEASE.md) |
+
+## Testing
+
+```sh
+dart format lib test integration_test
+flutter analyze
+flutter test                                   # deterministic, offline (demo mode)
+cd android && ./gradlew :app:assembleDebug     # native code
+flutter test integration_test/streaming_device_test.dart -d <device-id>   # real streaming, device + network
+```
+
+## Contributing
+
+Issues and pull requests are welcome.
+
+1. Read [AGENTS.md](AGENTS.md) for the working rules and the doc that matches your change.
+2. Follow the [design system](docs/DESIGN_SYSTEM.md) for any UI work.
+3. Keep commits focused, using conventional messages with a scope (`feat(player): …`, `fix(search): …`).
+4. Run format, analyze and tests before opening a PR.
+
+Note: every Dart file under `lib/` is a `part` of `lib/app/app.dart`. Add new files there, and put package imports only in that file.
+
+## License
+
+Stillwave is free software under the [GNU General Public License v3.0](LICENSE). It uses GPL-3.0 libraries, so forks and redistributions must stay under the GPL. Third-party credits are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
+Stillwave is an independent project and is not affiliated with or endorsed by YouTube, Google or any music service. Music and artwork belong to their respective owners.
