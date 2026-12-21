@@ -95,6 +95,34 @@ enum Feature {
 
   /// Wide-window layouts: two-pane settings, tables, centred cards.
   desktopLayouts,
+
+  /// Stillwave's own DSP in the Media3 sink (biquads, limiter, stereo) in
+  /// place of DynamicsProcessing, which stays as the fallback (docs/AUDIO.md
+  /// A2).
+  dspEngine,
+
+  /// The parametric and 15/31-band equalizer, tone and stereo controls, the
+  /// true response curve and APO text import/export (docs/AUDIO.md A1/A4/A5).
+  parametricEq,
+
+  /// The full libmpv filter chain (shelves, pass filters, limiter, stereo)
+  /// when the bundled libmpv has the filters, and WASAPI exclusive mode
+  /// (docs/AUDIO.md A3).
+  desktopDsp,
+
+  /// Headphone correction curves from the public AutoEQ profiles, per output.
+  headphoneCorrection,
+
+  /// The live spectrum behind the EQ curve (PCM tap in the Media3 sink).
+  audioAnalyzer,
+
+  /// The streaming quality setting (Auto, High, Data saver), Opus preference
+  /// and the "what is playing" stream readout.
+  audioQuality,
+
+  /// Downloads that keep the original stream (no re-encode), and MP3 at
+  /// 320 kbps.
+  originalDownloads,
 }
 
 /// How far a feature has rolled out on one platform.
@@ -203,6 +231,32 @@ const _featureTable = <Feature, Map<TargetPlatform, FeatureStage>>{
   },
   Feature.desktopLayouts: {
     TargetPlatform.windows: FeatureStage.stable,
+  },
+  // docs/AUDIO.md. Everything starts at preview; macOS joins with its engine.
+  Feature.dspEngine: {
+    TargetPlatform.android: FeatureStage.preview,
+  },
+  Feature.parametricEq: {
+    TargetPlatform.android: FeatureStage.preview,
+    TargetPlatform.windows: FeatureStage.preview,
+  },
+  Feature.desktopDsp: {
+    TargetPlatform.windows: FeatureStage.preview,
+  },
+  Feature.headphoneCorrection: {
+    TargetPlatform.android: FeatureStage.preview,
+    TargetPlatform.windows: FeatureStage.preview,
+  },
+  Feature.audioAnalyzer: {
+    TargetPlatform.android: FeatureStage.preview,
+  },
+  Feature.audioQuality: {
+    TargetPlatform.android: FeatureStage.preview,
+    TargetPlatform.windows: FeatureStage.preview,
+  },
+  Feature.originalDownloads: {
+    TargetPlatform.android: FeatureStage.preview,
+    TargetPlatform.windows: FeatureStage.preview,
   },
 };
 

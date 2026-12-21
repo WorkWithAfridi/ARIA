@@ -95,8 +95,68 @@ class AudioEqualizerSettings {
       this.preampDb = 0,
       this.autoHeadroom = true,
       this.normalize = true,
-      this.mono = false})
-      : bands = List.unmodifiable(bands);
+      this.mono = false,
+      Iterable<EqFilter>? curve,
+      Iterable<EqFilter> correction = const [],
+      this.bassDb = 0,
+      this.trebleDb = 0,
+      this.stereo = const StereoSettings(),
+      this.dsp = false})
+      : bands = List.unmodifiable(bands),
+        curve = curve == null ? null : List.unmodifiable(curve),
+        correction = List.unmodifiable(correction);
+
+  /// The user's curve as filters (graphic 15/31 or parametric). Null means the
+  /// ten [bands] as one-octave peaks, the layout every engine has always had.
+  final List<EqFilter>? curve;
+
+  /// Headphone correction for the current output (AutoEQ), before the curve.
+  final List<EqFilter> correction;
+
+  /// Quick tone controls: shelves at 105 Hz and 8 kHz.
+  final double bassDb, trebleDb;
+
+  /// Balance, width and crossfeed. Mono stays in [mono] for old snapshots.
+  final StereoSettings stereo;
+
+  /// Ask the engine for Stillwave's own DSP (Feature.dspEngine) instead of
+  /// the platform effects. Engines without it ignore the flag.
+  final bool dsp;
+
+  List<EqFilter> get _toneFilters => [
+        if (bassDb.abs() >= .05)
+          EqFilter(type: EqFilterType.lowShelf, hz: 105, gainDb: bassDb, q: .7071),
+        if (trebleDb.abs() >= .05)
+          EqFilter(type: EqFilterType.highShelf, hz: 8000, gainDb: trebleDb, q: .7071),
+      ];
+
+  /// The user's curve, correction and tone, in processing order. Empty when
+  /// the equalizer is off.
+  List<EqFilter> get pipeline => !enabled
+      ? const []
+      : [
+          ...correction.where((f) => f.audible),
+          ...(curve ??
+                  GraphicLayout.ten.filters(bands.length == frequencies.length
+                      ? bands
+                      : expandBands(bands)))
+              .where((f) => f.audible),
+          ..._toneFilters,
+        ];
+
+  /// Whether only the ten graphic bands are in use (the platform effects can
+  /// play that exactly).
+  bool get isLegacyCurve =>
+      curve == null && correction.isEmpty && _toneFilters.isEmpty;
+
+  /// Ten band gains for engines that only take the fixed layout: the bands
+  /// themselves, or the full pipeline sampled at the band centres.
+  List<double> get legacyBands => isLegacyCurve
+      ? bands
+      : GraphicLayout.ten.sample(pipeline);
+
+  /// Stereo settings with [mono] folded in.
+  StereoSettings get stereoOut => stereo.copyWith(mono: mono);
 
   /// Band centres in Hz. Older snapshots stored five bands at
   /// [legacyFrequencies]; [expandBands] maps them onto these.
@@ -140,19 +200,28 @@ class AudioEqualizerSettings {
   final bool enabled, autoHeadroom, normalize, mono;
   final List<double> bands;
   final double preampDb;
+  /// Preamp after automatic headroom. Headroom follows the peak of the real
+  /// response, so overlapping boosts cannot clip either.
   double get effectivePreampDb => !enabled
       ? 0
       : autoHeadroom
-          ? min(preampDb, -bands.fold<double>(0, max))
+          ? min(preampDb,
+              -max(bands.fold<double>(0, max), EqResponse.peakDb(pipeline)))
           : preampDb;
   double get volume => pow(10, effectivePreampDb / 20).toDouble().clamp(0, 1);
+  /// What the engines receive. `bands` stays the ten-band layout older
+  /// native code reads; `filters`, `stereo` and `dsp` feed the new DSP.
   Map<String, Object> toMap() => {
         'enabled': enabled,
-        'bands': bands,
+        'bands': legacyBands,
         'preampDb': preampDb,
         'autoHeadroom': autoHeadroom,
         'normalize': normalize,
         'mono': mono,
+        'filters': [for (final f in pipeline) f.toMap()],
+        'effectivePreampDb': effectivePreampDb,
+        'stereo': stereoOut.toMap(),
+        'dsp': dsp,
       };
   @override
   bool operator ==(Object other) =>
@@ -162,10 +231,27 @@ class AudioEqualizerSettings {
       autoHeadroom == other.autoHeadroom &&
       normalize == other.normalize &&
       mono == other.mono &&
-      listEquals(bands, other.bands);
+      listEquals(bands, other.bands) &&
+      listEquals(curve, other.curve) &&
+      listEquals(correction, other.correction) &&
+      bassDb == other.bassDb &&
+      trebleDb == other.trebleDb &&
+      stereo == other.stereo &&
+      dsp == other.dsp;
   @override
-  int get hashCode => Object.hash(enabled, preampDb, autoHeadroom, normalize,
-      mono, Object.hashAll(bands));
+  int get hashCode => Object.hash(
+      enabled,
+      preampDb,
+      autoHeadroom,
+      normalize,
+      mono,
+      Object.hashAll(bands),
+      curve == null ? null : Object.hashAll(curve!),
+      Object.hashAll(correction),
+      bassDb,
+      trebleDb,
+      stereo,
+      dsp);
 }
 
 /// Where audio is currently going, for per-output EQ presets.

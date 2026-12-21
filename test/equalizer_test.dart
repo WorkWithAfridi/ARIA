@@ -1,3 +1,4 @@
+import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -15,9 +16,12 @@ void main() {
             bands: [8, 5, 0, -2, -3],
             preampDb: preamp,
             autoHeadroom: auto);
-    expect(settings().effectivePreampDb, -8);
-    expect(settings().volume, closeTo(.3981, .0001));
-    expect(settings(preamp: -10).effectivePreampDb, -10);
+    // Automatic headroom follows the real response, which overlapping
+    // low-band boosts push a little past the largest slider.
+    expect(settings().effectivePreampDb, inInclusiveRange(-11.5, -8));
+    expect(settings().volume,
+        closeTo(pow(10, settings().effectivePreampDb / 20), .0001));
+    expect(settings(preamp: -12).effectivePreampDb, -12);
     expect(settings(auto: false).effectivePreampDb, -2);
     expect(settings(enabled: false).volume, 1);
   });

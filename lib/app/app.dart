@@ -47,6 +47,7 @@ part '../data/repositories/mock_music_repository.dart';
 part '../data/repositories/youtube_music_repository.dart';
 part '../domain/entities/music_entities.dart';
 part '../domain/playback/audio_contracts.dart';
+part '../domain/playback/eq_pipeline.dart';
 part '../domain/playback/preview_contracts.dart';
 part '../domain/repositories/music_repository.dart';
 part '../presentation/viewmodels/autoplay_view_model.dart';

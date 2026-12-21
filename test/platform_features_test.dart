@@ -44,6 +44,21 @@ const _shipped = <TargetPlatform, Set<Feature>>{
   TargetPlatform.fuchsia: {Feature.webmAudio},
 };
 
+/// Built but unproven on Android (docs/AUDIO.md); on in debug builds only.
+const _androidPreview = <Feature>{
+  Feature.dspEngine,
+  Feature.parametricEq,
+  Feature.headphoneCorrection,
+  Feature.audioAnalyzer,
+  Feature.audioQuality,
+  Feature.originalDownloads,
+};
+
+const _audioPreview = <Feature>{
+  ..._androidPreview,
+  Feature.desktopDsp,
+};
+
 void main() {
   tearDown(() => Features.debugUse(null));
 
@@ -65,7 +80,20 @@ void main() {
   test('a change to one platform does not move another', () {
     // Android's behaviour must not depend on any other platform's row.
     final android = Features.resolve(TargetPlatform.android, preview: true);
-    expect(android.enabled, _shipped[TargetPlatform.android]);
+    expect(android.enabled, {
+      ..._shipped[TargetPlatform.android]!,
+      ..._androidPreview,
+    });
+  });
+
+  test('audio features are preview only and stay off on Apple platforms', () {
+    for (final platform in [TargetPlatform.iOS, TargetPlatform.macOS]) {
+      final features = Features.resolve(platform, preview: true);
+      for (final feature in _audioPreview) {
+        expect(features.has(feature), isFalse,
+            reason: '${feature.name} on ${platform.name}');
+      }
+    }
   });
 
   test('Windows ships its desktop features and no other platform gets them', () {
