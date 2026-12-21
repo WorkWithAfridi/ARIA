@@ -95,6 +95,32 @@ void main() {
     await _finish(tester, s);
   });
 
+  testWidgets('a child screen keeps its title bar between the rail and panel',
+      (tester) async {
+    final key = GlobalKey();
+    final s = await _pump(tester, const Size(1440, 900), _desktop,
+        boundary: key);
+    s.play(s.current);
+    await tester.pump(const Duration(seconds: 1));
+    openScreen(
+        tester.element(find.byType(NowPlayingBar)),
+        DetailFrame(
+            s: s, title: 'Child screen', child: const SizedBox.expand()));
+    await tester.pump(const Duration(seconds: 1));
+    for (var i = 0; i < 5; i++) { await tester.pump(const Duration(milliseconds: 300)); }
+    final bar = tester.getRect(find.byType(AppBar, skipOffstage: false).last);
+    final panel = tester.getRect(find.byType(NowPlayingPanel));
+    expect(bar.left, greaterThan(60), reason: 'starts after the rail');
+    expect(bar.right, lessThanOrEqualTo(panel.left + 1),
+        reason: 'ends before the side panel');
+    expect(find.byTooltip('Back'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    if (const bool.fromEnvironment('CAPTURE_UI')) {
+      await captureUi(tester, key, 'windows-1440-child-title-bar', true);
+    }
+    await _finish(tester, s);
+  });
+
   testWidgets('the bar track toggles the panel; its artwork goes full screen',
       (tester) async {
     final s = await _pump(tester, const Size(1440, 900), _desktop);

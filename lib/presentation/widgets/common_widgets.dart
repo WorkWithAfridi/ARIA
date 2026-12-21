@@ -742,11 +742,37 @@ class DetailFrame extends StatelessWidget {
   final bool transport;
   final bool section;
 
+  /// With the desktop shell the title bar sits in the middle column, between
+  /// the rail and the side panel, not across the whole window.
+  bool _barInContent(BuildContext context) =>
+      !section &&
+      transport &&
+      Features.current.has(Feature.desktopShell) &&
+      MediaQuery.sizeOf(context).width >= desktopRailWidth;
+
+  AppBar _appBar() => AppBar(
+      backgroundColor: Colors.transparent,
+      surfaceTintColor: Colors.transparent,
+      forceMaterialTransparency: true,
+      elevation: 0,
+      scrolledUnderElevation: 0,
+      systemOverlayStyle: SystemUiOverlayStyle.light,
+      title: Row(children: [
+        Expanded(
+            child:
+                Text(title, maxLines: 1, overflow: TextOverflow.ellipsis)),
+        const SizedBox(width: 12),
+        const Brand(showMark: false),
+      ]),
+      actions: actions);
+
   Widget _detailBody(BuildContext context) {
     final wide = MediaQuery.sizeOf(context).width >= desktopRailWidth;
     final desktop = Features.current.has(Feature.desktopShell) && transport;
     final content = Expanded(
         child: Column(children: [
+      if (_barInContent(context))
+        SizedBox(height: kToolbarHeight, child: _appBar()),
       Expanded(
           child: Center(
               child: ConstrainedBox(
@@ -787,30 +813,15 @@ class DetailFrame extends StatelessWidget {
           child: Scaffold(
               extendBodyBehindAppBar: !section,
               backgroundColor: Colors.transparent,
-              appBar: section
-                  ? null
-                  : AppBar(
-                      backgroundColor: Colors.transparent,
-                      surfaceTintColor: Colors.transparent,
-                      forceMaterialTransparency: true,
-                      elevation: 0,
-                      scrolledUnderElevation: 0,
-                      systemOverlayStyle: SystemUiOverlayStyle.light,
-                      title: Row(children: [
-                        Expanded(
-                            child: Text(title,
-                                maxLines: 1, overflow: TextOverflow.ellipsis)),
-                        const SizedBox(width: 12),
-                        const Brand(showMark: false),
-                      ]),
-                      actions: actions),
+              appBar:
+                  section || _barInContent(context) ? null : _appBar(),
               body: Stack(children: [
                 Positioned.fill(child: TrackBackdrop(song: s.current)),
                 SafeArea(
                   top: false,
                   child: Padding(
                         padding: EdgeInsets.only(
-                            top: section
+                            top: section || _barInContent(context)
                                 ? 0
                                 : MediaQuery.paddingOf(context).top +
                                     kToolbarHeight),
