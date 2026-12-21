@@ -55,6 +55,24 @@ void main() {
     InputModality.instance.debugSet(InputKind.touch);
   });
 
+  testWidgets('F11 toggles the runner full-screen mode', (tester) async {
+    const channel = MethodChannel('stillwave/windows');
+    final calls = <String>[];
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      calls.add(call.method);
+      return null;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+    final s = await _pump(tester, const Size(900, 900));
+    await tester.sendKeyEvent(LogicalKeyboardKey.f11);
+    await tester.sendKeyEvent(LogicalKeyboardKey.f11);
+    expect(calls, ['toggleFullscreen', 'toggleFullscreen']);
+    expect(find.byType(NowPlaying), findsOneWidget);
+    await _finish(tester, s);
+  });
+
   testWidgets('Esc closes the player', (tester) async {
     final s = await _pump(tester, const Size(900, 900));
     expect(find.byType(NowPlaying), findsOneWidget);
@@ -64,12 +82,15 @@ void main() {
     await _finish(tester, s);
   });
 
-  testWidgets('the scrub bar shows the time under the pointer and takes the wheel',
+  testWidgets(
+      'the scrub bar shows the time under the pointer and takes the wheel',
       (tester) async {
     final s = await _pump(tester, const Size(900, 900));
     s.seek(60);
     await tester.pump();
-    final bar = find.byWidgetPredicate((w) => w is CustomPaint && w.painter != null &&
+    final bar = find.byWidgetPredicate((w) =>
+        w is CustomPaint &&
+        w.painter != null &&
         w.painter.runtimeType.toString() == '_TrackWaveformPainter');
     expect(bar, findsOneWidget);
     final box = tester.getRect(bar);
@@ -79,8 +100,7 @@ void main() {
     await mouse.moveTo(Offset(box.left + box.width / 2, box.center.dy));
     await tester.pump();
     final half = s.duration ~/ 2;
-    final label =
-        '${half ~/ 60}:${(half % 60).toString().padLeft(2, '0')}';
+    final label = '${half ~/ 60}:${(half % 60).toString().padLeft(2, '0')}';
     expect(find.text(label), findsWidgets);
 
     final before = s.position;

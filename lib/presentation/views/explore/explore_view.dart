@@ -233,6 +233,7 @@ class _UpNextPanel extends StatelessWidget {
                                 key: ValueKey('upnext-${state.cards[i].song.id}'),
                                 actions: (menuContext) => trackActions(
                                     menuContext, s, state.cards[i].song),
+                                playlist: (s, state.cards[i].song),
                                 child: ListTile(
                                     contentPadding:
                                         const EdgeInsets.symmetric(horizontal: 8),

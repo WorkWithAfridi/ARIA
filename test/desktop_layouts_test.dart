@@ -1,21 +1,24 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:stillwave/main.dart';
 
-Future<MusicSession> _pump(WidgetTester tester, Size size, Widget Function(MusicSession) page,
-    {Set<Feature> features = const {Feature.desktopLayouts}}) async {
+Future<MusicSession> _pump(
+    WidgetTester tester, Size size, Widget Function(MusicSession) page,
+    {Set<Feature> features = const {Feature.desktopLayouts},
+    MusicRepository repository = const MockMusicRepository()}) async {
   SharedPreferences.setMockInitialValues({});
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.resetPhysicalSize);
   addTearDown(tester.view.resetDevicePixelRatio);
   Features.debugUse(Features.only(features));
-  final s = MusicSession(persist: false);
+  final s = MusicSession(persist: false, repository: repository);
   await tester.pumpWidget(SessionScope(
       session: s,
-      child: MaterialApp(
-          theme: stillwaveTheme(Brightness.dark), home: page(s))));
+      child:
+          MaterialApp(theme: stillwaveTheme(Brightness.dark), home: page(s))));
   await tester.pump(const Duration(milliseconds: 200));
   return s;
 }
@@ -26,22 +29,62 @@ Future<void> _finish(WidgetTester tester, MusicSession s) async {
   s.dispose();
 }
 
+class _SuggestionRepository extends MockMusicRepository
+    implements TypedMusicSearchRepository {
+  @override
+  Future<SearchSuggestionData> searchSuggestions(String query) async =>
+      const SearchSuggestionData(queries: ['Ambient music', 'Ambient piano']);
+
+  @override
+  Future<SearchItemsPage> searchItems(String query, String category) async =>
+      const SearchItemsPage();
+
+  @override
+  Future<SearchItemsPage> searchMore(String pageToken) async =>
+      const SearchItemsPage();
+}
+
 void main() {
   tearDown(() => Features.debugUse(null));
 
+  testWidgets('keyboard chooses and submits a search suggestion',
+      (tester) async {
+    final s = await _pump(
+        tester, const Size(1000, 800), (s) => Scaffold(body: SearchPage(s: s)),
+        features: const {Feature.desktopInput},
+        repository: _SuggestionRepository());
+    await tester.enterText(find.byType(TextField), 'am');
+    await tester.pump(const Duration(milliseconds: 350));
+    await tester.pumpAndSettle();
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.pump();
+    final tile = find.ancestor(
+        of: find.text('Ambient piano'), matching: find.byType(ListTile));
+    expect(tester.widget<ListTile>(tile).selected, isTrue);
+    await tester.testTextInput.receiveAction(TextInputAction.search);
+    await tester.pumpAndSettle();
+    expect(s.search.state.query, 'Ambient piano');
+    expect(s.search.state.submitted, isTrue);
+    await _finish(tester, s);
+  });
+
   testWidgets('settings: a wide window shows one group at a time',
       (tester) async {
-    final s = await _pump(tester, const Size(1300, 900), (s) => SettingsPage(s: s));
+    final s =
+        await _pump(tester, const Size(1300, 900), (s) => SettingsPage(s: s));
     expect(find.byKey(const ValueKey('settings-groups')), findsOneWidget);
     expect(find.text('Appearance'), findsOneWidget);
     expect(find.text('Offline mode'), findsNothing);
 
-    await tester.tap(find.byKey(const ValueKey('settings-group-Downloads & connection')));
+    await tester.tap(
+        find.byKey(const ValueKey('settings-group-Downloads & connection')));
     await tester.pumpAndSettle();
     expect(find.text('Offline mode'), findsOneWidget);
     expect(find.text('Appearance'), findsNothing);
 
-    await tester.tap(find.byKey(const ValueKey('settings-group-Make it yours')));
+    await tester
+        .tap(find.byKey(const ValueKey('settings-group-Make it yours')));
     await tester.pumpAndSettle();
     expect(find.text('Replay introduction'), findsOneWidget);
     await _finish(tester, s);
@@ -49,7 +92,8 @@ void main() {
 
   testWidgets('settings: narrow windows and phones keep the one list',
       (tester) async {
-    var s = await _pump(tester, const Size(700, 900), (s) => SettingsPage(s: s));
+    var s =
+        await _pump(tester, const Size(700, 900), (s) => SettingsPage(s: s));
     expect(find.byKey(const ValueKey('settings-groups')), findsNothing);
     expect(find.text('Appearance'), findsOneWidget);
     await _finish(tester, s);

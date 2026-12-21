@@ -5,7 +5,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:stillwave/main.dart';
 
-Future<MusicSession> _pump(WidgetTester tester, Widget Function(MusicSession) body,
+Future<MusicSession> _pump(
+    WidgetTester tester, Widget Function(MusicSession) body,
     {Set<Feature> features = const {
       Feature.desktopInput,
       Feature.desktopMenus
@@ -21,7 +22,8 @@ Future<MusicSession> _pump(WidgetTester tester, Widget Function(MusicSession) bo
       session: s,
       child: MaterialApp(
           theme: stillwaveTheme(Brightness.dark),
-          home: Scaffold(body: Center(child: SizedBox(width: 600, child: body(s)))))));
+          home: Scaffold(
+              body: Center(child: SizedBox(width: 600, child: body(s)))))));
   await tester.pump(const Duration(milliseconds: 100));
   return s;
 }
@@ -48,8 +50,7 @@ void main() {
 
   testWidgets('a track row reveals Play next and More on hover',
       (tester) async {
-    final s = await _pump(
-        tester, (s) => TrackRow(song: s.current, s: s));
+    final s = await _pump(tester, (s) => TrackRow(song: s.current, s: s));
     expect(find.byTooltip('Play next'), findsNothing);
     final mouse = await _mouse(tester);
     await mouse.moveTo(tester.getCenter(find.byType(TrackRow)));
@@ -65,8 +66,7 @@ void main() {
 
   testWidgets('right click opens the song menu and a mouse long press does not',
       (tester) async {
-    final s = await _pump(
-        tester, (s) => TrackRow(song: s.current, s: s));
+    final s = await _pump(tester, (s) => TrackRow(song: s.current, s: s));
     final center = tester.getCenter(find.byType(TrackRow));
     await tester.tapAt(center,
         buttons: kSecondaryMouseButton, kind: PointerDeviceKind.mouse);
@@ -83,10 +83,33 @@ void main() {
     await _finish(tester, s);
   });
 
+  testWidgets('the track menu adds a song through the playlist submenu',
+      (tester) async {
+    final s = await _pump(tester, (s) => TrackRow(song: s.current, s: s));
+    s.createPlaylist('Road trip');
+    final mouse = await tester.createGesture(
+        kind: PointerDeviceKind.mouse, buttons: kSecondaryMouseButton);
+    final center = tester.getCenter(find.byType(TrackRow));
+    await mouse.addPointer(location: center);
+    addTearDown(mouse.removePointer);
+    await mouse.down(center);
+    await mouse.up();
+    await tester.pumpAndSettle();
+    await mouse.moveTo(tester.getCenter(find.text('Add to playlist')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pumpAndSettle();
+    expect(find.text('New playlist…'), findsOneWidget);
+    await tester.tap(find.text('Road trip'));
+    await tester.pumpAndSettle();
+    expect(s.tracksForPlaylist('Road trip').map((song) => song.id),
+        contains(s.current.id));
+    await _finish(tester, s);
+  });
+
   testWidgets('the Menu key opens the menu for the focused row',
       (tester) async {
-    final s = await _pump(
-        tester, (s) => TrackRow(song: s.current, s: s));
+    final s = await _pump(tester, (s) => TrackRow(song: s.current, s: s));
     await tester.sendKeyEvent(LogicalKeyboardKey.tab);
     await tester.pump();
     await tester.sendKeyEvent(LogicalKeyboardKey.contextMenu);
@@ -97,8 +120,7 @@ void main() {
 
   testWidgets('touch keeps the long-press sheet and shows no hover buttons',
       (tester) async {
-    final s = await _pump(
-        tester, (s) => TrackRow(song: s.current, s: s));
+    final s = await _pump(tester, (s) => TrackRow(song: s.current, s: s));
     InputModality.instance.debugSet(InputKind.touch);
     await tester.pump();
     final mouse = await _mouse(tester);
@@ -130,15 +152,16 @@ void main() {
     var played = 0;
     final s = await _pump(
         tester,
-        (s) => Align(child: SizedBox(
-            width: 160,
-            height: 220,
-            child: ArtworkCard(
-                song: s.current,
-                animateEntrance: false,
-                onTap: () {},
-                onPlay: () => played++,
-                actions: (_) => [(label: 'Do it', run: () {})]))));
+        (s) => Align(
+            child: SizedBox(
+                width: 160,
+                height: 220,
+                child: ArtworkCard(
+                    song: s.current,
+                    animateEntrance: false,
+                    onTap: () {},
+                    onPlay: () => played++,
+                    actions: (_) => [(label: 'Do it', run: () {})]))));
     final mouse = await _mouse(tester);
     await mouse.moveTo(tester.getCenter(find.byType(ArtworkCard)));
     await tester.pump();

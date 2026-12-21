@@ -157,7 +157,7 @@ class _ShelfScrollerState extends State<ShelfScroller> {
               onEnter: (_) => setState(() => _hover = true),
               onExit: (_) => setState(() => _hover = false),
               child: Stack(children: [
-                Positioned.fill(child: inner),
+                inner,
                 if (_hover && _canBack)
                   _ShelfArrow(
                       alignment: Alignment.centerLeft,
@@ -188,13 +188,96 @@ class _ShelfArrow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Positioned.fill(
-          child: Align(
-              alignment: alignment,
-              child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 4),
-                  child: IconButton.filledTonal(
-                      tooltip: tooltip,
-                      visualDensity: VisualDensity.compact,
-                      onPressed: onPressed,
-                      icon: PhosphorAssetIcon(name: icon, size: 20)))));
+      child: Align(
+          alignment: alignment,
+          child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 4),
+              child: IconButton.filledTonal(
+                  tooltip: tooltip,
+                  visualDensity: VisualDensity.compact,
+                  onPressed: onPressed,
+                  icon: PhosphorAssetIcon(name: icon, size: 20)))));
+}
+
+/// Lets a mouse drag a song out of a row to a [SongDropTarget]. On touch,
+/// or without `desktopInput`, it is just [child], so scrolling and long
+/// presses keep their gestures.
+class DraggableSong extends StatelessWidget {
+  const DraggableSong({super.key, required this.song, required this.child});
+  final Song song;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => !Features.current
+          .has(Feature.desktopInput)
+      ? child
+      : _MouseSongDrag(
+          data: song,
+          maxSimultaneousDrags: 1,
+          dragAnchorStrategy: pointerDragAnchorStrategy,
+          feedback: Material(
+              color: Colors.transparent,
+              child: DecoratedBox(
+                  decoration: BoxDecoration(
+                      color:
+                          Theme.of(context).colorScheme.surfaceContainerHighest,
+                      borderRadius: BorderRadius.circular(12)),
+                  child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 12, vertical: 8),
+                      child: Row(mainAxisSize: MainAxisSize.min, children: [
+                        ClipRRect(
+                            borderRadius: BorderRadius.circular(6),
+                            child: Art(song: song, size: 32)),
+                        const SizedBox(width: 8),
+                        ConstrainedBox(
+                            constraints: const BoxConstraints(maxWidth: 220),
+                            child: Text(song.title,
+                                maxLines: 1, overflow: TextOverflow.ellipsis)),
+                      ])))),
+          childWhenDragging: Opacity(opacity: .5, child: child),
+          child: child);
+}
+
+class _MouseSongDrag extends Draggable<Song> {
+  const _MouseSongDrag({
+    required super.data,
+    required super.dragAnchorStrategy,
+    required super.maxSimultaneousDrags,
+    required super.feedback,
+    required super.childWhenDragging,
+    required super.child,
+  });
+
+  @override
+  MultiDragGestureRecognizer createRecognizer(
+          GestureMultiDragStartCallback onStart) =>
+      ImmediateMultiDragGestureRecognizer(
+          supportedDevices: {PointerDeviceKind.mouse},
+          allowedButtonsFilter: (buttons) => buttons == kPrimaryMouseButton)
+        ..onStart = onStart;
+}
+
+/// Takes songs dropped from a [DraggableSong]; outlines itself while one is
+/// over it.
+class SongDropTarget extends StatelessWidget {
+  const SongDropTarget(
+      {super.key, required this.onDrop, required this.child, this.radius = 16});
+  final void Function(Song song) onDrop;
+  final Widget child;
+  final double radius;
+
+  @override
+  Widget build(BuildContext context) => DragTarget<Song>(
+      onAcceptWithDetails: (details) => onDrop(details.data),
+      builder: (context, candidates, rejected) => DecoratedBox(
+          position: DecorationPosition.foreground,
+          decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(radius),
+              border: Border.all(
+                  width: 2,
+                  color: candidates.isEmpty
+                      ? Colors.transparent
+                      : Theme.of(context).colorScheme.primary)),
+          child: child));
 }

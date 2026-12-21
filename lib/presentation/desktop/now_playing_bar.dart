@@ -31,7 +31,7 @@ class NowPlayingBar extends StatelessWidget {
       builder: (context) {
         if (!s.hasCurrent) return const SizedBox.shrink();
         final scheme = Theme.of(context).colorScheme;
-        return Material(
+        final bar = Material(
             color: scheme.surfaceContainer,
             child: DecoratedBox(
                 decoration: BoxDecoration(
@@ -41,6 +41,11 @@ class NowPlayingBar extends StatelessWidget {
                 child: SizedBox(
                     height: compact ? 64 : 88,
                     child: compact ? _CompactBar(s: s) : _WideBar(s: s))));
+        if (!Features.current.has(Feature.desktopInput)) return bar;
+        return SongDropTarget(
+            radius: 0,
+            onDrop: (song) => s.addToQueue(song, next: true),
+            child: bar);
       });
 }
 

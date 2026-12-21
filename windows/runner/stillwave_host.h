@@ -43,6 +43,7 @@ class StillwaveHost {
   void UpdateTrayTip(const std::wstring& tip);
   void ShowTrayMenu();
   void ShowMainWindow();
+  bool ToggleFullscreen();
   void Invoke(const std::string& method, Value argument);
 
   HWND window_;
@@ -52,6 +53,8 @@ class StillwaveHost {
   bool tray_added_ = false;
   bool close_to_tray_ = false;
   bool quitting_ = false;
+  std::optional<WINDOWPLACEMENT> fullscreen_placement_;
+  LONG_PTR window_style_ = 0;
   std::wstring tip_ = L"Stillwave";
 };
 

@@ -54,9 +54,18 @@ class PlayerSidePanel extends StatelessWidget {
   }
 }
 
-class _PanelQueue extends StatelessWidget {
+class _PanelQueue extends StatefulWidget {
   const _PanelQueue({required this.s});
   final MusicSession s;
+
+  @override
+  State<_PanelQueue> createState() => _PanelQueueState();
+}
+
+class _PanelQueueState extends State<_PanelQueue>
+    with _QueueSelection<_PanelQueue> {
+  @override
+  MusicSession get s => widget.s;
 
   Widget _section(BuildContext context, String title, List<Song> songs,
       {required bool autoplay}) {
@@ -76,11 +85,56 @@ class _PanelQueue extends StatelessWidget {
             ids.insert(to, ids.removeAt(from));
             s.playback.reorderSection(ids);
           },
-          itemBuilder: (context, i) => QueueSongRow(
-              key: ValueKey('panel-${songs[i].id}'),
-              s: s,
-              song: songs[i],
-              autoplay: autoplay)),
+          itemBuilder: (context, i) {
+            final song = songs[i];
+            final desktop = Features.current.has(Feature.desktopInput);
+            void remove() {
+              final before = s.playback.state;
+              final index =
+                  before.queue.indexWhere((item) => item.id == song.id);
+              if (index < 0) return;
+              s.removeFromQueue(index);
+              ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(
+                  content: Text('Removed ${song.title}'),
+                  action: SnackBarAction(
+                      label: 'Undo',
+                      onPressed: () => s.playback.restoreQueue(before))));
+            }
+
+            void move(int delta) {
+              final to = i + delta;
+              if (to < 0 || to >= songs.length) return;
+              final ids = songs.map((song) => song.id).toList();
+              ids.insert(to, ids.removeAt(i));
+              s.playback.reorderSection(ids);
+            }
+
+            final row = QueueSongRow(
+                s: s,
+                song: song,
+                selected: _pickedQueueIds.contains(song.id),
+                onSelect:
+                    desktop ? (range) => _pickQueueSong(song, range) : null,
+                hoverTrailing: desktop
+                    ? IconButton(
+                        tooltip: 'Remove from queue',
+                        onPressed: remove,
+                        icon: const PhosphorAssetIcon(name: 'x', size: 20))
+                    : null,
+                autoplay: autoplay);
+            return CallbackShortcuts(
+                key: ValueKey('panel-${song.id}'),
+                bindings: {
+                  if (desktop) ...{
+                    const SingleActivator(LogicalKeyboardKey.delete): remove,
+                    const SingleActivator(LogicalKeyboardKey.arrowUp,
+                        alt: true): () => move(-1),
+                    const SingleActivator(LogicalKeyboardKey.arrowDown,
+                        alt: true): () => move(1),
+                  }
+                },
+                child: row);
+          }),
     ]);
   }
 
@@ -92,25 +146,35 @@ class _PanelQueue extends StatelessWidget {
         final state = s.playback.state;
         final sections = QueueSections.of(state);
         final source = state.source;
-        return ListView(padding: const EdgeInsets.only(bottom: 24), children: [
-          Padding(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
-              child: Text('Now playing',
-                  style: Theme.of(context).textTheme.titleSmall)),
-          QueueSongRow(s: s, song: s.current),
-          _section(context, 'Next in queue', sections.queued, autoplay: false),
-          _section(
-              context,
-              source == null ? 'Next up' : 'Next from ${source.label}',
-              sections.context,
-              autoplay: false),
-          _section(context, 'Autoplay', sections.autoplay, autoplay: true),
-          if (sections.all.isEmpty)
-            Padding(
-                padding: const EdgeInsets.all(24),
-                child: Text('Nothing is queued after this song.',
-                    style: Theme.of(context).textTheme.bodySmall)),
-        ]);
+        return SongDropTarget(
+            radius: 0,
+            onDrop: (song) {
+              s.addToQueue(song);
+              ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+                  SnackBar(content: Text('Added ${song.title} to the queue')));
+            },
+            child:
+                ListView(padding: const EdgeInsets.only(bottom: 24), children: [
+              Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+                  child: Text('Now playing',
+                      style: Theme.of(context).textTheme.titleSmall)),
+              QueueSongRow(s: s, song: s.current),
+              _queueSelectionBar(sections.all),
+              _section(context, 'Next in queue', sections.queued,
+                  autoplay: false),
+              _section(
+                  context,
+                  source == null ? 'Next up' : 'Next from ${source.label}',
+                  sections.context,
+                  autoplay: false),
+              _section(context, 'Autoplay', sections.autoplay, autoplay: true),
+              if (sections.all.isEmpty)
+                Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Text('Nothing is queued after this song.',
+                        style: Theme.of(context).textTheme.bodySmall)),
+            ]));
       });
 }
 

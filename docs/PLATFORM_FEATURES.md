@@ -59,7 +59,9 @@ Native code follows the same split:
 
 All Windows desktop features are `stable` (`providerSidecar`, `mpvEngine`,
 `desktopShell`, `systemMediaControls`, `trayPlayback`, `windowChrome`,
-`jumpList`, `desktopDownloads`, `desktopBackup`, `pooledPreview`, `downloads`).
+`jumpList`, `desktopDownloads`, `desktopBackup`, `pooledPreview`, `downloads`,
+`desktopInput`, `desktopMenus`, `desktopExplore`, `desktopPlayer`,
+`desktopLayouts`).
 They are in Windows' shipped set in `test/platform_features_test.dart`, and the
 same test fails if any of them turns on for another platform. To roll one
 back for a build: `--dart-define=STILLWAVE_FEATURES=-mpvEngine` (or any name).

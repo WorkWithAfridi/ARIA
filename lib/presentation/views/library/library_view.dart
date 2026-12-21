@@ -9,6 +9,7 @@ class LibraryPage extends StatefulWidget {
 
 class _LibraryPageState extends State<LibraryPage> {
   final _search = TextEditingController();
+  final _searchFocus = FocusNode();
   MusicSession get s => widget.s;
   LibraryBrowseViewModel get _browse => s.libraryBrowse;
   @override
@@ -21,6 +22,7 @@ class _LibraryPageState extends State<LibraryPage> {
   @override
   void dispose() {
     _search.dispose();
+    _searchFocus.dispose();
     super.dispose();
   }
 
@@ -50,11 +52,13 @@ class _LibraryPageState extends State<LibraryPage> {
             final saved = _browse.visible(feed.saved, signals: signals);
             final home = state.filter == LibraryFilter.all && state.query.trim().isEmpty;
             Widget collectionView(List<CollectionPreview> list) =>
-                state.listLayout ? _CollectionRows(s: s, items: list) : CollectionPreviewGrid(s: s, items: list);
-            return Page(
-                title: 'Library',
-                s: s,
-                child: ListView(key: const PageStorageKey('library-scroll'), padding: pagePadding, children: [
+                state.listLayout
+                    ? _CollectionRows(s: s, items: list)
+                    : CollectionPreviewGrid(s: s, items: list);
+            final content = ListView(
+                key: const PageStorageKey('library-scroll'),
+                padding: pagePadding,
+                children: [
                   Text('Your favorites, collections and familiar sounds.',
                       style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant)),
                   const SizedBox(height: 8),
@@ -68,6 +72,7 @@ class _LibraryPageState extends State<LibraryPage> {
                   const SizedBox(height: 12),
                   TextField(
                       controller: _search,
+                      focusNode: _searchFocus,
                       onChanged: _browse.query,
                       textInputAction: TextInputAction.search,
                       decoration: InputDecoration(
@@ -167,7 +172,17 @@ class _LibraryPageState extends State<LibraryPage> {
                         label: const Text('Offline library')),
                   ]),
                   const SizedBox(height: 16),
-                ]));
+                ]);
+            return Page(
+                title: 'Library',
+                s: s,
+                child: Features.current.has(Feature.desktopInput)
+                    ? _TypeToFilter(
+                        field: _searchFocus,
+                        controller: _search,
+                        onChanged: _browse.query,
+                        child: content)
+                    : content);
           }));
 }
 
@@ -209,33 +224,49 @@ class PlaylistRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tracks = s.tracksForPlaylist(name);
-    return ListTile(
-        minTileHeight: 82,
-        contentPadding: const EdgeInsets.symmetric(horizontal: 8),
-        leading: tracks.isEmpty
-            ? collectionArtworkFrame(
-                kind: 'Playlist',
-                child: SizedBox(
-                    width: 64,
-                    height: 64,
-                    child: ColoredBox(color: Theme.of(context).colorScheme.surfaceContainerHighest,
-                        child: PhosphorAssetIcon.fromMaterialIcon(Icons.queue_music))))
-            : SizedBox.square(
-                dimension: 64,
-                child: collectionArtworkFrame(kind: 'Playlist', variant: collectionArtworkVariant(name),
-                    child: Art(song: tracks.first, size: 64))),
-        title: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis),
-        subtitle: Text(tracks.isEmpty
-            ? '0 Songs'
-            : 'By ${tracks.first.artist} · ${tracks.length} Songs'),
-        onTap: () => openScreen(context, CollectionPage(s: s, title: name, items: tracks, kind: 'Playlist')),
-        trailing: IconButton.filledTonal(
-            style: IconButton.styleFrom(shape: const CircleBorder()),
-            tooltip: 'Play $name',
-            onPressed: tracks.isEmpty
-                ? null
-                : () => s.playFromCollection(tracks.first, tracks, source: QueueSource('Playlist', name)),
-            icon: PhosphorAssetIcon.fromMaterialIcon(Icons.play_arrow_rounded)));
+    return SongDropTarget(
+        onDrop: (song) {
+          s.addPlaylistTrack(name, song);
+          ScaffoldMessenger.maybeOf(context)
+              ?.showSnackBar(SnackBar(content: Text('Added to $name')));
+        },
+        child: ListTile(
+            minTileHeight: 82,
+            contentPadding: const EdgeInsets.symmetric(horizontal: 8),
+            leading: tracks.isEmpty
+                ? collectionArtworkFrame(
+                    kind: 'Playlist',
+                    child: SizedBox(
+                        width: 64,
+                        height: 64,
+                        child: ColoredBox(
+                            color: Theme.of(context)
+                                .colorScheme
+                                .surfaceContainerHighest,
+                            child: PhosphorAssetIcon.fromMaterialIcon(
+                                Icons.queue_music))))
+                : SizedBox.square(
+                    dimension: 64,
+                    child: collectionArtworkFrame(
+                        kind: 'Playlist',
+                        variant: collectionArtworkVariant(name),
+                        child: Art(song: tracks.first, size: 64))),
+            title: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis),
+            subtitle: Text(tracks.isEmpty
+                ? '0 Songs'
+                : 'By ${tracks.first.artist} · ${tracks.length} Songs'),
+            onTap: () => openScreen(
+                context,
+                CollectionPage(
+                    s: s, title: name, items: tracks, kind: 'Playlist')),
+            trailing: IconButton.filledTonal(
+                style: IconButton.styleFrom(shape: const CircleBorder()),
+                tooltip: 'Play $name',
+                onPressed: tracks.isEmpty
+                    ? null
+                    : () => s.playFromCollection(tracks.first, tracks,
+                        source: QueueSource('Playlist', name)),
+                icon: PhosphorAssetIcon.fromMaterialIcon(Icons.play_arrow_rounded))));
   }
 }
 
@@ -296,7 +327,11 @@ class _CollectionPageState extends State<CollectionPage> {
   bool _downloadingCollection = false;
   bool _selecting = false;
   final Set<String> _selected = {};
+
+  /// The last row picked, for Shift+click ranges.
+  String? _anchor;
   final _likedSearch = TextEditingController();
+  final _likedSearchFocus = FocusNode();
   String _likedQuery = '';
   SongSort _songSort = SongSort.newest;
   Map<String, int> _sizes = {};
@@ -351,6 +386,7 @@ class _CollectionPageState extends State<CollectionPage> {
   @override
   void dispose() {
     _likedSearch.dispose();
+    _likedSearchFocus.dispose();
     _generatedSubscription?.cancel();
     _generated?.close();
     _scrollController
@@ -459,10 +495,12 @@ class _CollectionPageState extends State<CollectionPage> {
           keepNewest: _songSort == SongSort.newest);
     }
     if (kind == 'Playlist') {
-      if (widget.providerId != null) {
-        return _providerTracks.isNotEmpty ? List.unmodifiable(_providerTracks) : widget.items;
-      }
-      return s.tracksForPlaylist(title);
+      final songs = _localPlaylist
+          ? s.tracksForPlaylist(title)
+          : _providerTracks.isNotEmpty
+              ? List<Song>.unmodifiable(_providerTracks)
+              : widget.items;
+      return _orderSongs(songs, query: _likedQuery);
     }
     return _providerTracks.isNotEmpty ? List.unmodifiable(_providerTracks) : widget.items;
   }
@@ -480,6 +518,14 @@ class _CollectionPageState extends State<CollectionPage> {
             final byArtist = a.artist.toLowerCase().compareTo(b.artist.toLowerCase());
             return byArtist != 0 ? byArtist : a.title.toLowerCase().compareTo(b.title.toLowerCase());
           });
+      case SongSort.album:
+        out = [...out]..sort((a, b) {
+            final byAlbum =
+                a.album.toLowerCase().compareTo(b.album.toLowerCase());
+            return byAlbum != 0
+                ? byAlbum
+                : a.title.toLowerCase().compareTo(b.title.toLowerCase());
+          });
       case SongSort.mostPlayed:
         out = [...out]..sort((a, b) => (s.playCounts[b.id] ?? 0).compareTo(s.playCounts[a.id] ?? 0));
       case SongSort.size:
@@ -489,10 +535,20 @@ class _CollectionPageState extends State<CollectionPage> {
   }
 
   bool get _localPlaylist => kind == 'Playlist' && widget.providerId == null;
-  bool get _canSelect => !(kind == 'Artist' && _artistSections.isNotEmpty) && kind != 'Albums' && kind != 'Artists' && _generated == null;
+  bool get _canReorderPlaylist =>
+      _localPlaylist &&
+      _songSort == SongSort.newest &&
+      _likedQuery.trim().isEmpty;
+
+  bool get _canSelect =>
+      !(kind == 'Artist' && _artistSections.isNotEmpty) &&
+      kind != 'Albums' &&
+      kind != 'Artists' &&
+      _generated == null;
 
   void _toggleSelecting() => setState(() {
         _selecting = !_selecting;
+        _anchor = null;
         _selected.clear();
       });
 
@@ -659,14 +715,35 @@ class _CollectionPageState extends State<CollectionPage> {
             ])));
   }
 
-  Widget _selectableRow(BuildContext context, Song song) {
+  /// Picks [song]; with [range] (Shift) everything between the last pick and
+  /// it joins, as in a file list.
+  void _pick(List<Song> list, Song song, {bool range = false}) {
+    setState(() {
+      _selecting = true;
+      final from = range && _anchor != null
+          ? list.indexWhere((x) => x.id == _anchor)
+          : -1;
+      if (from >= 0) {
+        final to = list.indexWhere((x) => x.id == song.id);
+        for (var i = min(from, to); i <= max(from, to); i++) {
+          _selected.add(list[i].id);
+        }
+      } else if (!_selected.remove(song.id)) {
+        _selected.add(song.id);
+      }
+      _anchor = song.id;
+    });
+  }
+
+  Widget _selectableRow(BuildContext context, Song song, List<Song> list) {
     final on = _selected.contains(song.id);
     return CheckboxListTile(
         key: ValueKey('select-${song.id}'),
         contentPadding: const EdgeInsets.symmetric(horizontal: 8),
         value: on,
         controlAffinity: ListTileControlAffinity.leading,
-        onChanged: (_) => setState(() => on ? _selected.remove(song.id) : _selected.add(song.id)),
+        onChanged: (_) =>
+            _pick(list, song, range: HardwareKeyboard.instance.isShiftPressed),
         secondary: Art(song: song, size: 48),
         title: Text(song.title, maxLines: 1, overflow: TextOverflow.ellipsis),
         subtitle: Text(song.artist, maxLines: 1, overflow: TextOverflow.ellipsis));
@@ -678,103 +755,158 @@ class _CollectionPageState extends State<CollectionPage> {
   bool _table(BuildContext context) =>
       Features.current.has(Feature.desktopLayouts) && MediaQuery.sizeOf(context).width >= 1000;
 
-  Widget _songRow(BuildContext context, Song song, List<Song> list, {bool table = true}) => TrackRow(
-      song: song,
-      s: s,
-      columns: table && _table(context),
-      showDownload: _showDownloads,
-      onPlay: () => s.playFromCollection(song, list, source: _queueSource));
+  Widget _songRow(BuildContext context, Song song, List<Song> list,
+          {bool table = true}) =>
+      TrackRow(
+          song: song,
+          s: s,
+          columns: table && _table(context),
+          // Ctrl+click or Shift+click starts picking several songs.
+          onSelect: Features.current.has(Feature.desktopInput)
+              ? (range) => _pick(list, song, range: range)
+              : null,
+          showDownload: _showDownloads,
+          onPlay: () => s.playFromCollection(song, list, source: _queueSource));
 
-  /// Local playlists reorder by dragging and remove by swiping or the button.
-  Widget _playlistRows(BuildContext context, List<Song> list) => ReorderableListView.builder(
+  /// A local playlist only reorders while showing its saved order.
+  Widget _playlistRows(List<Song> list) => ReorderableListView.builder(
       shrinkWrap: true,
       physics: const NeverScrollableScrollPhysics(),
       buildDefaultDragHandles: false,
       itemCount: list.length,
       onReorderItem: (from, to) => s.reorderPlaylistTrack(title, from, to),
-      itemBuilder: (context, i) {
-        final song = list[i];
-        void removeRow() {
-          final playlist = title;
-          s.removePlaylistTrack(playlist, song);
-          final messenger = ScaffoldMessenger.of(context);
-          messenger.hideCurrentSnackBar();
-          messenger.showSnackBar(SnackBar(
-              content: Text('Removed ${song.title}'),
-              action: SnackBarAction(label: 'Undo', onPressed: () => s.insertPlaylistTrack(playlist, song, i))));
-        }
+      itemBuilder: (context, i) => _playlistRow(list, i, reorder: true));
 
-        return InputModalityBuilder(key: ValueKey('playlist-row-${song.id}'), builder: (context, pointer) => CallbackShortcuts(
-            bindings: {
-              if (pointer) ...{
-                const SingleActivator(LogicalKeyboardKey.delete): removeRow,
-                const SingleActivator(LogicalKeyboardKey.arrowUp, alt: true): () {
-                  if (i > 0) s.reorderPlaylistTrack(title, i, i - 1);
+  Widget _playlistRow(List<Song> list, int i, {required bool reorder}) {
+    final song = list[i];
+    void removeRow(BuildContext context) {
+      final playlist = title;
+      final savedIndex = reorder
+          ? i
+          : s
+              .tracksForPlaylist(playlist)
+              .indexWhere((item) => item.id == song.id);
+      if (savedIndex < 0) return;
+      s.removePlaylistTrack(playlist, song);
+      final messenger = ScaffoldMessenger.of(context);
+      messenger.hideCurrentSnackBar();
+      messenger.showSnackBar(SnackBar(
+          content: Text('Removed ${song.title}'),
+          action: SnackBarAction(
+              label: 'Undo',
+              onPressed: () =>
+                  s.insertPlaylistTrack(playlist, song, savedIndex))));
+    }
+
+    return InputModalityBuilder(
+        key: ValueKey('playlist-row-${song.id}'),
+        builder: (context, pointer) => CallbackShortcuts(
+                bindings: {
+                  if (pointer) ...{
+                    const SingleActivator(LogicalKeyboardKey.delete): () =>
+                        removeRow(context),
+                  },
+                  if (pointer && reorder) ...{
+                    const SingleActivator(LogicalKeyboardKey.arrowUp,
+                        alt: true): () {
+                      if (i > 0) s.reorderPlaylistTrack(title, i, i - 1);
+                    },
+                    const SingleActivator(LogicalKeyboardKey.arrowDown,
+                        alt: true): () {
+                      if (i < list.length - 1)
+                        s.reorderPlaylistTrack(title, i, i + 1);
+                    },
+                  },
                 },
-                const SingleActivator(LogicalKeyboardKey.arrowDown, alt: true): () {
-                  if (i < list.length - 1) s.reorderPlaylistTrack(title, i, i + 1);
-                },
-              },
-            },
-            child: Dismissible(
-            key: ValueKey('playlist-dismiss-${song.id}'),
-            direction: pointer ? DismissDirection.none : DismissDirection.endToStart,
-            background: Container(
-                alignment: Alignment.centerRight,
-                padding: const EdgeInsets.only(right: 24),
-                color: Theme.of(context).colorScheme.errorContainer,
-                child: PhosphorAssetIcon.fromMaterialIcon(Icons.delete_outline)),
-            onDismissed: (_) => removeRow(),
-            child: Row(children: [
-              Expanded(child: _songRow(context, song, list, table: false)),
-              IconButton(
-                  tooltip: 'Remove ${song.title} from playlist',
-                  onPressed: removeRow,
-                  icon: PhosphorAssetIcon.fromMaterialIcon(Icons.remove_circle_outline)),
-              ReorderableDragStartListener(
-                  index: i,
-                  child: Padding(
-                      padding: const EdgeInsets.all(8),
-                      child: Semantics(label: 'Reorder ${song.title}', child: PhosphorAssetIcon.fromMaterialIcon(Icons.drag_handle)))),
-            ]))));
-      });
+                child: Dismissible(
+                    key: ValueKey('playlist-dismiss-${song.id}'),
+                    direction: pointer
+                        ? DismissDirection.none
+                        : DismissDirection.endToStart,
+                    background: Container(
+                        alignment: Alignment.centerRight,
+                        padding: const EdgeInsets.only(right: 24),
+                        color: Theme.of(context).colorScheme.errorContainer,
+                        child: PhosphorAssetIcon.fromMaterialIcon(
+                            Icons.delete_outline)),
+                    onDismissed: (_) => removeRow(context),
+                    child: Row(children: [
+                      Expanded(child: _songRow(context, song, list)),
+                      IconButton(
+                          tooltip: 'Remove ${song.title} from playlist',
+                          onPressed: () => removeRow(context),
+                          icon: PhosphorAssetIcon.fromMaterialIcon(
+                              Icons.remove_circle_outline)),
+                      if (reorder)
+                        ReorderableDragStartListener(
+                            index: i,
+                            child: Padding(
+                                padding: const EdgeInsets.all(8),
+                                child: Semantics(
+                                    label: 'Reorder ${song.title}',
+                                    child: PhosphorAssetIcon.fromMaterialIcon(
+                                        Icons.drag_handle)))),
+                    ]))));
+  }
 
   Widget _songControls(BuildContext context, List<Song> list, {required bool search, required List<SongSort> sorts}) {
     final theme = Theme.of(context);
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Wrap(spacing: 8, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
-        FilledButton.icon(
-            onPressed: list.isEmpty ? null : () => s.playFromCollection(list.first, list, source: _queueSource),
-            icon: PhosphorAssetIcon.fromMaterialIcon(Icons.play_arrow_rounded),
-            label: const Text('Play')),
-        FilledButton.tonalIcon(
-            onPressed: list.isEmpty ? null : () => s.playCollection(list, shuffled: true, source: _queueSource),
-            icon: PhosphorAssetIcon.fromMaterialIcon(Icons.shuffle),
-            label: const Text('Shuffle')),
-        PopupMenuButton<SongSort>(
-            tooltip: 'Sort songs',
-            initialValue: _songSort,
-            onSelected: (value) => setState(() => _songSort = value),
-            itemBuilder: (_) => [for (final sort in sorts) CheckedPopupMenuItem(value: sort, checked: sort == _songSort, child: Text(sort.label(kind)))],
-            child: Padding(
-                padding: const EdgeInsets.all(8),
-                child: Row(mainAxisSize: MainAxisSize.min, children: [
-                  PhosphorAssetIcon.fromMaterialIcon(Icons.sort, size: 18),
-                  const SizedBox(width: 6),
-                  Text(_songSort.label(kind)),
-                ]))),
-        IconButton(
-            tooltip: _selecting ? 'Stop selecting' : 'Select songs',
-            onPressed: list.isEmpty ? null : _toggleSelecting,
-            icon: PhosphorAssetIcon.fromMaterialIcon(_selecting ? Icons.close : Icons.checklist)),
-      ]),
+      Wrap(
+          spacing: 8,
+          runSpacing: 4,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            FilledButton.icon(
+                onPressed: list.isEmpty
+                    ? null
+                    : () => s.playFromCollection(list.first, list,
+                        source: _queueSource),
+                icon: PhosphorAssetIcon.fromMaterialIcon(
+                    Icons.play_arrow_rounded),
+                label: const Text('Play')),
+            FilledButton.tonalIcon(
+                onPressed: list.isEmpty
+                    ? null
+                    : () => s.playCollection(list,
+                        shuffled: true, source: _queueSource),
+                icon: PhosphorAssetIcon.fromMaterialIcon(Icons.shuffle),
+                label: const Text('Shuffle')),
+            PopupMenuButton<SongSort>(
+                tooltip: 'Sort songs',
+                initialValue: _songSort,
+                onSelected: (value) => setState(() => _songSort = value),
+                itemBuilder: (_) => [
+                      for (final sort in sorts)
+                        CheckedPopupMenuItem(
+                            value: sort,
+                            checked: sort == _songSort,
+                            child: Text(sort.label(kind)))
+                    ],
+                child: Padding(
+                    padding: const EdgeInsets.all(8),
+                    child: Row(mainAxisSize: MainAxisSize.min, children: [
+                      PhosphorAssetIcon.fromMaterialIcon(Icons.sort, size: 18),
+                      const SizedBox(width: 6),
+                      Text(_songSort.label(kind)),
+                    ]))),
+            if (kind != 'Playlist')
+              IconButton(
+                  tooltip: _selecting ? 'Stop selecting' : 'Select songs',
+                  onPressed: list.isEmpty ? null : _toggleSelecting,
+                  icon: PhosphorAssetIcon.fromMaterialIcon(
+                      _selecting ? Icons.close : Icons.checklist)),
+          ]),
       if (search) ...[
         const SizedBox(height: 8),
         TextField(
             controller: _likedSearch,
+            focusNode: _likedSearchFocus,
             onChanged: (value) => setState(() => _likedQuery = value),
             decoration: InputDecoration(
-                labelText: 'Search your favorites',
+                labelText: kind == 'Playlist'
+                    ? 'Search this playlist'
+                    : 'Search your favorites',
                 prefixIcon: PhosphorAssetIcon.fromMaterialIcon(Icons.search),
                 suffixIcon: _likedQuery.isEmpty
                     ? null
@@ -825,124 +957,221 @@ class _CollectionPageState extends State<CollectionPage> {
         final saveId = kind == 'Artist' ? artistId : widget.providerId;
         final body = groups
             ? _catalogGrid(context)
-            : ListView(controller: _scrollController, padding: pagePadding, children: [
-                if (!downloads && kind != 'Favorites' && kind != 'Recently played')
-                  CollectionHeader(
-                      s: s,
-                      title: title,
-                      kind: kind,
-                      tracks: list,
-                      coverTrack: cover,
-                      artworkUrl: _providerArtwork ?? widget.initialArtworkUrl,
-                      artworkTag: widget.artworkTag,
-                      subtitle: _providerSubtitle,
-                      description: _localPlaylist ? meta.description : kind == 'Artist' ? '' : _providerDescription,
-                      hasMore: _generated?.state.hasMore ?? (_nextPageToken != null),
-                      onAddTracks: _localPlaylist ? () => _addTracks(context) : null,
-                      onSave: saveable
-                          ? () => s.library.saveCollection(SavedCollection(
-                                kind: kind,
-                                providerId: saveId!,
-                                title: title,
-                                subtitle: _providerSubtitle,
-                                artworkUrl: _providerArtwork,
-                              ))
-                          : null,
-                      onDelete: saveable ? () => s.library.removeSavedCollection(kind, saveId!) : null,
-                      onDownload: (kind == 'Album' || kind == 'Playlist') ? _downloadCollection : null,
-                      onCopy: (kind == 'Album' || kind == 'Playlist') && widget.providerId != null && !s.offline ? () => _saveCopy(list) : null,
-                      downloadLoading: _downloadingCollection || _providerLoading,
-                      isSaved: saveId != null && s.library.hasSavedCollection(kind, saveId)),
-                if (_providerLoading && list.isEmpty) const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator())),
-                if (_providerError.isNotEmpty)
-                  TextButton.icon(
-                      onPressed: _providerLoading ? null : () => _loadProviderPage(pageToken: _nextPageToken),
-                      icon: PhosphorAssetIcon.fromMaterialIcon(Icons.refresh),
-                      label: Text(_providerError)),
-                if (kind == 'Favorites') _songControls(context, list, search: true, sorts: const [SongSort.newest, SongSort.title, SongSort.artist, SongSort.mostPlayed]),
-                if (downloads) ...[
-                  Text(kind == 'Downloads' ? 'Your downloads' : 'Available offline', style: Theme.of(context).textTheme.titleLarge),
-                  const SizedBox(height: 8),
-                  Text('${s.downloaded.length} tracks saved on this device${_sizes.isEmpty ? '' : ' · ${formatBytes(_sizes.values.fold(0, (a, b) => a + b))}'}'),
-                  const SizedBox(height: 4),
-                  Text('Music/Stillwave', style: Theme.of(context).textTheme.bodySmall),
-                  const SizedBox(height: 8),
-                  if (kind == 'Downloads' && list.isNotEmpty)
-                    Wrap(spacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
-                      PopupMenuButton<SongSort>(
-                          tooltip: 'Sort downloads',
-                          initialValue: _songSort,
-                          onSelected: (value) => setState(() => _songSort = value),
-                          itemBuilder: (_) => [
-                                for (final sort in const [SongSort.newest, SongSort.title, SongSort.artist, SongSort.size])
-                                  CheckedPopupMenuItem(value: sort, checked: sort == _songSort, child: Text(sort.label(kind))),
-                              ],
-                          child: Padding(
-                              padding: const EdgeInsets.all(8),
-                              child: Row(mainAxisSize: MainAxisSize.min, children: [
-                                PhosphorAssetIcon.fromMaterialIcon(Icons.sort, size: 18),
-                                const SizedBox(width: 6),
-                                Text(_songSort.label(kind)),
-                              ]))),
+            : ListView(
+                controller: _scrollController,
+                padding: pagePadding,
+                children: [
+                    if (!downloads &&
+                        kind != 'Favorites' &&
+                        kind != 'Recently played')
+                      CollectionHeader(
+                          s: s,
+                          title: title,
+                          kind: kind,
+                          tracks: list,
+                          coverTrack: cover,
+                          artworkUrl:
+                              _providerArtwork ?? widget.initialArtworkUrl,
+                          artworkTag: widget.artworkTag,
+                          subtitle: _providerSubtitle,
+                          description: _localPlaylist
+                              ? meta.description
+                              : kind == 'Artist'
+                                  ? ''
+                                  : _providerDescription,
+                          hasMore: _generated?.state.hasMore ??
+                              (_nextPageToken != null),
+                          onAddTracks:
+                              _localPlaylist ? () => _addTracks(context) : null,
+                          onSave: saveable
+                              ? () => s.library.saveCollection(SavedCollection(
+                                    kind: kind,
+                                    providerId: saveId!,
+                                    title: title,
+                                    subtitle: _providerSubtitle,
+                                    artworkUrl: _providerArtwork,
+                                  ))
+                              : null,
+                          onDelete: saveable
+                              ? () =>
+                                  s.library.removeSavedCollection(kind, saveId!)
+                              : null,
+                          onDownload: (kind == 'Album' || kind == 'Playlist')
+                              ? _downloadCollection
+                              : null,
+                          onCopy: (kind == 'Album' || kind == 'Playlist') &&
+                                  widget.providerId != null &&
+                                  !s.offline
+                              ? () => _saveCopy(list)
+                              : null,
+                          downloadLoading:
+                              _downloadingCollection || _providerLoading,
+                          isSaved: saveId != null &&
+                              s.library.hasSavedCollection(kind, saveId)),
+                    if (_providerLoading && list.isEmpty)
+                      const Padding(
+                          padding: EdgeInsets.all(24),
+                          child: Center(child: CircularProgressIndicator())),
+                    if (_providerError.isNotEmpty)
                       TextButton.icon(
-                          onPressed: _removeAllDownloads,
-                          icon: PhosphorAssetIcon.fromMaterialIcon(Icons.delete_outline, size: 18),
-                          label: const Text('Remove all')),
-                    ]),
-                  const SizedBox(height: 8),
-                ],
-                if (list.isEmpty && !(kind == 'Artist' && _artistSections.isNotEmpty))
-                  EmptyView(
-                      title: downloads
-                          ? 'No downloads yet'
-                          : kind == 'Favorites'
-                              ? (_likedQuery.isNotEmpty ? 'No matching favorites' : 'Your favorites live here')
-                              : kind == 'Recently played'
-                                  ? 'Nothing played yet'
-                                  : 'Make it your own',
-                      message: downloads
-                          ? 'Download a song from its track menu to listen offline.'
-                          : kind == 'Favorites'
-                              ? (_likedQuery.isNotEmpty ? 'Try another title or artist.' : 'Tap the heart on a song to add it here.')
-                              : kind == 'Recently played'
-                                  ? 'Play a song and it will show up here.'
-                                  : 'Add songs to start building your playlist.',
-                      icon: downloads ? Icons.download_outlined : Icons.library_music_outlined),
-                if (list.isNotEmpty && !(kind == 'Artist' && _artistSections.isNotEmpty) && !downloads && kind != 'Favorites')
-                  SectionTitle(kind == 'Artist' ? 'Top songs' : 'Tracks'),
-                if (kind == 'Artist' && _artistSections.isNotEmpty)
-                  ..._buildArtistSections(context, list)
-                else if (_selecting)
-                  ...list.map((song) => _selectableRow(context, song))
-                else if (_localPlaylist && list.isNotEmpty)
-                  _playlistRows(context, list)
-                else ...[
-                  if (_table(context) && list.isNotEmpty)
-                    TrackTableHeader(
-                        showDownload: _showDownloads,
-                        sort: kind == 'Favorites' ? _songSort : null,
-                        onSort: kind == 'Favorites' ? (sort) => setState(() => _songSort = sort) : null),
-                  ...list.map((song) => _songRow(context, song, list)),
-                ],
-                if (kind == 'Artist' && _providerDescription.isNotEmpty) ...[
-                  const SizedBox(height: 28),
-                  const SectionTitle('About the artist'),
-                  CollectionDescription(text: _providerDescription),
-                  const SizedBox(height: 16),
-                ],
-                if (_generated != null) ...[
-                  const SizedBox(height: 16),
-                  if (_generated!.state.loading)
-                    const Center(child: CircularProgressIndicator())
-                  else if (_generated!.state.error.isNotEmpty || _generated!.state.hasMore)
-                    TextButton.icon(
-                        onPressed: () => _generated!.loadMore(),
-                        icon: PhosphorAssetIcon.fromMaterialIcon(_generated!.state.error.isEmpty ? Icons.expand_more : Icons.refresh),
-                        label: Text(_generated!.state.error.isEmpty ? 'Load more songs' : _generated!.state.error)),
-                  const SizedBox(height: 24),
-                ],
-                if (_providerLoading && list.isNotEmpty) const Padding(padding: EdgeInsets.all(20), child: Center(child: CircularProgressIndicator())),
-              ]);
+                          onPressed: _providerLoading
+                              ? null
+                              : () =>
+                                  _loadProviderPage(pageToken: _nextPageToken),
+                          icon:
+                              PhosphorAssetIcon.fromMaterialIcon(Icons.refresh),
+                          label: Text(_providerError)),
+                    if (kind == 'Favorites')
+                      _songControls(context, list, search: true, sorts: const [
+                        SongSort.newest,
+                        SongSort.title,
+                        SongSort.artist,
+                        SongSort.mostPlayed
+                      ]),
+                    if (kind == 'Playlist' &&
+                        Features.current.has(Feature.desktopLayouts))
+                      _songControls(context, list, search: true, sorts: const [
+                        SongSort.newest,
+                        SongSort.title,
+                        SongSort.artist,
+                        SongSort.album
+                      ]),
+                    if (downloads) ...[
+                      Text(
+                          kind == 'Downloads'
+                              ? 'Your downloads'
+                              : 'Available offline',
+                          style: Theme.of(context).textTheme.titleLarge),
+                      const SizedBox(height: 8),
+                      Text(
+                          '${s.downloaded.length} tracks saved on this device${_sizes.isEmpty ? '' : ' · ${formatBytes(_sizes.values.fold(0, (a, b) => a + b))}'}'),
+                      const SizedBox(height: 4),
+                      Text('Music/Stillwave',
+                          style: Theme.of(context).textTheme.bodySmall),
+                      const SizedBox(height: 8),
+                      if (kind == 'Downloads' && list.isNotEmpty)
+                        Wrap(
+                            spacing: 8,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            children: [
+                              PopupMenuButton<SongSort>(
+                                  tooltip: 'Sort downloads',
+                                  initialValue: _songSort,
+                                  onSelected: (value) =>
+                                      setState(() => _songSort = value),
+                                  itemBuilder: (_) => [
+                                        for (final sort in const [
+                                          SongSort.newest,
+                                          SongSort.title,
+                                          SongSort.artist,
+                                          SongSort.size
+                                        ])
+                                          CheckedPopupMenuItem(
+                                              value: sort,
+                                              checked: sort == _songSort,
+                                              child: Text(sort.label(kind))),
+                                      ],
+                                  child: Padding(
+                                      padding: const EdgeInsets.all(8),
+                                      child: Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            PhosphorAssetIcon.fromMaterialIcon(
+                                                Icons.sort,
+                                                size: 18),
+                                            const SizedBox(width: 6),
+                                            Text(_songSort.label(kind)),
+                                          ]))),
+                              TextButton.icon(
+                                  onPressed: _removeAllDownloads,
+                                  icon: PhosphorAssetIcon.fromMaterialIcon(
+                                      Icons.delete_outline,
+                                      size: 18),
+                                  label: const Text('Remove all')),
+                            ]),
+                      const SizedBox(height: 8),
+                    ],
+                    if (list.isEmpty &&
+                        !(kind == 'Artist' && _artistSections.isNotEmpty))
+                      EmptyView(
+                          title: downloads
+                              ? 'No downloads yet'
+                              : kind == 'Favorites'
+                                  ? (_likedQuery.isNotEmpty
+                                      ? 'No matching favorites'
+                                      : 'Your favorites live here')
+                                  : kind == 'Recently played'
+                                      ? 'Nothing played yet'
+                                      : 'Make it your own',
+                          message: downloads
+                              ? 'Download a song from its track menu to listen offline.'
+                              : kind == 'Favorites'
+                                  ? (_likedQuery.isNotEmpty
+                                      ? 'Try another title or artist.'
+                                      : 'Tap the heart on a song to add it here.')
+                                  : kind == 'Recently played'
+                                      ? 'Play a song and it will show up here.'
+                                      : 'Add songs to start building your playlist.',
+                          icon: downloads
+                              ? Icons.download_outlined
+                              : Icons.library_music_outlined),
+                    if (list.isNotEmpty &&
+                        !(kind == 'Artist' && _artistSections.isNotEmpty) &&
+                        !downloads &&
+                        kind != 'Favorites')
+                      SectionTitle(kind == 'Artist' ? 'Top songs' : 'Tracks'),
+                    if (kind == 'Artist' && _artistSections.isNotEmpty)
+                      ..._buildArtistSections(context, list)
+                    else if (_selecting)
+                      ...list.map((song) => _selectableRow(context, song, list))
+                    else ...[
+                      if (_table(context) && list.isNotEmpty)
+                        TrackTableHeader(
+                            showDownload: _showDownloads,
+                            trailingWidth: _localPlaylist
+                                ? (_canReorderPlaylist ? 84 : 48)
+                                : 0,
+                            sort: _songSort,
+                            onSort: kind == 'Playlist' || kind == 'Favorites'
+                                ? (sort) => setState(() => _songSort = sort)
+                                : null),
+                      if (_canReorderPlaylist && list.isNotEmpty)
+                        _playlistRows(list)
+                      else if (_localPlaylist)
+                        for (var i = 0; i < list.length; i++)
+                          _playlistRow(list, i, reorder: false)
+                      else
+                        ...list.map((song) => _songRow(context, song, list)),
+                    ],
+                    if (kind == 'Artist' &&
+                        _providerDescription.isNotEmpty) ...[
+                      const SizedBox(height: 28),
+                      const SectionTitle('About the artist'),
+                      CollectionDescription(text: _providerDescription),
+                      const SizedBox(height: 16),
+                    ],
+                    if (_generated != null) ...[
+                      const SizedBox(height: 16),
+                      if (_generated!.state.loading)
+                        const Center(child: CircularProgressIndicator())
+                      else if (_generated!.state.error.isNotEmpty ||
+                          _generated!.state.hasMore)
+                        TextButton.icon(
+                            onPressed: () => _generated!.loadMore(),
+                            icon: PhosphorAssetIcon.fromMaterialIcon(
+                                _generated!.state.error.isEmpty
+                                    ? Icons.expand_more
+                                    : Icons.refresh),
+                            label: Text(_generated!.state.error.isEmpty
+                                ? 'Load more songs'
+                                : _generated!.state.error)),
+                      const SizedBox(height: 24),
+                    ],
+                    if (_providerLoading && list.isNotEmpty)
+                      const Padding(
+                          padding: EdgeInsets.all(20),
+                          child: Center(child: CircularProgressIndicator())),
+                  ]);
         return DetailFrame(
             s: s,
             section: groups || kind == 'Favorites',
@@ -990,7 +1219,33 @@ class _CollectionPageState extends State<CollectionPage> {
                           PopupMenuItem(value: 'Delete', child: Text('Delete'))
                         ])
             ],
-            child: _selecting && !groups ? Column(children: [Expanded(child: body), ..._selectionBar(context, list)]) : body);
+            child: _selecting && !groups
+                ? CallbackShortcuts(
+                    bindings: {
+                        if (Features.current.has(Feature.desktopInput)) ...{
+                          const SingleActivator(LogicalKeyboardKey.keyA,
+                              control:
+                                  true): () => setState(() =>
+                              _selected.addAll(list.map((song) => song.id))),
+                          const SingleActivator(LogicalKeyboardKey.escape):
+                              _toggleSelecting,
+                        },
+                      },
+                    child: Focus(
+                        autofocus: true,
+                        child: Column(children: [
+                          Expanded(child: body),
+                          ..._selectionBar(context, list)
+                        ])))
+                : Features.current.has(Feature.desktopInput) &&
+                        (kind == 'Playlist' || kind == 'Favorites')
+                    ? _TypeToFilter(
+                        field: _likedSearchFocus,
+                        controller: _likedSearch,
+                        onChanged: (value) =>
+                            setState(() => _likedQuery = value),
+                        child: body)
+                    : body);
       });
 
   List<Widget> _buildArtistSections(BuildContext context, List<Song> allTracks) {
@@ -1448,13 +1703,18 @@ class _CollectionDescriptionState extends State<CollectionDescription> {
 }
 
 /// Orderings offered on song lists (Liked Songs, Downloads).
-enum SongSort { newest, title, artist, mostPlayed, size }
+enum SongSort { newest, title, artist, album, mostPlayed, size }
 
 extension SongSortLabel on SongSort {
   String label(String kind) => switch (this) {
-        SongSort.newest => kind == 'Downloads' ? 'Download order' : 'Recently liked',
+        SongSort.newest => switch (kind) {
+            'Downloads' => 'Download order',
+            'Playlist' => 'Playlist order',
+            _ => 'Recently liked',
+          },
         SongSort.title => 'Title',
         SongSort.artist => 'Artist',
+        SongSort.album => 'Album',
         SongSort.mostPlayed => 'Most played',
         SongSort.size => 'Largest first',
       };

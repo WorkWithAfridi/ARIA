@@ -32,6 +32,11 @@ const _shipped = <TargetPlatform, Set<Feature>>{
     Feature.windowChrome,
     Feature.jumpList,
     Feature.desktopBackup,
+    Feature.desktopInput,
+    Feature.desktopMenus,
+    Feature.desktopExplore,
+    Feature.desktopPlayer,
+    Feature.desktopLayouts,
   },
   TargetPlatform.linux: {Feature.webmAudio, Feature.justAudioMediaKit},
   TargetPlatform.iOS: <Feature>{},
@@ -75,6 +80,11 @@ void main() {
       Feature.pooledPreview,
       Feature.jumpList,
       Feature.desktopBackup,
+      Feature.desktopInput,
+      Feature.desktopMenus,
+      Feature.desktopExplore,
+      Feature.desktopPlayer,
+      Feature.desktopLayouts,
     ];
     for (final feature in windowsOnly) {
       expect(
@@ -83,28 +93,6 @@ void main() {
           reason: feature.name);
       expect(
           Features.resolve(TargetPlatform.windows, preview: false).has(feature),
-          isTrue,
-          reason: feature.name);
-      for (final other
-          in TargetPlatform.values.where((p) => p != TargetPlatform.windows)) {
-        expect(Features.resolve(other, preview: true).has(feature), isFalse,
-            reason: '${feature.name} on ${other.name}');
-      }
-    }
-  });
-
-  test('desktop input flags are Windows previews and no other platform has them',
-      () {
-    const input = [
-      Feature.desktopInput,
-      Feature.desktopMenus,
-      Feature.desktopExplore,
-      Feature.desktopPlayer,
-      Feature.desktopLayouts,
-    ];
-    for (final feature in input) {
-      expect(
-          Features.resolve(TargetPlatform.windows, preview: true).has(feature),
           isTrue,
           reason: feature.name);
       for (final other

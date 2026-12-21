@@ -12,8 +12,53 @@ class _SearchPageState extends State<SearchPage> {
   late final ScrollController scrollController;
   bool _moreCategories = false;
   bool _allMine = false;
-  static const _mainCategories = ['All', 'Songs', 'Albums', 'Artists', 'Playlists'];
-  static const _moreCategoryNames = ['Community Playlists', 'Profiles', 'Videos', 'Podcasts', 'Episodes'];
+  String? _keyboardSuggestion;
+
+  KeyEventResult _suggestionKey(FocusNode node, KeyEvent event) {
+    if (event is! KeyDownEvent && event is! KeyRepeatEvent) {
+      return KeyEventResult.ignored;
+    }
+    final keyboard = HardwareKeyboard.instance;
+    if (keyboard.isShiftPressed ||
+        keyboard.isControlPressed ||
+        keyboard.isAltPressed ||
+        keyboard.isMetaPressed) {
+      return KeyEventResult.ignored;
+    }
+    final state = widget.s.search.state;
+    final suggestions = state.suggestions;
+    if (state.submitted || suggestions.isEmpty) return KeyEventResult.ignored;
+    final key = event.logicalKey;
+    final index = suggestions.indexOf(_keyboardSuggestion ?? '');
+    if (key == LogicalKeyboardKey.arrowDown ||
+        key == LogicalKeyboardKey.arrowUp) {
+      final next = key == LogicalKeyboardKey.arrowDown
+          ? min(index + 1, suggestions.length - 1)
+          : index - 1;
+      setState(() => _keyboardSuggestion = next < 0 ? null : suggestions[next]);
+      return KeyEventResult.handled;
+    }
+    if (index >= 0 && key == LogicalKeyboardKey.escape) {
+      setState(() => _keyboardSuggestion = null);
+      return KeyEventResult.handled;
+    }
+    return KeyEventResult.ignored;
+  }
+
+  static const _mainCategories = [
+    'All',
+    'Songs',
+    'Albums',
+    'Artists',
+    'Playlists'
+  ];
+  static const _moreCategoryNames = [
+    'Community Playlists',
+    'Profiles',
+    'Videos',
+    'Podcasts',
+    'Episodes'
+  ];
   @override
   void initState() {
     super.initState();
@@ -41,11 +86,13 @@ class _SearchPageState extends State<SearchPage> {
 
   void search(String text) {
     ctrl.text = text;
+    _keyboardSuggestion = null;
     widget.s.search.query(text);
   }
 
   void submitSearch(String text) {
     ctrl.text = text;
+    _keyboardSuggestion = null;
     widget.s.search.submit(text);
   }
 
@@ -56,6 +103,7 @@ class _SearchPageState extends State<SearchPage> {
       builder: (context) {
         final s = widget.s, q = s.search.state.query.trim().toLowerCase();
         if (ctrl.text != s.search.state.query) {
+          _keyboardSuggestion = null;
           ctrl.value = TextEditingValue(text: s.search.state.query, selection: TextSelection.collapsed(offset: s.search.state.query.length));
         }
         final hits = q.isNotEmpty
@@ -98,45 +146,115 @@ class _SearchPageState extends State<SearchPage> {
             : category == 'All'
                 ? withoutProviderHits(mineAll, hits)
                 : SearchLibraryMatches.empty;
+        final desktop = Features.current.has(Feature.desktopInput);
+        final suggestions = s.search.state.suggestions;
+        final field = TextField(
+            controller: ctrl,
+            onChanged: (text) {
+              _keyboardSuggestion = null;
+              s.search.query(text);
+            },
+            onSubmitted: (text) {
+              final selected = _keyboardSuggestion;
+              if (desktop &&
+                  !s.search.state.submitted &&
+                  selected != null &&
+                  suggestions.contains(selected)) {
+                submitSearch(selected);
+              } else {
+                s.search.submit(text);
+              }
+            },
+            textInputAction: TextInputAction.search,
+            decoration: InputDecoration(
+                hintText: 'Songs, albums, artists',
+                prefixIcon: PhosphorAssetIcon.fromMaterialIcon(Icons.search),
+                suffixIcon: ctrl.text.isEmpty
+                    ? null
+                    : IconButton(
+                        tooltip: 'Clear search',
+                        onPressed: () => search(''),
+                        icon:
+                            PhosphorAssetIcon.fromMaterialIcon(Icons.close))));
+        Widget suggestionTile(String suggestion) => ListTile(
+            contentPadding: EdgeInsets.zero,
+            selected: desktop && _keyboardSuggestion == suggestion,
+            leading: PhosphorAssetIcon.fromMaterialIcon(Icons.search),
+            title: Text(suggestion),
+            trailing: IconButton(
+                tooltip: 'Use suggestion',
+                onPressed: () => search(suggestion),
+                icon: PhosphorAssetIcon.fromMaterialIcon(Icons.north_west)),
+            onTap: () => submitSearch(suggestion));
         return Page(
             title: 'Search',
-            child: ListView(controller: scrollController, padding: pagePadding, children: [
-              TextField(
-                  controller: ctrl,
-                  onChanged: s.search.query,
-                  onSubmitted: s.search.submit,
-                  textInputAction: TextInputAction.search,
-                  decoration: InputDecoration(
-                      hintText: 'Songs, albums, artists',
-                      prefixIcon: PhosphorAssetIcon.fromMaterialIcon(Icons.search),
-                      suffixIcon: ctrl.text.isEmpty ? null : IconButton(tooltip: 'Clear search', onPressed: () => search(''), icon: PhosphorAssetIcon.fromMaterialIcon(Icons.close)))),
-              const SizedBox(height: 12),
-              ShelfScroller(child: SingleChildScrollView(primary: true, 
-                  scrollDirection: Axis.horizontal,
-                  child: Row(children: [
-                    for (final c in [..._mainCategories, if (_moreCategories || _moreCategoryNames.contains(category)) ..._moreCategoryNames])
-                      Padding(
-                          padding: const EdgeInsets.only(right: 8),
-                          child: ChoiceChip(label: Text(c), selected: category == c, onSelected: (_) => s.search.category(c))),
-                    if (!_moreCategories && !_moreCategoryNames.contains(category))
-                      Padding(
-                          padding: const EdgeInsets.only(right: 8),
-                          child: ActionChip(label: const Text('More'), onPressed: () => setState(() => _moreCategories = true))),
-                  ]))),
-              const SizedBox(height: 20),
-              if (s.offline)
-                Padding(
-                    padding: const EdgeInsets.only(bottom: 16),
-                    child: Row(children: [
-                      PhosphorAssetIcon.fromMaterialIcon(Icons.offline_pin_outlined, size: 20),
-                      const SizedBox(width: 8),
-                      const Expanded(child: Text('Searching your offline library'))
-                    ])),
-              if (top != null) ...[
-                const SectionTitle('Top result'),
-                _TopResultCard(s: s, hit: top, found: found, onOpened: () => s.rememberSearch(ctrl.text)),
-                const SizedBox(height: 16),
-              ],
+            child: ListView(
+                controller: scrollController,
+                padding: pagePadding,
+                children: [
+                  if (desktop)
+                    Focus(
+                        canRequestFocus: false,
+                        skipTraversal: true,
+                        onKeyEvent: _suggestionKey,
+                        child: field)
+                  else
+                    field,
+                  if (desktop &&
+                      q.isNotEmpty &&
+                      !s.search.state.submitted &&
+                      suggestions.isNotEmpty) ...[
+                    const SectionTitle('Suggestions'),
+                    ...suggestions.map(suggestionTile),
+                  ],
+                  const SizedBox(height: 12),
+                  ShelfScroller(
+                      child: SingleChildScrollView(
+                          primary: true,
+                          scrollDirection: Axis.horizontal,
+                          child: Row(children: [
+                            for (final c in [
+                              ..._mainCategories,
+                              if (_moreCategories ||
+                                  _moreCategoryNames.contains(category))
+                                ..._moreCategoryNames
+                            ])
+                              Padding(
+                                  padding: const EdgeInsets.only(right: 8),
+                                  child: ChoiceChip(
+                                      label: Text(c),
+                                      selected: category == c,
+                                      onSelected: (_) => s.search.category(c))),
+                            if (!_moreCategories &&
+                                !_moreCategoryNames.contains(category))
+                              Padding(
+                                  padding: const EdgeInsets.only(right: 8),
+                                  child: ActionChip(
+                                      label: const Text('More'),
+                                      onPressed: () => setState(
+                                          () => _moreCategories = true))),
+                          ]))),
+                  const SizedBox(height: 20),
+                  if (s.offline)
+                    Padding(
+                        padding: const EdgeInsets.only(bottom: 16),
+                        child: Row(children: [
+                          PhosphorAssetIcon.fromMaterialIcon(
+                              Icons.offline_pin_outlined,
+                              size: 20),
+                          const SizedBox(width: 8),
+                          const Expanded(
+                              child: Text('Searching your offline library'))
+                        ])),
+                  if (top != null) ...[
+                    const SectionTitle('Top result'),
+                    _TopResultCard(
+                        s: s,
+                        hit: top,
+                        found: found,
+                        onOpened: () => s.rememberSearch(ctrl.text)),
+                    const SizedBox(height: 16),
+                  ],
               if (q.isEmpty) ...[
                 if (s.search.state.recentItems.isNotEmpty) ...[
                   const SectionTitle('Recently opened'),
@@ -231,15 +349,9 @@ class _SearchPageState extends State<SearchPage> {
                     leading: PhosphorAssetIcon.fromMaterialIcon(Icons.history),
                     title: Text(text),
                     onTap: () => submitSearch(text))),
-                if (s.search.state.suggestions.isNotEmpty) ...[
+                if (!desktop && suggestions.isNotEmpty) ...[
                   const SectionTitle('Suggestions'),
-                  ...s.search.state.suggestions.map((suggestion) => ListTile(
-                        contentPadding: EdgeInsets.zero,
-                        leading: PhosphorAssetIcon.fromMaterialIcon(Icons.search),
-                        title: Text(suggestion),
-                        trailing: IconButton(tooltip: 'Use suggestion', onPressed: () => search(suggestion), icon: PhosphorAssetIcon.fromMaterialIcon(Icons.north_west)),
-                        onTap: () => submitSearch(suggestion),
-                      )),
+                  ...suggestions.map(suggestionTile),
                 ],
                 if (s.search.state.related.isNotEmpty) ...[
                   const SectionTitle('Related items'),

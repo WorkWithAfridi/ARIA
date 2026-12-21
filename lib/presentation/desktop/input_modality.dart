@@ -89,8 +89,13 @@ class InputModality extends ChangeNotifier {
 
 /// Attaches [InputModality] for the life of the app on desktop builds.
 class DesktopInputHost extends StatefulWidget {
-  const DesktopInputHost({super.key, required this.child});
+  const DesktopInputHost(
+      {super.key, required this.child, this.onBack, this.onForward});
   final Widget child;
+
+  /// The mouse's back button (the side button under the thumb).
+  final VoidCallback? onBack;
+  final VoidCallback? onForward;
   @override
   State<DesktopInputHost> createState() => _DesktopInputHostState();
 }
@@ -109,7 +114,52 @@ class _DesktopInputHostState extends State<DesktopInputHost> {
   }
 
   @override
-  Widget build(BuildContext context) => widget.child;
+  Widget build(BuildContext context) => Listener(
+      behavior: HitTestBehavior.translucent,
+      onPointerDown: (event) {
+        if (event.kind != PointerDeviceKind.mouse) return;
+        if (event.buttons == kBackMouseButton) {
+          widget.onBack?.call();
+        } else if (event.buttons == kForwardMouseButton) {
+          widget.onForward?.call();
+        }
+      },
+      child: widget.child);
+}
+
+/// Forward reopens detail pages that were closed from the current route.
+class _DesktopHistory extends NavigatorObserver {
+  final _forward = <_DetailRoute>[];
+  Route<dynamic>? _parent;
+  _DetailRoute? _reopening;
+
+  void forward() {
+    if (_forward.isEmpty || _parent?.isCurrent != true) return;
+    final route = _forward.removeLast();
+    _reopening = route;
+    unawaited(navigator?.push(route));
+    _reopening = null;
+  }
+
+  @override
+  void didPush(Route<dynamic> route, Route<dynamic>? previousRoute) {
+    if (route == _reopening) {
+      _parent = route;
+    } else if (route is PageRoute) {
+      _forward.clear();
+    }
+  }
+
+  @override
+  void didPop(Route<dynamic> route, Route<dynamic>? previousRoute) {
+    if (route is _DetailRoute) {
+      if (route != _parent) _forward.clear();
+      _forward.add(route.replay());
+      _parent = previousRoute;
+    } else if (route is PageRoute) {
+      _forward.clear();
+    }
+  }
 }
 
 /// Mouse can drag horizontal shelves; the default scroll behaviour leaves
@@ -139,6 +189,50 @@ class InputModalityBuilder extends StatelessWidget {
         builder: (context, _) =>
             builder(context, InputModality.instance.hasPointer));
   }
+}
+
+/// Starts filtering from the current list or grid without an extra click.
+class _TypeToFilter extends StatelessWidget {
+  const _TypeToFilter({
+    required this.field,
+    required this.controller,
+    required this.onChanged,
+    required this.child,
+  });
+
+  final FocusNode field;
+  final TextEditingController controller;
+  final ValueChanged<String> onChanged;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Focus(
+      canRequestFocus: false,
+      skipTraversal: true,
+      onKeyEvent: (_, event) {
+        final keyboard = HardwareKeyboard.instance;
+        final character = event.character;
+        if (event is! KeyDownEvent ||
+            event.logicalKey == LogicalKeyboardKey.keyM ||
+            character == null ||
+            character.trim().isEmpty ||
+            character.runes.any((rune) => rune < 32 || rune == 127) ||
+            keyboard.isControlPressed ||
+            keyboard.isAltPressed ||
+            keyboard.isMetaPressed ||
+            FocusManager.instance.primaryFocus?.context?.widget
+                is EditableText) {
+          return KeyEventResult.ignored;
+        }
+        final text = controller.text + character;
+        controller.value = TextEditingValue(
+            text: text,
+            selection: TextSelection.collapsed(offset: text.length));
+        field.requestFocus();
+        onChanged(text);
+        return KeyEventResult.handled;
+      },
+      child: child);
 }
 
 /// Wording for text that names a gesture: [touch] on phones, [desktop] where

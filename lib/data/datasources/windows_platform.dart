@@ -92,6 +92,8 @@ class WindowsPlatform implements WidgetBridge {
   Future<void> tray({required bool visible, required bool closeToTray}) =>
       _invoke('tray', {'visible': visible, 'closeToTray': closeToTray});
 
+  Future<void> toggleFullscreen() => _invoke('toggleFullscreen', const {});
+
   Future<void> setDarkTitleBar(bool dark) => _invoke('dark', {'dark': dark});
 
   /// Events from the hidden WebView2 that mints PoTokens: `ready` (with the

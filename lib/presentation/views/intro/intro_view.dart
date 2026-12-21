@@ -144,6 +144,39 @@ class _IntroFlowState extends State<IntroFlow> {
           };
         }
         final slide = motionDuration(context) == Duration.zero ? 0.0 : 24.0;
+        final desktopCard = Features.current.has(Feature.desktopLayouts) &&
+            MediaQuery.sizeOf(context).width >= 900;
+        final step = AnimatedSwitcher(
+            duration: motionDuration(context, 280),
+            switchInCurve: Curves.easeOutCubic,
+            switchOutCurve: Curves.easeInCubic,
+            transitionBuilder: (child, animation) {
+              final incoming = child.key == content.key ? 1.0 : -1.0;
+              return FadeTransition(
+                  opacity: animation,
+                  child: AnimatedBuilder(
+                      animation: animation,
+                      builder: (context, child) => Transform.translate(
+                          offset: Offset(
+                              (1 - animation.value) *
+                                  slide *
+                                  _direction *
+                                  incoming,
+                              0),
+                          child: child),
+                      child: child));
+            },
+            child: content);
+        final panel = Column(children: [
+          if (page > 0 && !state.seeding)
+            _IntroHeader(
+                page: page,
+                onBack: () => go(page - 1),
+                onSkip: page == IntroStep.tour.index
+                    ? () => go(IntroStep.taste.index)
+                    : null),
+          Expanded(child: step),
+        ]);
         return PopScope(
             canPop: page == 0 && !state.seeding,
             onPopInvokedWithResult: (popped, _) {
@@ -154,39 +187,22 @@ class _IntroFlowState extends State<IntroFlow> {
                 body: Stack(fit: StackFit.expand, children: [
                   _IntroBackdrop(sharp: page == 0 && !state.seeding),
                   SafeArea(
-                      child: Column(children: [
-                    if (page > 0 && !state.seeding)
-                      _IntroHeader(
-                          page: page,
-                          onBack: () => go(page - 1),
-                          onSkip: page == IntroStep.tour.index
-                              ? () => go(IntroStep.taste.index)
-                              : null),
-                    Expanded(
-                        child: AnimatedSwitcher(
-                            duration: motionDuration(context, 280),
-                            switchInCurve: Curves.easeOutCubic,
-                            switchOutCurve: Curves.easeInCubic,
-                            transitionBuilder: (child, animation) {
-                              final incoming =
-                                  child.key == content.key ? 1.0 : -1.0;
-                              return FadeTransition(
-                                  opacity: animation,
-                                  child: AnimatedBuilder(
-                                      animation: animation,
-                                      builder: (context, child) =>
-                                          Transform.translate(
-                                              offset: Offset(
-                                                  (1 - animation.value) *
-                                                      slide *
-                                                      _direction *
-                                                      incoming,
-                                                  0),
-                                              child: child),
-                                      child: child));
-                            },
-                            child: content)),
-                  ])),
+                      child: desktopCard
+                          ? Center(
+                              child: Padding(
+                                  padding: const EdgeInsets.all(24),
+                                  child: ConstrainedBox(
+                                      constraints: const BoxConstraints(
+                                          maxWidth: 760, maxHeight: 800),
+                                      child: Material(
+                                          color: Theme.of(context)
+                                              .colorScheme
+                                              .surface,
+                                          borderRadius:
+                                              BorderRadius.circular(24),
+                                          clipBehavior: Clip.antiAlias,
+                                          child: panel))))
+                          : panel),
                 ])));
       });
 }
@@ -662,16 +678,20 @@ class _IntroTaste extends StatelessWidget {
             if (state.genres.isNotEmpty) ...[
               SizedBox(
                   height: 48,
-                  child: ShelfScroller(child: ListView(primary: true, scrollDirection: Axis.horizontal, children: [
-                    for (final tile in state.genres)
-                      Padding(
-                          padding: const EdgeInsets.only(right: 8),
-                          child: ChoiceChip(
-                              label: Text(tile.title),
-                              selected: state.genre == tile,
-                              showCheckmark: false,
-                              onSelected: (_) => vm.selectGenre(tile))),
-                  ]))),
+                  child: ShelfScroller(
+                      child: ListView(
+                          primary: true,
+                          scrollDirection: Axis.horizontal,
+                          children: [
+                        for (final tile in state.genres)
+                          Padding(
+                              padding: const EdgeInsets.only(right: 8),
+                              child: ChoiceChip(
+                                  label: Text(tile.title),
+                                  selected: state.genre == tile,
+                                  showCheckmark: false,
+                                  onSelected: (_) => vm.selectGenre(tile))),
+                      ]))),
               const SizedBox(height: 12),
             ],
             if (state.gridArtists.isEmpty && state.gridLoading)

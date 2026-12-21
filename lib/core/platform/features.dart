@@ -190,19 +190,19 @@ const _featureTable = <Feature, Map<TargetPlatform, FeatureStage>>{
     TargetPlatform.windows: FeatureStage.stable,
   },
   Feature.desktopInput: {
-    TargetPlatform.windows: FeatureStage.preview,
+    TargetPlatform.windows: FeatureStage.stable,
   },
   Feature.desktopMenus: {
-    TargetPlatform.windows: FeatureStage.preview,
+    TargetPlatform.windows: FeatureStage.stable,
   },
   Feature.desktopExplore: {
-    TargetPlatform.windows: FeatureStage.preview,
+    TargetPlatform.windows: FeatureStage.stable,
   },
   Feature.desktopPlayer: {
-    TargetPlatform.windows: FeatureStage.preview,
+    TargetPlatform.windows: FeatureStage.stable,
   },
   Feature.desktopLayouts: {
-    TargetPlatform.windows: FeatureStage.preview,
+    TargetPlatform.windows: FeatureStage.stable,
   },
 };
 

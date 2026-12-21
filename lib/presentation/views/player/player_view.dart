@@ -687,15 +687,16 @@ class LyricsPanel extends StatelessWidget {
                   ])));
         }
         if (!data.synced) {
+          final text = Text(data.lines.map((line) => line.text).join('\n'),
+              style: Theme.of(context)
+                  .textTheme
+                  .titleMedium
+                  ?.copyWith(height: 1.9));
           return SingleChildScrollView(
               key: const PageStorageKey('plain-lyrics'),
               primary: false,
               padding: const EdgeInsets.fromLTRB(24, 8, 24, 40),
-              child: Text(data.lines.map((line) => line.text).join('\n'),
-                  style: Theme.of(context)
-                      .textTheme
-                      .titleMedium
-                      ?.copyWith(height: 1.9)));
+              child: _selectableLyrics(text));
         }
         // Keep the current lyric briefly past its source timestamp. LRCLIB
         // timestamps can lead the vocal slightly, so this calibration avoids
@@ -709,6 +710,11 @@ class LyricsPanel extends StatelessWidget {
         return _SyncedLyricsList(lines: data.lines, active: active);
       });
 }
+
+Widget _selectableLyrics(Widget child) =>
+    Features.current.has(Feature.desktopInput)
+        ? SelectionArea(child: child)
+        : child;
 
 class _SyncedLyricsList extends StatefulWidget {
   const _SyncedLyricsList({required this.lines, required this.active});
@@ -768,7 +774,7 @@ class _SyncedLyricsListState extends State<_SyncedLyricsList> {
       controller: _controller,
       primary: false,
       padding: const EdgeInsets.fromLTRB(24, 8, 24, 20),
-      child: Column(children: [
+      child: _selectableLyrics(Column(children: [
         for (var index = 0; index < widget.lines.length; index++)
           Builder(builder: (context) {
             final distance = (index - widget.active).abs();
@@ -813,7 +819,7 @@ class _SyncedLyricsListState extends State<_SyncedLyricsList> {
                                             height: 1.18),
                                     child: Text(widget.lines[index].text)))))));
           })
-      ]));
+      ])));
 }
 
 class PlaybackControls extends StatefulWidget {
@@ -1200,7 +1206,9 @@ class QueueSongRow extends StatelessWidget {
       required this.song,
       this.autoplay = false,
       this.trailing,
-      this.hoverTrailing});
+      this.hoverTrailing,
+      this.onSelect,
+      this.selected = false});
   final MusicSession s;
   final Song song;
   final bool autoplay;
@@ -1209,6 +1217,8 @@ class QueueSongRow extends StatelessWidget {
   /// Extra controls that appear in front of [trailing] while the mouse is
   /// over the row.
   final Widget? hoverTrailing;
+  final void Function(bool range)? onSelect;
+  final bool selected;
 
   /// Autoplay songs from a liked seed say why they are here.
   String get _subtitle {
@@ -1222,6 +1232,7 @@ class QueueSongRow extends StatelessWidget {
   Widget build(BuildContext context) => HoverBuilder(
       builder: (context, hovered, pointer) => ActionMenuArea(
           actions: (menuContext) => trackActions(menuContext, s, song),
+          playlist: (s, song),
           child: ListTile(
               contentPadding: const EdgeInsets.symmetric(horizontal: 8),
               shape:
@@ -1233,17 +1244,24 @@ class QueueSongRow extends StatelessWidget {
                   Text(song.title, maxLines: 1, overflow: TextOverflow.ellipsis),
               subtitle:
                   Text(_subtitle, maxLines: 1, overflow: TextOverflow.ellipsis),
-              onTap: () => s.play(song),
+              selected: selected,
+              onTap: () {
+                final keys = HardwareKeyboard.instance;
+                if (onSelect != null &&
+                    (keys.isControlPressed || keys.isShiftPressed)) {
+                  onSelect!(keys.isShiftPressed);
+                } else {
+                  s.play(song);
+                }
+              },
               onLongPress:
                   pointer ? null : () => showTrackActions(context, s, song),
-              trailing: trailing == null
-                  ? null
-                  : hoverTrailing != null && hovered
-                      ? Row(mainAxisSize: MainAxisSize.min, children: [
-                          hoverTrailing!,
-                          trailing!,
-                        ])
-                      : trailing)));
+              trailing: hoverTrailing != null && hovered
+                  ? Row(mainAxisSize: MainAxisSize.min, children: [
+                      hoverTrailing!,
+                      if (trailing != null) trailing!,
+                    ])
+                  : trailing)));
 }
 
 class _QueueStatusRow extends StatelessWidget {
@@ -1323,7 +1341,81 @@ class QueuePage extends StatefulWidget {
   State<QueuePage> createState() => _QueuePageState();
 }
 
-class _QueuePageState extends State<QueuePage> {
+mixin _QueueSelection<T extends StatefulWidget> on State<T> {
+  MusicSession get s;
+  final _pickedQueueIds = <String>{};
+  String? _queueAnchor;
+
+  List<Song> get _upcoming => QueueSections.of(s.playback.state).all;
+
+  void _pickQueueSong(Song song, bool range) {
+    final songs = _upcoming;
+    final from =
+        range ? songs.indexWhere((item) => item.id == _queueAnchor) : -1;
+    final to = songs.indexWhere((item) => item.id == song.id);
+    if (to < 0) return;
+    setState(() {
+      if (from >= 0) {
+        _pickedQueueIds.addAll(songs
+            .getRange(min(from, to), max(from, to) + 1)
+            .map((item) => item.id));
+      } else {
+        if (!_pickedQueueIds.remove(song.id)) _pickedQueueIds.add(song.id);
+        _queueAnchor = song.id;
+      }
+    });
+  }
+
+  void _clearQueueSelection() => setState(() {
+        _pickedQueueIds.clear();
+        _queueAnchor = null;
+      });
+
+  Widget _queueSelectionBar(List<Song> upcoming) {
+    final picked =
+        upcoming.where((song) => _pickedQueueIds.contains(song.id)).toList();
+    if (picked.isEmpty) return const SizedBox.shrink();
+    return Wrap(
+        spacing: 8,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          Text('${picked.length} selected'),
+          TextButton(
+              onPressed: () => _showPlaylistPicker(context, s, picked),
+              child: const Text('Add to playlist')),
+          if (Features.current.has(Feature.downloads))
+            TextButton(
+                onPressed: () {
+                  for (final song in picked) {
+                    if (!s.downloaded.contains(song.id) &&
+                        !s.downloading.containsKey(song.id)) {
+                      s.download(song);
+                    }
+                  }
+                },
+                child: const Text('Download')),
+          TextButton(
+              onPressed: () {
+                final before = s.playback.state;
+                s.playback.removeUpcomingWhere(
+                    (song) => _pickedQueueIds.contains(song.id));
+                _clearQueueSelection();
+                ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(
+                    content: Text('Removed ${picked.length} songs'),
+                    action: SnackBarAction(
+                        label: 'Undo',
+                        onPressed: () => s.playback.restoreQueue(before))));
+              },
+              child: const Text('Remove')),
+          IconButton(
+              tooltip: 'Clear selection',
+              onPressed: _clearQueueSelection,
+              icon: const PhosphorAssetIcon(name: 'x', size: 20)),
+        ]);
+  }
+}
+
+class _QueuePageState extends State<QueuePage> with _QueueSelection<QueuePage> {
   final _scroll = ScrollController();
   MusicSession get s => widget.s;
 
@@ -1371,6 +1463,10 @@ class _QueuePageState extends State<QueuePage> {
         s: s,
         song: song,
         autoplay: autoplay,
+        selected: _pickedQueueIds.contains(song.id),
+        onSelect: Features.current.has(Feature.desktopInput)
+            ? (range) => _pickQueueSong(song, range)
+            : null,
         hoverTrailing: IconButton(
             tooltip: 'Remove from queue',
             onPressed: () => _remove(song),
@@ -1520,6 +1616,7 @@ class _QueuePageState extends State<QueuePage> {
                           const SectionTitle('Now playing'),
                           TrackRow(song: s.current, s: s),
                           const SizedBox(height: 12),
+                          _queueSelectionBar(sections.all),
                           Wrap(spacing: 8, runSpacing: 8, children: [
                             FilledButton.tonalIcon(
                                 onPressed: sections.all.isEmpty

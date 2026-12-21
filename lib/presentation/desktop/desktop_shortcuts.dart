@@ -51,46 +51,52 @@ class DesktopShortcuts extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final desktop = DesktopController.instance;
-    return CallbackShortcuts(bindings: {
-      const SingleActivator(LogicalKeyboardKey.arrowUp, control: true): () =>
-          desktop.nudgeVolume(.05),
-      const SingleActivator(LogicalKeyboardKey.arrowDown, control: true): () =>
-          desktop.nudgeVolume(-.05),
-      const SingleActivator(LogicalKeyboardKey.keyS, control: true): () =>
-          s.setShuffle(!s.shuffle),
-      const SingleActivator(LogicalKeyboardKey.keyR, control: true):
-          s.cycleRepeat,
-      const SingleActivator(LogicalKeyboardKey.keyL, control: true): () {
-        if (s.hasCurrent) s.like(s.current);
-      },
-      const SingleActivator(LogicalKeyboardKey.digit1, control: true): () =>
-          _tab(NavigationViewModel.home),
-      const SingleActivator(LogicalKeyboardKey.digit2, control: true): () =>
-          _tab(NavigationViewModel.search),
-      const SingleActivator(LogicalKeyboardKey.digit3, control: true): () =>
-          _tab(NavigationViewModel.library),
-      const SingleActivator(LogicalKeyboardKey.digit4, control: true): () =>
-          _tab(NavigationViewModel.explore),
-      const SingleActivator(LogicalKeyboardKey.keyF, control: true): () =>
-          _tab(NavigationViewModel.search),
-      const SingleActivator(LogicalKeyboardKey.keyP, control: true):
-          _togglePlayer,
-      const SingleActivator(LogicalKeyboardKey.keyQ, control: true): () =>
-          desktop.togglePanel(DesktopPanel.queue),
-      const SingleActivator(LogicalKeyboardKey.keyY, control: true): () =>
-          desktop.togglePanel(DesktopPanel.lyrics),
-      const SingleActivator(LogicalKeyboardKey.slash, control: true): () =>
-          _showHelp(),
-      const SingleActivator(LogicalKeyboardKey.arrowLeft, alt: true): () =>
-          navigatorKey.currentState?.maybePop(),
-      const SingleActivator(LogicalKeyboardKey.f5): _refresh,
-      const SingleActivator(LogicalKeyboardKey.keyR, control: true,
-          shift: true): _refresh,
-    }, child: Focus(
-        canRequestFocus: false,
-        skipTraversal: true,
-        onKeyEvent: _plainKey,
-        child: child));
+    return CallbackShortcuts(
+        bindings: {
+          const SingleActivator(LogicalKeyboardKey.arrowUp, control: true):
+              () => desktop.nudgeVolume(.05),
+          const SingleActivator(LogicalKeyboardKey.arrowDown, control: true):
+              () => desktop.nudgeVolume(-.05),
+          const SingleActivator(LogicalKeyboardKey.keyS, control: true): () =>
+              s.setShuffle(!s.shuffle),
+          const SingleActivator(LogicalKeyboardKey.keyR, control: true):
+              s.cycleRepeat,
+          const SingleActivator(LogicalKeyboardKey.keyL, control: true): () {
+            if (s.hasCurrent) s.like(s.current);
+          },
+          const SingleActivator(LogicalKeyboardKey.digit1, control: true): () =>
+              _tab(NavigationViewModel.home),
+          const SingleActivator(LogicalKeyboardKey.digit2, control: true): () =>
+              _tab(NavigationViewModel.search),
+          const SingleActivator(LogicalKeyboardKey.digit3, control: true): () =>
+              _tab(NavigationViewModel.library),
+          const SingleActivator(LogicalKeyboardKey.digit4, control: true): () =>
+              _tab(NavigationViewModel.explore),
+          const SingleActivator(LogicalKeyboardKey.keyF, control: true): () =>
+              _tab(NavigationViewModel.search),
+          const SingleActivator(LogicalKeyboardKey.keyP, control: true):
+              _togglePlayer,
+          const SingleActivator(LogicalKeyboardKey.keyQ, control: true): () =>
+              desktop.togglePanel(DesktopPanel.queue),
+          const SingleActivator(LogicalKeyboardKey.keyY, control: true): () =>
+              desktop.togglePanel(DesktopPanel.lyrics),
+          const SingleActivator(LogicalKeyboardKey.slash, control: true): () =>
+              _showHelp(),
+          const SingleActivator(LogicalKeyboardKey.arrowLeft, alt: true): () =>
+              navigatorKey.currentState?.maybePop(),
+          if (Features.current.has(Feature.desktopPlayer))
+            const SingleActivator(LogicalKeyboardKey.f11,
+                    includeRepeats: false):
+                () => unawaited(WindowsPlatform.instance.toggleFullscreen()),
+          const SingleActivator(LogicalKeyboardKey.f5): _refresh,
+          const SingleActivator(LogicalKeyboardKey.keyR,
+              control: true, shift: true): _refresh,
+        },
+        child: Focus(
+            canRequestFocus: false,
+            skipTraversal: true,
+            onKeyEvent: _plainKey,
+            child: child));
   }
 
   /// True while Explore is the page in front.
@@ -186,6 +192,7 @@ const desktopShortcutHelp = <(String, String)>[
   ('Ctrl+Q / Ctrl+Y', 'Queue / lyrics panel'),
   ('Alt+← / Esc', 'Back, or close the player'),
   ('F5', 'Refresh Home'),
+  ('F11', 'Toggle full screen'),
   ('↓ / J / PageDown', 'Explore: next song'),
   ('↑ / K / PageUp', 'Explore: previous song'),
   ('Space (in Explore)', 'Play or pause the clip'),

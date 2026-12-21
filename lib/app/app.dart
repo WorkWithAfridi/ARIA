@@ -150,6 +150,7 @@ class _StillwaveAppState extends State<StillwaveApp> {
   late final state = widget.session ?? MusicSession();
   late final trackTheme = TrackThemeViewModel(state.playback, state.preferences);
   final _navigatorKey = GlobalKey<NavigatorState>();
+  final _desktopHistory = _DesktopHistory();
 
   /// Desktop keyboard control, state and Windows shell integration around the
   /// app. Each layer exists only when its feature is on.
@@ -157,7 +158,10 @@ class _StillwaveAppState extends State<StillwaveApp> {
     final features = Features.current;
     var framed = child;
     if (features.has(Feature.desktopInput)) {
-      framed = DesktopInputHost(child: framed);
+      framed = DesktopInputHost(
+          onBack: () => unawaited(_navigatorKey.currentState?.maybePop()),
+          onForward: _desktopHistory.forward,
+          child: framed);
     }
     if (features.has(Feature.desktopShell)) {
       framed = DesktopHost(
@@ -238,6 +242,10 @@ class _StillwaveAppState extends State<StillwaveApp> {
                 final seed = preferences.dynamicTheme ? palette.seedColor ?? defaultThemeSeedColor : defaultThemeSeedColor;
                 return MaterialApp(
                     navigatorKey: _navigatorKey,
+                    navigatorObservers: [
+                      if (Features.current.has(Feature.desktopInput))
+                        _desktopHistory,
+                    ],
                     debugShowCheckedModeBanner: false,
                     title: 'Stillwave',
                     themeMode: preferences.theme,

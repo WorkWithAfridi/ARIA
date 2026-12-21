@@ -86,21 +86,49 @@ class _CollectionArtworkClipper extends CustomClipper<Path> {
 
 Future<void> openScreen(BuildContext context, Widget screen,
         {bool slide = true}) =>
-    Navigator.of(context).push(PageRouteBuilder<void>(
-        pageBuilder: (_, __, ___) => screen,
-        transitionDuration: motionDuration(context, 240),
-        reverseTransitionDuration: motionDuration(context, 180),
-        transitionsBuilder: (context, animation, secondary, child) => FadeTransition(
-            opacity:
-                CurvedAnimation(parent: animation, curve: Curves.easeOutCubic),
-            child: slide
-                ? SlideTransition(
-                    position: Tween<Offset>(
-                            begin: const Offset(.025, .01), end: Offset.zero)
-                        .animate(CurvedAnimation(
-                            parent: animation, curve: Curves.easeOutCubic)),
-                    child: child)
-                : child)));
+    Navigator.of(context).push(_DetailRoute(
+        screen: screen,
+        slide: slide,
+        duration: motionDuration(context, 240),
+        reverseDuration: motionDuration(context, 180)));
+
+class _DetailRoute extends PageRouteBuilder<void> {
+  _DetailRoute(
+      {required this.screen,
+      required this.slide,
+      required this.duration,
+      required this.reverseDuration})
+      : super(
+            pageBuilder: (_, __, ___) => screen,
+            transitionDuration: duration,
+            reverseTransitionDuration: reverseDuration,
+            transitionsBuilder: (context, animation, secondary, child) =>
+                FadeTransition(
+                    opacity: CurvedAnimation(
+                        parent: animation, curve: Curves.easeOutCubic),
+                    child: slide
+                        ? SlideTransition(
+                            position: Tween<Offset>(
+                                    begin: const Offset(.025, .01),
+                                    end: Offset.zero)
+                                .animate(CurvedAnimation(
+                                    parent: animation,
+                                    curve: Curves.easeOutCubic)),
+                            child: child)
+                        : child));
+
+  final Widget screen;
+  final bool slide;
+  final Duration duration;
+  final Duration reverseDuration;
+
+  _DetailRoute replay() => _DetailRoute(
+      screen: screen,
+      slide: slide,
+      duration: duration,
+      reverseDuration: reverseDuration);
+}
+
 Future<void> openPlayer(BuildContext context, MusicSession s,
         {Object? artworkTag}) =>
     Navigator.of(context).push(PageRouteBuilder<void>(
@@ -742,7 +770,8 @@ class TrackRow extends StatelessWidget {
       required this.s,
       this.onPlay,
       this.showDownload = false,
-      this.columns = false});
+      this.columns = false,
+      this.onSelect});
   final Song song;
   final MusicSession s;
   final VoidCallback? onPlay;
@@ -751,6 +780,11 @@ class TrackRow extends StatelessWidget {
   /// Desktop table form: an album column and a time column, with the hover
   /// buttons taking the place of the time. Pair it with [TrackTableHeader].
   final bool columns;
+
+  /// Ctrl+click (false) or Shift+click (true) picks the row instead of
+  /// playing it, for lists that support picking several songs.
+  final void Function(bool range)? onSelect;
+
   /// Play next and More, shown while the mouse is on the row.
   List<Widget> _hoverButtons(BuildContext context) => [
         IconButton(
@@ -767,8 +801,16 @@ class TrackRow extends StatelessWidget {
                     const BoxConstraints.tightFor(width: 40, height: 40),
                 padding: EdgeInsets.zero,
                 icon: const PhosphorAssetIcon(name: 'dots-three', size: 20),
-                onPressed: () => showActionMenuFor(
-                    buttonContext, trackActions(context, s, song)))),
+                onPressed: () {
+                  final menu = buttonContext
+                      .getInheritedWidgetOfExactType<_ActionMenuScope>();
+                  if (menu != null) {
+                    menu.open(buttonContext);
+                  } else {
+                    showActionMenuFor(
+                        buttonContext, trackActions(context, s, song));
+                  }
+                })),
       ];
 
   @override
@@ -778,138 +820,196 @@ class TrackRow extends StatelessWidget {
       builder: (context) {
         final active = s.current.id == song.id && s.playing;
         final progress = s.downloading[song.id];
-        return AnimatedContainer(
-            duration: motionDuration(context, 160),
-            decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(
-                    color: active
-                        ? Theme.of(context)
-                            .colorScheme
-                            .secondary
-                            .withValues(alpha: .35)
-                        : Colors.transparent)),
-            child: Material(
-                color: Colors.transparent,
-                borderRadius: BorderRadius.circular(16),
-                clipBehavior: Clip.antiAlias,
-                child: HoverBuilder(
-                    builder: (context, hovered, pointer) => ActionMenuArea(
-                    actions: (menuContext) =>
-                        trackActions(menuContext, s, song),
-                    child: InkWell(
+        return DraggableSong(
+            song: song,
+            child: AnimatedContainer(
+                duration: motionDuration(context, 160),
+                decoration: BoxDecoration(
                     borderRadius: BorderRadius.circular(16),
-                    onTap: onPlay ?? () => s.play(song),
-                    // A mouse has the right-click menu; a held click is not
-                    // a gesture there.
-                    onLongPress: pointer
-                        ? null
-                        : () => showTrackActions(context, s, song),
-                    child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 8, vertical: 8),
-                        child: Row(children: [
-                          SizedBox.square(
-                              dimension: 64,
-                              child: Art(song: song, size: 64)),
-                          const SizedBox(width: 12),
-                          Expanded(
-                              flex: columns ? 3 : 1,
-                              child: Column(
-                                  mainAxisSize: MainAxisSize.min,
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                Text(song.title,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(
-                                        fontSize: 15,
-                                        fontWeight: active
-                                            ? FontWeight.w600
-                                            : FontWeight.w400)),
-                                const SizedBox(height: 3),
-                                if (progress != null) ...[
-                                  Text(
-                                      '${s.downloads.state.stages[song.id] == 'converting' ? 'Converting to MP3' : 'Downloading'} ${(progress * 100).round()}%',
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(fontSize: 12)),
-                                  const SizedBox(height: 4),
-                                  LinearProgressIndicator(
-                                      value: progress,
-                                      color:
-                                          Theme.of(context).colorScheme.primary)
-                                ] else
-                                  Text(
-                                      s.downloads.state.errors[song.id] ??
-                                          'By ${song.artist}',
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(fontSize: 12)),
-                              ])),
-                          if (columns) ...[
-                            Expanded(
-                                flex: 2,
-                                child: Text(song.album,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: Theme.of(context)
-                                        .textTheme
-                                        .bodyMedium
-                                        ?.copyWith(
-                                            color: Theme.of(context)
-                                                .colorScheme
-                                                .onSurfaceVariant))),
-                            SizedBox(
-                                width: TrackTableHeader.timeWidth,
-                                child: hovered
-                                    ? Row(
-                                        mainAxisAlignment:
-                                            MainAxisAlignment.end,
-                                        children: _hoverButtons(context))
-                                    : Align(
-                                        alignment: Alignment.centerRight,
-                                        child: Padding(
-                                            padding: const EdgeInsets.only(
-                                                right: 8),
-                                            child: Text(
-                                                formatSongDuration(
-                                                    song.duration),
-                                                style: Theme.of(context)
-                                                    .textTheme
-                                                    .bodySmall)))),
-                          ] else if (hovered)
-                            ..._hoverButtons(context),
-                          if (showDownload)
-                            IconButton(
-                                tooltip: progress != null
-                                    ? 'Cancel download'
-                                    : s.downloaded.contains(song.id)
-                                        ? 'Delete downloaded file'
-                                        : 'Download ${song.title}',
-                                constraints: const BoxConstraints.tightFor(
-                                    width: 44, height: 44),
-                                padding: EdgeInsets.zero,
-                                icon: _DownloadMotionIcon(
-                                    downloaded: s.downloaded.contains(song.id),
-                                    progress: progress,
-                                    showCancel: true),
-                                onPressed: () =>
-                                    requestTrackDownload(context, s, song)),
-                          IconButton.filledTonal(
-                              tooltip: active && s.playing
-                                  ? 'Pause ${song.title}'
-                                  : 'Play ${song.title}',
-                              constraints: const BoxConstraints.tightFor(
-                                  width: 48, height: 48),
-                              padding: EdgeInsets.zero,
-                              style: IconButton.styleFrom(
-                                  shape: const CircleBorder()),
-                              onPressed: onPlay ?? () => s.play(song),
-                              icon: PhosphorAssetIcon.fromMaterialIcon(active && s.playing
-                                  ? Icons.pause
-                                  : Icons.play_arrow_rounded))
-                        ])))))));
+                    border: Border.all(
+                        color: active
+                            ? Theme.of(context)
+                                .colorScheme
+                                .secondary
+                                .withValues(alpha: .35)
+                            : Colors.transparent)),
+                child: Material(
+                    color: Colors.transparent,
+                    borderRadius: BorderRadius.circular(16),
+                    clipBehavior: Clip.antiAlias,
+                    child: HoverBuilder(
+                        builder: (context, hovered, pointer) => ActionMenuArea(
+                            actions: (menuContext) =>
+                                trackActions(menuContext, s, song),
+                            playlist: (s, song),
+                            child: CallbackShortcuts(
+                                bindings: {
+                                  if (Features.current
+                                      .has(Feature.desktopInput))
+                                    const SingleActivator(
+                                            LogicalKeyboardKey.keyC,
+                                            control: true):
+                                        () => _copyTrack(context, song),
+                                },
+                                child: InkWell(
+                                    borderRadius: BorderRadius.circular(16),
+                                    onTap: () {
+                                      final keys = HardwareKeyboard.instance;
+                                      if (onSelect != null &&
+                                          (keys.isControlPressed ||
+                                              keys.isShiftPressed)) {
+                                        onSelect!(keys.isShiftPressed);
+                                      } else {
+                                        (onPlay ?? () => s.play(song))();
+                                      }
+                                    },
+                                    // A mouse has the right-click menu; a held click is not
+                                    // a gesture there.
+                                    onLongPress: pointer
+                                        ? null
+                                        : () =>
+                                            showTrackActions(context, s, song),
+                                    child: Padding(
+                                        padding: const EdgeInsets.symmetric(
+                                            horizontal: 8, vertical: 8),
+                                        child: Row(children: [
+                                          SizedBox.square(
+                                              dimension: 64,
+                                              child: Art(song: song, size: 64)),
+                                          const SizedBox(width: 12),
+                                          Expanded(
+                                              flex: columns ? 3 : 1,
+                                              child: Column(
+                                                  mainAxisSize:
+                                                      MainAxisSize.min,
+                                                  crossAxisAlignment:
+                                                      CrossAxisAlignment.start,
+                                                  children: [
+                                                    Text(song.title,
+                                                        maxLines: 1,
+                                                        overflow: TextOverflow
+                                                            .ellipsis,
+                                                        style: TextStyle(
+                                                            fontSize: 15,
+                                                            fontWeight: active
+                                                                ? FontWeight
+                                                                    .w600
+                                                                : FontWeight
+                                                                    .w400)),
+                                                    const SizedBox(height: 3),
+                                                    if (progress != null) ...[
+                                                      Text(
+                                                          '${s.downloads.state.stages[song.id] == 'converting' ? 'Converting to MP3' : 'Downloading'} ${(progress * 100).round()}%',
+                                                          maxLines: 1,
+                                                          overflow: TextOverflow
+                                                              .ellipsis,
+                                                          style:
+                                                              const TextStyle(
+                                                                  fontSize:
+                                                                      12)),
+                                                      const SizedBox(height: 4),
+                                                      LinearProgressIndicator(
+                                                          value: progress,
+                                                          color:
+                                                              Theme.of(context)
+                                                                  .colorScheme
+                                                                  .primary)
+                                                    ] else
+                                                      Text(
+                                                          s.downloads.state
+                                                                      .errors[
+                                                                  song.id] ??
+                                                              'By ${song.artist}',
+                                                          maxLines: 1,
+                                                          overflow: TextOverflow
+                                                              .ellipsis,
+                                                          style:
+                                                              const TextStyle(
+                                                                  fontSize:
+                                                                      12)),
+                                                  ])),
+                                          if (columns) ...[
+                                            Expanded(
+                                                flex: 2,
+                                                child: Text(song.album,
+                                                    maxLines: 1,
+                                                    overflow:
+                                                        TextOverflow.ellipsis,
+                                                    style: Theme.of(context)
+                                                        .textTheme
+                                                        .bodyMedium
+                                                        ?.copyWith(
+                                                            color: Theme.of(
+                                                                    context)
+                                                                .colorScheme
+                                                                .onSurfaceVariant))),
+                                            SizedBox(
+                                                width:
+                                                    TrackTableHeader.timeWidth,
+                                                child: hovered
+                                                    ? Row(
+                                                        mainAxisAlignment:
+                                                            MainAxisAlignment
+                                                                .end,
+                                                        children: _hoverButtons(
+                                                            context))
+                                                    : Align(
+                                                        alignment: Alignment
+                                                            .centerRight,
+                                                        child: Padding(
+                                                            padding:
+                                                                const EdgeInsets
+                                                                    .only(
+                                                                    right: 8),
+                                                            child: Text(
+                                                                formatSongDuration(song
+                                                                    .duration),
+                                                                style: Theme.of(
+                                                                        context)
+                                                                    .textTheme
+                                                                    .bodySmall)))),
+                                          ] else if (hovered)
+                                            ..._hoverButtons(context),
+                                          if (showDownload)
+                                            IconButton(
+                                                tooltip: progress != null
+                                                    ? 'Cancel download'
+                                                    : s.downloaded
+                                                            .contains(song.id)
+                                                        ? 'Delete downloaded file'
+                                                        : 'Download ${song.title}',
+                                                constraints:
+                                                    const BoxConstraints
+                                                        .tightFor(
+                                                        width: 44, height: 44),
+                                                padding: EdgeInsets.zero,
+                                                icon: _DownloadMotionIcon(
+                                                    downloaded: s.downloaded
+                                                        .contains(song.id),
+                                                    progress: progress,
+                                                    showCancel: true),
+                                                onPressed: () =>
+                                                    requestTrackDownload(
+                                                        context, s, song)),
+                                          IconButton.filledTonal(
+                                              tooltip: active && s.playing
+                                                  ? 'Pause ${song.title}'
+                                                  : 'Play ${song.title}',
+                                              constraints:
+                                                  const BoxConstraints.tightFor(
+                                                      width: 48, height: 48),
+                                              padding: EdgeInsets.zero,
+                                              style: IconButton.styleFrom(
+                                                  shape: const CircleBorder()),
+                                              onPressed:
+                                                  onPlay ?? () => s.play(song),
+                                              icon: PhosphorAssetIcon
+                                                  .fromMaterialIcon(active &&
+                                                          s.playing
+                                                      ? Icons.pause
+                                                      : Icons
+                                                          .play_arrow_rounded))
+                                        ])))))))));
       });
 }
 
@@ -925,9 +1025,11 @@ class TrackTableHeader extends StatelessWidget {
       {super.key,
       required this.showDownload,
       this.sort,
-      this.onSort});
+      this.onSort,
+      this.trailingWidth = 0});
   final bool showDownload;
   final SongSort? sort;
+  final double trailingWidth;
   final void Function(SongSort sort)? onSort;
 
   static const timeWidth = 84.0;
@@ -957,11 +1059,11 @@ class TrackTableHeader extends StatelessWidget {
     }
 
     return Padding(
-        padding: EdgeInsets.fromLTRB(
-            8 + 64 + 12, 0, 8 + 48 + (showDownload ? 44 : 0), 0),
+        padding: EdgeInsets.fromLTRB(8 + 64 + 12, 0,
+            8 + 48 + (showDownload ? 44 : 0) + trailingWidth, 0),
         child: Row(children: [
           cell('Title', by: SongSort.title, flex: 3),
-          cell('Album', flex: 2),
+          cell('Album', by: SongSort.album, flex: 2),
           SizedBox(
               width: timeWidth,
               child: Align(
@@ -1044,8 +1146,28 @@ void _showHideUndo(BuildContext context, String message, VoidCallback undo) {
 
 typedef TrackAction = ({String label, VoidCallback run});
 
+String? _trackLink(Song song) {
+  final id = song.videoId?.trim();
+  if (id == null || id.isEmpty) return null;
+  return Uri.https('music.youtube.com', '/watch', {'v': id}).toString();
+}
+
+Future<void> _copyTrack(BuildContext context, Song song,
+    {bool linkOnly = false}) async {
+  final link = _trackLink(song);
+  final description = '${song.title} – ${song.artist}';
+  if (linkOnly && link == null) return;
+  await Clipboard.setData(ClipboardData(
+      text:
+          linkOnly ? link! : [description, if (link != null) link].join('\n')));
+  if (context.mounted) {
+    ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+        SnackBar(content: Text(linkOnly ? 'Link copied' : 'Song copied')));
+  }
+}
+
 /// The actions for a song, in order. The phone sheet and the desktop
-/// right-click menu both read this list, so they cannot drift apart.
+/// right-click menu both read this list.
 List<TrackAction> trackActions(
     BuildContext context, MusicSession s, Song song) {
   TrackAction action(String label, VoidCallback run) =>
@@ -1061,6 +1183,8 @@ List<TrackAction> trackActions(
         () => s.like(song)),
     action('Go to artist', () => openArtist(context, s, song)),
     action('Go to album', () => openAlbum(context, s, song)),
+    if (_trackLink(song) != null && Features.current.has(Feature.desktopMenus))
+      action('Copy link', () => _copyTrack(context, song, linkOnly: true)),
     action('Not interested', () {
       s.hideTrack(song);
       _showHideUndo(context, 'Hidden from Home recommendations',
@@ -1153,13 +1277,20 @@ Future<void> showActionMenuFor(
 /// Opens [actions] on right-click, the Menu key and Shift+F10. Does nothing
 /// when menus are off for the platform.
 class ActionMenuArea extends StatelessWidget {
-  const ActionMenuArea({super.key, required this.actions, required this.child});
+  const ActionMenuArea(
+      {super.key, required this.actions, required this.child, this.playlist});
   final List<TrackAction> Function(BuildContext context) actions;
   final Widget child;
+  final (MusicSession, Song)? playlist;
 
   @override
   Widget build(BuildContext context) {
     if (!contextMenusOn) return child;
+    final target = playlist;
+    if (target != null && Features.current.has(Feature.desktopMenus)) {
+      return _TrackMenuAnchor(
+          actions: actions, s: target.$1, song: target.$2, child: child);
+    }
     return Builder(
         builder: (inner) => CallbackShortcuts(
             bindings: {
@@ -1174,6 +1305,101 @@ class ActionMenuArea extends StatelessWidget {
                     showActionMenu(inner, actions(inner), details.globalPosition),
                 child: child)));
   }
+}
+
+class _ActionMenuScope extends InheritedWidget {
+  const _ActionMenuScope({required this.open, required super.child});
+  final void Function(BuildContext anchor) open;
+
+  @override
+  bool updateShouldNotify(_ActionMenuScope oldWidget) => oldWidget.open != open;
+}
+
+class _TrackMenuAnchor extends StatefulWidget {
+  const _TrackMenuAnchor(
+      {required this.actions,
+      required this.s,
+      required this.song,
+      required this.child});
+  final List<TrackAction> Function(BuildContext) actions;
+  final MusicSession s;
+  final Song song;
+  final Widget child;
+
+  @override
+  State<_TrackMenuAnchor> createState() => _TrackMenuAnchorState();
+}
+
+class _TrackMenuAnchorState extends State<_TrackMenuAnchor> {
+  final _controller = MenuController();
+  FocusNode? _previousFocus;
+  List<TrackAction> _actions = const [];
+
+  void _open(Offset position) {
+    if (_controller.isOpen) _controller.close();
+    _previousFocus = FocusManager.instance.primaryFocus;
+    setState(() => _actions = widget.actions(context));
+    _controller.open(position: position);
+  }
+
+  void _openAt(BuildContext anchor) {
+    final from = anchor.findRenderObject();
+    final to = context.findRenderObject();
+    if (from is RenderBox && to is RenderBox && from.attached && to.attached) {
+      _open(to.globalToLocal(
+          from.localToGlobal(from.size.bottomLeft(Offset.zero))));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => MenuAnchor(
+      controller: _controller,
+      consumeOutsideTap: true,
+      onClose: () {
+        final focus = _previousFocus;
+        _previousFocus = null;
+        if (focus?.context?.mounted == true) focus!.requestFocus();
+      },
+      menuChildren: [
+        for (final (index, action) in _actions.indexed)
+          if (action.label == 'Add to playlist')
+            SubmenuButton(menuChildren: [
+              for (final title in widget.s.playlists)
+                MenuItemButton(
+                    onPressed: () => _addTracksToPlaylist(
+                        context, widget.s, title, [widget.song]),
+                    child: Text(title)),
+              MenuItemButton(
+                  onPressed: () async {
+                    final title = await playlistNameDialog(context, widget.s);
+                    if (title != null && mounted) {
+                      _addTracksToPlaylist(
+                          context, widget.s, title, [widget.song]);
+                    }
+                  },
+                  child: const Text('New playlist…')),
+            ], child: Text(action.label))
+          else
+            MenuItemButton(
+                autofocus: index == 0,
+                onPressed: action.run,
+                child: Text(action.label)),
+      ],
+      builder: (context, controller, child) => Builder(builder: (anchor) {
+            void openFromKeyboard() => _openAt(anchor);
+            return CallbackShortcuts(
+                bindings: {
+                  const SingleActivator(LogicalKeyboardKey.contextMenu):
+                      openFromKeyboard,
+                  const SingleActivator(LogicalKeyboardKey.f10, shift: true):
+                      openFromKeyboard,
+                },
+                child: GestureDetector(
+                    behavior: HitTestBehavior.translucent,
+                    onSecondaryTapUp: (details) => _open(details.localPosition),
+                    child: _ActionMenuScope(open: _openAt, child: child!)));
+          }),
+      child: widget.child);
 }
 
 Future<String?> playlistNameDialog(BuildContext context, MusicSession s,
@@ -1220,7 +1446,11 @@ Future<String?> playlistNameDialog(BuildContext context, MusicSession s,
   return result;
 }
 
-void showPlaylistPicker(BuildContext context, MusicSession s, Song song) {
+void showPlaylistPicker(BuildContext context, MusicSession s, Song song) =>
+    _showPlaylistPicker(context, s, [song]);
+
+void _showPlaylistPicker(
+    BuildContext context, MusicSession s, List<Song> tracks) {
   showAdaptiveSheet<void>(
       context: context,
       showDragHandle: true,
@@ -1232,10 +1462,8 @@ void showPlaylistPicker(BuildContext context, MusicSession s, Song song) {
                   title: Text(p),
                   subtitle: Text('${s.playlistTracks[p]?.length ?? 0} tracks'),
                   onTap: () {
-                    s.addPlaylistTrack(p, song);
                     Navigator.pop(c);
-                    ScaffoldMessenger.of(context)
-                        .showSnackBar(SnackBar(content: Text('Added to $p')));
+                    _addTracksToPlaylist(context, s, p, tracks);
                   }),
             ListTile(
                 leading: PhosphorAssetIcon.fromMaterialIcon(Icons.add),
@@ -1243,9 +1471,16 @@ void showPlaylistPicker(BuildContext context, MusicSession s, Song song) {
                 onTap: () async {
                   Navigator.pop(c);
                   final name = await playlistNameDialog(context, s);
-                  if (name != null) s.addPlaylistTrack(name, song);
+                  if (name != null) s.addPlaylistTracks(name, tracks);
                 })
           ])));
+}
+
+void _addTracksToPlaylist(
+    BuildContext context, MusicSession s, String title, List<Song> tracks) {
+  final added = s.addPlaylistTracks(title, tracks);
+  ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(
+      content: Text(added == 0 ? 'Already in $title' : 'Added to $title')));
 }
 
 class ArtworkCard extends StatelessWidget {
@@ -1260,7 +1495,9 @@ class ArtworkCard extends StatelessWidget {
       this.artworkTag,
       this.animateEntrance = true,
       this.onPlay,
-      this.actions});
+      this.actions,
+      this.playlist});
+  final (MusicSession, Song)? playlist;
   final Song song;
   final VoidCallback onTap;
 
@@ -1326,7 +1563,7 @@ class ArtworkCard extends StatelessWidget {
 
   Widget _menuArea(Widget child) => actions == null
       ? child
-      : ActionMenuArea(actions: actions!, child: child);
+      : ActionMenuArea(actions: actions!, playlist: playlist, child: child);
 }
 
 class MiniPlayer extends StatefulWidget {

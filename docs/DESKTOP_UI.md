@@ -406,7 +406,7 @@ change), and a Windows run of the affected flows.
 - Intro as a centred card, with a grid taste picker.
 - Optional Library two pane and two-row shelves, decided from captures.
 
-### U7. Desktop conveniences (later, 4–6 days)
+### U7. Desktop conveniences (4–6 days)
 
 - Multi-select with bulk actions.
 - Drag and drop onto playlists, the queue and the bar.
@@ -431,19 +431,35 @@ Total: about 21–28 working days for U0–U6, plus U7.
   manual checklist per phase covers the parts that need a real window
   (hover feel, wheel feel, F11, Narrator).
 
-## 8. Decisions to make
+## 8. Implementation decisions and verification
 
-1. **Click to play or double-click to play** a track row on desktop?
-   Recommendation: single click plays, as on the phone and in Spotify. Focus
-   and selection come from the keyboard and from Ctrl/Shift-click (U7).
-2. **Swipe gestures on touch-screen laptops:** keep them when a touch is
-   seen (`InputModality`, recommended), or desktop never swipes?
-3. **Explore wide layout:** two columns with "up next" (recommended), or
-   keep the single centred card?
-4. **Settings and Library two pane:** settings two pane recommended (U6).
-   Library two pane only if the captures look better.
-5. **Multi-select and drag and drop (U7):** in the first Windows release, or
-   after it?
+1. A single click plays a track. Ctrl-click toggles selection and Shift-click
+   selects a range in collections and upcoming queue sections.
+2. Windows touchscreens keep touch gestures. Mouse affordances follow the
+   current input, and track drag and drop only accepts the primary mouse button.
+3. Explore uses an up-next list beside the preview at wide sizes.
+4. Settings uses two panes at wide sizes. Library keeps the existing
+   responsive collection grid and list, with type-to-filter in both.
+5. The desktop rollout includes bulk track actions, drop targets in playlists
+   and the queue, and play-next drops on the playback bar. Mouse forward
+   reopens detail pages visited through the app's detail navigation.
+
+Use F11 to toggle the runner's full-screen mode. In a track menu, hover
+**Add to playlist** or use Right Arrow to open the playlist submenu. Ctrl+C
+on a focused track copies its title, artist and provider link when available.
+Lyrics panels support text selection. The five desktop UI flags ship on Windows.
+
+The Windows shell capture pass runs with:
+
+```sh
+flutter test test/desktop_visual_audit_test.dart --dart-define=CAPTURE_UI=true
+```
+
+It captures Home, Search and Library at 1440×900, 1000×800 and 520×800 on
+Windows and at 390×844 with the desktop flags off under
+`build/ui-review/dark`. The native full-screen check runs with
+`flutter test integration_test/windows_fullscreen_test.dart -d windows`.
+Let the test window float freely if a tiling window manager controls it.
 
 ## 9. Risks
 

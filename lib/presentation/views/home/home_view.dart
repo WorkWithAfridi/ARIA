@@ -739,6 +739,7 @@ class HomeTrackStrip extends StatelessWidget {
                   animateEntrance: false,
                   actions: (menuContext) =>
                       trackActions(menuContext, s, tracks[index]),
+                  playlist: (s, tracks[index]),
                   onPlay: () => s.playFromCollection(tracks[index], tracks,
                       source: const QueueSource('Home', '')),
                   onTap: () => s.playFromCollection(tracks[index], tracks,

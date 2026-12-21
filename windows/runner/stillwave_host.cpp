@@ -125,6 +125,12 @@ void StillwaveHost::OnMethod(
     close_to_tray_ = GetBool(*args, "closeToTray");
     SetTray(GetBool(*args, "visible"));
     result->Success();
+  } else if (name == "toggleFullscreen") {
+    if (ToggleFullscreen()) {
+      result->Success();
+    } else {
+      result->Error("window", "Could not change the window mode");
+    }
   } else if (name == "dark" && args) {
     BOOL dark = GetBool(*args, "dark") ? TRUE : FALSE;
     DwmSetWindowAttribute(window_, DWMWA_USE_IMMERSIVE_DARK_MODE, &dark,
@@ -213,6 +219,43 @@ void StillwaveHost::UpdateTrayTip(const std::wstring& tip) {
   data.uFlags = NIF_TIP;
   wcsncpy_s(data.szTip, tip_.c_str(), _TRUNCATE);
   Shell_NotifyIconW(NIM_MODIFY, &data);
+}
+
+bool StillwaveHost::ToggleFullscreen() {
+  if (fullscreen_placement_) {
+    const WINDOWPLACEMENT placement = *fullscreen_placement_;
+    fullscreen_placement_.reset();
+    SetWindowLongPtrW(window_, GWL_STYLE, window_style_);
+    const bool restored = SetWindowPlacement(window_, &placement);
+    return SetWindowPos(window_, nullptr, 0, 0, 0, 0,
+                        SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER |
+                            SWP_NOACTIVATE | SWP_FRAMECHANGED) && restored;
+  }
+
+  WINDOWPLACEMENT placement = {};
+  placement.length = sizeof(placement);
+  MONITORINFO monitor = {};
+  monitor.cbSize = sizeof(monitor);
+  if (!GetWindowPlacement(window_, &placement) ||
+      !GetMonitorInfoW(MonitorFromWindow(window_, MONITOR_DEFAULTTONEAREST),
+                       &monitor)) {
+    return false;
+  }
+
+  SavePlacement(window_);
+  fullscreen_placement_ = placement;
+  window_style_ = GetWindowLongPtrW(window_, GWL_STYLE);
+  if (IsZoomed(window_) || IsIconic(window_)) ShowWindow(window_, SW_RESTORE);
+  SetWindowLongPtrW(window_, GWL_STYLE,
+                    (window_style_ & ~WS_OVERLAPPEDWINDOW) | WS_POPUP);
+  const RECT& bounds = monitor.rcMonitor;
+  if (SetWindowPos(window_, HWND_TOP, bounds.left, bounds.top,
+                   bounds.right - bounds.left, bounds.bottom - bounds.top,
+                   SWP_NOACTIVATE | SWP_FRAMECHANGED | SWP_SHOWWINDOW)) {
+    return true;
+  }
+  ToggleFullscreen();
+  return false;
 }
 
 void StillwaveHost::ShowMainWindow() {
@@ -307,6 +350,7 @@ std::optional<LRESULT> StillwaveHost::HandleMessage(HWND window, UINT message,
       return std::nullopt;
     }
     case WM_CLOSE:
+      if (fullscreen_placement_) ToggleFullscreen();
       if (close_to_tray_ && tray_added_ && !quitting_) {
         SavePlacement(window);
         ShowWindow(window, SW_HIDE);
@@ -315,7 +359,7 @@ std::optional<LRESULT> StillwaveHost::HandleMessage(HWND window, UINT message,
       SavePlacement(window);
       return std::nullopt;
     case WM_EXITSIZEMOVE:
-      SavePlacement(window);
+      if (!fullscreen_placement_) SavePlacement(window);
       return std::nullopt;
     case WM_GETMINMAXINFO: {
       auto* info = reinterpret_cast<MINMAXINFO*>(lparam);
