@@ -102,7 +102,7 @@ class _EqualizerPageState extends State<EqualizerPage> {
                                 openScreen(context, PresetsPage(s: s)),
                             child: const Text('Manage')),
                       ]),
-                      SingleChildScrollView(
+                      ShelfScroller(child: SingleChildScrollView(primary: true, 
                           scrollDirection: Axis.horizontal,
                           child: Row(children: [
                             for (final name in names)
@@ -114,7 +114,7 @@ class _EqualizerPageState extends State<EqualizerPage> {
                                       onSelected: state.enabled
                                           ? (_) => s.selectPreset(name)
                                           : null)),
-                          ])),
+                          ]))),
                       const SizedBox(height: 20),
                       const SectionTitle('Frequency bands'),
                       Wrap(spacing: 8, children: [

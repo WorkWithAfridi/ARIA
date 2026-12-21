@@ -216,7 +216,7 @@ class _ExploreHeader extends StatelessWidget {
       height: 56,
       child: Row(children: [
         Expanded(
-            child: ListView(
+            child: ShelfScroller(child: ListView(primary: true, 
                 scrollDirection: Axis.horizontal,
                 padding: const EdgeInsets.fromLTRB(16, 10, 8, 6),
                 children: [
@@ -229,7 +229,7 @@ class _ExploreHeader extends StatelessWidget {
                         selected: state.mode == mode,
                         showCheckmark: false,
                         onSelected: (_) => vm.setMode(mode))),
-            ])),
+            ]))),
       ]));
 }
 

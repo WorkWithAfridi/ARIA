@@ -68,7 +68,7 @@ class ArtistProfileStrip extends StatelessWidget {
   @override
   Widget build(BuildContext context) => SizedBox(
         height: 154,
-        child: ListView.separated(
+        child: ShelfScroller(child: ListView.separated(primary: true, 
           scrollDirection: Axis.horizontal,
           itemCount: artists.length,
           separatorBuilder: (_, __) => const SizedBox(width: 14),
@@ -131,7 +131,7 @@ class ArtistProfileStrip extends StatelessWidget {
               ),
             );
           },
-        ),
+        )),
       );
 }
 
@@ -206,6 +206,13 @@ class HomePage extends StatelessWidget {
         if (quickPickIndex < 0) addQuickPicks();
         return Page(
             title: 'Home',
+            action: Features.current.has(Feature.desktopInput)
+                ? IconButton(
+                    key: const ValueKey('home-refresh'),
+                    tooltip: 'Refresh (F5)',
+                    onPressed: s.refreshHome,
+                    icon: const PhosphorAssetIcon(name: 'arrow-clockwise'))
+                : null,
             animateEntrance: false,
             child: MediaQuery(
                 // Suppress shared motion primitives in lazily built Home items,
@@ -314,7 +321,7 @@ class _HomeChipRow extends StatelessWidget {
         padding: const EdgeInsets.only(bottom: 16),
         child: SizedBox(
             height: 40,
-            child: ListView(
+            child: ShelfScroller(child: ListView(primary: true, 
                 key: const PageStorageKey('home-chips'),
                 scrollDirection: Axis.horizontal,
                 children: [
@@ -323,7 +330,7 @@ class _HomeChipRow extends StatelessWidget {
                   for (final item in state.chips)
                     chip(item.title, item == state.selected,
                         () => s.homeChips.select(item)),
-                ])));
+                ]))));
   }
 }
 
@@ -420,14 +427,14 @@ class _CuratedPlaylistCarousel extends StatelessWidget {
       const SizedBox(height: 8),
       SizedBox(
           height: 196,
-          child: ListView.separated(
+          child: ShelfScroller(child: ListView.separated(primary: true, 
               scrollDirection: Axis.horizontal,
               itemCount: shelves.length,
               separatorBuilder: (_, __) => const SizedBox(width: 12),
               itemBuilder: (context, index) => SizedBox(
                   width: 350,
                   child: _CuratedPlaylistCard(
-                      s: s, shelf: shelves[index])))),
+                      s: s, shelf: shelves[index]))))),
     ]);
   }
 }
@@ -623,7 +630,7 @@ class QuickPickGrid extends StatelessWidget {
           140.0, (constraints.maxWidth - spacing * (columns - 1)) / columns);
       return SizedBox(
           height: rowsPerColumn * tileHeight + (rowsPerColumn - 1) * spacing,
-          child: ListView.separated(
+          child: ShelfScroller(child: ListView.separated(primary: true, 
               scrollDirection: Axis.horizontal,
               itemCount: columnCount,
               separatorBuilder: (_, __) => const SizedBox(width: spacing),
@@ -644,7 +651,7 @@ class QuickPickGrid extends StatelessWidget {
                                     s: s,
                                     song: tracks[index],
                                     collection: tracks)));
-                  })))));
+                  }))))));
     });
   }
 }
@@ -719,7 +726,7 @@ class HomeTrackStrip extends StatelessWidget {
   Widget build(BuildContext context) => SizedBox(
       height: 174 +
           max(0, MediaQuery.textScalerOf(context).scale(14) / 14 - 1) * 64,
-      child: ListView.separated(
+      child: ShelfScroller(child: ListView.separated(primary: true, 
           scrollDirection: Axis.horizontal,
           itemCount: tracks.length,
           separatorBuilder: (_, __) => const SizedBox(width: 12),
@@ -731,7 +738,7 @@ class HomeTrackStrip extends StatelessWidget {
                   order: index,
                   animateEntrance: false,
                   onTap: () => s.playFromCollection(tracks[index], tracks,
-                      source: const QueueSource('Home', ''))))));
+                      source: const QueueSource('Home', '')))))));
 }
 
 class SectionHeading extends StatelessWidget {

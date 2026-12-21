@@ -12,6 +12,7 @@ import 'dart:ui' as ui;
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_cache_manager/flutter_cache_manager.dart';
@@ -67,6 +68,8 @@ part '../presentation/viewmodels/sleep_timer_view_model.dart';
 part '../presentation/viewmodels/track_theme_view_model.dart';
 part '../presentation/desktop/desktop_controller.dart';
 part '../presentation/desktop/desktop_shortcuts.dart';
+part '../presentation/desktop/hover_widgets.dart';
+part '../presentation/desktop/input_modality.dart';
 part '../presentation/desktop/now_playing_bar.dart';
 part '../presentation/desktop/output_picker.dart';
 part '../presentation/desktop/player_side_panel.dart';
@@ -151,6 +154,9 @@ class _StillwaveAppState extends State<StillwaveApp> {
   Widget _desktopFrame(Widget child) {
     final features = Features.current;
     var framed = child;
+    if (features.has(Feature.desktopInput)) {
+      framed = DesktopInputHost(child: framed);
+    }
     if (features.has(Feature.desktopShell)) {
       framed = DesktopHost(
           s: state,

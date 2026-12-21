@@ -29,6 +29,14 @@ class DesktopShortcuts extends StatelessWidget {
     s.selectTab(tab);
   }
 
+  /// F5: refresh Home when it is the page in front.
+  void _refresh() {
+    final navigator = navigatorKey.currentState;
+    if (s.tab == NavigationViewModel.home && !(navigator?.canPop() ?? false)) {
+      unawaited(s.refreshHome());
+    }
+  }
+
   void _seekBy(int seconds) {
     if (s.busy) return;
     s.seek((s.position + seconds).clamp(0, s.duration));
@@ -90,6 +98,9 @@ class DesktopShortcuts extends StatelessWidget {
           _plain(_showHelp),
       const SingleActivator(LogicalKeyboardKey.arrowLeft, alt: true): () =>
           navigatorKey.currentState?.maybePop(),
+      const SingleActivator(LogicalKeyboardKey.f5): _refresh,
+      const SingleActivator(LogicalKeyboardKey.keyR, control: true,
+          shift: true): _refresh,
     }, child: child);
   }
 }
@@ -108,6 +119,7 @@ const desktopShortcutHelp = <(String, String)>[
   ('Ctrl+P', 'Open or close the player'),
   ('Ctrl+Q / Ctrl+Y', 'Queue / lyrics panel'),
   ('Alt+←', 'Back'),
+  ('F5', 'Refresh Home'),
   ('? or Ctrl+/', 'This list'),
 ];
 

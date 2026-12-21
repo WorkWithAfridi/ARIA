@@ -1,0 +1,177 @@
+part of '../../app/app.dart';
+
+/// Shows [reveal] over [child] while the pointer is over it or focus is
+/// inside it. On touch, or when `desktopInput` is off, only [child] shows
+/// and the touch gestures stay the way in.
+class HoverReveal extends StatefulWidget {
+  const HoverReveal({
+    super.key,
+    required this.child,
+    required this.reveal,
+    this.alignment = Alignment.centerRight,
+    this.padding = EdgeInsets.zero,
+  });
+
+  final Widget child;
+  final Widget reveal;
+  final AlignmentGeometry alignment;
+  final EdgeInsetsGeometry padding;
+
+  @override
+  State<HoverReveal> createState() => _HoverRevealState();
+}
+
+class _HoverRevealState extends State<HoverReveal> {
+  bool _hover = false;
+  bool _focus = false;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!Features.current.has(Feature.desktopInput)) return widget.child;
+    return ListenableBuilder(
+        listenable: InputModality.instance,
+        builder: (context, _) {
+          if (!InputModality.instance.hasPointer) return widget.child;
+          final show = _hover || _focus;
+          return MouseRegion(
+              onEnter: (_) => setState(() => _hover = true),
+              onExit: (_) => setState(() => _hover = false),
+              child: Focus(
+                  canRequestFocus: false,
+                  skipTraversal: true,
+                  onFocusChange: (focused) => setState(() => _focus = focused),
+                  child: Stack(children: [
+                    widget.child,
+                    if (show)
+                      Positioned.fill(
+                          child: Padding(
+                              padding: widget.padding,
+                              child: Align(
+                                  alignment: widget.alignment,
+                                  child: widget.reveal))),
+                  ])));
+        });
+  }
+}
+
+/// A horizontal shelf with desktop affordances: edge arrows while the
+/// pointer is over it, mouse dragging, and wheel scrolling with Shift
+/// (the default). [child] is a horizontal `ListView` or
+/// `SingleChildScrollView` with `primary: true`, which makes it use the
+/// controller this widget provides.
+class ShelfScroller extends StatefulWidget {
+  const ShelfScroller({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  State<ShelfScroller> createState() => _ShelfScrollerState();
+}
+
+class _ShelfScrollerState extends State<ShelfScroller> {
+  final ScrollController _controller = ScrollController();
+  bool _hover = false;
+  bool _canBack = false;
+  bool _canForward = false;
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  bool _onMetrics(Notification notification) {
+    if (notification is ScrollNotification ||
+        notification is ScrollMetricsNotification) {
+      final metrics = notification is ScrollNotification
+          ? notification.metrics
+          : (notification as ScrollMetricsNotification).metrics;
+      if (metrics.axis == Axis.horizontal) {
+        final back = metrics.pixels > metrics.minScrollExtent + 1;
+        final forward = metrics.pixels < metrics.maxScrollExtent - 1;
+        if (back != _canBack || forward != _canForward) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted) {
+              setState(() {
+                _canBack = back;
+                _canForward = forward;
+              });
+            }
+          });
+        }
+      }
+    }
+    return false;
+  }
+
+  void _page(int direction) {
+    if (!_controller.hasClients) return;
+    final position = _controller.position;
+    final step = position.viewportDimension * .8;
+    unawaited(_controller.animateTo(
+        (position.pixels + direction * step)
+            .clamp(position.minScrollExtent, position.maxScrollExtent),
+        duration: motionDuration(context, 260),
+        curve: Curves.easeOutCubic));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!Features.current.has(Feature.desktopInput)) return widget.child;
+    return ListenableBuilder(
+        listenable: InputModality.instance,
+        builder: (context, _) {
+          final inner = ScrollConfiguration(
+              behavior: const ShelfScrollBehavior(),
+              child: NotificationListener<Notification>(
+                  onNotification: _onMetrics,
+                  child: PrimaryScrollController(
+                      controller: _controller,
+                      scrollDirection: Axis.horizontal,
+                      child: widget.child)));
+          if (!InputModality.instance.hasPointer) return inner;
+          return MouseRegion(
+              onEnter: (_) => setState(() => _hover = true),
+              onExit: (_) => setState(() => _hover = false),
+              child: Stack(children: [
+                Positioned.fill(child: inner),
+                if (_hover && _canBack)
+                  _ShelfArrow(
+                      alignment: Alignment.centerLeft,
+                      icon: 'caret-left',
+                      tooltip: 'Scroll left',
+                      onPressed: () => _page(-1)),
+                if (_hover && _canForward)
+                  _ShelfArrow(
+                      alignment: Alignment.centerRight,
+                      icon: 'caret-right',
+                      tooltip: 'Scroll right',
+                      onPressed: () => _page(1)),
+              ]));
+        });
+  }
+}
+
+class _ShelfArrow extends StatelessWidget {
+  const _ShelfArrow(
+      {required this.alignment,
+      required this.icon,
+      required this.tooltip,
+      required this.onPressed});
+  final Alignment alignment;
+  final String icon;
+  final String tooltip;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) => Positioned.fill(
+          child: Align(
+              alignment: alignment,
+              child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                  child: IconButton.filledTonal(
+                      tooltip: tooltip,
+                      visualDensity: VisualDensity.compact,
+                      onPressed: onPressed,
+                      icon: PhosphorAssetIcon(name: icon, size: 20)))));
+}

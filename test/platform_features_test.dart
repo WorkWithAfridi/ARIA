@@ -93,6 +93,28 @@ void main() {
     }
   });
 
+  test('desktop input flags are Windows previews and no other platform has them',
+      () {
+    const input = [
+      Feature.desktopInput,
+      Feature.desktopMenus,
+      Feature.desktopExplore,
+      Feature.desktopPlayer,
+      Feature.desktopLayouts,
+    ];
+    for (final feature in input) {
+      expect(
+          Features.resolve(TargetPlatform.windows, preview: true).has(feature),
+          isTrue,
+          reason: feature.name);
+      for (final other
+          in TargetPlatform.values.where((p) => p != TargetPlatform.windows)) {
+        expect(Features.resolve(other, preview: true).has(feature), isFalse,
+            reason: '${feature.name} on ${other.name}');
+      }
+    }
+  });
+
   test('the browser has no native features', () {
     final web =
         Features.resolve(TargetPlatform.android, isWeb: true, preview: false);

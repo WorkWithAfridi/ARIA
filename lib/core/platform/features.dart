@@ -78,6 +78,23 @@ enum Feature {
   /// The desktop frame: now-playing bar, side panel, context menus,
   /// keyboard shortcuts and scrollbars.
   desktopShell,
+
+  /// Mouse and keyboard input: hover states, shelf arrows, wheel scrolling,
+  /// scrollbars and the pointer-aware input modality.
+  desktopInput,
+
+  /// Right-click menus, popup menus and dialogs in place of bottom sheets
+  /// and long-press actions.
+  desktopMenus,
+
+  /// The Explore feed driven by wheel, keys and visible buttons.
+  desktopExplore,
+
+  /// The full player laid out for a window: scrubbing, keys and menus.
+  desktopPlayer,
+
+  /// Wide-window layouts: two-pane settings, tables, centred cards.
+  desktopLayouts,
 }
 
 /// How far a feature has rolled out on one platform.
@@ -171,6 +188,21 @@ const _featureTable = <Feature, Map<TargetPlatform, FeatureStage>>{
   },
   Feature.desktopBackup: {
     TargetPlatform.windows: FeatureStage.stable,
+  },
+  Feature.desktopInput: {
+    TargetPlatform.windows: FeatureStage.preview,
+  },
+  Feature.desktopMenus: {
+    TargetPlatform.windows: FeatureStage.preview,
+  },
+  Feature.desktopExplore: {
+    TargetPlatform.windows: FeatureStage.preview,
+  },
+  Feature.desktopPlayer: {
+    TargetPlatform.windows: FeatureStage.preview,
+  },
+  Feature.desktopLayouts: {
+    TargetPlatform.windows: FeatureStage.preview,
   },
 };
 

@@ -77,7 +77,7 @@ class _LibraryPageState extends State<LibraryPage> {
                               ? null
                               : IconButton(tooltip: 'Clear library search', onPressed: _clearSearch, icon: PhosphorAssetIcon.fromMaterialIcon(Icons.close)))),
                   const SizedBox(height: 16),
-                  SingleChildScrollView(
+                  ShelfScroller(child: SingleChildScrollView(primary: true, 
                       scrollDirection: Axis.horizontal,
                       child: Row(children: [
                         for (final filter in LibraryFilter.values)
@@ -92,7 +92,7 @@ class _LibraryPageState extends State<LibraryPage> {
                                   }),
                                   selected: state.filter == filter,
                                   onSelected: (_) => _browse.filter(filter))),
-                      ])),
+                      ]))),
                   const SizedBox(height: 20),
                   if (home) ...[
                     CollectionPreviewGrid(s: s, items: feed.shortcuts),

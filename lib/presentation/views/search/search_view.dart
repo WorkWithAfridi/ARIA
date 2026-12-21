@@ -111,7 +111,7 @@ class _SearchPageState extends State<SearchPage> {
                       prefixIcon: PhosphorAssetIcon.fromMaterialIcon(Icons.search),
                       suffixIcon: ctrl.text.isEmpty ? null : IconButton(tooltip: 'Clear search', onPressed: () => search(''), icon: PhosphorAssetIcon.fromMaterialIcon(Icons.close)))),
               const SizedBox(height: 12),
-              SingleChildScrollView(
+              ShelfScroller(child: SingleChildScrollView(primary: true, 
                   scrollDirection: Axis.horizontal,
                   child: Row(children: [
                     for (final c in [..._mainCategories, if (_moreCategories || _moreCategoryNames.contains(category)) ..._moreCategoryNames])
@@ -122,7 +122,7 @@ class _SearchPageState extends State<SearchPage> {
                       Padding(
                           padding: const EdgeInsets.only(right: 8),
                           child: ActionChip(label: const Text('More'), onPressed: () => setState(() => _moreCategories = true))),
-                  ])),
+                  ]))),
               const SizedBox(height: 20),
               if (s.offline)
                 Padding(
@@ -147,7 +147,7 @@ class _SearchPageState extends State<SearchPage> {
                   const SectionTitle('Your artists'),
                   SizedBox(
                       height: 112,
-                      child: ListView(scrollDirection: Axis.horizontal, children: [
+                      child: ShelfScroller(child: ListView(primary: true, scrollDirection: Axis.horizontal, children: [
                         for (final song in s.topArtistSongs())
                           Padding(
                               padding: const EdgeInsets.only(right: 16),
@@ -161,7 +161,7 @@ class _SearchPageState extends State<SearchPage> {
                                         const SizedBox(height: 6),
                                         Text(song.artist, maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: Theme.of(context).textTheme.bodySmall),
                                       ])))),
-                      ])),
+                      ]))),
                   const SizedBox(height: 16),
                 ],
                 if (s.recentTracks.isNotEmpty) ...[
@@ -349,7 +349,7 @@ class _SearchPageState extends State<SearchPage> {
         _sectionHeader('Artists', onSeeAll: artists.length > artistCap ? () => _seeAll('Artists') : null),
         SizedBox(
             height: 112,
-            child: ListView(scrollDirection: Axis.horizontal, children: [
+            child: ShelfScroller(child: ListView(primary: true, scrollDirection: Axis.horizontal, children: [
               for (final hit in artists.take(artistCap))
                 Padding(
                     padding: const EdgeInsets.only(right: 16),
@@ -363,7 +363,7 @@ class _SearchPageState extends State<SearchPage> {
                               const SizedBox(height: 6),
                               Text(hit.title, maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: Theme.of(context).textTheme.bodySmall),
                             ])))),
-            ])),
+            ]))),
         const SizedBox(height: 16),
       ],
       if (albums.isNotEmpty) ...[

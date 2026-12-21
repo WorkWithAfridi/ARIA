@@ -516,11 +516,11 @@ class _IntroTour extends StatelessWidget {
               subtitle: 'Mixes and shelves built from your listening, '
                   'refreshed every day',
               order: 1),
-          const _FeatureRow(
+          _FeatureRow(
               icon: 'sparkle',
               title: 'Explore',
-              subtitle: 'Swipe through clips of songs picked for you. Like, '
-                  'follow or play the full song',
+              subtitle: '${touchOrDesktop('Swipe', 'Scroll')} through clips of '
+                  'songs picked for you. Like, follow or play the full song',
               order: 2),
           const _FeatureRow(
               icon: 'infinity',
@@ -662,7 +662,7 @@ class _IntroTaste extends StatelessWidget {
             if (state.genres.isNotEmpty) ...[
               SizedBox(
                   height: 48,
-                  child: ListView(scrollDirection: Axis.horizontal, children: [
+                  child: ShelfScroller(child: ListView(primary: true, scrollDirection: Axis.horizontal, children: [
                     for (final tile in state.genres)
                       Padding(
                           padding: const EdgeInsets.only(right: 8),
@@ -671,7 +671,7 @@ class _IntroTaste extends StatelessWidget {
                               selected: state.genre == tile,
                               showCheckmark: false,
                               onSelected: (_) => vm.selectGenre(tile))),
-                  ])),
+                  ]))),
               const SizedBox(height: 12),
             ],
             if (state.gridArtists.isEmpty && state.gridLoading)
@@ -1107,11 +1107,11 @@ Future<void> showWhatsNew(BuildContext context, MusicSession s) async {
                     Text('What’s new',
                         style: Theme.of(c).textTheme.headlineLarge),
                     const SizedBox(height: 12),
-                    const _FeatureRow(
+                    _FeatureRow(
                         icon: 'sparkle',
                         title: 'Explore',
                         subtitle:
-                            'Swipe through clips of songs picked for your taste'),
+                            '${touchOrDesktop('Swipe', 'Scroll')} through clips of songs picked for your taste'),
                     const _FeatureRow(
                         icon: 'vinyl-record',
                         title: 'A new bar',
@@ -1177,8 +1177,9 @@ class _ExploreHintState extends State<ExploreHint> {
           PhosphorAssetIcon(
               name: 'sparkle', color: Theme.of(context).colorScheme.primary),
           const SizedBox(width: 12),
-          const Expanded(
-              child: Text('Try Explore: swipe through songs picked for you')),
+          Expanded(
+              child: Text(
+                  'Try Explore: ${touchOrDesktop('swipe', 'scroll')} through songs picked for you')),
           TextButton(
               onPressed: () {
                 _dismiss();
