@@ -79,6 +79,7 @@ part '../presentation/desktop/now_playing_panel.dart';
 part '../presentation/desktop/output_picker.dart';
 part '../presentation/desktop/player_side_panel.dart';
 part '../presentation/views/audio/audio_view.dart';
+part '../presentation/views/audio/eq_editor.dart';
 part '../presentation/views/explore/explore_view.dart';
 part '../presentation/views/home/home_view.dart';
 part '../presentation/views/intro/intro_view.dart';

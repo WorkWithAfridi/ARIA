@@ -23,13 +23,18 @@ String _frequencyLabel(double hz) => hz >= 1000
 
 class _EqualizerPageState extends State<EqualizerPage> {
   bool _detailed = false;
+  late final EqSpectrumFeed _spectrum = EqSpectrumFeed(s);
 
   MusicSession get s => widget.s;
+
+  /// The parametric editor, tone and stereo controls (docs/AUDIO.md).
+  bool get _rich => Features.current.has(Feature.parametricEq);
 
   @override
   void dispose() {
     // Never leave the sound bypassed if the page closes mid-compare.
     s.equalizer.setComparing(false);
+    _spectrum.dispose();
     super.dispose();
   }
 
@@ -42,7 +47,9 @@ class _EqualizerPageState extends State<EqualizerPage> {
               : !state.enabled
                   ? 'Bypassed · original sound'
                   : state.processingStatus == EqualizerProcessingStatus.active
-                      ? 'EQ is active on your audio output'
+                      ? Features.current.has(Feature.dspEngine)
+                          ? 'EQ is active · Stillwave DSP with limiter'
+                          : 'EQ is active on your audio output'
                       : 'Ready when playback starts';
 
   @override
@@ -55,6 +62,7 @@ class _EqualizerPageState extends State<EqualizerPage> {
         final names = [
           ...EqualizerViewModel.presets.keys,
           ...state.savedPresets.keys,
+          if (_rich) ...state.savedCurves.keys,
           if (state.preset == 'Custom') 'Custom',
         ];
         return DetailFrame(
@@ -72,7 +80,10 @@ class _EqualizerPageState extends State<EqualizerPage> {
                           value: state.enabled,
                           onChanged: s.setEq),
                       const SizedBox(height: 12),
-                      _ResponseCurve(state: state),
+                      if (_rich)
+                        EqCurveView(s: s, state: state, spectrum: _spectrum)
+                      else
+                        _ResponseCurve(state: state),
                       const SizedBox(height: 8),
                       Row(children: [
                         Expanded(
@@ -135,7 +146,8 @@ class _EqualizerPageState extends State<EqualizerPage> {
                       ]),
                       const SizedBox(height: 20),
                       const SectionTitle('Frequency bands'),
-                      Wrap(spacing: 8, children: [
+                      if (!_rich)
+                        Wrap(spacing: 8, children: [
                         ChoiceChip(
                             label: const Text('Simple'),
                             selected: !_detailed,
@@ -146,7 +158,23 @@ class _EqualizerPageState extends State<EqualizerPage> {
                             selected: _detailed,
                             onSelected: (_) =>
                                 setState(() => _detailed = true)),
-                      ]),
+                      ])
+                      else
+                        EqModePicker(
+                            state: state,
+                            detailed: _detailed,
+                            onChanged: (mode, detailed) {
+                              setState(() => _detailed = detailed);
+                              s.equalizer.setMode(mode);
+                            }),
+                      if (_rich && state.activeMode == EqMode.parametric) ...[
+                        const SizedBox(height: 12),
+                        EqParametricList(s: s, state: state),
+                      ] else if (_rich &&
+                          state.activeMode != EqMode.graphic) ...[
+                        const SizedBox(height: 12),
+                        EqDenseBands(s: s, state: state),
+                      ] else ...[
                       const SizedBox(height: 8),
                       Text(
                           _detailed
@@ -177,6 +205,20 @@ class _EqualizerPageState extends State<EqualizerPage> {
                                       (state.bands[start] +
                                               state.bands[start + 1]) /
                                           2)),
+                      ],
+                      if (_rich) ...[
+                        const SizedBox(height: 24),
+                        const Divider(height: 1),
+                        const SizedBox(height: 20),
+                        EqToneSection(s: s, state: state),
+                      ],
+                      if (_rich &&
+                          Features.current.has(Feature.headphoneCorrection)) ...[
+                        const SizedBox(height: 24),
+                        const Divider(height: 1),
+                        const SizedBox(height: 20),
+                        EqCorrectionSection(s: s, state: state),
+                      ],
                       const SizedBox(height: 24),
                       const Divider(height: 1),
                       const SizedBox(height: 20),
@@ -443,7 +485,7 @@ class _SaveEqualizerPresetDialogState
                 child: const Text('Cancel')),
             FilledButton(
                 onPressed: () {
-                  final error = widget.s.equalizer.savePreset(_name.text);
+                  final error = widget.s.equalizer.saveCurve(_name.text);
                   if (error != null) {
                     setState(() => _error = error);
                     return;
