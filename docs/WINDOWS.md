@@ -22,34 +22,48 @@ and input · 5 Improvements · 6 Feature-flag rollout · 7 Repository layout ·
 
 ## Status (as built)
 
-D0 is partly done and D1 is built but not shipped. Where this differs from the
+The Windows build works (`flutter build windows --debug`) and the features
+below run on real Windows. Everything is behind `preview` flags, so it is on in
+debug/profile builds and off in release until D6. Where this differs from the
 plan below, this section wins.
 
 - **Feature flags** (`docs/PLATFORM_FEATURES.md`): every platform check in
-  `lib/` now goes through `Features.current.has(Feature.x)`. Tests freeze each
-  platform's shipped set and fail on direct platform reads. Android behaviour
-  is unchanged.
-- **Baseline:** `flutter analyze` is clean. 41 tests still fail; all were
-  failing before this work. Most look for the `MiniPlayer`, which `66b0ecb`
-  removed on purpose, so they are stale tests, not bugs. Fixed on the way:
-  the player slider's missing `increasedValue`/`decreasedValue`.
-- **Shared core:** `MetrolistBridge` became a thin adapter over
-  `StillwaveCore` in `native/core`, compiled into Android through an extra
-  source dir. Android `compileDebugKotlin` passes; **not yet run on a device**.
-- **Sidecar:** `native/desktop` runs the core as `stillwave-core` (JSON lines
-  on stdin/stdout, protocol version 1). Build:
-  `android\gradlew.bat -p native\desktop installDist`. Verified against the
-  live service: search, Home (sections and chips), resolve, unknown-method
-  error.
-- **Dart:** `MetrolistPlatform` calls through `ProviderTransport`
-  (`MethodChannelTransport` on Android, `CoreProcessTransport` on Windows with
-  restart, timeouts and a protocol check). Windows has the `providerSidecar`
-  flag at `preview`, so it is on in debug/profile builds and off in release.
-  `STILLWAVE_CORE` overrides where the sidecar is found.
-- **Not done:** the Windows build itself (Developer Mode is off on this
-  machine, so `flutter build windows` stops at the symlink check), packaging
-  the core with a trimmed JRE, SABR over loopback (`supportsSabr` is false on
-  Windows, so only direct URLs are used), token minting, and D2 onward.
+  `lib/` goes through `Features.current.has(Feature.x)`. Tests freeze each
+  platform's shipped set and fail on direct platform reads. Windows-only
+  flags: `providerSidecar`, `mpvEngine`, `desktopShell`, `systemMediaControls`,
+  `trayPlayback`, `windowChrome`, `desktopDownloads`, `pooledPreview` (and
+  `downloads`). Android behaviour is unchanged.
+- **Shared core and sidecar:** `native/core` runs on Android and as the
+  `native/desktop` JVM sidecar (JSON lines, protocol 1). Verified live: search,
+  Home, resolve. Android `compileDebugKotlin` passes; **the Android device has
+  not been re-checked** after the bridge and track-action refactors.
+- **Playback (`MpvAudioEngine`):** libmpv through media_kit with gapless
+  (`playlist.index`), ten-band EQ as one `lavfi` `af`, gain through mpv
+  `volume`, mono through `audio-channels`, remote transport and an injectable
+  output list. The bundled audio-only libmpv has **only** the `equalizer`
+  filter (volume, pan, aformat and the rest fail), which shaped `AfChain`.
+  Integration test: resolve, play, EQ, pause, seek, gapless advance.
+- **Desktop shell:** now-playing bar, queue/lyrics side panel (docked at
+  1280+, overlay below), keyboard shortcuts, right-click track menu and a
+  settings section. The phone layout is untouched when the flag is off.
+- **System integration:** SMTC (C++/WinRT), tray with close-to-tray, single
+  instance with launch-argument forwarding, saved window placement, minimum
+  size and dark title bar. Verified by reading the Windows media session.
+- **Downloads:** Dart in `DesktopDownloads` with 4 MB Range requests (whole
+  file requests are throttled) and ffmpeg MP3 encoding (ID3v2.3), saved to
+  `Music\Stillwave`. Without ffmpeg it saves the original m4a. Integration
+  test downloads, then plays offline from disk.
+- **Explore preview:** `MediaKitPreviewEngine`, a pool of up to three parked
+  libmpv players with fades, loop and clip end. Integration test with a
+  generated WAV.
+- **Baseline:** `flutter analyze` is clean. 39 tests fail and all failed
+  before this work (stale tests that look for the removed `MiniPlayer`);
+  untouched pending a decision to update or delete them.
+- **Not done:** output-device picker, jump list, taskbar toolbar, mini-player
+  window, `backupFiles`, packaging (`tool/build_windows.ps1`, jlink runtime,
+  minimal ffmpeg of a few MB instead of the 127 MB build), CI, loopback SABR
+  (`supportsSabr` is false, so only direct URLs are used), PoToken, installer,
+  signing, release-build, DPI and Narrator checks.
 
 ## 1. Where Windows stands today
 
