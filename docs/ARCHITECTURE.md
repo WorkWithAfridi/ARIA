@@ -6,11 +6,11 @@ Stillwave is organized in Clean Architecture layers with MVVM-style presentation
 
 | Layer | Location | Responsibility |
 | --- | --- | --- |
-| App | `lib/app/` | Composition root, `MusicSession` coordination and playback request lifecycle |
+| App | `lib/app/` | Composition root (`app.dart`), `MusicSession` coordination, the playback request lifecycle (`playback/`) and pure feed/ranking projections (`session/*_feed.dart`, `listening_profile.dart`, `explore_engine.dart`) |
 | Core | `lib/core/` | Shared visual theme and motion behavior |
-| Domain | `lib/domain/` | Music entities, repository contracts, and audio engine/resolver contracts |
-| Data | `lib/data/` | YouTube Music browse/search adapter, mock repository, and just_audio engine adapter |
-| Presentation | `lib/presentation/` | Feature ViewModels, screens, and reusable widgets |
+| Domain | `lib/domain/` | Music entities (including their JSON/row factories), repository contracts, and audio engine, resolver and preview contracts. Depends on nothing else in `lib/` |
+| Data | `lib/data/` | `repositories/` implement the domain contracts (streaming catalog, lyrics, demo); `datasources/` wrap platform channels and HTTP (`catalog_platform.dart`, widgets, permissions, backup files, discovery); `audio/` adapts the native Media3, just_audio and media_kit engines |
+| Presentation | `lib/presentation/` | `viewmodels/` (Cubits, one per feature), `views/` (screens by feature) and `widgets/` (shared UI) |
 
 ```mermaid
 flowchart LR
@@ -26,7 +26,18 @@ flowchart LR
 
 `presentation/views` are UI-only page and widget trees. `presentation/viewmodels` owns screen state and user actions through Cubits. The old `*Cubit` type names remain as aliases for source compatibility; new code should use the `*ViewModel` names. `SessionScope` provides the feature ViewModels to views, and views use selectors for targeted rebuilds.
 
-The current migration keeps these files in one Dart library assembled by `app/app.dart` so existing cross-file private helpers and public imports continue to work. The folder and responsibility boundaries are in place, while compiler-enforced per-layer imports are a follow-up isolation step.
+All files form one Dart library assembled by `app/app.dart` (each file is a `part`), so cross-file private helpers keep working. The folder boundaries are the contract:
+
+- `domain` never references `data`, `app` or `presentation` types.
+- `data` depends only on `domain` (and `core` for nothing visual).
+- `presentation` talks to the session and domain types, never to platform channels directly.
+- Only `app` composes concrete data implementations.
+
+Known deviations, kept on purpose for now:
+
+- `Song` carries a Flutter `Color` and `IconData` for placeholder artwork, so `domain` imports `package:flutter/material.dart`.
+- `MusicSession` is large; feed ranking already lives in pure projection files beside it, and further splits should follow that pattern.
+- Compiler-enforced per-layer imports (separate libraries per layer) are a follow-up.
 
 ## State ownership
 
