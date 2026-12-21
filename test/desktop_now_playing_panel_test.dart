@@ -95,7 +95,7 @@ void main() {
     await _finish(tester, s);
   });
 
-  testWidgets('the bar track toggles the panel and a button goes full screen',
+  testWidgets('the bar track toggles the panel; its artwork goes full screen',
       (tester) async {
     final s = await _pump(tester, const Size(1440, 900), _desktop);
     s.play(s.current);
@@ -104,10 +104,18 @@ void main() {
         of: find.byType(NowPlayingBar), matching: find.text(s.current.title)));
     await tester.pump();
     expect(find.byType(NowPlayingPanel), findsNothing);
-    await tester.tap(find.byTooltip('Now playing view'));
+    await tester.tap(find.descendant(
+        of: find.byType(NowPlayingBar), matching: find.text(s.current.title)));
     await tester.pump();
     expect(find.byType(NowPlayingPanel), findsOneWidget);
-    await tester.tap(find.byTooltip('Full screen player'));
+    // The bar keeps only like, queue, output and volume, with the slider.
+    expect(find.byTooltip('Now playing view'), findsNothing);
+    expect(find.byTooltip('Full screen player'), findsNothing);
+    expect(
+        find.descendant(
+            of: find.byType(NowPlayingBar), matching: find.byType(Slider)),
+        findsNWidgets(2), reason: 'seek bar and volume');
+    await tester.tap(find.bySemanticsLabel('Open full screen player'));
     await tester.pumpAndSettle(const Duration(milliseconds: 100));
     expect(find.byType(NowPlaying), findsOneWidget);
     await _finish(tester, s);

@@ -60,7 +60,7 @@ class _BarTrack extends StatelessWidget {
     return InkWell(
         borderRadius: BorderRadius.circular(12),
         // A window keeps browsing beside the song (Now playing panel); the
-        // full-screen player is the button at the end of the bar.
+        // full-screen player opens from the panel's artwork.
         onTap: () => Features.current.has(Feature.desktopPlayer)
             ? DesktopController.instance.togglePanel(DesktopPanel.nowPlaying)
             : openPlayer(context, s),
@@ -308,29 +308,6 @@ class _BarActions extends StatelessWidget {
                           s.liked ? Icons.favorite : Icons.favorite_border,
                           color: s.liked ? scheme.secondary : null)),
                   IconButton(
-                      tooltip: 'Now playing view',
-                      isSelected: desktop.panelOpen &&
-                          desktop.panel == DesktopPanel.nowPlaying,
-                      onPressed: () =>
-                          desktop.togglePanel(DesktopPanel.nowPlaying),
-                      icon: PhosphorAssetIcon.fromMaterialIcon(
-                          Icons.play_circle_outline,
-                          color: desktop.panelOpen &&
-                                  desktop.panel == DesktopPanel.nowPlaying
-                              ? scheme.secondary
-                              : null)),
-                  IconButton(
-                      tooltip: 'Lyrics (Ctrl+Y)',
-                      isSelected: desktop.panelOpen &&
-                          desktop.panel == DesktopPanel.lyrics,
-                      onPressed: () => desktop.togglePanel(DesktopPanel.lyrics),
-                      icon: PhosphorAssetIcon.fromMaterialIcon(
-                          Icons.lyrics_outlined,
-                          color: desktop.panelOpen &&
-                                  desktop.panel == DesktopPanel.lyrics
-                              ? scheme.secondary
-                              : null)),
-                  IconButton(
                       tooltip: 'Queue (Ctrl+Q)',
                       isSelected: desktop.panelOpen &&
                           desktop.panel == DesktopPanel.queue,
@@ -353,7 +330,8 @@ class _BarActions extends StatelessWidget {
                           name: desktop.effectiveVolume == 0
                               ? 'speakerSlash'
                               : 'speakerHigh')),
-                  if (box.maxWidth >= (desktop.devices.length > 1 ? 400 : 360))
+                  // Heart, queue, output and mute (40 each) plus the slider.
+                  if (box.maxWidth >= (desktop.devices.length > 1 ? 270 : 230))
                     SizedBox(
                         width: 104,
                         child: SliderTheme(
@@ -368,10 +346,6 @@ class _BarActions extends StatelessWidget {
                                     '${(v * 100).round()} percent',
                                 value: desktop.effectiveVolume,
                                 onChanged: desktop.setVolume))),
-                  IconButton(
-                      tooltip: 'Full screen player',
-                      onPressed: () => openPlayer(context, s),
-                      icon: const PhosphorAssetIcon(name: 'corners-out')),
                 ])))));
   }
 }
