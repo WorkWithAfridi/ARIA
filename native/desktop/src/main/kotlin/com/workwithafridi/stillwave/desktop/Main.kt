@@ -14,6 +14,10 @@ import java.io.BufferedReader
 import java.io.File
 import java.io.InputStreamReader
 import java.io.PrintStream
+import com.metrolist.innertubex.InnerTube
+import io.ktor.client.HttpClient
+import io.ktor.client.engine.okhttp.OkHttp
+import kotlinx.coroutines.launch
 import kotlin.system.exitProcess
 
 /**
@@ -33,8 +37,10 @@ fun main(args: Array<String>) {
     System.setOut(System.err)
     val dataDir = File(args.firstOrNull { it.startsWith("--data-dir=") }?.substringAfter('=')
         ?: File(System.getProperty("java.io.tmpdir"), "stillwave-core").path)
-    val core = StillwaveCore(DesktopPlatform(dataDir))
     fun send(message: JsonObject) = synchronized(protocol) { protocol.println(message.toString()) }
+    val browser = DesktopBrowser(::send)
+    val platform = DesktopPlatform(dataDir, browser)
+    val core = StillwaveCore(platform)
 
     send(JsonObject(mapOf("event" to JsonPrimitive("ready"), "protocol" to JsonPrimitive(PROTOCOL_VERSION))))
     val input = BufferedReader(InputStreamReader(System.`in`, Charsets.UTF_8))
@@ -45,6 +51,39 @@ fun main(args: Array<String>) {
         val id = request["id"] ?: continue
         val method = request["method"]?.jsonPrimitive?.contentOrNull ?: continue
         val arguments = request["args"]?.toPlain()
+        if (method == "diagnostics.clients") {
+            val rows = com.metrolist.innertubex.extraction.strategy.PlaybackClientCatalog.automaticManifests
+                .map { "${it.id} | ${it.displayName} | ${it.priority} | ${it.poTokens}" }
+            send(JsonObject(mapOf("id" to id, "result" to rows.toJson())))
+            continue
+        }
+        if (method == "diagnostics.potoken") {
+            // Mints one token pair and reports sizes and timing, never the tokens.
+            val videoId = (arguments as? Map<*, *>)?.get("videoId") as? String ?: "dQw4w9WgXcQ"
+            kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Default).launch {
+                val started = System.currentTimeMillis()
+                val outcome = runCatching {
+                    val visitor = InnerTube(HttpClient(OkHttp)).fetchFreshVisitorData()
+                        ?: error("no visitor data")
+                    platform.tokenProvider.getPoToken(videoId, visitor, null)
+                }
+                val token = outcome.getOrNull()
+                send(JsonObject(mapOf("id" to id, "result" to mapOf(
+                    "ok" to (token != null),
+                    "playerTokenLength" to (token?.playerRequestToken?.length ?: 0),
+                    "streamTokenLength" to (token?.streamingDataToken?.length ?: 0),
+                    "elapsedMs" to (System.currentTimeMillis() - started),
+                    "error" to outcome.exceptionOrNull()?.message,
+                ).toJson())))
+            }
+            continue
+        }
+        if (method == "host.event") {
+            // The UI process relaying what the hidden browser did.
+            (arguments as? Map<*, *>)?.let(browser::onHostEvent)
+            send(JsonObject(mapOf("id" to id, "result" to kotlinx.serialization.json.JsonNull)))
+            continue
+        }
         fun reply(vararg fields: Pair<String, kotlinx.serialization.json.JsonElement>) =
             send(JsonObject(mapOf("id" to id) + fields))
         core.handle(CoreCall(method, arguments), object : CoreResult {

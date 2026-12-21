@@ -124,13 +124,17 @@ class StreamServer(
                 return
             }
             val stream = source.stream
+            // A range that starts mid-file is a seek: tell SABR where playback is
+            // before reading, or it streams from the beginning.
+            source.bootstrap.durationMs?.let { stream.updatePlaybackPosition((start.toDouble() / total * it).toLong()) }
             stream.seekToMediaPosition(start)
             val buffer = ByteArray(64 * 1024)
             var position = start
             // Read before answering so a failed SABR stream is an error status.
             var count = try {
                 stream.readAtMediaPosition(position, buffer, 0, minOf(buffer.size.toLong(), end - position + 1).toInt())
-            } catch (_: IOException) {
+            } catch (error: IOException) {
+                System.err.println("sabr server: first read failed: ${error.message} / ${error.cause}")
                 exchange.sendResponseHeaders(502, -1)
                 return
             }

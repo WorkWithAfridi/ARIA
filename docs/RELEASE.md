@@ -60,6 +60,10 @@ pwsh tool/build_windows.ps1 -Installer -Zip -Ffmpeg C:\path\to\ffmpeg.exe
 - `AppId` in `installer/stillwave.iss` must never change; it is how upgrades
   find the installed copy. The application ID `com.workwithafridi.stillwave`
   is the single-instance mutex name.
+- The WebView2 runtime is needed for PoToken fallback only; without it playback
+  still works through the clients that need no token. The WebView2 SDK is
+  downloaded at configure time from a pinned NuGet package (SHA-256 in
+  `windows/runner/CMakeLists.txt`), so the first build needs network.
 - User data (`%APPDATA%`, `Music\Stillwave`, `%LOCALAPPDATA%\Stillwave`) stays
   on uninstall except a rebuildable cache.
 - Checks before a release: `flutter drive --driver=test_driver/integration_test.dart

@@ -385,16 +385,24 @@ class StillwaveCore(private val platform: CorePlatform) : AutoCloseable {
                         val highQuality = call.argument<Boolean>("highQuality") != false
                         val explicit = call.argument<Boolean>("explicit")
                         val failedUrls = call.argument<List<String>>("failedUrls").orEmpty().toSet()
+                        // Diagnostics only: force SABR-first or one client. Android never sends these.
+                        val sabrFirst = call.argument<Boolean>("sabrFirst") == true
+                        val clientOverride = call.argument<String>("client")?.takeIf { it.isNotBlank() }
                         val cacheKey = StreamCacheKey(videoId, highQuality, explicit)
                         val now = System.currentTimeMillis()
                         val cached = resolvedStreams[cacheKey]?.takeIf {
-                            now + 30_000L < it.expiresAtMillis && it.stream.audioUrl !in failedUrls
+                            !sabrFirst && clientOverride == null &&
+                                now + 30_000L < it.expiresAtMillis && it.stream.audioUrl !in failedUrls
                         }
                         val stream =
                             cached?.stream ?: extractor.extract(
                                     videoId = videoId,
-                                    hints = ContentHints(isExplicit = explicit, wantVideo = false)
-                                        .withStreamCapabilities(allowSabr = platform.supportsSabr),
+                                    hints = ContentHints(
+                                        isExplicit = explicit,
+                                        wantVideo = false,
+                                        sabrFirst = sabrFirst,
+                                        playbackClientOverrideId = clientOverride,
+                                    ).withStreamCapabilities(allowSabr = platform.supportsSabr),
                                     audioQuality = if (highQuality) AudioQuality.HIGH else AudioQuality.LOW,
                                 )?.also { resolved ->
                                     val expiry = resolved.expiresAt?.toEpochMilliseconds() ?: now + DEFAULT_STREAM_TTL_MS

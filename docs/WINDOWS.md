@@ -71,9 +71,21 @@ section wins.
   test songs stall; now 12 of 12 start (`integration_test/windows_reliability_test.dart`).
   SABR is ported too: `SabrInputStream` moved from `android/` into
   `native/core` (Android compiles it from there, unchanged) and the same server
-  serves it to libmpv. It only engages when the extractor picks a token-gated
-  client; today it picks VISIONOS (no token), so the SABR path is built but has
-  not carried a real stream yet. It needs a desktop PoToken provider (D5).
+  serves it to libmpv.
+- **PoTokens (WebView2):** `DesktopTokenProvider` mints BotGuard tokens like
+  Android's `AndroidTokenProvider`. `DesktopBotGuard` is the Android minter
+  with the WebView swapped for `DesktopBrowser`, which drives a hidden WebView2
+  in the runner (`webview_host.cpp`: one in-memory page under the youtube.com
+  origin, every other request blocked) through Dart. A token pair takes ~2.5 s,
+  is cached 10 minutes, and the browser closes after 4 idle minutes. If WebView2
+  is missing or BotGuard fails the provider returns nothing for 30 s and the
+  extractor keeps using the clients that need no token. Verified with real
+  streams read past the first megabyte: `WEB_REMIX` (token-bound URL),
+  `WEB_REMIX_SABR` and `WEB_SABR` (SABR through the loopback server) all
+  deliver (`integration_test/windows_potoken_test.dart`). Today the extractor
+  still tries VISIONOS first, so tokens are the fallback chain, as on Android.
+  WebView2 SDK: pinned NuGet package, hash-checked at configure time. The
+  runtime is Evergreen (in Windows 11; Windows 10 usually has it).
 - **Output devices:** libmpv's device list in a picker (bar button and
   Settings), remembered, back to the system default when the device goes, and
   feeding per-output EQ presets. Integration test on real hardware.
@@ -84,7 +96,7 @@ section wins.
   ffmpeg), plus a portable zip. Silent install, launch and uninstall verified.
   See `docs/RELEASE.md`. The core exits when the app does.
 - **Not done:** a minimal ffmpeg of a few MB instead of the 127 MB build,
-  PoToken (so SABR and tokenized clients stay unused), code signing (needs a certificate), taskbar toolbar and progress,
+  code signing (needs a certificate), taskbar toolbar and progress,
   mini-player window, an update check, DPI/Narrator passes, and a CI run of
   `.github/workflows/windows.yml`. The Android device check after the shared
   core refactor is also still owed.

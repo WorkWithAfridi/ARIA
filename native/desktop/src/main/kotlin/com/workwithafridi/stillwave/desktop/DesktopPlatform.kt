@@ -15,13 +15,18 @@ import kotlinx.serialization.json.jsonPrimitive
 import java.io.File
 
 /** Windows (and any JVM desktop) pieces for the shared core. */
-class DesktopPlatform(private val dataDir: File) : CorePlatform {
+class DesktopPlatform(private val dataDir: File, browser: DesktopBrowser? = null) : CorePlatform {
     override val playerConfigRepository: PlayerConfigRepository = FilePlayerConfigRepository(File(dataDir, "player-config.json"))
 
-    /** No attestation tokens yet; the client InnerTubeX picks first does not need one. */
-    override val tokenProvider: TokenProvider = object : TokenProvider {
-        override suspend fun getPoToken(videoId: String, visitorData: String, cookie: String?): PoTokenResult? = null
-    }
+    /**
+     * PoTokens come from BotGuard in the app's hidden WebView2. Without a
+     * browser (tests) there are none, and the extractor uses the clients that
+     * need no token.
+     */
+    override val tokenProvider: TokenProvider = browser?.let { DesktopTokenProvider(it) }
+        ?: object : TokenProvider {
+            override suspend fun getPoToken(videoId: String, visitorData: String, cookie: String?): PoTokenResult? = null
+        }
 
     override val callbackDispatcher: CoroutineDispatcher = Dispatchers.Default
 
@@ -32,7 +37,9 @@ class DesktopPlatform(private val dataDir: File) : CorePlatform {
     private val streams by lazy { StreamServer(File(dataDir, "sabr")) }
 
     override fun wrapDirectStream(url: String, headers: Map<String, String>, mimeType: String): String =
-        streams.register(url, headers, mimeType)
+        // Only plain HTTP(S) goes through the range server; anything else (a
+        // SABR placeholder) is left for the caller to ignore.
+        if (url.startsWith("http://") || url.startsWith("https://")) streams.register(url, headers, mimeType) else url
 }
 
 /** The player config cache as one small JSON file. */

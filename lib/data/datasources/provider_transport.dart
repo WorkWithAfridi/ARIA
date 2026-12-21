@@ -51,6 +51,10 @@ class CoreProcessTransport implements ProviderTransport {
       this.restartDelay = const Duration(milliseconds: 500)});
 
   final CoreProcessStarter _start;
+
+  /// The core asks the app to drive the hidden WebView2 (`op` is `load`,
+  /// `eval` or `close`). Set before the first call.
+  void Function(Map<String, Object?> request)? onHost;
   final Duration timeout, startTimeout, restartDelay;
   static const protocolVersion = 1;
 
@@ -106,6 +110,10 @@ class CoreProcessTransport implements ProviderTransport {
       }
       final ready = _ready;
       if (ready != null && !ready.isCompleted) ready.complete();
+      return;
+    }
+    if (message['event'] == 'host') {
+      onHost?.call(Map<String, Object?>.from(message));
       return;
     }
     final id = message['id'];
@@ -165,6 +173,13 @@ class CoreProcessTransport implements ProviderTransport {
       [Object? arguments]) async {
     final result = await _call(method, arguments);
     return result == null ? null : Map<K, V>.from(result as Map);
+  }
+
+  /// Tells the core what the hidden browser did. Dropped when the core is not
+  /// running: a browser event is meaningless to a process that did not ask.
+  Future<void> sendHostEvent(Map<String, Object?> event) async {
+    if (_process == null) return;
+    await _call('host.event', event);
   }
 
   Future<void> close() async {
@@ -245,13 +260,31 @@ class _IoCoreProcess implements CoreProcessHandle {
 }
 
 /// Points [MetrolistPlatform] at the sidecar when this platform uses one.
-void installProviderSidecar() {
-  if (!Features.current.has(Feature.providerSidecar)) return;
+/// Returns the transport (null when this platform has no sidecar) for checks.
+CoreProcessTransport? installProviderSidecar() {
+  if (!Features.current.has(Feature.providerSidecar)) return null;
   final command = locateCoreCommand();
-  MetrolistPlatform.useTransport(CoreProcessTransport(() async {
+  final transport = CoreProcessTransport(() async {
     if (command == null) {
       throw StateError('The provider is not installed');
     }
     return startCoreProcess(command.executable, command.arguments);
-  }));
+  });
+  // PoTokens: BotGuard runs in a hidden WebView2 owned by the Windows runner,
+  // driven by the core through this relay.
+  final platform = WindowsPlatform.instance;
+  transport.onHost = (request) {
+    switch (request['op']) {
+      case 'load':
+        unawaited(platform.webview('load', {'html': request['html']}));
+      case 'eval':
+        unawaited(platform.webview('eval', {'script': request['script']}));
+      case 'close':
+        unawaited(platform.webview('close'));
+    }
+  };
+  platform.webviewEvents.listen((event) => unawaited(
+      transport.sendHostEvent(event).catchError((Object _) {})));
+  MetrolistPlatform.useTransport(transport);
+  return transport;
 }
