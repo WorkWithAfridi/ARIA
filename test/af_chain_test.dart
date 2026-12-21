@@ -72,6 +72,11 @@ void main() {
         AfChain.outputVolume(eq(normalize: true), 3.5, .5), closeTo(33.5, .1));
     expect(AfChain.outputVolume(eq(normalize: true), -30, 1),
         lessThanOrEqualTo(200));
+    // A quiet track's boost would clip mpv's software volume without a
+    // limiter, so it stops at 100%; with alimiter in the chain it may boost.
+    expect(AfChain.outputVolume(eq(normalize: true), -4, 1), 100);
+    expect(AfChain.outputVolume(eq(normalize: true), -4, 1, limiter: true),
+        closeTo(158.5, .1));
     expect(AfChain.outputVolume(eq(), null, 0), 0);
     expect(AfChain.outputVolume(eq(), null, 2), 100);
   });

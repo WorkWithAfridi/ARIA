@@ -422,6 +422,7 @@ class MpvAudioEngine
         : const {'equalizer'};
     if (_closed) return;
     final chain = AfChain.build(_eqSettings, filters: filters);
+    _limiter = chain.contains('alimiter');
     final channels = AfChain.channels(_eqSettings);
     final native = _player.platform;
     try {
@@ -447,8 +448,12 @@ class MpvAudioEngine
   }
 
   /// The user's volume with the normalization and preamp gain folded in.
-  Future<void> _pushVolume() => _player
-      .setVolume(AfChain.outputVolume(_eqSettings, _loudnessDb, _volume));
+  Future<void> _pushVolume() => _player.setVolume(AfChain.outputVolume(
+      _eqSettings, _loudnessDb, _volume,
+      limiter: _limiter));
+
+  /// Whether the current `af` ends in a limiter, so boosts are safe.
+  bool _limiter = false;
 
   void _setEqStatus(EqualizerProcessingStatus status) {
     if (_closed || status == _eqStatus) return;

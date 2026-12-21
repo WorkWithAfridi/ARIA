@@ -30,11 +30,17 @@ class AfChain {
   }
 
   /// libmpv `volume` in percent for a user volume of [volume] (0 to 1).
+  ///
+  /// Without a limiter in the chain ([limiter] false, as with the stock
+  /// libmpv) the gain never goes above 0 dB: mpv's software volume past 100%
+  /// clips. Quiet tracks then stay quiet instead of distorting.
   static double outputVolume(
-          AudioEqualizerSettings s, double? loudnessDb, double volume) =>
+          AudioEqualizerSettings s, double? loudnessDb, double volume,
+          {bool limiter = false}) =>
       (volume.clamp(0.0, 1.0) *
               100 *
-              pow(10, gainDb(s, loudnessDb) / 20).toDouble())
+              pow(10, min(gainDb(s, loudnessDb), limiter ? 6.0 : 0.0) / 20)
+                  .toDouble())
           .clamp(0.0, volumeMaxPercent);
 
   /// The `af` value for [s]. Empty means no filtering.
