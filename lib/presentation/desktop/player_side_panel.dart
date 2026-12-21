@@ -1,8 +1,9 @@
 part of '../../app/app.dart';
 
-/// Queue and lyrics beside the page (docked from [desktopDockWidth], over the
-/// page below that). Shares the queue sections, rows and lyrics view with the
-/// phone screens.
+/// The Now playing column beside the page (docked from [desktopDockWidth],
+/// over the page below that). One scrolling view holds the artwork, lyrics,
+/// artist, credits and the queue, so there is a single side menu; the bar's
+/// Lyrics and Queue buttons scroll to their section instead of swapping tabs.
 class PlayerSidePanel extends StatelessWidget {
   const PlayerSidePanel({super.key, required this.s});
   final MusicSession s;
@@ -13,59 +14,27 @@ class PlayerSidePanel extends StatelessWidget {
   Widget build(BuildContext context) {
     final desktop = DesktopController.instance;
     final scheme = Theme.of(context).colorScheme;
-    return ListenableBuilder(
-        listenable: desktop,
-        builder: (context, _) => Material(
-            color: scheme.surfaceContainerLow,
-            child: DecoratedBox(
-                decoration: BoxDecoration(
-                    border:
-                        Border(left: BorderSide(color: scheme.outlineVariant))),
-                child: SizedBox(
-                    width: width,
-                    child: Column(children: [
-                      Padding(
-                          padding: const EdgeInsets.fromLTRB(12, 12, 4, 4),
-                          child: Row(children: [
-                            Expanded(
-                                child: FittedBox(
-                                    fit: BoxFit.scaleDown,
-                                    alignment: Alignment.centerLeft,
-                                    child: SegmentedButton<DesktopPanel>(
-                                    showSelectedIcon: false,
-                                    style: const ButtonStyle(
-                                        visualDensity: VisualDensity.compact,
-                                        textStyle: WidgetStatePropertyAll(
-                                            TextStyle(fontSize: 13)),
-                                        padding: WidgetStatePropertyAll(
-                                            EdgeInsets.symmetric(
-                                                horizontal: 2))),
-                                    segments: const [
-                                      ButtonSegment(
-                                          value: DesktopPanel.nowPlaying,
-                                          label: Text('Playing')),
-                                      ButtonSegment(
-                                          value: DesktopPanel.queue,
-                                          label: Text('Queue')),
-                                      ButtonSegment(
-                                          value: DesktopPanel.lyrics,
-                                          label: Text('Lyrics')),
-                                    ],
-                                    selected: {desktop.panel},
-                                    onSelectionChanged: (value) =>
-                                        desktop.togglePanel(value.first)))),
-                            IconButton(
-                                tooltip: 'Close panel',
-                                onPressed: desktop.closePanel,
-                                icon: PhosphorAssetIcon(name: 'x')),
-                          ])),
-                      Expanded(
-                          child: switch (desktop.panel) {
-                        DesktopPanel.nowPlaying => NowPlayingPanel(s: s),
-                        DesktopPanel.queue => _PanelQueue(s: s),
-                        DesktopPanel.lyrics => _PanelLyrics(s: s),
-                      }),
-                    ])))));
+    return Material(
+        color: scheme.surfaceContainerLow,
+        child: DecoratedBox(
+            decoration: BoxDecoration(
+                border: Border(left: BorderSide(color: scheme.outlineVariant))),
+            child: SizedBox(
+                width: width,
+                child: Column(children: [
+                  Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 12, 8, 0),
+                      child: Row(children: [
+                        Expanded(
+                            child: Text('Now playing',
+                                style: panelHeadingStyle(context))),
+                        IconButton(
+                            tooltip: 'Close panel',
+                            onPressed: desktop.closePanel,
+                            icon: const PhosphorAssetIcon(name: 'x')),
+                      ])),
+                  Expanded(child: NowPlayingPanel(s: s)),
+                ]))));
   }
 }
 
@@ -87,8 +56,8 @@ class _PanelQueueState extends State<_PanelQueue>
     if (songs.isEmpty) return const SizedBox.shrink();
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Padding(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
-          child: Text(title, style: Theme.of(context).textTheme.titleSmall)),
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+          child: Text(title, style: panelMetaStyle(context))),
       ReorderableListView.builder(
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),
@@ -168,13 +137,13 @@ class _PanelQueueState extends State<_PanelQueue>
               ScaffoldMessenger.maybeOf(context)?.showSnackBar(
                   SnackBar(content: Text('Added ${song.title} to the queue')));
             },
-            child:
-                ListView(padding: const EdgeInsets.only(bottom: 24), children: [
-              Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
-                  child: Text('Now playing',
-                      style: Theme.of(context).textTheme.titleSmall)),
-              QueueSongRow(s: s, song: s.current),
+            // Inside the Now playing column: no scrolling of its own and no
+            // current-song row (the artwork above is the current song).
+            child: ListView(
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                padding: const EdgeInsets.only(bottom: 8),
+                children: [
               _queueSelectionBar(sections.all),
               _section(context, 'Next in queue', sections.queued,
                   autoplay: false),
@@ -191,50 +160,6 @@ class _PanelQueueState extends State<_PanelQueue>
                         style: Theme.of(context).textTheme.bodySmall)),
             ]));
       });
-}
-
-class _PanelLyrics extends StatefulWidget {
-  const _PanelLyrics({required this.s});
-  final MusicSession s;
-  @override
-  State<_PanelLyrics> createState() => _PanelLyricsState();
-}
-
-class _PanelLyricsState extends State<_PanelLyrics> {
-  final _lyrics = LyricsRepository();
-  late Future<TrackLyrics?> _loaded;
-  late String _key;
-  late final StreamSubscription<PlaybackState> _subscription;
-  MusicSession get s => widget.s;
-
-  @override
-  void initState() {
-    super.initState();
-    _key = LyricsRepository.metadataKey(s.current);
-    _loaded = _lyrics.forSong(s.current);
-    _subscription = s.playback.stream.listen((_) {
-      final key = LyricsRepository.metadataKey(s.current);
-      if (key == _key || !mounted) return;
-      _key = key;
-      setState(() => _loaded = _lyrics.forSong(s.current));
-    });
-  }
-
-  @override
-  void dispose() {
-    unawaited(_subscription.cancel());
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => SessionView(
-      session: s,
-      aspects: const [SessionAspect.progress],
-      builder: (context) => LyricsPanel(
-          key: ValueKey(s.current.id),
-          lyrics: _loaded,
-          position: s.position,
-          positionMilliseconds: s.positionMilliseconds));
 }
 
 /// In-flow panel for windows wide enough to dock it.

@@ -1,16 +1,139 @@
 part of '../../app/app.dart';
 
-/// The "Now playing" view of the desktop side panel: large artwork, the
-/// title with a like button, a lyrics preview, the artist and album, and the
-/// next songs. It sits beside the page, so browsing continues while it shows;
-/// the full-screen player stays one click away on the artwork.
+// Type for the panel. One scale, so the column reads as one thing: a 20 px
+// bold song title, 14 px bold card titles, 15 px semibold names and 12.5 px
+// medium captions. Colours come from the theme.
+TextStyle panelHeadingStyle(BuildContext context) => Theme.of(context)
+    .textTheme
+    .bodyLarge!
+    .copyWith(fontSize: 16, fontWeight: FontWeight.w700, height: 1.25);
+
+TextStyle panelTitleStyle(BuildContext context) => Theme.of(context)
+    .textTheme
+    .titleLarge!
+    .copyWith(fontSize: 22, fontWeight: FontWeight.w700, letterSpacing: -.3);
+
+TextStyle panelCardTitleStyle(BuildContext context) => Theme.of(context)
+    .textTheme
+    .bodyMedium!
+    .copyWith(fontSize: 14, fontWeight: FontWeight.w700, height: 1.25);
+
+TextStyle panelNameStyle(BuildContext context) => Theme.of(context)
+    .textTheme
+    .bodyMedium!
+    .copyWith(fontSize: 15, fontWeight: FontWeight.w600, height: 1.3);
+
+TextStyle panelMetaStyle(BuildContext context) =>
+    Theme.of(context).textTheme.bodySmall!.copyWith(
+        fontSize: 12.5,
+        fontWeight: FontWeight.w500,
+        height: 1.3,
+        color: Theme.of(context).colorScheme.onSurfaceVariant);
+
+/// Provider artist fields can carry the result kind and counts, like
+/// "Video • Backstreet Boys • 1.8B views". This splits that into the name and
+/// the extra facts; a plain name comes back unchanged.
+({String name, String? detail}) panelArtistParts(String raw) {
+  final parts = raw
+      .split(RegExp(r'\s*[•·]\s*'))
+      .map((part) => part.trim())
+      .where((part) => part.isNotEmpty)
+      .toList();
+  final kind = RegExp(r'^(video|song|single|ep|album|artist|playlist)$',
+      caseSensitive: false);
+  final count = RegExp(r'\b(views?|plays?|subscribers?|listeners?)\b',
+      caseSensitive: false);
+  final names = [
+    for (final part in parts)
+      if (!kind.hasMatch(part) && !count.hasMatch(part)) part
+  ];
+  final extra = [
+    for (final part in parts)
+      if (count.hasMatch(part)) part
+  ];
+  if (names.isEmpty) return (name: raw.trim(), detail: null);
+  return (
+    name: names.join(' • '),
+    detail: extra.isEmpty ? null : extra.join(' • ')
+  );
+}
+
+/// The Now playing column of the desktop side panel: large artwork, the title
+/// with a like button, lyrics, the artist, credits and the queue, in one
+/// scrolling view beside the page. Browsing continues while it shows; the
+/// full-screen player stays one click away on the artwork.
 ///
 /// Everything here comes from data the session already holds. Nothing is
 /// invented for tracks the provider returned little about: a card with no
 /// content (no lyrics, no known artist songs) is left out.
-class NowPlayingPanel extends StatelessWidget {
+class NowPlayingPanel extends StatefulWidget {
   const NowPlayingPanel({super.key, required this.s});
   final MusicSession s;
+
+  @override
+  State<NowPlayingPanel> createState() => _NowPlayingPanelState();
+}
+
+class _NowPlayingPanelState extends State<NowPlayingPanel> {
+  final _scroll = ScrollController();
+  final _lyricsKey = GlobalKey();
+  final _queueKey = GlobalKey();
+  final _desktop = DesktopController.instance;
+  int _seen = 0;
+  bool _lyricsOpen = false;
+  bool _queueOpen = false;
+
+  MusicSession get s => widget.s;
+
+  @override
+  void initState() {
+    super.initState();
+    _seen = _desktop.reveals;
+    _desktop.addListener(_onDesktop);
+    // Opening the panel from the Lyrics or Queue button lands on that part.
+    WidgetsBinding.instance.addPostFrameCallback((_) => _reveal(animate: false));
+  }
+
+  @override
+  void dispose() {
+    _desktop.removeListener(_onDesktop);
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  void _onDesktop() {
+    if (_desktop.reveals == _seen) return;
+    _seen = _desktop.reveals;
+    _reveal();
+  }
+
+  void _reveal({bool animate = true}) {
+    if (!mounted) return;
+    switch (_desktop.panel) {
+      case DesktopPanel.nowPlaying:
+        if (_scroll.hasClients) {
+          animate
+              ? _scroll.animateTo(0,
+                  duration: motionDuration(context, 240),
+                  curve: Curves.easeOutCubic)
+              : _scroll.jumpTo(0);
+        }
+        return;
+      case DesktopPanel.lyrics:
+        setState(() => _lyricsOpen = true);
+      case DesktopPanel.queue:
+        setState(() => _queueOpen = true);
+    }
+    final key =
+        _desktop.panel == DesktopPanel.lyrics ? _lyricsKey : _queueKey;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final target = key.currentContext;
+      if (!mounted || target == null) return;
+      Scrollable.ensureVisible(target,
+          duration: animate ? motionDuration(context, 240) : Duration.zero,
+          curve: Curves.easeOutCubic);
+    });
+  }
 
   @override
   Widget build(BuildContext context) => SessionView(
@@ -26,24 +149,34 @@ class NowPlayingPanel extends StatelessWidget {
               child: Padding(
                   padding: const EdgeInsets.all(24),
                   child: Text('Nothing is playing yet.',
-                      style: Theme.of(context).textTheme.bodyMedium)));
+                      style: panelMetaStyle(context))));
         }
         final song = s.current;
-        final sections = QueueSections.of(s.playback.state);
-        final next = sections.all.take(3).toList();
-        return ListView(
-            key: PageStorageKey('now-playing-panel-${song.id}'),
-            padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
-            children: [
+        final next = QueueSections.of(s.playback.state).all.take(3).toList();
+        // A plain column, not a lazy list: the Lyrics and Queue buttons scroll to
+        // sections far down, and those need to exist to be found.
+        return SingleChildScrollView(
+            controller: _scroll,
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               _PanelArtwork(s: s, song: song),
               const SizedBox(height: 16),
               _PanelTitle(s: s, song: song),
               const SizedBox(height: 16),
-              _LyricsPreview(s: s),
+              _LyricsCard(
+                  key: _lyricsKey,
+                  s: s,
+                  open: _lyricsOpen,
+                  onToggle: () => setState(() => _lyricsOpen = !_lyricsOpen)),
               _ArtistCard(s: s, song: song),
               _CreditsCard(s: s, song: song),
-              if (next.isNotEmpty) _NextCard(s: s, songs: next),
-            ]);
+              _QueueCard(
+                  key: _queueKey,
+                  s: s,
+                  next: next,
+                  open: _queueOpen,
+                  onToggle: () => setState(() => _queueOpen = !_queueOpen)),
+            ]));
       });
 }
 
@@ -75,24 +208,24 @@ class _PanelTitle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
+    final scheme = Theme.of(context).colorScheme;
+    final artist = panelArtistParts(song.artist);
     return Row(children: [
       Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text(song.title,
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
-            style: theme.textTheme.titleLarge),
-        const SizedBox(height: 2),
+            style: panelTitleStyle(context)),
+        const SizedBox(height: 4),
         InkWell(
             borderRadius: BorderRadius.circular(4),
             onTap: () => openArtist(context, s, song),
-            child: Text(song.artist,
+            child: Text(artist.name,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: theme.textTheme.bodyMedium
-                    ?.copyWith(color: scheme.onSurfaceVariant))),
+                style: panelNameStyle(context)
+                    .copyWith(color: scheme.onSurfaceVariant))),
       ])),
       IconButton(
           tooltip: s.liked ? 'Unlike (Ctrl+L)' : 'Like (Ctrl+L)',
@@ -104,50 +237,74 @@ class _PanelTitle extends StatelessWidget {
   }
 }
 
-/// A rounded block with a heading, like the cards in the panel.
+/// A rounded block with a heading, like the cards in the panel. [flush] keeps
+/// the heading padded but lets the content run to the card's edges (rows
+/// bring their own padding).
 class _PanelCard extends StatelessWidget {
   const _PanelCard(
-      {required this.title, required this.child, this.action, this.color});
+      {required this.title,
+      required this.child,
+      this.action,
+      this.color,
+      this.flush = false});
   final String title;
   final Widget child;
   final Widget? action;
   final Color? color;
+  final bool flush;
 
   @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Padding(
-        padding: const EdgeInsets.only(bottom: 12),
-        child: Material(
-            color: color ?? theme.colorScheme.surfaceContainerHigh,
-            borderRadius: BorderRadius.circular(12),
-            clipBehavior: Clip.antiAlias,
-            child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(children: [
-                        Expanded(
-                            child: Text(title, style: theme.textTheme.titleSmall)),
-                        if (action != null) action!,
-                      ]),
-                      const SizedBox(height: 12),
-                      child,
-                    ]))));
-  }
+  Widget build(BuildContext context) => Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Material(
+          color: color ?? Theme.of(context).colorScheme.surfaceContainerHigh,
+          borderRadius: BorderRadius.circular(12),
+          clipBehavior: Clip.antiAlias,
+          child: Padding(
+              padding: EdgeInsets.fromLTRB(flush ? 0 : 16, 12, flush ? 0 : 16, 12),
+              child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Padding(
+                        padding: EdgeInsets.symmetric(horizontal: flush ? 16 : 0),
+                        child: SizedBox(
+                            height: 36,
+                            child: Row(children: [
+                              Expanded(
+                                  child: Text(title,
+                                      style: panelCardTitleStyle(context))),
+                              if (action != null) action!,
+                            ]))),
+                    const SizedBox(height: 4),
+                    child,
+                  ]))));
 }
 
-/// The current lyric line and the one after it, tinted by the artwork. Opens
-/// the Lyrics tab. Plain (unsynced) lyrics show their first two lines.
-class _LyricsPreview extends StatefulWidget {
-  const _LyricsPreview({required this.s});
+/// A small text button in the card header.
+Widget _cardAction(BuildContext context, String label, VoidCallback onPressed) =>
+    TextButton(
+        style: TextButton.styleFrom(
+            minimumSize: const Size(0, 32),
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+            textStyle: panelMetaStyle(context)
+                .copyWith(fontWeight: FontWeight.w700)),
+        onPressed: onPressed,
+        child: Text(label));
+
+/// Lyrics: a two-line preview tinted by the artwork, or the full synced lyrics
+/// when [open]. Hidden when no lyrics are found, unless the user asked for
+/// them (then the card says so).
+class _LyricsCard extends StatefulWidget {
+  const _LyricsCard(
+      {super.key, required this.s, required this.open, required this.onToggle});
   final MusicSession s;
+  final bool open;
+  final VoidCallback onToggle;
   @override
-  State<_LyricsPreview> createState() => _LyricsPreviewState();
+  State<_LyricsCard> createState() => _LyricsCardState();
 }
 
-class _LyricsPreviewState extends State<_LyricsPreview> {
+class _LyricsCardState extends State<_LyricsCard> {
   final _lyrics = LyricsRepository();
   late Future<TrackLyrics?> _loaded;
   late String _key;
@@ -161,55 +318,60 @@ class _LyricsPreviewState extends State<_LyricsPreview> {
   }
 
   @override
-  void didUpdateWidget(_LyricsPreview old) {
-    super.didUpdateWidget(old);
-    _reloadIfChanged();
-  }
-
-  void _reloadIfChanged() {
-    final key = LyricsRepository.metadataKey(s.current);
-    if (key == _key) return;
-    _key = key;
-    _loaded = _lyrics.forSong(s.current);
-  }
-
-  @override
   Widget build(BuildContext context) {
-    _reloadIfChanged();
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
+    final key = LyricsRepository.metadataKey(s.current);
+    if (key != _key) {
+      _key = key;
+      _loaded = _lyrics.forSong(s.current);
+    }
+    final scheme = Theme.of(context).colorScheme;
     return FutureBuilder<TrackLyrics?>(
         future: _loaded,
         builder: (context, snapshot) {
           final data = snapshot.data;
-          if (data == null || data.lines.isEmpty) return const SizedBox.shrink();
+          final empty = data == null || data.lines.isEmpty;
+          if (empty && !widget.open) return const SizedBox.shrink();
           return _PanelCard(
-              title: 'Lyrics preview',
+              title: widget.open ? 'Lyrics' : 'Lyrics preview',
               color: scheme.primaryContainer,
-              action: TextButton(
-                  onPressed: () =>
-                      DesktopController.instance.togglePanel(DesktopPanel.lyrics),
-                  child: const Text('Show all')),
-              child: data.synced
-                  ? SessionView(
-                      session: s,
-                      aspects: const [SessionAspect.progress],
-                      builder: (context) {
-                        final at = s.positionMilliseconds;
-                        final index = max(
-                            0,
-                            data.lines.lastIndexWhere(
-                                (line) => line.at.inMilliseconds <= at - 250));
-                        return _previewLines(context, data.lines, index);
-                      })
-                  : _previewLines(context, data.lines, 0));
+              action: empty
+                  ? _cardAction(context, 'Hide', widget.onToggle)
+                  : _cardAction(context, widget.open ? 'Show less' : 'Show all',
+                      widget.onToggle),
+              child: widget.open
+                  ? SizedBox(
+                      height: 360,
+                      child: DefaultTextStyle.merge(
+                          style: TextStyle(color: scheme.onPrimaryContainer),
+                          child: SessionView(
+                              session: s,
+                              aspects: const [SessionAspect.progress],
+                              builder: (context) => LyricsPanel(
+                                  key: ValueKey(s.current.id),
+                                  lyrics: _loaded,
+                                  position: s.position,
+                                  positionMilliseconds:
+                                      s.positionMilliseconds))))
+                  : data!.synced
+                      ? SessionView(
+                          session: s,
+                          aspects: const [SessionAspect.progress],
+                          builder: (context) {
+                            final at = s.positionMilliseconds;
+                            final index = max(
+                                0,
+                                data.lines.lastIndexWhere((line) =>
+                                    line.at.inMilliseconds <= at - 250));
+                            return _previewLines(context, data.lines, index);
+                          })
+                      : _previewLines(context, data.lines, 0));
         });
   }
 
   Widget _previewLines(BuildContext context, List<LyricLine> lines, int index) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    final shown = lines.skip(index).where((l) => l.text.trim().isNotEmpty).take(2);
+    final scheme = Theme.of(context).colorScheme;
+    final shown =
+        lines.skip(index).where((l) => l.text.trim().isNotEmpty).take(2);
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       for (final (i, line) in shown.indexed)
         Padding(
@@ -217,10 +379,12 @@ class _LyricsPreviewState extends State<_LyricsPreview> {
             child: Text(line.text,
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
-                style: theme.textTheme.titleMedium?.copyWith(
+                style: Theme.of(context).textTheme.titleLarge!.copyWith(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w700,
                     color: i == 0
                         ? scheme.onPrimaryContainer
-                        : scheme.onPrimaryContainer.withValues(alpha: .6)))),
+                        : scheme.onPrimaryContainer.withValues(alpha: .55)))),
     ]);
   }
 }
@@ -235,26 +399,26 @@ class _ArtistCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final artist = panelArtistParts(song.artist);
     final known = s.knownTracks
         .where((x) => x.artistId == song.artistId && x.id != song.id)
         .take(3)
         .toList();
     return _PanelCard(
         title: 'About the artist',
-        action: TextButton(
-            onPressed: () => openArtist(context, s, song),
-            child: const Text('Open')),
+        flush: true,
+        action: _cardAction(
+            context, 'Open', () => openArtist(context, s, song)),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(song.artist, style: theme.textTheme.titleMedium),
-          if (known.isNotEmpty) ...[
-            const SizedBox(height: 4),
-            Text('More from ${song.artist}',
-                style: theme.textTheme.bodySmall?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant)),
-            const SizedBox(height: 8),
-            for (final other in known) QueueSongRow(s: s, song: other),
-          ],
+          Padding(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+              child:
+                  Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(artist.name, style: panelNameStyle(context)),
+                if (artist.detail != null)
+                  Text(artist.detail!, style: panelMetaStyle(context)),
+              ])),
+          for (final other in known) QueueSongRow(s: s, song: other),
         ]));
   }
 }
@@ -266,52 +430,59 @@ class _CreditsCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final artist = panelArtistParts(song.artist);
     Widget row(String name, String role, VoidCallback onTap) => InkWell(
         borderRadius: BorderRadius.circular(8),
         onTap: onTap,
-        child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 6),
-            child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.bodyLarge),
-                  Text(role,
-                      style: theme.textTheme.bodySmall?.copyWith(
-                          color: theme.colorScheme.onSurfaceVariant)),
-                ])));
+        child: SizedBox(
+            width: double.infinity,
+            child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 6),
+                child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: panelNameStyle(context)),
+                      Text(role, style: panelMetaStyle(context)),
+                    ]))));
     return _PanelCard(
         title: 'Credits',
         child: Column(children: [
-          Align(
-              alignment: Alignment.centerLeft,
-              child: row(song.artist, 'Artist',
-                  () => openArtist(context, s, song))),
+          row(artist.name, 'Artist', () => openArtist(context, s, song)),
           if (song.album.trim().isNotEmpty)
-            Align(
-                alignment: Alignment.centerLeft,
-                child:
-                    row(song.album, 'Album', () => openAlbum(context, s, song))),
+            row(song.album, 'Album', () => openAlbum(context, s, song)),
         ]));
   }
 }
 
-class _NextCard extends StatelessWidget {
-  const _NextCard({required this.s, required this.songs});
+/// The next songs, and the whole queue when [open].
+class _QueueCard extends StatelessWidget {
+  const _QueueCard(
+      {super.key,
+      required this.s,
+      required this.next,
+      required this.open,
+      required this.onToggle});
   final MusicSession s;
-  final List<Song> songs;
+  final List<Song> next;
+  final bool open;
+  final VoidCallback onToggle;
 
   @override
   Widget build(BuildContext context) => _PanelCard(
-      title: 'Next in queue',
-      action: TextButton(
-          onPressed: () =>
-              DesktopController.instance.togglePanel(DesktopPanel.queue),
-          child: const Text('Open queue')),
-      child: Column(children: [
-        for (final song in songs) QueueSongRow(s: s, song: song),
-      ]));
+      title: open ? 'Queue' : 'Next in queue',
+      flush: true,
+      action: _cardAction(context, open ? 'Show less' : 'Open queue', onToggle),
+      child: open
+          ? _PanelQueue(s: s)
+          : next.isEmpty
+              ? Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+                  child: Text('Nothing is queued after this song.',
+                      style: panelMetaStyle(context)))
+              : Column(children: [
+                  for (final song in next) QueueSongRow(s: s, song: song),
+                ]));
 }

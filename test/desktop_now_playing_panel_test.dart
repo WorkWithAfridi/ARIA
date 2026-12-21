@@ -70,6 +70,31 @@ void main() {
     await _finish(tester, s);
   });
 
+  test('artist fields with a kind and counts split into name and detail', () {
+    final video = panelArtistParts('Video • Backstreet Boys • 1.8B views');
+    expect(video.name, 'Backstreet Boys');
+    expect(video.detail, '1.8B views');
+    expect(panelArtistParts('Queen').name, 'Queen');
+    expect(panelArtistParts('Queen').detail, isNull);
+    expect(panelArtistParts('Video').name, 'Video');
+  });
+
+  testWidgets('one side menu: no tabs, and Queue jumps to the full queue',
+      (tester) async {
+    final s = await _pump(tester, const Size(1440, 900), _desktop);
+    s.play(s.current);
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.byType(SegmentedButton<DesktopPanel>), findsNothing);
+    await tester.tap(find.byTooltip('Queue (Ctrl+Q)'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(tester.takeException(), isNull);
+    expect(find.text('Next in queue'), findsNothing);
+    expect(find.text('Queue'), findsOneWidget);
+    expect(find.text('Show less'), findsWidgets);
+    await _finish(tester, s);
+  });
+
   testWidgets('the bar track toggles the panel and a button goes full screen',
       (tester) async {
     final s = await _pump(tester, const Size(1440, 900), _desktop);

@@ -12,7 +12,14 @@ class DesktopController extends ChangeNotifier {
   static const _key = 'stillwave.desktop';
 
   bool panelOpen = true;
+
+  /// Which part of the panel was asked for: the top, or the lyrics or queue
+  /// section to scroll to. All three share one column.
   DesktopPanel panel = DesktopPanel.nowPlaying;
+
+  /// Counts requests to open or jump, so the panel scrolls once per click and
+  /// not on every volume change.
+  int reveals = 0;
   double volume = 1;
   bool muted = false;
 
@@ -117,6 +124,7 @@ class DesktopController extends ChangeNotifier {
     } else {
       panelOpen = true;
       panel = target;
+      reveals++;
     }
     _changed();
   }
