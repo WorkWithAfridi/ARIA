@@ -42,7 +42,7 @@ void main() {
         final pages = <String, Widget>{
           'home': Shell(state: s),
           'intro': IntroFlow(s: s),
-          'splash': const SplashPage(),
+          'splash': SplashPage(s: s),
           'albums': CollectionPage(s: s, title: 'Albums', items: songs),
           'album': CollectionPage(
               s: s,
