@@ -182,8 +182,29 @@ void main() {
     expect(sorted.first.bitrate, 256000);
     expect(sorted.first.uri.query, 'sig=keep%2Bme&n=a');
     expect(selectAudioSources(sorted, allowWebm: false).length, 2);
+    final opus = selectAudioSources(sorted, preferOpus: true);
+    expect(opus.first.codec, 'opus');
+    expect(selectAudioSources(sorted, preferOpus: true, allowWebm: false)
+        .first.bitrate, 256000);
+    expect(selectAudioSources(sorted, preferOpus: true, highQuality: false)
+        .first.codec, isNot('opus'));
     expect(
         sanitizeError(StateError('https://example.com/private?token=secret')),
         isNot(contains('secret')));
+  });
+
+  test('stream quality restores old switches and persists its own choice', () {
+    final vm = PreferencesViewModel();
+    vm.restore({'quality': false});
+    expect(vm.state.streamQuality, StreamQuality.dataSaver);
+    vm.restore({'quality': true});
+    expect(vm.state.streamQuality, StreamQuality.auto);
+    vm.restore({'quality': true, 'streamQuality': 'high'});
+    expect(vm.state.streamQuality, StreamQuality.high);
+    vm.setStreamQuality(StreamQuality.dataSaver);
+    expect(vm.state.quality, isFalse);
+    vm.setQuality(true);
+    expect(vm.state.streamQuality, StreamQuality.high);
+    vm.close();
   });
 }

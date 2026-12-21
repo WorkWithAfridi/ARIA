@@ -411,12 +411,20 @@ int _rank(AudioSourceCandidate s) {
 ///
 /// Signed URLs are never modified except for a harmless fragment that lets
 /// just_audio/AVPlayer detect the container type. WebM/Opus is opt-in because
-/// Apple's AVPlayer does not decode it.
+/// Apple's AVPlayer does not decode it. With [preferOpus] (and WebM allowed)
+/// Opus ranks first in high quality: it is the higher-fidelity stream.
 List<AudioSourceCandidate> selectAudioSources(
   Iterable<AudioSourceCandidate> candidates, {
   bool allowWebm = true,
   bool highQuality = true,
+  bool preferOpus = false,
 }) {
+  int rank(AudioSourceCandidate s) {
+    final r = _rank(s);
+    if (!preferOpus || !allowWebm || !highQuality) return r;
+    return r == 1 ? -1 : r;
+  }
+
   final usable = candidates.where((s) {
     if (s.uri.host.isEmpty) return false;
     if (_isMp4(s.container) && _isAac(s.codec)) return true;
@@ -424,7 +432,7 @@ List<AudioSourceCandidate> selectAudioSources(
     return false;
   }).toList()
     ..sort((a, b) {
-      final byRank = _rank(a).compareTo(_rank(b));
+      final byRank = rank(a).compareTo(rank(b));
       if (byRank != 0) return byRank;
       return highQuality
           ? b.bitrate.compareTo(a.bitrate)

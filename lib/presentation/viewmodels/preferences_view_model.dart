@@ -1,5 +1,9 @@
 part of '../../app/app.dart';
 
+/// How much audio quality to ask for. [auto] streams high quality unless the
+/// engine reports a metered connection.
+enum StreamQuality { auto, high, dataSaver }
+
 @immutable
 class PreferencesState {
   final ThemeMode theme;
@@ -7,29 +11,40 @@ class PreferencesState {
   final bool wifiOnly;
   final bool offline;
   final bool dynamicTheme;
+  final StreamQuality streamQuality;
   PreferencesState(
       {ThemeMode? theme,
       bool? quality,
       bool? wifiOnly,
       bool? offline,
-      bool? dynamicTheme})
+      bool? dynamicTheme,
+      StreamQuality? streamQuality})
       : theme = theme ?? ThemeMode.dark,
         quality = quality ?? true,
         wifiOnly = wifiOnly ?? true,
         offline = offline ?? false,
-        dynamicTheme = dynamicTheme ?? true;
+        dynamicTheme = dynamicTheme ?? true,
+        streamQuality = streamQuality ??
+            (quality == false ? StreamQuality.dataSaver : StreamQuality.auto);
   PreferencesState copyWith(
           {ThemeMode? theme,
           bool? quality,
           bool? wifiOnly,
           bool? offline,
-          bool? dynamicTheme}) =>
+          bool? dynamicTheme,
+          StreamQuality? streamQuality}) =>
       PreferencesState(
           theme: theme ?? this.theme,
           quality: quality ?? this.quality,
           wifiOnly: wifiOnly ?? this.wifiOnly,
           offline: offline ?? this.offline,
-          dynamicTheme: dynamicTheme ?? this.dynamicTheme);
+          dynamicTheme: dynamicTheme ?? this.dynamicTheme,
+          streamQuality: streamQuality ??
+              (quality == null
+                  ? this.streamQuality
+                  : quality
+                      ? StreamQuality.high
+                      : StreamQuality.dataSaver));
 }
 
 class PreferencesViewModel extends Cubit<PreferencesState> {
@@ -38,6 +53,8 @@ class PreferencesViewModel extends Cubit<PreferencesState> {
   void setDynamicTheme(bool value) => emit(state.copyWith(dynamicTheme: value));
   void setOffline(bool value) => emit(state.copyWith(offline: value));
   void setQuality(bool value) => emit(state.copyWith(quality: value));
+  void setStreamQuality(StreamQuality value) => emit(state.copyWith(
+      streamQuality: value, quality: value != StreamQuality.dataSaver));
   void setWifiOnly(bool value) => emit(state.copyWith(wifiOnly: value));
   void restore(Map<String, dynamic> data) => emit(state.copyWith(
       // Pre-dynamic-theme installs persisted the old light default. Start those
@@ -49,7 +66,21 @@ class PreferencesViewModel extends Cubit<PreferencesState> {
       offline: data['offline'] as bool?,
       quality: data['quality'] as bool?,
       wifiOnly: data['wifiOnly'] as bool?,
-      dynamicTheme: data['dynamicTheme'] as bool?));
+      dynamicTheme: data['dynamicTheme'] as bool?,
+      streamQuality: _streamQuality(data)));
+
+  static StreamQuality? _streamQuality(Map<String, dynamic> data) {
+    final name = data['streamQuality'];
+    for (final value in StreamQuality.values) {
+      if (value.name == name) return value;
+    }
+    // Before the three-way setting, the switch meant high or standard.
+    final quality = data['quality'];
+    if (quality is bool) {
+      return quality ? StreamQuality.auto : StreamQuality.dataSaver;
+    }
+    return null;
+  }
 }
 
 typedef PreferencesCubit = PreferencesViewModel;

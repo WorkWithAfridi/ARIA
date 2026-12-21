@@ -39,6 +39,19 @@ class YoutubeMusicRepository
   final YoutubeMusicDiscovery _discovery = YoutubeMusicDiscovery();
   final bool allowWebm;
   bool highQuality = true;
+
+  /// Set when quality is Auto and the engine can tell metered networks apart.
+  Future<bool> Function()? meteredCheck;
+
+  Future<bool> _highQualityNow() async {
+    final check = meteredCheck;
+    if (!highQuality || check == null) return highQuality;
+    try {
+      return !await check().timeout(const Duration(milliseconds: 300));
+    } catch (_) {
+      return true;
+    }
+  }
   final Map<String, Song> _cache = {};
   final Map<String,
           ({String title, String? artwork, String? artist, String? artistId})>
@@ -322,7 +335,7 @@ class YoutubeMusicRepository
       final sources = await CatalogPlatform.resolve(
         song,
         failedSources.map((source) => source.uri).toSet(),
-        highQuality,
+        await _highQualityNow(),
       );
       if (sources.isEmpty) {
         throw const _PlaybackUnavailable(
@@ -498,7 +511,8 @@ class YoutubeMusicRepository
       'id': id,
       'failedUrls': failedUrls.map((uri) => uri.toString()).toList(),
       'allowWebm': allowWebm,
-      'highQuality': highQuality,
+      'highQuality': await _highQualityNow(),
+      'preferOpus': Features.current.has(Feature.audioQuality),
       'watchPage': watchPage,
     }).timeout(const Duration(seconds: 10));
     return result
@@ -526,6 +540,7 @@ Future<List<Map<String, Object>>> _resolveVideoInBackground(
       .toSet();
   final allowWebm = args['allowWebm']! as bool;
   final highQuality = args['highQuality']! as bool;
+  final preferOpus = args['preferOpus'] as bool? ?? false;
   final watchPage = args['watchPage']! as bool;
   final profiles = [
     visionOsClient,
@@ -585,6 +600,7 @@ Future<List<Map<String, Object>>> _resolveVideoInBackground(
             ),
         allowWebm: allowWebm,
         highQuality: highQuality,
+        preferOpus: preferOpus,
       ).where((source) => !failedUrls.contains(source.uri)).toList();
       if (sources.isEmpty) return const [];
       final primary = sources.first;

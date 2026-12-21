@@ -915,15 +915,37 @@ class PlaybackPreferences extends StatelessWidget {
           title: 'Playback preferences',
           transport: false,
           child: ListView(padding: pagePadding, children: [
-            SwitchListTile(
-                title: const Text('High quality audio'),
-                subtitle: Text(s.quality
-                    ? 'Preferred quality: high'
-                    : 'Preferred quality: standard'),
-                value: s.quality,
-                onChanged: (v) {
-                  s.setQuality(v);
-                }),
+            if (Features.current.has(Feature.audioQuality)) ...[
+              const SectionTitle('Streaming quality'),
+              for (final mode in StreamQuality.values)
+                ListTile(
+                    title: Text(switch (mode) {
+                      StreamQuality.auto => 'Auto',
+                      StreamQuality.high => 'High',
+                      StreamQuality.dataSaver => 'Data saver',
+                    }),
+                    subtitle: Text(switch (mode) {
+                      StreamQuality.auto =>
+                        'High quality, data saver on metered connections',
+                      StreamQuality.high =>
+                        'Best available stream, Opus when the engine supports it',
+                      StreamQuality.dataSaver => 'Lowest bitrate stream',
+                    }),
+                    trailing: s.streamQuality == mode
+                        ? PhosphorAssetIcon.fromMaterialIcon(Icons.check)
+                        : null,
+                    onTap: () => s.setStreamQuality(mode)),
+              const SectionTitle('Playback'),
+            ] else
+              SwitchListTile(
+                  title: const Text('High quality audio'),
+                  subtitle: Text(s.quality
+                      ? 'Preferred quality: high'
+                      : 'Preferred quality: standard'),
+                  value: s.quality,
+                  onChanged: (v) {
+                    s.setQuality(v);
+                  }),
             SwitchListTile(
                 title: const Text('Shuffle'),
                 value: s.shuffle,

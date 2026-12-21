@@ -605,6 +605,7 @@ class MusicSession {
   bool get dynamicTheme => preferences.state.dynamicTheme;
   bool get offline => preferences.state.offline;
   bool get quality => preferences.state.quality;
+  StreamQuality get streamQuality => preferences.state.streamQuality;
   bool get wifiOnly => preferences.state.wifiOnly;
   bool get eq => equalizer.state.enabled;
   String get preset => equalizer.state.preset;
@@ -1193,8 +1194,28 @@ class MusicSession {
 
   void setQuality(bool value) {
     preferences.setQuality(value);
-    if (repository is YoutubeMusicRepository)
-      (repository as YoutubeMusicRepository).highQuality = value;
+    _applyStreamQuality();
+  }
+
+  void setStreamQuality(StreamQuality value) {
+    preferences.setStreamQuality(value);
+    _applyStreamQuality();
+  }
+
+  /// Pushes the quality choice to the repository. Auto asks the engine about
+  /// a metered connection at each resolve; engines that can't tell get high.
+  void _applyStreamQuality() {
+    final repo = repository;
+    if (repo is! YoutubeMusicRepository) return;
+    final mode = Features.current.has(Feature.audioQuality)
+        ? streamQuality
+        : (quality ? StreamQuality.high : StreamQuality.dataSaver);
+    repo.highQuality = mode != StreamQuality.dataSaver;
+    final engine = _engine;
+    repo.meteredCheck = mode == StreamQuality.auto &&
+            engine is NetworkAwareAudioEngine
+        ? engine.isMetered
+        : null;
   }
 
   void setWifiOnly(bool value) => preferences.setWifiOnly(value);
@@ -1322,6 +1343,7 @@ class MusicSession {
         ...equalizer.persisted,
         'device': device,
         'quality': quality,
+        'streamQuality': streamQuality.name,
         'wifiOnly': wifiOnly,
         'offline': offline,
         'shuffle': shuffle,
@@ -1419,7 +1441,7 @@ class MusicSession {
       libraryBrowse.restore(data);
       await downloads.restore(data);
       preferences.restore(data);
-      setQuality(quality);
+      _applyStreamQuality();
       equalizer.restore(data);
       _applyEngineEqualizer();
       search.restore(data, lookup: catalog.lookup);
