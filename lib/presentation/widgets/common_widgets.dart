@@ -358,6 +358,34 @@ class EmptyView extends StatelessWidget {
       ]));
 }
 
+/// A rail entry that opens a page instead of switching tab.
+class _RailAction extends StatelessWidget {
+  const _RailAction(
+      {super.key,
+      required this.icon,
+      required this.label,
+      required this.onTap});
+  final String icon, label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+      button: true,
+      label: label,
+      child: InkWell(
+          borderRadius: BorderRadius.circular(16),
+          onTap: onTap,
+          child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                PhosphorAssetIcon(name: icon),
+                const SizedBox(height: 4),
+                ExcludeSemantics(
+                    child: Text(label,
+                        style: Theme.of(context).textTheme.labelMedium)),
+              ]))));
+}
+
 class AppNavigation extends StatelessWidget {
   const AppNavigation(
       {super.key, required this.s, this.rail = false, this.nested = false});
@@ -416,6 +444,28 @@ class AppNavigation extends StatelessWidget {
                       key: const ValueKey('rail-player'),
                       onTap: s.hasCurrent ? () => openPlayer(context, s) : null,
                       child: _record(context)))),
+          // Desktop windows keep Settings and the equalizer one click away.
+          trailing: Features.current.has(Feature.desktopLayouts)
+              ? Expanded(
+                  child: Align(
+                      alignment: Alignment.bottomCenter,
+                      child: Padding(
+                          padding: const EdgeInsets.only(bottom: 12),
+                          child: Column(mainAxisSize: MainAxisSize.min, children: [
+                            _RailAction(
+                                key: const ValueKey('rail-equalizer'),
+                                icon: 'equalizer',
+                                label: 'Equalizer',
+                                onTap: () =>
+                                    openScreen(context, EqualizerPage(s: s))),
+                            const SizedBox(height: 8),
+                            _RailAction(
+                                key: const ValueKey('rail-settings'),
+                                icon: 'gear-six',
+                                label: 'Settings',
+                                onTap: () => openSettings(context, s)),
+                          ]))))
+              : null,
           destinations: List.generate(
               labels.length,
               (i) => NavigationRailDestination(

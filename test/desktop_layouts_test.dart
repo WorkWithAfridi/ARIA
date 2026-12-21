@@ -146,4 +146,28 @@ void main() {
     expect(find.byType(TrackTableHeader), findsNothing);
     await _finish(tester, s);
   });
+
+  testWidgets('the rail has Settings and Equalizer on desktop only',
+      (tester) async {
+    var s = await _pump(tester, const Size(1300, 900),
+        (s) => Scaffold(body: AppNavigation(s: s, rail: true)));
+    expect(find.byKey(const ValueKey('rail-settings')), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('rail-equalizer')));
+    await tester.pumpAndSettle();
+    expect(find.byType(EqualizerPage), findsOneWidget);
+    await _finish(tester, s);
+
+    s = await _pump(tester, const Size(1300, 900),
+        (s) => Scaffold(body: AppNavigation(s: s, rail: true)));
+    await tester.tap(find.byKey(const ValueKey('rail-settings')));
+    await tester.pumpAndSettle();
+    expect(find.byType(SettingsPage), findsOneWidget);
+    await _finish(tester, s);
+
+    s = await _pump(tester, const Size(1300, 900),
+        (s) => Scaffold(body: AppNavigation(s: s, rail: true)),
+        features: const {});
+    expect(find.byKey(const ValueKey('rail-settings')), findsNothing);
+    await _finish(tester, s);
+  });
 }
