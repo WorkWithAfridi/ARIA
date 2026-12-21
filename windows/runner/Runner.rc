@@ -89,13 +89,13 @@ BEGIN
     BEGIN
         BLOCK "040904e4"
         BEGIN
-            VALUE "CompanyName", "com.workwithafridi" "\0"
-            VALUE "FileDescription", "stillwave" "\0"
+            VALUE "CompanyName", "WorkWithAfridi" "\0"
+            VALUE "FileDescription", "Stillwave" "\0"
             VALUE "FileVersion", VERSION_AS_STRING "\0"
             VALUE "InternalName", "stillwave" "\0"
             VALUE "LegalCopyright", "Copyright (C) 2026 com.workwithafridi. All rights reserved." "\0"
             VALUE "OriginalFilename", "stillwave.exe" "\0"
-            VALUE "ProductName", "stillwave" "\0"
+            VALUE "ProductName", "Stillwave" "\0"
             VALUE "ProductVersion", VERSION_AS_STRING "\0"
         END
     END

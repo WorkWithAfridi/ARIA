@@ -14,6 +14,7 @@ import java.io.BufferedReader
 import java.io.File
 import java.io.InputStreamReader
 import java.io.PrintStream
+import kotlin.system.exitProcess
 
 /**
  * The Windows provider sidecar. One JSON object per line on stdin, one per
@@ -62,7 +63,10 @@ fun main(args: Array<String>) {
             )
         })
     }
+    // The app is gone (stdin closed): leave now, idle network threads must not
+    // keep the process, and the files it holds, alive.
     core.close()
+    exitProcess(0)
 }
 
 const val PROTOCOL_VERSION = 1

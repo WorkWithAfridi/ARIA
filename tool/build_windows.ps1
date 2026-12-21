@@ -4,6 +4,10 @@
     pwsh tool/build_windows.ps1                  # release build
     pwsh tool/build_windows.ps1 -Ffmpeg C:\path\ffmpeg.exe
     pwsh tool/build_windows.ps1 -SkipFlutter     # only stage core + ffmpeg
+    pwsh tool/build_windows.ps1 -Installer -Zip  # also build the setup .exe and a portable zip
+
+  Signing is optional and only through the environment, never committed:
+    STILLWAVE_SIGN_PFX / STILLWAVE_SIGN_PASSWORD  (signtool, SHA-256, timestamped)
 
   Stages build\windows_stage\{core,ffmpeg}, which windows\CMakeLists.txt then
   installs beside stillwave.exe. Nothing here is committed: build products,
@@ -13,6 +17,8 @@ param(
   [string]$Ffmpeg = $env:STILLWAVE_FFMPEG,
   [string]$Jdk = $env:JAVA_HOME,
   [switch]$SkipFlutter,
+  [switch]$Installer,
+  [switch]$Zip,
   [string[]]$FlutterArgs = @()
 )
 $ErrorActionPreference = 'Stop'
@@ -64,4 +70,42 @@ if (-not $SkipFlutter) {
   $out = "$root\build\windows\x64\runner\Release"
   Write-Host "Built $out"
   Write-Host ("core: {0:N1} MB" -f ((Get-ChildItem -Recurse "$out\core" | Measure-Object Length -Sum).Sum / 1MB))
+}
+
+# 5. Sign (optional). The certificate and password come from the environment.
+function Sign-File([string]$path) {
+  if (-not $env:STILLWAVE_SIGN_PFX) { return }
+  $signtool = (Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\*\x64\signtool.exe" -ErrorAction SilentlyContinue |
+    Sort-Object FullName -Descending | Select-Object -First 1).FullName
+  if (-not $signtool) { throw 'signtool.exe not found (Windows SDK).' }
+  & $signtool sign /fd SHA256 /f $env:STILLWAVE_SIGN_PFX /p $env:STILLWAVE_SIGN_PASSWORD `
+    /tr http://timestamp.digicert.com /td SHA256 $path
+  if ($LASTEXITCODE -ne 0) { throw "signing failed: $path" }
+}
+
+$version = ((Select-String -Path "$root\pubspec.yaml" -Pattern '^version:\s*([0-9.]+)').Matches[0].Groups[1].Value)
+$release = "$root\build\windows\x64\runner\Release"
+if (-not $SkipFlutter) {
+  Sign-File "$release\stillwave.exe"
+  if ($Zip) {
+    New-Item -ItemType Directory -Force "$root\build\installer" | Out-Null
+    $zipPath = "$root\build\installer\Stillwave-$version-windows-x64.zip"
+    if (Test-Path $zipPath) { Remove-Item $zipPath }
+    Compress-Archive -Path "$release\*" -DestinationPath $zipPath -CompressionLevel Optimal
+    Write-Host "Portable: $zipPath"
+  }
+  if ($Installer) {
+    $iscc = (Get-Command ISCC.exe -ErrorAction SilentlyContinue).Source
+    if (-not $iscc) {
+      foreach ($dir in "${env:ProgramFiles(x86)}\Inno Setup 6", "$env:ProgramFiles\Inno Setup 6", "$env:LOCALAPPDATA\Programs\Inno Setup 6") {
+        if (Test-Path "$dir\ISCC.exe") { $iscc = "$dir\ISCC.exe"; break }
+      }
+    }
+    if (-not $iscc) { throw 'Inno Setup 6 not found (winget install JRSoftware.InnoSetup).' }
+    & $iscc "/DAppVersion=$version" "/DSourceDir=$release" "/DOutputDir=$root\build\installer" "$root\installer\stillwave.iss"
+    if ($LASTEXITCODE -ne 0) { throw 'installer build failed' }
+    $setup = "$root\build\installer\Stillwave-$version-windows-x64-setup.exe"
+    Sign-File $setup
+    Write-Host ("Installer: {0} ({1:N0} MB)" -f $setup, ((Get-Item $setup).Length / 1MB))
+  }
 }
