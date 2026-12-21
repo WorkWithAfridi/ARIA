@@ -208,7 +208,7 @@ void main() {
         () async {
       debugDefaultTargetPlatformOverride = TargetPlatform.android;
       addTearDown(() => debugDefaultTargetPlatformOverride = null);
-      const channel = MethodChannel('stillwave/metrolist');
+      const channel = MethodChannel('stillwave/catalog');
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
           .setMockMethodCallHandler(
               channel,

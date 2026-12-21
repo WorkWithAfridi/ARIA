@@ -595,7 +595,7 @@ class SabrInputStream(
             mediaSize: Long?,
         ): Pair<File, RandomAccessFile> {
             require(mediaSize == null || mediaSize >= 0L) { "SABR media size must not be negative" }
-            val file = File.createTempFile("metrolist-sabr-", ".media", tempDirectory)
+            val file = File.createTempFile("stillwave-sabr-", ".media", tempDirectory)
             return try {
                 val data = RandomAccessFile(file, "rw")
                 val _ = runCatching { file.delete() }

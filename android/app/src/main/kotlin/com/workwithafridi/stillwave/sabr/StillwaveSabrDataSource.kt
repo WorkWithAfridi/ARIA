@@ -9,7 +9,7 @@ import androidx.media3.datasource.DataSpec
 import com.metrolist.innertubex.sabr.ExperimentalSabrApi
 import com.metrolist.innertubex.sabr.SabrAudioStream
 import com.metrolist.innertubex.sabr.SabrBootstrap
-import com.metrolist.shared.youtube.playback.AndroidTokenProvider
+import com.workwithafridi.stillwave.provider.AndroidTokenProvider
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.okhttp.OkHttp
 import kotlinx.coroutines.flow.Flow

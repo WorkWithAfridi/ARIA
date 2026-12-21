@@ -1,4 +1,7 @@
-package com.metrolist.shared.youtube.playback
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Adapted from the GPL-3.0 Metrolist project (https://github.com/MetrolistGroup);
+// modified for Stillwave. See THIRD_PARTY_NOTICES.md.
+package com.workwithafridi.stillwave.provider
 
 import android.annotation.SuppressLint
 import android.content.Context
@@ -19,7 +22,6 @@ import com.metrolist.innertubex.extraction.potoken.parseWebPageAttestationContex
 import com.metrolist.innertubex.extraction.potoken.requireTrustedAttestationInterpreterUrl
 import com.metrolist.innertubex.extraction.potoken.stringToU8
 import com.metrolist.innertubex.extraction.potoken.u8ToBase64
-import com.metrolist.shared.youtube.logging.YtLogger
 import kotlinx.coroutines.CancellableContinuation
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineExceptionHandler
@@ -451,7 +453,7 @@ internal class BotGuardPoTokenMinter private constructor(
                 }
                 throw error
             } catch (error: Exception) {
-                YtLogger.w(
+                ProviderLogger.w(
                     TAG,
                     "BotGuard minter initialization failed stage=${created?.initializationStage ?: "create"} " +
                         "type=${error::class.simpleName}",

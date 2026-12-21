@@ -19,7 +19,7 @@
         android:icon="@mipmap/ic_launcher">
         <service android:name=".StillwaveDownloadService" android:exported="false" android:foregroundServiceType="dataSync" />
         <service
-            android:name="com.metrolist.shared.youtube.playback.PoTokenService"
+            android:name="com.workwithafridi.stillwave.provider.PoTokenService"
             android:exported="false"
             android:process=":potoken" />
         <service

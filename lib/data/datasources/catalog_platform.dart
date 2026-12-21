@@ -1,8 +1,9 @@
 part of '../../app/app.dart';
 
-/// Android bridge to the pinned InnerTubeX stack used by Metrolist.
-class MetrolistPlatform {
-  static const _channel = MethodChannel('stillwave/metrolist');
+/// Dart side of the Android catalog bridge (`stillwave/catalog`): search,
+/// browse, recommendations and stream resolution, backed by InnerTubeX.
+class CatalogPlatform {
+  static const _channel = MethodChannel('stillwave/catalog');
 
   static bool get available =>
       !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
@@ -77,17 +78,17 @@ class MetrolistPlatform {
 
   /// The provider Home page, or one chip's shelves when [chip] (its `params`)
   /// is given.
-  static Future<({List<DiscoverySection> sections, List<HomeChip> chips})>
-      home({String? chip}) async {
-    if (!available) return (sections: const <DiscoverySection>[], chips: const <HomeChip>[]);
+  static Future<({List<DiscoverySection> sections, List<HomeChip> chips})> home(
+      {String? chip}) async {
+    if (!available)
+      return (sections: const <DiscoverySection>[], chips: const <HomeChip>[]);
     final response = await _channel
         .invokeMapMethod<Object?, Object?>('home', {'chip': chip});
     return (
       sections: _sections(response?['sections']),
       chips: (response?['chips'] as List<Object?>? ?? const [])
           .whereType<Map<Object?, Object?>>()
-          .map((row) => HomeChip(
-              (row['title'] as String? ?? '').trim(),
+          .map((row) => HomeChip((row['title'] as String? ?? '').trim(),
               (row['params'] as String? ?? '').trim()))
           .where((chip) => chip.title.isNotEmpty && chip.params.isNotEmpty)
           .toList(),
@@ -103,7 +104,7 @@ class MetrolistPlatform {
                     .whereType<Map<Object?, Object?>>()
                     .toList();
             return DiscoverySection(
-              row['id'] as String? ?? 'metrolist-home',
+              row['id'] as String? ?? 'provider-home',
               row['title'] as String? ?? 'Music',
               maps('tracks').map(songFromRow).whereType<Song>(),
               artists: maps('artists')
@@ -124,8 +125,8 @@ class MetrolistPlatform {
 
   static Future<RelatedPage> relatedPage(String videoId) async {
     if (!available || videoId.isEmpty) return RelatedPage(const []);
-    final response = await _channel.invokeMapMethod<Object?, Object?>(
-        'relatedPage', {'videoId': videoId});
+    final response = await _channel
+        .invokeMapMethod<Object?, Object?>('relatedPage', {'videoId': videoId});
     return RelatedPage(
         (response?['tracks'] as List<Object?>? ?? const [])
             .whereType<Map<Object?, Object?>>()
@@ -146,8 +147,7 @@ class MetrolistPlatform {
 
   static Future<List<MoodGroup>> moods() async {
     if (!available) return const [];
-    final response =
-        await _channel.invokeMapMethod<Object?, Object?>('moods');
+    final response = await _channel.invokeMapMethod<Object?, Object?>('moods');
     final groups = <MoodGroup>[];
     for (final group in (response?['groups'] as List? ?? const [])
         .whereType<Map<Object?, Object?>>()) {
@@ -348,26 +348,5 @@ class MetrolistPlatform {
     return int.tryParse(match?.group(1) ?? '');
   }
 
-  static Song? songFromRow(Map<Object?, Object?> row) {
-    final videoId = row['videoId'] as String? ?? row['id'] as String?;
-    final title = row['title'] as String?;
-    if (videoId == null || title == null) return null;
-    return Song(
-      'yt:$videoId',
-      title,
-      row['artist'] as String? ?? 'Unknown artist',
-      row['album'] as String? ?? title,
-      const Color(0xFF24373B),
-      Icons.music_note,
-      (row['duration'] as num?)?.toInt() ?? 0,
-      videoId: videoId,
-      artworkUrl: officialTrackArtwork(row['artworkUrl'] as String?),
-      providerAlbumId: row['albumId'] as String?,
-      providerArtistId: row['artistId'] as String?,
-      providerPlaylistId: row['providerPlaylistId'] as String?,
-      providerPlaylistName: row['providerPlaylistName'] as String?,
-      explicit: row['explicit'] as bool? ?? false,
-      musicVideoType: row['musicVideoType'] as String?,
-    );
-  }
+  static Song? songFromRow(Map<Object?, Object?> row) => Song.fromRow(row);
 }

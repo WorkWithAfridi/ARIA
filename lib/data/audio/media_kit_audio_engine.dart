@@ -17,7 +17,7 @@ class MediaKitAudioEngine implements PositionedAudioEngine {
           _reportedSuccessIndex != _sourceIndex) {
         _reportedSuccessIndex = _sourceIndex;
         unawaited(
-            MetrolistPlatform.reportPlaybackSuccess(_sources[_sourceIndex]));
+            CatalogPlatform.reportPlaybackSuccess(_sources[_sourceIndex]));
       }
       _status = playing ? PlaybackStatus.playing : PlaybackStatus.paused;
       if (playing) {
@@ -153,9 +153,9 @@ class MediaKitAudioEngine implements PositionedAudioEngine {
         _watchBuffering();
         return;
       } catch (error) {
-        unawaited(MetrolistPlatform.reportPlaybackFailure(
+        unawaited(CatalogPlatform.reportPlaybackFailure(
           source,
-          httpStatus: MetrolistPlatform.httpStatusFrom(error),
+          httpStatus: CatalogPlatform.httpStatusFrom(error),
         ));
         lastError = error;
       }

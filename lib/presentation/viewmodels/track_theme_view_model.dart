@@ -56,7 +56,7 @@ class TrackThemeViewModel extends Cubit<TrackThemeState> {
       return;
     }
 
-    // Keep the previous palette during extraction, matching Metrolist's smooth
+    // Keep the previous palette during extraction for a smooth
     // transition from one artwork palette to the next.
     emit(TrackThemeState(trackId: key, seedColor: state.seedColor));
     unawaited(_extractSeed(song).then((seed) {

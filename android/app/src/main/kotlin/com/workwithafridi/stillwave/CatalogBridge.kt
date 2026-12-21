@@ -15,7 +15,7 @@ import com.metrolist.innertubex.extraction.strategy.ClientHealthMonitor
 import com.metrolist.innertubex.extraction.strategy.ClientHealthScope
 import com.metrolist.innertubex.extraction.strategy.ContentAwareFallbackStrategy
 import com.metrolist.innertubex.extraction.strategy.PlaybackClientCatalog
-import com.metrolist.shared.youtube.playback.AndroidTokenProvider
+import com.workwithafridi.stillwave.provider.AndroidTokenProvider
 import com.metrolist.innertubex.pages.AlbumItem
 import com.metrolist.innertubex.pages.ArtistItem
 import com.metrolist.innertubex.pages.BrowseLink
@@ -67,7 +67,7 @@ import kotlinx.serialization.json.contentOrNull
 import java.util.concurrent.ConcurrentHashMap
 
 /** Android adapter for the pinned InnerTubeX discovery and extraction stack. */
-internal class MetrolistBridge(context: Context, engine: FlutterEngine) : AutoCloseable {
+internal class CatalogBridge(context: Context, engine: FlutterEngine) : AutoCloseable {
     private val appContext = context.applicationContext
     private val channel = MethodChannel(engine.dartExecutor.binaryMessenger, CHANNEL)
     private val httpClient = HttpClient(OkHttp)
@@ -283,7 +283,7 @@ internal class MetrolistBridge(context: Context, engine: FlutterEngine) : AutoCl
                                     ?.joinToString("") { run -> run.jsonObject["text"]?.jsonPrimitive?.contentOrNull.orEmpty() }
                                     ?.takeIf { it.isNotBlank() }
                             }.take(8)
-                        // Metrolist pairs query completions with related recommended items.
+                        // The provider pairs query completions with related recommended items.
                         val related = sections.getOrNull(1)?.jsonObject
                             ?.get("searchSuggestionsSectionRenderer")?.jsonObject
                             ?.get("contents")?.jsonArray.orEmpty()
@@ -325,7 +325,7 @@ internal class MetrolistBridge(context: Context, engine: FlutterEngine) : AutoCl
                     result.success(emptyList<Map<String, Any?>>())
                 } else {
                     launch(result) {
-                        // Metrolist's related-song learner starts a radio queue from each
+                        // The related-song learner starts a radio queue from each
                         // played song. RDAMVM is YouTube Music's seed-radio playlist ID.
                         innerTube.watchQueue(videoId, "RDAMVM$videoId")
                             .items.items
@@ -510,7 +510,7 @@ internal class MetrolistBridge(context: Context, engine: FlutterEngine) : AutoCl
                 throw cancelled
             } catch (error: Exception) {
                 withContext(Dispatchers.Main) {
-                    result.error("metrolist_request_failed", "The request failed.", null)
+                    result.error("catalog_request_failed", "The request failed.", null)
                 }
             }
         }
@@ -713,7 +713,7 @@ internal class MetrolistBridge(context: Context, engine: FlutterEngine) : AutoCl
             }.getOrDefault(emptyList())
         }
         val feed = runCatching { withTimeoutOrNull(REQUEST_TIMEOUT_MS) { innerTube.home(null) } }.getOrNull()
-        val feedSections = browseSectionMaps(feed?.sections.orEmpty(), "metrolist-home", expand = true)
+        val feedSections = browseSectionMaps(feed?.sections.orEmpty(), "provider-home", expand = true)
         val sections = (chartsTask.await() + searchTask.await() + feedSections).distinctBy { it["id"] }
         mapOf("sections" to sections, "chips" to chipMaps(feed?.chips.orEmpty()))
     }
@@ -849,7 +849,7 @@ internal class MetrolistBridge(context: Context, engine: FlutterEngine) : AutoCl
     }
 
     private companion object {
-        const val CHANNEL = "stillwave/metrolist"
+        const val CHANNEL = "stillwave/catalog"
         const val DEFAULT_STREAM_TTL_MS = 5 * 60 * 1000L
         const val REQUEST_TIMEOUT_MS = 20_000L
     }
@@ -919,7 +919,7 @@ private class StillwaveClientHealthMonitor : ClientHealthMonitor {
 
 private class StillwavePlayerConfigRepository(context: Context) : PlayerConfigRepository {
     private val preferences =
-        context.getSharedPreferences("stillwave.metrolist.player-config", Context.MODE_PRIVATE)
+        context.getSharedPreferences("stillwave.catalog.player-config", Context.MODE_PRIVATE)
 
     override val enabled: Boolean = true
     override val sourceUrl: String = DEFAULT_SOURCE_URL

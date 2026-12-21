@@ -56,8 +56,8 @@ class YoutubeMusicRepository
 
   @override
   Future<List<Song>> searchCategory(String query, String category) async {
-    if (MetrolistPlatform.available) {
-      final songs = await MetrolistPlatform.search(query, category: category);
+    if (CatalogPlatform.available) {
+      final songs = await CatalogPlatform.search(query, category: category);
       if (songs.isNotEmpty) {
         for (final song in songs) {
           _cache[song.id] = song;
@@ -96,8 +96,8 @@ class YoutubeMusicRepository
 
   @override
   Future<SearchItemsPage> searchItems(String query, String category) async {
-    if (MetrolistPlatform.available) {
-      return MetrolistPlatform.searchItems(query, category);
+    if (CatalogPlatform.available) {
+      return CatalogPlatform.searchItems(query, category);
     }
     final songs = await searchCategory(query, category);
     return SearchItemsPage(
@@ -115,12 +115,12 @@ class YoutubeMusicRepository
 
   @override
   Future<SearchItemsPage> searchMore(String pageToken) =>
-      MetrolistPlatform.searchMore(pageToken);
+      CatalogPlatform.searchMore(pageToken);
 
   @override
   Future<SearchSuggestionData> searchSuggestions(String query) async {
-    if (MetrolistPlatform.available) {
-      return MetrolistPlatform.searchSuggestions(query);
+    if (CatalogPlatform.available) {
+      return CatalogPlatform.searchSuggestions(query);
     }
     final tracks = await searchCategory(query, 'Songs');
     return SearchSuggestionData(
@@ -138,7 +138,7 @@ class YoutubeMusicRepository
   }) async {
     kind = kind.toLowerCase();
     final page =
-        await MetrolistPlatform.collection(kind, id, pageToken: pageToken);
+        await CatalogPlatform.collection(kind, id, pageToken: pageToken);
     if (page == null) return null;
     final key = '$kind:$id';
     var metadata = _collectionMetadata[key];
@@ -231,7 +231,7 @@ class YoutubeMusicRepository
       {String query = '', bool personalized = false}) async {
     // Keep the Home feed in YouTube Music's own order and use its quick-pick
     // shelf. Search results are not a substitute for recommendation shelves.
-    final page = await MetrolistPlatform.home();
+    final page = await CatalogPlatform.home();
     if (page.chips.isNotEmpty) _chips = page.chips;
     for (final track in page.sections.expand((section) => section.tracks)) {
       _cache[track.id] = track;
@@ -241,7 +241,7 @@ class YoutubeMusicRepository
 
   @override
   Future<List<DiscoverySection>> homeChipSections(HomeChip chip) async {
-    final page = await MetrolistPlatform.home(chip: chip.params);
+    final page = await CatalogPlatform.home(chip: chip.params);
     for (final track in page.sections.expand((section) => section.tracks)) {
       _cache[track.id] = track;
     }
@@ -260,7 +260,7 @@ class YoutubeMusicRepository
         DateTime.now().difference(at) < const Duration(days: 1)) {
       return _moods!;
     }
-    final groups = await MetrolistPlatform.moods();
+    final groups = await CatalogPlatform.moods();
     if (groups.isNotEmpty) {
       _moods = groups;
       _moodsAt = DateTime.now();
@@ -270,7 +270,7 @@ class YoutubeMusicRepository
 
   @override
   Future<List<DiscoverySection>> moodSections(MoodTile tile) async {
-    final sections = await MetrolistPlatform.moodPage(tile);
+    final sections = await CatalogPlatform.moodPage(tile);
     for (final track in sections.expand((section) => section.tracks)) {
       _cache[track.id] = track;
     }
@@ -281,7 +281,7 @@ class YoutubeMusicRepository
   Future<RelatedPage> relatedPage(Song seed) async {
     final id = seed.videoId;
     if (id == null) return RelatedPage(const []);
-    final page = await MetrolistPlatform.relatedPage(id);
+    final page = await CatalogPlatform.relatedPage(id);
     for (final song in [
       ...page.tracks,
       ...page.sections.expand((section) => section.tracks)
@@ -295,7 +295,7 @@ class YoutubeMusicRepository
   Future<List<Song>> relatedTracks(Song seed) async {
     final id = seed.videoId;
     if (id == null) return const [];
-    final tracks = await MetrolistPlatform.relatedTracks(id);
+    final tracks = await CatalogPlatform.relatedTracks(id);
     for (final song in tracks) {
       _cache[song.id] = song;
     }
@@ -305,7 +305,7 @@ class YoutubeMusicRepository
   @override
   Future<RecommendationPage> recommendations(Song seed,
       {String? pageToken}) async {
-    final page = await MetrolistPlatform.recommendations(seed.videoId ?? '',
+    final page = await CatalogPlatform.recommendations(seed.videoId ?? '',
         pageToken: pageToken);
     for (final song in page.tracks) {
       _cache[song.id] = song;
@@ -320,8 +320,8 @@ class YoutubeMusicRepository
   @override
   Future<List<AudioSourceCandidate>> resolveFresh(
       Song song, List<AudioSourceCandidate> failedSources) async {
-    if (MetrolistPlatform.available) {
-      final sources = await MetrolistPlatform.resolve(
+    if (CatalogPlatform.available) {
+      final sources = await CatalogPlatform.resolve(
         song,
         failedSources.map((source) => source.uri).toSet(),
         highQuality,

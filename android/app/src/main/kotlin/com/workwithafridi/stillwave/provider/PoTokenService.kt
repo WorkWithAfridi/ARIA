@@ -1,4 +1,7 @@
-package com.metrolist.shared.youtube.playback
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Adapted from the GPL-3.0 Metrolist project (https://github.com/MetrolistGroup);
+// modified for Stillwave. See THIRD_PARTY_NOTICES.md.
+package com.workwithafridi.stillwave.provider
 
 import android.app.Service
 import android.content.Intent
