@@ -110,12 +110,29 @@ class EqualizerState {
         EqMode.parametric => parametric,
       };
 
-  AudioEqualizerSettings get settings => AudioEqualizerSettings(
-      enabled: enabled && !comparing,
+  /// What the engine plays. Hold to compare is a level-matched A/B: the curve,
+  /// tone, stereo and correction drop out, but normalization and the preamp
+  /// (with its automatic headroom) stay, so the original is not simply
+  /// louder. A louder version always sounds better, which hid what the EQ did.
+  AudioEqualizerSettings get settings {
+    final full = _settings;
+    if (!comparing || !enabled) return full;
+    return AudioEqualizerSettings(
+        enabled: true,
+        bands: List.filled(bands.length, 0.0),
+        preampDb: full.effectivePreampDb,
+        autoHeadroom: false,
+        normalize: normalize,
+        mono: mono,
+        dsp: full.dsp);
+  }
+
+  AudioEqualizerSettings get _settings => AudioEqualizerSettings(
+      enabled: enabled,
       bands: bands,
       preampDb: preampDb,
       autoHeadroom: autoHeadroom,
-      normalize: normalize && !comparing,
+      normalize: normalize,
       mono: mono,
       curve: curve,
       correction: correction?.filters ?? const [],

@@ -45,15 +45,21 @@ void main() {
     await vm.close();
   });
 
-  test('hold to compare bypasses EQ and normalization without saving',
+  test('hold to compare drops the curve but keeps the level, without saving',
       () async {
     final vm = EqualizerViewModel()..selectPreset('Rock');
+    final eq = vm.state.settings;
     vm.setComparing(true);
-    expect(vm.state.settings.enabled, isFalse);
-    expect(vm.state.settings.normalize, isFalse);
+    final original = vm.state.settings;
+    expect(original.bands.every((b) => b == 0), isTrue);
+    expect(AfChain.build(original), isEmpty);
+    expect(original.normalize, isTrue);
+    expect(original.effectivePreampDb, closeTo(eq.effectivePreampDb, 1e-9));
+    expect(AfChain.gainDb(original, 4), closeTo(AfChain.gainDb(eq, 4), 1e-9));
     expect(vm.state.enabled, isTrue);
+    expect(vm.state.bands, EqualizerViewModel.presets['Rock']);
     vm.setComparing(false);
-    expect(vm.state.settings.enabled, isTrue);
+    expect(vm.state.settings, eq);
     await vm.close();
   });
 
