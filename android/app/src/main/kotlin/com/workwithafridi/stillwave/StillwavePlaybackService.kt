@@ -9,6 +9,9 @@ import android.content.Context
 import android.media.audiofx.AudioEffect
 import android.media.audiofx.DynamicsProcessing
 import android.media.audiofx.Equalizer
+import com.workwithafridi.stillwave.core.dsp.DspSpec
+import com.workwithafridi.stillwave.core.dsp.FilterSpec
+import com.workwithafridi.stillwave.core.dsp.FilterType
 import kotlin.math.abs
 import kotlin.math.ln
 import kotlin.math.min
@@ -71,7 +74,7 @@ class StillwavePlaybackService : MediaSessionService() {
             ): AudioSink = DefaultAudioSink.Builder(context)
                 .setEnableFloatOutput(enableFloatOutput)
                 .setEnableAudioTrackPlaybackParams(enableAudioTrackPlaybackParams)
-                .setAudioProcessors(arrayOf(monoProcessor))
+                .setAudioProcessors(arrayOf(dspProcessor))
                 .build()
         }
         player = ExoPlayer.Builder(this, renderers).setWakeMode(C.WAKE_MODE_NETWORK).build()
@@ -403,7 +406,13 @@ class StillwavePlaybackService : MediaSessionService() {
         }
     }
 
-    private val monoProcessor = StillwaveMonoAudioProcessor()
+    /** Mono in the legacy path; the whole chain when [dspMode] is on (docs/AUDIO.md A2). */
+    internal val dspProcessor = StillwaveDspAudioProcessor()
+    private var dspMode = false
+    private var dspFilters: List<FilterSpec> = emptyList()
+    private var dspStereo = doubleArrayOf(0.0, 1.0, 0.0)
+    private var dspPreampDb = 0.0
+    private var monoAudio = false
     private var dynamics: DynamicsProcessing? = null
     private var dynamicsFailed = false
     private var equalizer: Equalizer? = null
@@ -422,7 +431,12 @@ class StillwavePlaybackService : MediaSessionService() {
         preampDb = intent.getDoubleExtra(EXTRA_EQ_PREAMP, 0.0).coerceIn(-12.0, MAX_PREAMP_DB)
         autoHeadroom = intent.getBooleanExtra(EXTRA_EQ_HEADROOM, true)
         normalize = intent.getBooleanExtra(EXTRA_NORMALIZE, true)
-        monoProcessor.enabled = intent.getBooleanExtra(EXTRA_MONO, false)
+        monoAudio = intent.getBooleanExtra(EXTRA_MONO, false)
+        dspProcessor.mono = monoAudio
+        dspMode = intent.getBooleanExtra(EXTRA_DSP, false)
+        dspFilters = decodeFilters(intent.getDoubleArrayExtra(EXTRA_DSP_FILTERS))
+        dspStereo = intent.getDoubleArrayExtra(EXTRA_DSP_STEREO)?.takeIf { it.size == 3 } ?: doubleArrayOf(0.0, 1.0, 0.0)
+        dspPreampDb = intent.getDoubleExtra(EXTRA_DSP_PREAMP, 0.0).coerceIn(-30.0, MAX_PREAMP_DB)
         applyEqualizer()
         return eqStatus
     }
@@ -466,6 +480,11 @@ class StillwavePlaybackService : MediaSessionService() {
 
     private fun applyEqualizer() {
         if (!::player.isInitialized) return
+        if (dspMode) {
+            applyDsp()
+            return
+        }
+        dspProcessor.spec = null
         val sessionId = player.audioSessionId
         if (effectSessionId != sessionId) releaseEqualizer()
         val gain = totalGainDb()
@@ -485,6 +504,34 @@ class StillwavePlaybackService : MediaSessionService() {
         }
         if (applyDynamics(sessionId, gain)) return
         applyLegacyEqualizer(sessionId, gain)
+    }
+
+    /**
+     * Stillwave's own DSP: the platform effects are released and the sink
+     * processor runs the shared chain with the gain, curve, stereo and limiter.
+     */
+    private fun applyDsp() {
+        if (dynamics != null || equalizer != null) releaseEqualizer()
+        val level = if (normalize && loudnessDb.isFinite()) (-loudnessDb).coerceIn(-12.0, MAX_PREAMP_DB) else 0.0
+        dspProcessor.spec = DspSpec(
+            filters = if (eqEnabled) dspFilters else emptyList(),
+            gainDb = level + if (eqEnabled) dspPreampDb else 0.0,
+            balance = dspStereo[0],
+            width = dspStereo[1],
+            crossfeed = dspStereo[2],
+            mono = monoAudio,
+        )
+        player.volume = 1f
+        effectStatus(if (eqEnabled) "active" else "bypassed")
+    }
+
+    private fun decodeFilters(raw: DoubleArray?): List<FilterSpec> {
+        if (raw == null) return emptyList()
+        val types = FilterType.values()
+        return (0 until raw.size / 4).mapNotNull { i ->
+            val type = types.getOrNull(raw[i * 4].toInt()) ?: return@mapNotNull null
+            FilterSpec(type, raw[i * 4 + 1], raw[i * 4 + 2], raw[i * 4 + 3])
+        }
     }
 
     /** Android 9+: ten fixed bands, a pre-gain that can boost, and a limiter at -1 dBFS. */
@@ -671,6 +718,10 @@ class StillwavePlaybackService : MediaSessionService() {
         const val EXTRA_LOUDNESS = "loudnessDb"
         const val EXTRA_NORMALIZE = "normalize"
         const val EXTRA_MONO = "mono"
+        const val EXTRA_DSP = "dsp"
+        const val EXTRA_DSP_FILTERS = "dspFilters"
+        const val EXTRA_DSP_STEREO = "dspStereo"
+        const val EXTRA_DSP_PREAMP = "dspPreamp"
         const val BAND_COUNT = 10
         const val MAX_PREAMP_DB = 6.0
         private val BAND_CENTERS = doubleArrayOf(31.0, 62.0, 125.0, 250.0, 500.0, 1000.0, 2000.0, 4000.0, 8000.0, 16000.0)

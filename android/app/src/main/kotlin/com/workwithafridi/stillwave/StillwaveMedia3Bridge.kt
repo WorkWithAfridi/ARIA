@@ -13,6 +13,7 @@ import android.os.Handler
 import android.os.Looper
 import androidx.core.content.ContextCompat
 import kotlin.math.ln
+import com.workwithafridi.stillwave.core.dsp.DspSpec
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodCall
@@ -66,6 +67,27 @@ internal class StillwaveMedia3Bridge(
         if (call.method == "clearNext") {
             StillwavePlaybackService.current?.clearNext()
             result.success(null)
+            return
+        }
+        if (call.method == "spectrum") {
+            // Polled by the EQ screen (about 30 times a second) while visible.
+            val processor = StillwavePlaybackService.current?.dspProcessor
+            if (processor == null) {
+                result.success(null)
+            } else {
+                processor.spectrum.active = true
+                result.success(processor.spectrum.spectrum(processor.sampleRate.toDouble(), 64).map { it.toDouble() })
+            }
+            return
+        }
+        if (call.method == "spectrumStop") {
+            StillwavePlaybackService.current?.dspProcessor?.spectrum?.active = false
+            result.success(null)
+            return
+        }
+        if (call.method == "networkMetered") {
+            val connectivity = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? android.net.ConnectivityManager
+            result.success(connectivity?.isActiveNetworkMetered ?: false)
             return
         }
         if (call.method == "equalizer") {
@@ -133,6 +155,17 @@ internal class StillwaveMedia3Bridge(
         intent.putExtra(StillwavePlaybackService.EXTRA_EQ_HEADROOM, raw?.get("autoHeadroom") as? Boolean ?: true)
         intent.putExtra(StillwavePlaybackService.EXTRA_NORMALIZE, raw?.get("normalize") as? Boolean ?: true)
         intent.putExtra(StillwavePlaybackService.EXTRA_MONO, raw?.get("mono") as? Boolean ?: false)
+        // Stillwave's own DSP (Feature.dspEngine): the full filter list,
+        // stereo and the preamp after Dart's automatic headroom.
+        val spec = DspSpec.fromMap(raw, 0.0)
+        intent.putExtra(StillwavePlaybackService.EXTRA_DSP, raw?.get("dsp") as? Boolean ?: false)
+        intent.putExtra(StillwavePlaybackService.EXTRA_DSP_FILTERS, DoubleArray(spec.filters.size * 4) { i ->
+            val f = spec.filters[i / 4]
+            when (i % 4) { 0 -> f.type.ordinal.toDouble(); 1 -> f.hz; 2 -> f.gainDb; else -> f.q }
+        })
+        intent.putExtra(StillwavePlaybackService.EXTRA_DSP_STEREO, doubleArrayOf(spec.balance, spec.width, spec.crossfeed))
+        intent.putExtra(StillwavePlaybackService.EXTRA_DSP_PREAMP,
+            (raw?.get("effectivePreampDb") as? Number)?.toDouble()?.takeIf { it.isFinite() } ?: 0.0)
     }
 
     /** Five bands at 60 Hz to 16 kHz spread over the ten fixed bands. */

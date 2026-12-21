@@ -10,6 +10,8 @@ class NativeMedia3AudioEngine
         RemoteTransportAudioEngine,
         TransitionAudioEngine,
         GaplessAudioEngine,
+        SpectrumAudioEngine,
+        NetworkAwareAudioEngine,
         OutputAwareAudioEngine {
   static const _methods = MethodChannel('stillwave/media3');
   static const _events = EventChannel('stillwave/media3/events');
@@ -130,6 +132,33 @@ class NativeMedia3AudioEngine
         _setEqStatus('unavailable');
       }
     });
+  }
+
+  @override
+  Future<List<double>?> spectrum() async {
+    if (_closed) return null;
+    try {
+      final raw = await _methods.invokeListMethod<num>('spectrum');
+      return raw?.map((v) => v.toDouble()).toList();
+    } catch (_) {
+      return null;
+    }
+  }
+
+  @override
+  Future<void> stopSpectrum() async {
+    try {
+      await _methods.invokeMethod<void>('spectrumStop');
+    } catch (_) {}
+  }
+
+  @override
+  Future<bool> isMetered() async {
+    try {
+      return await _methods.invokeMethod<bool>('networkMetered') ?? false;
+    } catch (_) {
+      return false;
+    }
   }
 
   @override

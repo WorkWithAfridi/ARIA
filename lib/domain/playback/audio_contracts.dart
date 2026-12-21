@@ -338,6 +338,23 @@ abstract interface class AudioDeviceAudioEngine implements AudioEngine {
   Future<void> selectAudioDevice(String id);
 }
 
+/// An engine that can show what is playing: a live spectrum of the
+/// processed audio (docs/AUDIO.md A6).
+abstract interface class SpectrumAudioEngine implements AudioEngine {
+  /// Magnitudes in dBFS, log-spaced 20 Hz to 20 kHz, or null when nothing is
+  /// playing. Calling it turns the tap on.
+  Future<List<double>?> spectrum();
+
+  /// Turns the tap off (the EQ screen closed).
+  Future<void> stopSpectrum();
+}
+
+/// An engine that knows whether the current network is metered (mobile data),
+/// for the Auto streaming quality.
+abstract interface class NetworkAwareAudioEngine implements AudioEngine {
+  Future<bool> isMetered();
+}
+
 abstract interface class EqualizerAudioEngine implements AudioEngine {
   bool get supportsEqualizer;
   Stream<EqualizerProcessingStatus> get equalizerStatuses;
