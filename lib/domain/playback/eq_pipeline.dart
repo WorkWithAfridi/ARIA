@@ -284,13 +284,30 @@ enum GraphicLayout {
       ];
 
   /// The gains that reproduce [curve] at this layout's centres (used when
-  /// switching layouts, so the sound carries over).
-  List<double> sample(Iterable<EqFilter> curve) => [
-        for (final hz in centres)
-          (EqResponse.magnitudeDb(curve, hz) * 2).roundToDouble() / 2
-      ]
-          .map((g) => g.clamp(-EqFilter.maxGainDb, EqFilter.maxGainDb).toDouble())
-          .toList();
+  /// switching layouts, so the sound carries over). Neighbouring peaks
+  /// overlap, so the gains are refined until the combined response matches
+  /// the target at every centre, not just set to it.
+  ///
+  /// With [fit] off the gains are the curve read at each centre, which is
+  /// what band-region equalizers (Android's DynamicsProcessing) need.
+  List<double> sample(Iterable<EqFilter> curve, {bool fit = true}) {
+    final source = curve.toList();
+    final target = [for (final hz in centres) EqResponse.magnitudeDb(source, hz)];
+    var gains = [
+      for (final g in target)
+        g.clamp(-EqFilter.maxGainDb, EqFilter.maxGainDb).toDouble()
+    ];
+    for (var pass = 0; fit && pass < 24; pass++) {
+      final heard = filters(gains);
+      gains = [
+        for (var i = 0; i < centres.length; i++)
+          (gains[i] + .6 * (target[i] - EqResponse.magnitudeDb(heard, centres[i])))
+              .clamp(-EqFilter.maxGainDb, EqFilter.maxGainDb)
+              .toDouble()
+      ];
+    }
+    return [for (final g in gains) (g * 10).roundToDouble() / 10];
+  }
 }
 
 /// Stereo processing after the EQ. Defaults leave the signal untouched.

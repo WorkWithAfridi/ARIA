@@ -153,7 +153,7 @@ class AudioEqualizerSettings {
   /// themselves, or the full pipeline sampled at the band centres.
   List<double> get legacyBands => isLegacyCurve
       ? bands
-      : GraphicLayout.ten.sample(pipeline);
+      : GraphicLayout.ten.sample(pipeline, fit: false);
 
   /// Stereo settings with [mono] folded in.
   StereoSettings get stereoOut => stereo.copyWith(mono: mono);

@@ -119,11 +119,16 @@ Something else
   });
 
   test('graphic layouts sample a curve back at their centres', () {
-    final gains = GraphicLayout.thirtyOne.sample(GraphicLayout.ten
-        .filters(const [0, 0, 0, 0, 0, 6, 0, 0, 0, 0]));
+    final source =
+        GraphicLayout.ten.filters(const [0, 0, 0, 0, 0, 6, 0, 0, 0, 0]);
+    final gains = GraphicLayout.thirtyOne.sample(source);
     expect(gains, hasLength(31));
-    expect(gains[GraphicLayout.thirtyOne.centres.indexOf(1000)],
-        closeTo(6, .6));
+    final heard = GraphicLayout.thirtyOne.filters(gains);
+    for (final hz in [125.0, 500.0, 1000.0, 2000.0, 8000.0]) {
+      expect(EqResponse.magnitudeDb(heard, hz),
+          closeTo(EqResponse.magnitudeDb(source, hz), .5),
+          reason: '$hz Hz');
+    }
   });
 
   test('filters clamp and survive a map round-trip', () {
