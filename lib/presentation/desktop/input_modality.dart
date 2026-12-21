@@ -220,8 +220,7 @@ class _TypeToFilter extends StatelessWidget {
             keyboard.isControlPressed ||
             keyboard.isAltPressed ||
             keyboard.isMetaPressed ||
-            FocusManager.instance.primaryFocus?.context?.widget
-                is EditableText) {
+            isTextFieldFocused) {
           return KeyEventResult.ignored;
         }
         final text = controller.text + character;
@@ -233,6 +232,15 @@ class _TypeToFilter extends StatelessWidget {
         return KeyEventResult.handled;
       },
       child: child);
+}
+
+/// Whether a text field has the keyboard focus. The focus node's own widget
+/// is a plain `Focus`, so look for the [EditableText] it belongs to.
+bool get isTextFieldFocused {
+  final context = FocusManager.instance.primaryFocus?.context;
+  if (context == null) return false;
+  return context.widget is EditableText ||
+      context.findAncestorWidgetOfExactType<EditableText>() != null;
 }
 
 /// Wording for text that names a gesture: [touch] on phones, [desktop] where

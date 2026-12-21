@@ -12,8 +12,7 @@ class DesktopShortcuts extends StatelessWidget {
   final GlobalKey<NavigatorState> navigatorKey;
   final Widget child;
 
-  static bool get _typing =>
-      FocusManager.instance.primaryFocus?.context?.widget is EditableText;
+  static bool get _typing => isTextFieldFocused;
 
   void _showHelp() {
     final context = navigatorKey.currentContext;
