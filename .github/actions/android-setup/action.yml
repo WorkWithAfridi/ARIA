@@ -1,0 +1,50 @@
+name: Android build setup
+description: Java 17, pinned Flutter, pub get, and optional release signing from secrets.
+inputs:
+  keystore-base64:
+    description: Base64 of the release keystore (.jks). Empty means debug signing.
+    required: false
+  keystore-password:
+    required: false
+  key-alias:
+    required: false
+  key-password:
+    required: false
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-java@v4
+      with:
+        distribution: temurin
+        java-version: "17"
+        cache: gradle
+    - uses: subosito/flutter-action@v2
+      with:
+        channel: stable
+        flutter-version: 3.50.2
+        cache: true
+    - name: Pub get
+      shell: bash
+      run: flutter pub get
+    - name: Release signing
+      shell: bash
+      env:
+        KEYSTORE_BASE64: ${{ inputs.keystore-base64 }}
+        KEYSTORE_PASSWORD: ${{ inputs.keystore-password }}
+        KEY_ALIAS: ${{ inputs.key-alias }}
+        KEY_PASSWORD: ${{ inputs.key-password }}
+      run: |
+        if [ -z "$KEYSTORE_BASE64" ]; then
+          echo "::warning::No signing secrets; release builds use the debug key."
+          exit 0
+        fi
+        dir="$RUNNER_TEMP/stillwave-signing"
+        mkdir -p "$dir"
+        echo "$KEYSTORE_BASE64" | base64 --decode > "$dir/stillwave-release.jks"
+        {
+          echo "storeFile=stillwave-release.jks"
+          echo "storePassword=$KEYSTORE_PASSWORD"
+          echo "keyAlias=${KEY_ALIAS:-stillwave}"
+          echo "keyPassword=${KEY_PASSWORD:-$KEYSTORE_PASSWORD}"
+        } > "$dir/key.properties"
+        echo "STILLWAVE_SIGNING_DIR=$dir" >> "$GITHUB_ENV"
