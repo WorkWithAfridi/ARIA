@@ -10,6 +10,8 @@
 </p>
 
 <p align="center">
+  <a href="https://github.com/WorkWithAfridi/Stillwave/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/WorkWithAfridi/Stillwave/actions/workflows/ci.yml/badge.svg"></a>
+  <a href="https://github.com/WorkWithAfridi/Stillwave/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/WorkWithAfridi/Stillwave"></a>
   <a href="LICENSE"><img alt="License: GPL-3.0" src="https://img.shields.io/badge/license-GPL--3.0-blue.svg"></a>
   <img alt="Flutter" src="https://img.shields.io/badge/Flutter-3.x-02569B?logo=flutter">
   <img alt="Platform" src="https://img.shields.io/badge/platform-Android-3DDC84?logo=android">
@@ -39,6 +41,10 @@
 - **Private by design.** No account, no backend and no analytics. Everything is stored on the device, with file backup and restore.
 - **Thoughtful onboarding.** Pick artists you love and Home is built for you on first launch.
 - **Accessible.** Reduced motion, large text and adaptive layouts from phones to wide screens.
+
+## Download
+
+Grab the latest APK from [Releases](https://github.com/WorkWithAfridi/Stillwave/releases/latest) (`arm64-v8a` fits most phones; `universal` works everywhere). Every push to `main` also builds an APK, attached to its [CI run](https://github.com/WorkWithAfridi/Stillwave/actions/workflows/ci.yml). See [CHANGELOG.md](CHANGELOG.md) for what changed.
 
 ## Getting started
 
@@ -138,7 +144,7 @@ Issues and pull requests are welcome.
 
 1. Read [AGENTS.md](AGENTS.md) for the working rules and the doc that matches your change.
 2. Follow the [design system](docs/DESIGN_SYSTEM.md) for any UI work.
-3. Keep commits focused, using conventional messages with a scope (`feat(player): …`, `fix(search): …`).
+3. Keep commits focused, using conventional messages with a scope (`feat(player): …`, `fix(search): …`). They become the changelog and release notes.
 4. Run format, analyze and tests before opening a PR.
 
 Note: every Dart file under `lib/` is a `part` of `lib/app/app.dart`. Add new files there, and put package imports only in that file.

@@ -20,6 +20,43 @@ under `android/app/src/main/kotlin/com/workwithafridi/stillwave/`.
 - Without the folder, release builds fall back to debug signing so contributors can still build.
 - `android/key.properties` and `android/signing/` stay git-ignored as a safety net.
 
+## CI and releases (GitHub Actions)
+
+- **CI** (`.github/workflows/ci.yml`) runs on every push to `main` and every PR:
+  `flutter analyze` (blocking), a format report and `flutter test` (reported, not
+  blocking yet because the suite has known failures). Pushes to `main` also build a
+  release APK (build number = run number) and attach it to the run as an artifact
+  (`stillwave-<version>-build<run>-<sha>.apk`, kept 30 days).
+- **Releases** (`.github/workflows/release.yml`) run when a `v*.*.*` tag is pushed.
+  The tag must match `version:` in `pubspec.yaml`. They build a universal APK,
+  per-ABI APKs, the AAB and `SHA256SUMS.txt`, write notes from the commits since
+  the previous tag (git-cliff, `cliff.toml`) and publish a GitHub Release. Tags with
+  a suffix (`v1.2.0-beta.1`) become pre-releases. The run can be repeated from the
+  Actions tab with an existing tag.
+- **Changelog.** `CHANGELOG.md` is generated from conventional commit messages
+  (`feat`, `fix`, `ui`, `perf`, `refactor`, `docs`, ...). Write good commit subjects:
+  they are the release notes.
+
+### Cutting a release
+
+```sh
+brew install git-cliff          # once (or: pip install git-cliff)
+scripts/release.sh 1.1.0        # bumps pubspec (build number +1), updates CHANGELOG.md, commits, tags
+git push origin main --follow-tags
+```
+
+### Signing secrets (repository settings → Secrets and variables → Actions)
+
+| Secret | Value |
+| --- | --- |
+| `ANDROID_KEYSTORE_BASE64` | `base64 -i ~/Desktop/stillwave-signing/stillwave-release.jks` |
+| `ANDROID_KEYSTORE_PASSWORD` | `storePassword` from `key.properties` |
+| `ANDROID_KEY_ALIAS` | `stillwave` |
+| `ANDROID_KEY_PASSWORD` | `keyPassword` from `key.properties` |
+
+The workflows write these to a temporary `STILLWAVE_SIGNING_DIR` and delete it after
+the build. Without them, CI APKs are debug-signed and the release workflow fails on purpose.
+
 ## Build
 
 ```sh
