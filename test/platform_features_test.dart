@@ -49,21 +49,32 @@ void main() {
     expect(android.enabled, _shipped[TargetPlatform.android]);
   });
 
-  test('Windows previews the sidecar without shipping it', () {
-    expect(Features.resolve(TargetPlatform.windows, preview: true)
-        .has(Feature.providerSidecar), isTrue);
-    expect(Features.resolve(TargetPlatform.windows, preview: false)
-        .has(Feature.providerSidecar), isFalse);
-    for (final other in TargetPlatform.values.where(
-        (p) => p != TargetPlatform.windows)) {
-      expect(Features.resolve(other, preview: true).has(Feature.providerSidecar),
-          isFalse, reason: other.name);
+  test('Windows previews its new features without shipping them', () {
+    const windowsOnly = [
+      Feature.providerSidecar,
+      Feature.mpvEngine,
+      Feature.desktopShell,
+    ];
+    for (final feature in windowsOnly) {
+      expect(
+          Features.resolve(TargetPlatform.windows, preview: true).has(feature),
+          isTrue,
+          reason: feature.name);
+      expect(
+          Features.resolve(TargetPlatform.windows, preview: false).has(feature),
+          isFalse,
+          reason: feature.name);
+      for (final other
+          in TargetPlatform.values.where((p) => p != TargetPlatform.windows)) {
+        expect(Features.resolve(other, preview: true).has(feature), isFalse,
+            reason: '${feature.name} on ${other.name}');
+      }
     }
   });
 
   test('the browser has no native features', () {
-    final web = Features.resolve(TargetPlatform.android, isWeb: true,
-        preview: false);
+    final web =
+        Features.resolve(TargetPlatform.android, isWeb: true, preview: false);
     expect(web.enabled.difference({Feature.webmAudio}), isEmpty);
   });
 

@@ -29,7 +29,8 @@ part '../core/motion/app_motion.dart';
 part '../core/platform/features.dart';
 part '../core/theme/app_theme.dart';
 part '../data/audio/just_audio_engine.dart';
-part '../data/audio/media_kit_audio_engine.dart';
+part '../data/audio/af_chain.dart';
+part '../data/audio/mpv_audio_engine.dart';
 part '../data/audio/native_media3_audio_engine.dart';
 part '../data/audio/preview_engines.dart';
 part '../data/datasources/lyrics_repository.dart';
@@ -93,6 +94,21 @@ final CacheManager artworkCacheManager = CacheManager(Config(
 
 ImageProvider<Object> artworkImageProvider(String url) => CachedNetworkImageProvider(url, cacheManager: artworkCacheManager);
 
+/// Starts the native runtimes the enabled features need. Called by `main()`
+/// outside demo mode, and by integration tests that build a live session.
+void initializePlatformRuntime() {
+  final features = Features.current;
+  if (features.has(Feature.justAudioMediaKit)) {
+    // The plugin only acts on the platform it is running on.
+    JustAudioMediaKit.ensureInitialized(linux: true, windows: true);
+  }
+  installProviderSidecar();
+  if (features.has(Feature.mediaKitRuntime) ||
+      features.has(Feature.mpvEngine)) {
+    mk.MediaKit.ensureInitialized();
+  }
+}
+
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
   // Keep decoded artwork from crowding the rest of the app on image-heavy feeds.
@@ -100,15 +116,7 @@ void main() {
     ..maximumSize = 180
     ..maximumSizeBytes = 48 << 20;
   const demo = bool.fromEnvironment('STILLWAVE_DEMO');
-  final features = Features.current;
-  if (!demo && features.has(Feature.justAudioMediaKit)) {
-    // The plugin only acts on the platform it is running on.
-    JustAudioMediaKit.ensureInitialized(linux: true, windows: true);
-  }
-  if (!demo) installProviderSidecar();
-  if (!demo && features.has(Feature.mediaKitRuntime)) {
-    mk.MediaKit.ensureInitialized();
-  }
+  if (!demo) initializePlatformRuntime();
   runApp(StillwaveApp(session: demo ? MusicSession() : MusicSession.live()));
 }
 

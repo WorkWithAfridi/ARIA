@@ -220,7 +220,9 @@ class MusicSession {
       widgets: AndroidWidgetBridge.available ? AndroidWidgetBridge() : null,
       audioEngine: Features.current.has(Feature.nativePlayback)
           ? NativeMedia3AudioEngine()
-          : JustAudioEngine());
+          : Features.current.has(Feature.mpvEngine)
+              ? MpvAudioEngine()
+              : JustAudioEngine());
   Future<void> _initialize() async {
     if (persist) await restore();
     if (persist &&

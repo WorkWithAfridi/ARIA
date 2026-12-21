@@ -47,6 +47,14 @@ enum Feature {
 
   /// `media_kit` is initialised at startup.
   mediaKitRuntime,
+
+  /// libmpv playback ([MpvAudioEngine]): gapless, equalizer, normalization,
+  /// volume. Replaces `just_audio` on desktop.
+  mpvEngine,
+
+  /// The desktop frame: now-playing bar, side panel, context menus,
+  /// keyboard shortcuts and scrollbars.
+  desktopShell,
 }
 
 /// How far a feature has rolled out on one platform.
@@ -112,6 +120,12 @@ const _featureTable = <Feature, Map<TargetPlatform, FeatureStage>>{
   },
   Feature.mediaKitRuntime: {
     TargetPlatform.android: FeatureStage.stable,
+  },
+  Feature.mpvEngine: {
+    TargetPlatform.windows: FeatureStage.preview,
+  },
+  Feature.desktopShell: {
+    TargetPlatform.windows: FeatureStage.preview,
   },
 };
 
