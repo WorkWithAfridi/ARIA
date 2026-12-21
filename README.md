@@ -8,10 +8,12 @@
   <a href="LICENSE"><img alt="License: GPL-3.0" src="https://img.shields.io/badge/license-GPL--3.0-C6F000?style=for-the-badge&labelColor=141617"></a>
   <img alt="Built with Flutter" src="https://img.shields.io/badge/Flutter-02569B?style=for-the-badge&logo=flutter&logoColor=white">
   <img alt="Android" src="https://img.shields.io/badge/Android-3DDC84?style=for-the-badge&logo=android&logoColor=white">
+  <img alt="Windows" src="https://img.shields.io/badge/Windows-0078D4?style=for-the-badge">
 </p>
 
 <p align="center">
-  <b><a href="https://github.com/WorkWithAfridi/Stillwave/releases/latest">Download the APK</a></b>
+  <b><a href="#-download">Downloads</a></b>
+  &nbsp;·&nbsp; <a href="#screenshots">Screenshots</a>
   &nbsp;·&nbsp; <a href="#-features">Features</a>
   &nbsp;·&nbsp; <a href="#%EF%B8%8F-getting-started">Build it</a>
   &nbsp;·&nbsp; <a href="#-under-the-hood">Under the hood</a>
@@ -20,15 +22,40 @@
 
 ---
 
-Most music apps want an account, a subscription, your listening data and your attention. **Stillwave wants none of that.** Open it, pick a few artists you love, and press play. Everything it learns about your taste stays on your phone.
+Most music apps want an account, a subscription, your listening data and your attention. **Stillwave wants none of that.** Open it, pick a few artists you love, and press play. Everything it learns about your taste stays on your device.
 
 It looks like a modern streaming app, with big artwork, colours that follow the cover and smooth motion. But it's free, with no ads, no tracking and no server, and every line of it is open source.
 
+## Platforms
+
+| Platform | Build status |
+| --- | --- |
+| Android | **Ready** · [APK downloads](#android-apk) |
+| Windows (x64) | **Ready** · [Installer and portable ZIP](#windows-x64) |
+| macOS | 🍳 Cooking |
+| iOS | 🍳 Cooking |
+| Linux | 🍳 Cooking |
+
+## Screenshots
+
+### Windows
+
 <p align="center">
-  <img src="docs/screenshots/home.jpg" width="23%" alt="Home">
-  <img src="docs/screenshots/player.jpg" width="23%" alt="Now playing with synced lyrics">
-  <img src="docs/screenshots/explore.jpg" width="23%" alt="Explore swipe feed">
-  <img src="docs/screenshots/library.jpg" width="23%" alt="Library">
+  <a href="docs/screenshots/windows/home.png"><img src="docs/screenshots/windows/home.png" width="48%" alt="Windows Home with quick picks and the Now playing sidebar"></a>
+  <a href="docs/screenshots/windows/player.png"><img src="docs/screenshots/windows/player.png" width="48%" alt="Windows full-screen player with synced lyrics and Up next"></a>
+</p>
+<p align="center">
+  <a href="docs/screenshots/windows/explore.png"><img src="docs/screenshots/windows/explore.png" width="48%" alt="Windows Explore feed with a preview and upcoming tracks"></a>
+  <a href="docs/screenshots/windows/library.png"><img src="docs/screenshots/windows/library.png" width="48%" alt="Windows Library with filters and the playback queue"></a>
+</p>
+
+### Android
+
+<p align="center">
+  <img src="docs/screenshots/home.jpg" width="23%" alt="Android Home">
+  <img src="docs/screenshots/player.jpg" width="23%" alt="Android Now playing with synced lyrics">
+  <img src="docs/screenshots/explore.jpg" width="23%" alt="Android Explore swipe feed">
+  <img src="docs/screenshots/library.jpg" width="23%" alt="Android Library">
 </p>
 
 ## ✨ Features
@@ -52,7 +79,7 @@ A full-screen feed of 30-second previews that start at the song's best part. Swi
 <td valign="top">
 
 ### ♾️ The queue never runs dry
-Tap any song and song radio keeps going in the same vibe for as long as you listen. Gapless transitions and loudness levelling mean nothing jumps out at you.
+Tap any song and song radio keeps going in the same vibe for as long as you listen, with gapless transitions.
 
 </td>
 <td valign="top">
@@ -82,11 +109,13 @@ Media3 background playback, lock-screen and headset controls, *Now Playing* and 
 - An onboarding that builds your Home from the artists you pick.
 - A fully offline demo mode.
 - Reduced-motion and large-text support.
-- Layouts that adapt from phones to tablets.
+- Layouts that adapt from phones to tablets and desktop windows.
 
 ## 📥 Download
 
-Grab the latest build from **[Releases](https://github.com/WorkWithAfridi/Stillwave/releases/latest)**:
+### Android APK
+
+Grab the latest APK from **[GitHub Releases](https://github.com/WorkWithAfridi/Stillwave/releases/latest)**.
 
 | File | Pick it if |
 | --- | --- |
@@ -96,23 +125,35 @@ Grab the latest build from **[Releases](https://github.com/WorkWithAfridi/Stillw
 
 It needs Android 7.0 or newer. Every push to `main` with user-facing changes ships a new release automatically, with notes in the [changelog](CHANGELOG.md).
 
+### Windows x64
+
+The Windows build is ready as a per-user installer or a portable ZIP. You can package both from source with the command in [Build on Windows](#build-on-windows).
+
+| File | How to use it |
+| --- | --- |
+| `Stillwave-X.Y.Z-windows-x64-setup.exe` | Run the installer to add Stillwave to your Start menu. |
+| `Stillwave-X.Y.Z-windows-x64.zip` | Extract the entire ZIP, then run `stillwave.exe` from the extracted folder. |
+
 ## 🛠️ Getting started
 
-You need Flutter 3.x (Dart 3.3+), the Android SDK with JDK 17, and an Android device for real streaming. You don't need an API key, an account or a server.
+Clone the project and install its Flutter dependencies. You don't need an API key, an account or a server.
 
 ```sh
 git clone https://github.com/WorkWithAfridi/Stillwave.git
 cd Stillwave
 flutter pub get
-
-flutter run -d <device-id>                        # live: real search and streaming
-flutter run --dart-define=STILLWAVE_DEMO=true     # demo: fully offline, any platform
 ```
 
-Demo mode comes with bundled artwork and simulated playback, so you can work on the UI on a laptop, on a plane or in CI.
+### Build on Android
+
+Install the Android SDK and JDK 17, then connect an Android device for real streaming.
+
+```sh
+flutter run -d <device-id>                        # live: real search and streaming
+```
 
 <details>
-<summary><b>Release builds and signing</b></summary>
+<summary><b>Android release builds and signing</b></summary>
 
 ```sh
 flutter build apk --release
@@ -122,6 +163,25 @@ flutter build appbundle --release
 Release builds look for signing files outside the repo: `~/Desktop/stillwave-signing/`, or the folder named in `STILLWAVE_SIGNING_DIR`. Without them they fall back to the debug key, so anyone can build. See [docs/RELEASE.md](docs/RELEASE.md).
 
 </details>
+
+### Build on Windows
+
+Use PowerShell with the Flutter Windows toolchain, JDK 21 and Inno Setup 6. The installer and portable ZIP are written to `build/installer/`. See the [release guide](docs/RELEASE.md#windows) for FFmpeg bundling and signing.
+
+```powershell
+pwsh tool/build_windows.ps1 -Installer -Zip
+```
+
+For development, build the catalog helper, then run the app.
+
+```powershell
+.\android\gradlew.bat -p native\desktop installDist
+flutter run -d windows
+```
+
+### Offline demo
+
+Demo mode uses bundled artwork and simulated playback. Pass `--dart-define=STILLWAVE_DEMO=true` to `flutter run`.
 
 ## 🔍 Under the hood
 
