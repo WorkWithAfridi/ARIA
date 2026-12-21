@@ -209,7 +209,29 @@ class _NowPlayingState extends State<NowPlaying> {
                                         position: s.position,
                                         positionMilliseconds:
                                             s.positionMilliseconds))),
-                          ] else
+                          ] else if (Features.current
+                                  .has(Feature.desktopPlayer) &&
+                              MediaQuery.sizeOf(context).width >= 1000)
+                            // A wide window centres the cover, lyrics and
+                            // queue in the space under the header.
+                            SliverLayoutBuilder(
+                                builder: (context, constraints) =>
+                                    SliverToBoxAdapter(
+                                        child: ConstrainedBox(
+                                            constraints: BoxConstraints(
+                                                minHeight: max(
+                                                    0,
+                                                    constraints
+                                                            .viewportMainAxisExtent -
+                                                        constraints
+                                                            .precedingScrollExtent)),
+                                            child: Center(
+                                                child: _CoverPlayerContent(
+                                                    s: s,
+                                                    lyrics: _loaded,
+                                                    artworkTag: widget
+                                                        .artworkTag)))))
+                          else
                             SliverToBoxAdapter(
                                 child: _CoverPlayerContent(
                                     s: s,

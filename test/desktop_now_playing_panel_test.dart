@@ -121,6 +121,32 @@ void main() {
     await _finish(tester, s);
   });
 
+  testWidgets('the full screen player centres its content on a wide window',
+      (tester) async {
+    final key = GlobalKey();
+    final s = await _pump(tester, const Size(1440, 1000), _desktop,
+        boundary: key);
+    s.play(s.current);
+    await tester.pump(const Duration(seconds: 1));
+    openPlayer(tester.element(find.byType(NowPlayingBar)), s);
+    for (var i = 0; i < 5; i++) {
+      await tester.pump(const Duration(milliseconds: 300));
+    }
+    final content = tester.getRect(find.byType(PlaybackControls));
+    final art = tester.getRect(find.byTooltip('View album'));
+    expect(tester.takeException(), isNull);
+    final top = art.top;
+    final bottom = content.bottom;
+    final screen = tester.getRect(find.byType(NowPlaying));
+    // Space above the cover and below the controls differ by less than the
+    // header would, instead of all of it sitting at the bottom.
+    expect(((screen.bottom - bottom) - (top - screen.top)).abs(), lessThan(120));
+    if (const bool.fromEnvironment('CAPTURE_UI')) {
+      await captureUi(tester, key, 'windows-1440-player-centred', true);
+    }
+    await _finish(tester, s);
+  });
+
   testWidgets('the bar track toggles the panel; its artwork goes full screen',
       (tester) async {
     final s = await _pump(tester, const Size(1440, 900), _desktop);
