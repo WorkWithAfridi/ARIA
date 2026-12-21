@@ -261,22 +261,25 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           pattern: release-package-*
-          path: dist
+          path: ${{ runner.temp }}/release-packages
           merge-multiple: false
       - name: Verify assets and generate checksums
+        id: assets
         env:
           TAG: ${{ needs.plan.outputs.tag }}
           VERSION: ${{ needs.plan.outputs.version }}
         run: |
           set -euo pipefail
-          mkdir assets
+          packages="$RUNNER_TEMP/release-packages"
+          assets=$(mktemp -d "$RUNNER_TEMP/release-assets.XXXXXX")
           for abi in universal arm64-v8a armeabi-v7a x86_64; do
-            cp "dist/release-package-android/stillwave-$TAG-$abi.apk" assets/
+            cp "$packages/release-package-android/stillwave-$TAG-$abi.apk" "$assets/"
           done
-          cp "dist/release-package-android/stillwave-$TAG.aab" assets/
-          cp "dist/release-package-windows/Stillwave-$VERSION-windows-x64-setup.exe" assets/
-          cp "dist/release-package-windows/Stillwave-$VERSION-windows-x64.zip" assets/
-          (cd assets && sha256sum * > SHA256SUMS.txt)
+          cp "$packages/release-package-android/stillwave-$TAG.aab" "$assets/"
+          cp "$packages/release-package-windows/Stillwave-$VERSION-windows-x64-setup.exe" "$assets/"
+          cp "$packages/release-package-windows/Stillwave-$VERSION-windows-x64.zip" "$assets/"
+          (cd "$assets" && sha256sum * > SHA256SUMS.txt)
+          echo "path=$assets" >> "$GITHUB_OUTPUT"
 
       - name: Commit version and push the release tag
         if: needs.plan.outputs.mode == 'auto'
@@ -304,5 +307,5 @@ jobs:
           name: Stillwave ${{ needs.plan.outputs.tag }}
           body_path: RELEASE_NOTES.md
           prerelease: ${{ needs.plan.outputs.prerelease }}
-          files: assets/*
+          files: ${{ steps.assets.outputs.path }}/*
           fail_on_unmatched_files: true
