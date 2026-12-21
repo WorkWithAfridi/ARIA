@@ -160,13 +160,15 @@ class StillwaveDsp(private val sampleRate: Double, private val channels: Int) {
     private val cfCoef = exp(-2 * PI * 700.0 / sampleRate)
     private val cfState = DoubleArray(2)
 
-    // Limiter: 2 ms lookahead, 60 ms release.
-    private val look = (sampleRate * 0.002).toInt().coerceAtLeast(1)
+    // Limiter: 5 ms lookahead with a smooth attack across it, 250 ms release.
+    // A gain that jumps, or recovers within a bass cycle, is audible distortion.
+    private val look = (sampleRate * 0.005).toInt().coerceAtLeast(1)
+    private val attack = 1 - exp(-5.0 / look)
     private val delay = Array(channels) { DoubleArray(look + 1) }
     private val need = DoubleArray(look + 1) { 1.0 }
     private var delayPos = 0
     private var limGain = 1.0
-    private val release = 1 - exp(-1.0 / (sampleRate * 0.06))
+    private val release = 1 - exp(-1.0 / (sampleRate * 0.25))
     private var rng = 0x2545F491
 
     /** Highest level after the limiter, as linear amplitude. */
@@ -259,9 +261,13 @@ class StillwaveDsp(private val sampleRate: Double, private val channels: Int) {
         // Attack: the lowest gain any sample in the lookahead window needs.
         var lowest = 1.0
         for (v in need) if (v < lowest) lowest = v
-        limGain = if (lowest < limGain) lowest else limGain + (min(1.0, lowest) - limGain) * release
-        data[base] = (delay[0][read] * limGain).toFloat()
-        if (channels > 1) data[base + 1] = (delay[1][read] * limGain).toFloat()
+        // Glide down over the lookahead (about 99% there when the peak plays),
+        // glide back up slowly.
+        limGain += (lowest - limGain) * (if (lowest < limGain) attack else release)
+        // The glide can leave a sliver over the ceiling; clamp that sample only.
+        val c = ceiling
+        data[base] = (delay[0][read] * limGain).coerceIn(-c, c).toFloat()
+        if (channels > 1) data[base + 1] = (delay[1][read] * limGain).coerceIn(-c, c).toFloat()
     }
 
     /** TPDF dither to 16-bit: two uniform randoms, one LSB peak. */

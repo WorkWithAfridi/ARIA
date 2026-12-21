@@ -61,6 +61,42 @@ class StillwaveDspTest {
     }
 
     @Test
+    fun limiterHoldsASteadyGainOnALoudBassTone() {
+        // A limiter that recovers within a bass cycle modulates the waveform
+        // (audible distortion). On a steady 60 Hz tone 6 dB over the ceiling,
+        // every cycle's peak should come out at the same level.
+        val dsp = StillwaveDsp(rate, 2)
+        dsp.update(DspSpec(gainDb = 6.0))
+        val frames = rate.toInt() * 2
+        val data = FloatArray(frames * 2)
+        for (i in 0 until frames) {
+            val v = (0.9 * sin(2 * PI * 60.0 * i / rate)).toFloat()
+            data[i * 2] = v; data[i * 2 + 1] = v
+        }
+        dsp.process(data, frames)
+        // Over the last half second, fit a 60 Hz sine and measure what is left:
+        // total harmonic distortion plus noise.
+        val from = frames - rate.toInt() / 2
+        var s = 0.0; var c = 0.0
+        for (i in from until frames) {
+            val w = 2 * PI * 60.0 * i / rate
+            s += data[i * 2] * sin(w); c += data[i * 2] * kotlin.math.cos(w)
+        }
+        val n = (frames - from).toDouble()
+        s *= 2 / n; c *= 2 / n
+        var residual = 0.0; var total = 0.0
+        for (i in from until frames) {
+            val w = 2 * PI * 60.0 * i / rate
+            val fit = s * sin(w) + c * kotlin.math.cos(w)
+            residual += (data[i * 2] - fit).let { it * it }
+            total += fit * fit
+        }
+        val thd = kotlin.math.sqrt(residual / total)
+        assertTrue(thd < 0.001, "limiter distortion ${thd * 100}%")
+        assertTrue(data.all { abs(it) <= dsp.ceiling + 1e-6 })
+    }
+
+    @Test
     fun changingTheCurveWhilePlayingDoesNotClick() {
         val dsp = StillwaveDsp(rate, 2)
         dsp.update(DspSpec(limiter = false))
