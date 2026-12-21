@@ -59,6 +59,7 @@ void main() {
       Feature.windowChrome,
       Feature.desktopDownloads,
       Feature.pooledPreview,
+      Feature.jumpList,
     ];
     for (final feature in windowsOnly) {
       expect(

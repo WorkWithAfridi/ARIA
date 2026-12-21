@@ -312,6 +312,11 @@ class _BarActions extends StatelessWidget {
                                   desktop.panel == DesktopPanel.queue
                               ? scheme.secondary
                               : null)),
+                  if (desktop.devices.length > 1)
+                    IconButton(
+                        tooltip: 'Audio output',
+                        onPressed: () => showOutputPicker(context),
+                        icon: const PhosphorAssetIcon(name: 'headphones')),
                   IconButton(
                       tooltip: desktop.muted ? 'Unmute (M)' : 'Mute (M)',
                       onPressed: desktop.toggleMute,

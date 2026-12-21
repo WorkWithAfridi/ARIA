@@ -68,6 +68,7 @@ part '../presentation/viewmodels/track_theme_view_model.dart';
 part '../presentation/desktop/desktop_controller.dart';
 part '../presentation/desktop/desktop_shortcuts.dart';
 part '../presentation/desktop/now_playing_bar.dart';
+part '../presentation/desktop/output_picker.dart';
 part '../presentation/desktop/player_side_panel.dart';
 part '../presentation/views/audio/audio_view.dart';
 part '../presentation/views/explore/explore_view.dart';

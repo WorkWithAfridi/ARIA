@@ -69,6 +69,9 @@ enum Feature {
   /// Window chrome that follows the app theme (dark title bar).
   windowChrome,
 
+  /// Taskbar jump list tasks that start Stillwave with a command.
+  jumpList,
+
   /// The desktop frame: now-playing bar, side panel, context menus,
   /// keyboard shortcuts and scrollbars.
   desktopShell,
@@ -158,6 +161,9 @@ const _featureTable = <Feature, Map<TargetPlatform, FeatureStage>>{
     TargetPlatform.windows: FeatureStage.preview,
   },
   Feature.windowChrome: {
+    TargetPlatform.windows: FeatureStage.preview,
+  },
+  Feature.jumpList: {
     TargetPlatform.windows: FeatureStage.preview,
   },
 };

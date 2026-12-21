@@ -87,6 +87,9 @@ class WindowsPlatform implements WidgetBridge {
 
   Future<void> setDarkTitleBar(bool dark) => _invoke('dark', {'dark': dark});
 
+  /// Taskbar jump list tasks (play mix, shuffle liked, search...).
+  Future<void> jumpList(bool enabled) => _invoke('jumpList', {'enabled': enabled});
+
   Future<void> quit() => _invoke('quit', const {});
 
   // --- WidgetBridge: launch arguments only; there are no widgets ----------

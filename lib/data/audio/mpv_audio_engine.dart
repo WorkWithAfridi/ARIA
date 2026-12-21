@@ -22,6 +22,7 @@ class MpvAudioEngine
         RemoteTransportAudioEngine,
         TransitionAudioEngine,
         OutputAwareAudioEngine,
+        AudioDeviceAudioEngine,
         VolumeAudioEngine {
   MpvAudioEngine({Stream<AudioOutputDevice>? outputs, mk.Player? player}) {
     _player = player ??
@@ -32,6 +33,7 @@ class MpvAudioEngine
     if (outputs != null) {
       _subscriptions.add(outputs.listen(_outputs.add));
     }
+    _subscriptions.add(_player.stream.audioDevices.listen(_onDevices));
     _subscriptions.add(_player.stream.playing.listen(_onPlaying));
     _subscriptions.add(_player.stream.buffering.listen(_onBuffering));
     _subscriptions.add(_player.stream.position.listen((position) {
@@ -57,6 +59,8 @@ class MpvAudioEngine
   final _snapshots = StreamController<PlaybackSnapshot>.broadcast();
   final _autoTransitions = StreamController<int>.broadcast();
   final _outputs = StreamController<AudioOutputDevice>.broadcast();
+  final _deviceChanges = StreamController<void>.broadcast();
+  String _selectedDevice = 'auto';
   final _eqStatuses = StreamController<EqualizerProcessingStatus>.broadcast();
   final _remoteCommands = StreamController<RemoteTransportCommand>.broadcast();
   final _volumes = StreamController<double>.broadcast();
@@ -112,6 +116,49 @@ class MpvAudioEngine
   Stream<int> get autoTransitions => _autoTransitions.stream;
   @override
   Stream<AudioOutputDevice> get outputs => _outputs.stream;
+
+  @override
+  List<AudioDeviceChoice> get audioDevices => [
+        AudioDeviceChoice.auto,
+        for (final device in _player.state.audioDevices)
+          if (device.name != 'auto' && !device.name.startsWith('openal'))
+            AudioDeviceChoice(device.name, _deviceLabel(device)),
+      ];
+  @override
+  String get selectedAudioDevice => _selectedDevice;
+  @override
+  Stream<void> get audioDeviceChanges => _deviceChanges.stream;
+
+  static String _deviceLabel(mk.AudioDevice device) =>
+      device.description.isEmpty ? device.name : device.description;
+
+  @override
+  Future<void> selectAudioDevice(String id) async {
+    if (_closed) return;
+    final known = audioDevices.where((device) => device.id == id);
+    final choice = known.isEmpty ? AudioDeviceChoice.auto : known.first;
+    _selectedDevice = choice.id;
+    try {
+      await _player.setAudioDevice(choice.id == 'auto'
+          ? mk.AudioDevice.auto()
+          : mk.AudioDevice(choice.id, choice.label));
+    } catch (_) {
+      _selectedDevice = 'auto';
+    }
+    _outputs.add(choice.output);
+    _deviceChanges.add(null);
+  }
+
+  void _onDevices(List<mk.AudioDevice> _) {
+    if (_closed) return;
+    // The chosen device was unplugged: go back to the system default.
+    if (_selectedDevice != 'auto' &&
+        !audioDevices.any((device) => device.id == _selectedDevice)) {
+      unawaited(selectAudioDevice('auto'));
+      return;
+    }
+    _deviceChanges.add(null);
+  }
   @override
   Stream<RemoteTransportCommand> get remoteCommands => _remoteCommands.stream;
   @override
@@ -497,6 +544,7 @@ class MpvAudioEngine
     await _snapshots.close();
     await _autoTransitions.close();
     await _outputs.close();
+    await _deviceChanges.close();
     await _eqStatuses.close();
     await _remoteCommands.close();
     await _volumes.close();

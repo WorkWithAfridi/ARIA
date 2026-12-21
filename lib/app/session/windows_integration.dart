@@ -32,6 +32,9 @@ class WindowsIntegration {
       }
       _push();
     }
+    if (Features.current.has(Feature.jumpList)) {
+      unawaited(_platform.jumpList(true));
+    }
     if (_tray) {
       _subscriptions.add(_platform.trayCommands.listen(_onTray));
       final desktop = DesktopController.instance;

@@ -178,6 +178,15 @@ class DesktopSettingsSection extends StatelessWidget {
                         'Closing the window hides Stillwave in the tray. Quit from the tray menu.'),
                     value: desktop.closeToTray,
                     onChanged: desktop.setCloseToTray),
+              if (desktop.devices.isNotEmpty)
+                ListTile(
+                    leading: const PhosphorAssetIcon(name: 'headphones'),
+                    title: const Text('Audio output'),
+                    subtitle: Text(desktop.devices
+                        .firstWhere((d) => d.id == desktop.audioDevice,
+                            orElse: () => AudioDeviceChoice.auto)
+                        .label),
+                    onTap: () => showOutputPicker(context)),
               if (Features.current.has(Feature.desktopShell))
                 ListTile(
                     leading: const PhosphorAssetIcon(name: 'list-plus'),

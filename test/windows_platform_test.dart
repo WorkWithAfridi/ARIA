@@ -35,7 +35,11 @@ void main() {
         return null;
       });
       Features.debugUse(
-          Features.only({Feature.systemMediaControls, Feature.trayPlayback}));
+          Features.only({
+        Feature.systemMediaControls,
+        Feature.trayPlayback,
+        Feature.jumpList
+      }));
     });
 
     tearDown(() {
@@ -58,6 +62,11 @@ void main() {
       final startup = calls.where((c) => c.method == 'media').length;
       expect(startup, greaterThanOrEqualTo(1));
       expect(calls.any((c) => c.method == 'tray'), isTrue);
+      expect(
+          calls
+              .where((c) => c.method == 'jumpList')
+              .map((c) => (c.arguments as Map)['enabled']),
+          [true]);
 
       s.toggle();
       await Future<void>.delayed(const Duration(milliseconds: 50));

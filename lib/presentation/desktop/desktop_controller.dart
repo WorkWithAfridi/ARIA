@@ -18,8 +18,14 @@ class DesktopController extends ChangeNotifier {
 
   /// Closing the window keeps the music playing from the tray.
   bool closeToTray = true;
+
+  /// The saved output device id; `auto` follows the system default.
+  String audioDevice = 'auto';
   bool _loaded = false;
   VolumeAudioEngine? _engine;
+  AudioDeviceAudioEngine? _devices;
+  StreamSubscription<void>? _deviceSubscription;
+  String? _pendingDevice;
 
   double get effectiveVolume => muted ? 0 : volume;
 
@@ -29,6 +35,26 @@ class DesktopController extends ChangeNotifier {
   Future<void> attach(MusicSession session, {bool dockable = true}) async {
     final engine = session._engine;
     _engine = engine is VolumeAudioEngine ? engine : null;
+    _devices = engine is AudioDeviceAudioEngine ? engine : null;
+    await _deviceSubscription?.cancel();
+    _deviceSubscription = _devices?.audioDeviceChanges.listen((_) {
+      final engine = _devices!;
+      // The saved device may show up after launch (Bluetooth reconnecting).
+      if (_pendingDevice != null &&
+          engine.audioDevices.any((d) => d.id == _pendingDevice)) {
+        final id = _pendingDevice!;
+        _pendingDevice = null;
+        unawaited(engine.selectAudioDevice(id));
+        return;
+      }
+      // Keep what the engine settled on (it falls back when a device goes).
+      if (_pendingDevice == null &&
+          engine.selectedAudioDevice != audioDevice) {
+        audioDevice = _devices!.selectedAudioDevice;
+        unawaited(_save());
+      }
+      notifyListeners();
+    });
     if (!_loaded) {
       _loaded = true;
       try {
@@ -45,6 +71,7 @@ class DesktopController extends ChangeNotifier {
           volume = ((map['volume'] as num?)?.toDouble() ?? volume).clamp(0, 1);
           muted = map['muted'] as bool? ?? false;
           closeToTray = map['closeToTray'] as bool? ?? true;
+          audioDevice = map['audioDevice'] as String? ?? 'auto';
         }
       } catch (_) {
         // Defaults are fine.
@@ -52,6 +79,14 @@ class DesktopController extends ChangeNotifier {
       notifyListeners();
     }
     await _engine?.setVolume(effectiveVolume);
+    final picker = _devices;
+    if (picker != null && audioDevice != 'auto') {
+      if (picker.audioDevices.any((d) => d.id == audioDevice)) {
+        await picker.selectAudioDevice(audioDevice);
+      } else {
+        _pendingDevice = audioDevice;
+      }
+    }
   }
 
   Future<void> _save() async {
@@ -65,6 +100,7 @@ class DesktopController extends ChangeNotifier {
             'volume': volume,
             'muted': muted,
             'closeToTray': closeToTray,
+            'audioDevice': audioDevice,
           }));
     } catch (_) {}
   }
@@ -101,6 +137,18 @@ class DesktopController extends ChangeNotifier {
   void setCloseToTray(bool value) {
     if (closeToTray == value) return;
     closeToTray = value;
+    _changed();
+  }
+
+  /// Devices to offer, or empty when the engine cannot switch output.
+  List<AudioDeviceChoice> get devices => _devices?.audioDevices ?? const [];
+
+  Future<void> selectAudioDevice(String id) async {
+    final engine = _devices;
+    if (engine == null) return;
+    _pendingDevice = null;
+    await engine.selectAudioDevice(id);
+    audioDevice = engine.selectedAudioDevice;
     _changed();
   }
 

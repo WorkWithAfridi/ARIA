@@ -8,6 +8,7 @@
 #include <string>
 #include <vector>
 
+#include "jump_list.h"
 #include "resource.h"
 
 namespace {
@@ -126,6 +127,13 @@ void StillwaveHost::OnMethod(
     BOOL dark = GetBool(*args, "dark") ? TRUE : FALSE;
     DwmSetWindowAttribute(window_, DWMWA_USE_IMMERSIVE_DARK_MODE, &dark,
                           sizeof(dark));
+    result->Success();
+  } else if (name == "jumpList" && args) {
+    if (GetBool(*args, "enabled")) {
+      BuildJumpList();
+    } else {
+      ClearJumpList();
+    }
     result->Success();
   } else if (name == "quit") {
     quitting_ = true;

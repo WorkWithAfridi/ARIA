@@ -204,6 +204,54 @@ abstract interface class OutputAwareAudioEngine implements AudioEngine {
   Stream<AudioOutputDevice> get outputs;
 }
 
+/// One place audio can be sent to.
+@immutable
+class AudioDeviceChoice {
+  const AudioDeviceChoice(this.id, this.label);
+
+  /// `auto` follows the system default.
+  final String id;
+  final String label;
+
+  static const auto = AudioDeviceChoice('auto', 'System default');
+
+  /// Best-effort kind for per-output presets, read from the device name.
+  AudioOutputDevice get output {
+    if (id == 'auto') return const AudioOutputDevice('speaker');
+    final text = label.toLowerCase();
+    if (text.contains('bluetooth') || text.contains('buds') ||
+        text.contains('airpods')) {
+      return AudioOutputDevice('bluetooth', label);
+    }
+    if (text.contains('usb')) return AudioOutputDevice('usb', label);
+    if (text.contains('headphone') || text.contains('headset') ||
+        text.contains('earphone')) {
+      return const AudioOutputDevice('wired');
+    }
+    if (text.contains('speaker')) return const AudioOutputDevice('speaker');
+    return AudioOutputDevice('other', label);
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      other is AudioDeviceChoice && other.id == id && other.label == label;
+  @override
+  int get hashCode => Object.hash(id, label);
+}
+
+/// An engine that lets the listener pick where audio goes (desktop).
+abstract interface class AudioDeviceAudioEngine implements AudioEngine {
+  /// Always starts with [AudioDeviceChoice.auto].
+  List<AudioDeviceChoice> get audioDevices;
+  String get selectedAudioDevice;
+
+  /// Fires when devices appear or disappear or the selection changes.
+  Stream<void> get audioDeviceChanges;
+
+  /// Unknown ids fall back to `auto`.
+  Future<void> selectAudioDevice(String id);
+}
+
 abstract interface class EqualizerAudioEngine implements AudioEngine {
   bool get supportsEqualizer;
   Stream<EqualizerProcessingStatus> get equalizerStatuses;
