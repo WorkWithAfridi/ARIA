@@ -52,6 +52,17 @@ enum Feature {
   /// volume. Replaces `just_audio` on desktop.
   mpvEngine,
 
+  /// System media controls (the Windows media flyout, media keys, lock
+  /// screen and headset buttons) for the current song.
+  systemMediaControls,
+
+  /// A tray icon with transport commands, and closing the window keeps the
+  /// music playing.
+  trayPlayback,
+
+  /// Window chrome that follows the app theme (dark title bar).
+  windowChrome,
+
   /// The desktop frame: now-playing bar, side panel, context menus,
   /// keyboard shortcuts and scrollbars.
   desktopShell,
@@ -125,6 +136,15 @@ const _featureTable = <Feature, Map<TargetPlatform, FeatureStage>>{
     TargetPlatform.windows: FeatureStage.preview,
   },
   Feature.desktopShell: {
+    TargetPlatform.windows: FeatureStage.preview,
+  },
+  Feature.systemMediaControls: {
+    TargetPlatform.windows: FeatureStage.preview,
+  },
+  Feature.trayPlayback: {
+    TargetPlatform.windows: FeatureStage.preview,
+  },
+  Feature.windowChrome: {
     TargetPlatform.windows: FeatureStage.preview,
   },
 };

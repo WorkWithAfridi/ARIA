@@ -1,0 +1,325 @@
+#include "stillwave_host.h"
+
+#include <dwmapi.h>
+#include <flutter/standard_method_codec.h>
+#include <shellapi.h>
+#include <shlobj.h>
+
+#include <string>
+#include <vector>
+
+#include "resource.h"
+
+namespace {
+
+constexpr UINT kTrayMessage = WM_APP + 1;
+constexpr UINT kTrayId = 1;
+constexpr UINT kMenuToggle = 1, kMenuNext = 2, kMenuPrevious = 3,
+               kMenuOpen = 4, kMenuQuit = 5;
+// Smallest window, in device-independent pixels.
+constexpr int kMinWidth = 400, kMinHeight = 600;
+
+std::wstring Widen(const std::string& text) {
+  if (text.empty()) return L"";
+  int length = MultiByteToWideChar(CP_UTF8, 0, text.c_str(),
+                                   static_cast<int>(text.size()), nullptr, 0);
+  std::wstring out(length, L'\0');
+  MultiByteToWideChar(CP_UTF8, 0, text.c_str(), static_cast<int>(text.size()),
+                      out.data(), length);
+  return out;
+}
+
+const flutter::EncodableValue* Find(const flutter::EncodableMap& map,
+                                    const char* key) {
+  auto it = map.find(flutter::EncodableValue(key));
+  return it == map.end() ? nullptr : &it->second;
+}
+
+std::wstring GetString(const flutter::EncodableMap& map, const char* key) {
+  auto* value = Find(map, key);
+  if (value && std::holds_alternative<std::string>(*value)) {
+    return Widen(std::get<std::string>(*value));
+  }
+  return L"";
+}
+
+bool GetBool(const flutter::EncodableMap& map, const char* key) {
+  auto* value = Find(map, key);
+  return value && std::holds_alternative<bool>(*value) &&
+         std::get<bool>(*value);
+}
+
+int64_t GetInt(const flutter::EncodableMap& map, const char* key) {
+  auto* value = Find(map, key);
+  if (!value) return 0;
+  if (std::holds_alternative<int32_t>(*value)) return std::get<int32_t>(*value);
+  if (std::holds_alternative<int64_t>(*value)) return std::get<int64_t>(*value);
+  return 0;
+}
+
+std::wstring PlacementFile() {
+  PWSTR path = nullptr;
+  std::wstring file;
+  if (SUCCEEDED(SHGetKnownFolderPath(FOLDERID_LocalAppData, 0, nullptr,
+                                     &path))) {
+    std::wstring dir = std::wstring(path) + L"\\Stillwave";
+    CreateDirectoryW(dir.c_str(), nullptr);
+    file = dir + L"\\window.ini";
+  }
+  CoTaskMemFree(path);
+  return file;
+}
+
+}  // namespace
+
+StillwaveHost::StillwaveHost(HWND window, flutter::BinaryMessenger* messenger)
+    : window_(window) {
+  channel_ = std::make_unique<flutter::MethodChannel<Value>>(
+      messenger, "stillwave/windows",
+      &flutter::StandardMethodCodec::GetInstance());
+  channel_->SetMethodCallHandler(
+      [this](const flutter::MethodCall<Value>& call,
+             std::unique_ptr<flutter::MethodResult<Value>> result) {
+        OnMethod(call, std::move(result));
+      });
+  media_ = std::make_unique<MediaControls>(window);
+}
+
+StillwaveHost::~StillwaveHost() {
+  SetTray(false);
+  if (channel_) channel_->SetMethodCallHandler(nullptr);
+}
+
+void StillwaveHost::Invoke(const std::string& method, Value argument) {
+  if (channel_) channel_->InvokeMethod(method, std::make_unique<Value>(argument));
+}
+
+void StillwaveHost::OnMethod(
+    const flutter::MethodCall<Value>& call,
+    std::unique_ptr<flutter::MethodResult<Value>> result) {
+  const auto& name = call.method_name();
+  const auto* args = std::get_if<flutter::EncodableMap>(call.arguments());
+  if (name == "media" && args) {
+    MediaInfo info;
+    info.has_track = GetBool(*args, "hasTrack");
+    info.title = GetString(*args, "title");
+    info.artist = GetString(*args, "artist");
+    info.album = GetString(*args, "album");
+    info.artwork = GetString(*args, "artwork");
+    info.playing = GetBool(*args, "playing");
+    info.can_next = GetBool(*args, "canNext");
+    info.can_previous = GetBool(*args, "canPrevious");
+    info.position_ms = GetInt(*args, "positionMs");
+    info.duration_ms = GetInt(*args, "durationMs");
+    media_->Update(info);
+    std::wstring tip = info.has_track && !info.title.empty()
+                           ? info.title +
+                                 (info.artist.empty() ? L"" : L" - " + info.artist)
+                           : L"Stillwave";
+    UpdateTrayTip(tip);
+    result->Success();
+  } else if (name == "tray" && args) {
+    close_to_tray_ = GetBool(*args, "closeToTray");
+    SetTray(GetBool(*args, "visible"));
+    result->Success();
+  } else if (name == "dark" && args) {
+    BOOL dark = GetBool(*args, "dark") ? TRUE : FALSE;
+    DwmSetWindowAttribute(window_, DWMWA_USE_IMMERSIVE_DARK_MODE, &dark,
+                          sizeof(dark));
+    result->Success();
+  } else if (name == "quit") {
+    quitting_ = true;
+    DestroyWindow(window_);
+    result->Success();
+  } else {
+    result->NotImplemented();
+  }
+}
+
+void StillwaveHost::SetTray(bool enabled) {
+  if (enabled == tray_added_) return;
+  NOTIFYICONDATAW data = {};
+  data.cbSize = sizeof(data);
+  data.hWnd = window_;
+  data.uID = kTrayId;
+  if (enabled) {
+    data.uFlags = NIF_MESSAGE | NIF_ICON | NIF_TIP;
+    data.uCallbackMessage = kTrayMessage;
+    data.hIcon = LoadIconW(GetModuleHandleW(nullptr),
+                           MAKEINTRESOURCEW(IDI_APP_ICON));
+    wcsncpy_s(data.szTip, tip_.c_str(), _TRUNCATE);
+    tray_added_ = Shell_NotifyIconW(NIM_ADD, &data) == TRUE;
+  } else {
+    Shell_NotifyIconW(NIM_DELETE, &data);
+    tray_added_ = false;
+  }
+}
+
+void StillwaveHost::UpdateTrayTip(const std::wstring& tip) {
+  tip_ = tip;
+  if (!tray_added_) return;
+  NOTIFYICONDATAW data = {};
+  data.cbSize = sizeof(data);
+  data.hWnd = window_;
+  data.uID = kTrayId;
+  data.uFlags = NIF_TIP;
+  wcsncpy_s(data.szTip, tip_.c_str(), _TRUNCATE);
+  Shell_NotifyIconW(NIM_MODIFY, &data);
+}
+
+void StillwaveHost::ShowMainWindow() {
+  if (IsIconic(window_)) {
+    ShowWindow(window_, SW_RESTORE);
+  } else {
+    ShowWindow(window_, IsZoomed(window_) ? SW_SHOWMAXIMIZED : SW_SHOW);
+  }
+  SetForegroundWindow(window_);
+}
+
+void StillwaveHost::ShowTrayMenu() {
+  HMENU menu = CreatePopupMenu();
+  AppendMenuW(menu, MF_STRING, kMenuToggle, L"Play / Pause");
+  AppendMenuW(menu, MF_STRING, kMenuNext, L"Next");
+  AppendMenuW(menu, MF_STRING, kMenuPrevious, L"Previous");
+  AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
+  AppendMenuW(menu, MF_STRING, kMenuOpen, L"Open Stillwave");
+  AppendMenuW(menu, MF_STRING, kMenuQuit, L"Quit");
+  POINT point;
+  GetCursorPos(&point);
+  // Required so the menu closes when the user clicks elsewhere.
+  SetForegroundWindow(window_);
+  UINT command = TrackPopupMenu(menu, TPM_RETURNCMD | TPM_RIGHTBUTTON,
+                                point.x, point.y, 0, window_, nullptr);
+  DestroyMenu(menu);
+  switch (command) {
+    case kMenuToggle:
+      Invoke("tray", Value(std::string("toggle")));
+      break;
+    case kMenuNext:
+      Invoke("tray", Value(std::string("next")));
+      break;
+    case kMenuPrevious:
+      Invoke("tray", Value(std::string("previous")));
+      break;
+    case kMenuOpen:
+      ShowMainWindow();
+      break;
+    case kMenuQuit:
+      quitting_ = true;
+      DestroyWindow(window_);
+      break;
+    default:
+      break;
+  }
+}
+
+std::optional<LRESULT> StillwaveHost::HandleMessage(HWND window, UINT message,
+                                                    WPARAM wparam,
+                                                    LPARAM lparam) {
+  switch (message) {
+    case kMediaButtonMessage: {
+      switch (static_cast<MediaAction>(wparam)) {
+        case MediaAction::kPlay:
+          Invoke("button", Value(std::string("play")));
+          break;
+        case MediaAction::kPause:
+          Invoke("button", Value(std::string("pause")));
+          break;
+        case MediaAction::kNext:
+          Invoke("button", Value(std::string("next")));
+          break;
+        case MediaAction::kPrevious:
+          Invoke("button", Value(std::string("previous")));
+          break;
+        case MediaAction::kStop:
+          Invoke("button", Value(std::string("pause")));
+          break;
+        case MediaAction::kSeek:
+          Invoke("seek", Value(static_cast<int64_t>(lparam)));
+          break;
+      }
+      return 0;
+    }
+    case kTrayMessage:
+      if (LOWORD(lparam) == WM_LBUTTONUP) {
+        ShowMainWindow();
+      } else if (LOWORD(lparam) == WM_RBUTTONUP) {
+        ShowTrayMenu();
+      }
+      return 0;
+    case WM_COPYDATA: {
+      auto* data = reinterpret_cast<COPYDATASTRUCT*>(lparam);
+      if (data && data->dwData == kLaunchCopyData) {
+        std::string args(static_cast<const char*>(data->lpData),
+                         data->cbData);
+        ShowMainWindow();
+        Invoke("launch", Value(args));
+        return TRUE;
+      }
+      return std::nullopt;
+    }
+    case WM_CLOSE:
+      if (close_to_tray_ && tray_added_ && !quitting_) {
+        SavePlacement(window);
+        ShowWindow(window, SW_HIDE);
+        return 0;
+      }
+      SavePlacement(window);
+      return std::nullopt;
+    case WM_EXITSIZEMOVE:
+      SavePlacement(window);
+      return std::nullopt;
+    case WM_GETMINMAXINFO: {
+      auto* info = reinterpret_cast<MINMAXINFO*>(lparam);
+      UINT dpi = GetDpiForWindow(window);
+      info->ptMinTrackSize.x = MulDiv(kMinWidth, dpi, 96);
+      info->ptMinTrackSize.y = MulDiv(kMinHeight, dpi, 96);
+      return 0;
+    }
+    case WM_DESTROY:
+      SetTray(false);
+      return std::nullopt;
+  }
+  return std::nullopt;
+}
+
+void StillwaveHost::SavePlacement(HWND window) {
+  if (!IsWindowVisible(window)) return;
+  WINDOWPLACEMENT placement = {};
+  placement.length = sizeof(placement);
+  if (!GetWindowPlacement(window, &placement)) return;
+  auto file = PlacementFile();
+  if (file.empty()) return;
+  auto put = [&](const wchar_t* key, long value) {
+    WritePrivateProfileStringW(L"window", key, std::to_wstring(value).c_str(),
+                               file.c_str());
+  };
+  put(L"left", placement.rcNormalPosition.left);
+  put(L"top", placement.rcNormalPosition.top);
+  put(L"right", placement.rcNormalPosition.right);
+  put(L"bottom", placement.rcNormalPosition.bottom);
+  put(L"maximized", placement.showCmd == SW_SHOWMAXIMIZED ? 1 : 0);
+}
+
+void StillwaveHost::RestorePlacement(HWND window, int* show_command) {
+  *show_command = SW_SHOWNORMAL;
+  auto file = PlacementFile();
+  if (file.empty()) return;
+  if (GetPrivateProfileIntW(L"window", L"right", -1, file.c_str()) == -1) return;
+  RECT rect;
+  rect.left = GetPrivateProfileIntW(L"window", L"left", 0, file.c_str());
+  rect.top = GetPrivateProfileIntW(L"window", L"top", 0, file.c_str());
+  rect.right = GetPrivateProfileIntW(L"window", L"right", 0, file.c_str());
+  rect.bottom = GetPrivateProfileIntW(L"window", L"bottom", 0, file.c_str());
+  // Ignore a saved window that is no longer on any connected monitor.
+  if (rect.right - rect.left < 200 || rect.bottom - rect.top < 200) return;
+  if (!MonitorFromRect(&rect, MONITOR_DEFAULTTONULL)) return;
+  WINDOWPLACEMENT placement = {};
+  placement.length = sizeof(placement);
+  placement.rcNormalPosition = rect;
+  placement.showCmd = SW_HIDE;
+  SetWindowPlacement(window, &placement);
+  if (GetPrivateProfileIntW(L"window", L"maximized", 0, file.c_str()) == 1) {
+    *show_command = SW_SHOWMAXIMIZED;
+  }
+}

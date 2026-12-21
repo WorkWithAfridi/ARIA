@@ -15,6 +15,9 @@ class DesktopController extends ChangeNotifier {
   DesktopPanel panel = DesktopPanel.queue;
   double volume = 1;
   bool muted = false;
+
+  /// Closing the window keeps the music playing from the tray.
+  bool closeToTray = true;
   bool _loaded = false;
   VolumeAudioEngine? _engine;
 
@@ -41,6 +44,7 @@ class DesktopController extends ChangeNotifier {
               panel;
           volume = ((map['volume'] as num?)?.toDouble() ?? volume).clamp(0, 1);
           muted = map['muted'] as bool? ?? false;
+          closeToTray = map['closeToTray'] as bool? ?? true;
         }
       } catch (_) {
         // Defaults are fine.
@@ -60,6 +64,7 @@ class DesktopController extends ChangeNotifier {
             'panel': panel.name,
             'volume': volume,
             'muted': muted,
+            'closeToTray': closeToTray,
           }));
     } catch (_) {}
   }
@@ -90,6 +95,12 @@ class DesktopController extends ChangeNotifier {
     volume = value.clamp(0.0, 1.0);
     if (volume > 0) muted = false;
     unawaited(_engine?.setVolume(effectiveVolume));
+    _changed();
+  }
+
+  void setCloseToTray(bool value) {
+    if (closeToTray == value) return;
+    closeToTray = value;
     _changed();
   }
 

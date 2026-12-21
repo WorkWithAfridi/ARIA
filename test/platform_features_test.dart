@@ -54,6 +54,9 @@ void main() {
       Feature.providerSidecar,
       Feature.mpvEngine,
       Feature.desktopShell,
+      Feature.systemMediaControls,
+      Feature.trayPlayback,
+      Feature.windowChrome,
     ];
     for (final feature in windowsOnly) {
       expect(

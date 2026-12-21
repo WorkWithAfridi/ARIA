@@ -1,0 +1,109 @@
+part of '../../app/app.dart';
+
+/// The Windows runner's side of the app: system media controls, the tray
+/// icon, the title bar and launch arguments from a second instance.
+/// Channel `stillwave/windows`, implemented in `windows/runner`.
+///
+/// It is also the [WidgetBridge] on Windows: a launch like
+/// `stillwave.exe --command=shuffleLiked` becomes the same [WidgetCommand]
+/// that an Android widget tap produces, so the handling code is shared.
+class WindowsPlatform implements WidgetBridge {
+  WindowsPlatform({MethodChannel? channel})
+      : _channel = channel ?? const MethodChannel('stillwave/windows') {
+    _channel.setMethodCallHandler(_onCall);
+  }
+
+  static final instance = WindowsPlatform();
+
+  final MethodChannel _channel;
+  final _buttons = StreamController<String>.broadcast();
+  final _seeks = StreamController<Duration>.broadcast();
+  final _tray = StreamController<String>.broadcast();
+  final _commands = StreamController<WidgetCommand>.broadcast();
+  List<WidgetCommand> _pending = const [];
+
+  /// `play`, `pause`, `next` or `previous` from media keys and the flyout.
+  Stream<String> get buttons => _buttons.stream;
+
+  /// A seek from the media flyout's scrubber.
+  Stream<Duration> get seeks => _seeks.stream;
+
+  /// `toggle`, `next` or `previous` from the tray menu.
+  Stream<String> get trayCommands => _tray.stream;
+
+  /// Command-line arguments of this launch, before the session exists.
+  void setLaunchArguments(Iterable<String> arguments) {
+    _pending = parseLaunchArguments(arguments);
+  }
+
+  Future<Object?> _onCall(MethodCall call) async {
+    switch (call.method) {
+      case 'button':
+        _buttons.add(call.arguments as String);
+      case 'seek':
+        _seeks.add(Duration(milliseconds: (call.arguments as num).toInt()));
+      case 'tray':
+        _tray.add(call.arguments as String);
+      case 'launch':
+        for (final command
+            in parseLaunchArguments((call.arguments as String).split('\n'))) {
+          _commands.add(command);
+        }
+    }
+    return null;
+  }
+
+  /// `--open=search` and `--command=shuffleLiked` as widget commands.
+  static List<WidgetCommand> parseLaunchArguments(Iterable<String> arguments) {
+    final commands = <WidgetCommand>[];
+    for (final argument in arguments) {
+      if (argument.startsWith('--open=')) {
+        final target = argument.substring('--open='.length);
+        if (target.isNotEmpty)
+          commands.add(WidgetCommand('open', {'target': target}));
+      } else if (argument.startsWith('--command=')) {
+        final type = argument.substring('--command='.length);
+        if (type.isNotEmpty) commands.add(WidgetCommand(type));
+      }
+    }
+    return commands;
+  }
+
+  Future<void> _invoke(String method, Map<String, Object?> arguments) async {
+    try {
+      await _channel.invokeMethod<void>(method, arguments);
+    } on MissingPluginException {
+      // Not running inside the Windows runner (tests).
+    } on PlatformException {
+      // The shell can refuse metadata; playback is unaffected.
+    }
+  }
+
+  /// The current song for the media flyout and the tray tooltip.
+  Future<void> media(Map<String, Object?> info) => _invoke('media', info);
+
+  Future<void> tray({required bool visible, required bool closeToTray}) =>
+      _invoke('tray', {'visible': visible, 'closeToTray': closeToTray});
+
+  Future<void> setDarkTitleBar(bool dark) => _invoke('dark', {'dark': dark});
+
+  Future<void> quit() => _invoke('quit', const {});
+
+  // --- WidgetBridge: launch arguments only; there are no widgets ----------
+
+  @override
+  Stream<WidgetCommand> get commands => _commands.stream;
+
+  @override
+  Future<void> update(Map<String, Object?> snapshot) async {}
+
+  @override
+  Future<List<WidgetCommand>> takePending() async {
+    final pending = _pending;
+    _pending = const [];
+    return pending;
+  }
+
+  @override
+  Future<bool> pin(String widget) async => false;
+}

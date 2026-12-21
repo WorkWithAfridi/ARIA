@@ -43,6 +43,10 @@ void main() {
         await waitFor(() => s.playing && s.position >= 2, 'first track plays');
         expect(s.current.id, first.id);
 
+        // System media controls (media flyout, media keys).
+        final integration = WindowsIntegration(s, WindowsPlatform.instance)
+          ..start();
+        await Future<void>.delayed(const Duration(seconds: 6));
         s.selectPreset('Bass');
         await Future<void>.delayed(const Duration(seconds: 2));
         expect(s.playing, true, reason: 'still playing after EQ preset');
@@ -60,6 +64,7 @@ void main() {
         await waitFor(() => s.current.id == second.id && s.playing,
             'auto-advance to the second track');
         await waitFor(() => s.position >= 2, 'second track plays');
+        await integration.dispose();
       });
     } finally {
       await tester.pumpWidget(const SizedBox());

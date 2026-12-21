@@ -19,6 +19,11 @@ class DesktopShortcuts extends StatelessWidget {
         if (!_typing) action();
       };
 
+  void _showHelp() {
+    final context = navigatorKey.currentContext;
+    if (context != null) showShortcutHelp(context);
+  }
+
   void _tab(int tab) {
     navigatorKey.currentState?.popUntil((r) => r.isFirst);
     s.selectTab(tab);
@@ -87,33 +92,6 @@ class DesktopShortcuts extends StatelessWidget {
           navigatorKey.currentState?.maybePop(),
     }, child: child);
   }
-
-  void _showHelp() {
-    final context = navigatorKey.currentContext;
-    if (context == null) return;
-    showDialog<void>(
-        context: context,
-        builder: (c) => AlertDialog(
-                title: const Text('Keyboard shortcuts'),
-                content: SizedBox(
-                    width: 420,
-                    child: SingleChildScrollView(
-                        child: Column(mainAxisSize: MainAxisSize.min, children: [
-                      for (final row in desktopShortcutHelp)
-                        Padding(
-                            padding: const EdgeInsets.symmetric(vertical: 4),
-                            child: Row(children: [
-                              Expanded(child: Text(row.$2)),
-                              Text(row.$1,
-                                  style: Theme.of(c).textTheme.labelLarge),
-                            ])),
-                    ]))),
-                actions: [
-                  TextButton(
-                      onPressed: () => Navigator.pop(c),
-                      child: const Text('Close'))
-                ]));
-  }
 }
 
 /// Key label and what it does, for the help dialog and the docs.
@@ -156,4 +134,57 @@ class _DesktopHostState extends State<DesktopHost> {
 
   @override
   Widget build(BuildContext context) => widget.child;
+}
+
+/// The shortcut list as a dialog.
+void showShortcutHelp(BuildContext context) => showDialog<void>(
+    context: context,
+    builder: (c) => AlertDialog(
+            title: const Text('Keyboard shortcuts'),
+            content: SizedBox(
+                width: 420,
+                child: SingleChildScrollView(
+                    child: Column(mainAxisSize: MainAxisSize.min, children: [
+                  for (final row in desktopShortcutHelp)
+                    Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 4),
+                        child: Row(children: [
+                          Expanded(child: Text(row.$2)),
+                          Text(row.$1, style: Theme.of(c).textTheme.labelLarge),
+                        ])),
+                ]))),
+            actions: [
+              TextButton(
+                  onPressed: () => Navigator.pop(c), child: const Text('Close'))
+            ]));
+
+/// Settings that only exist on desktop.
+class DesktopSettingsSection extends StatelessWidget {
+  const DesktopSettingsSection({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final desktop = DesktopController.instance;
+    return ListenableBuilder(
+        listenable: desktop,
+        builder: (context, _) =>
+            _FlatSettingsSection(title: 'Desktop', children: [
+              if (Features.current.has(Feature.trayPlayback))
+                SwitchListTile(
+                    secondary: const PhosphorAssetIcon(name: 'minus-circle'),
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Keep playing when closed'),
+                    subtitle: const Text(
+                        'Closing the window hides Stillwave in the tray. Quit from the tray menu.'),
+                    value: desktop.closeToTray,
+                    onChanged: desktop.setCloseToTray),
+              if (Features.current.has(Feature.desktopShell))
+                ListTile(
+                    leading: const PhosphorAssetIcon(name: 'list-plus'),
+                    title: const Text('Keyboard shortcuts'),
+                    subtitle:
+                        const Text('Space, Ctrl+arrows, Ctrl+1–4 and more'),
+                    onTap: () => showShortcutHelp(context)),
+            ]));
+  }
 }

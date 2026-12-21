@@ -217,7 +217,11 @@ class MusicSession {
   factory MusicSession.live({bool persist = true}) => MusicSession(
       persist: persist,
       repository: YoutubeMusicRepository(),
-      widgets: AndroidWidgetBridge.available ? AndroidWidgetBridge() : null,
+      widgets: AndroidWidgetBridge.available
+          ? AndroidWidgetBridge()
+          : Features.current.has(Feature.systemMediaControls)
+              ? WindowsPlatform.instance
+              : null,
       audioEngine: Features.current.has(Feature.nativePlayback)
           ? NativeMedia3AudioEngine()
           : Features.current.has(Feature.mpvEngine)

@@ -115,6 +115,11 @@ class SettingsPage extends StatelessWidget {
                         const SizedBox(height: 28),
                         connection
                       ],
+                      if (Features.current.has(Feature.trayPlayback) ||
+                          Features.current.has(Feature.desktopShell)) ...[
+                        const SizedBox(height: 28),
+                        const DesktopSettingsSection(),
+                      ],
                       const SizedBox(height: 28),
                       _FlatSettingsSection(title: 'Make it yours', children: [
                         ListTile(

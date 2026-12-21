@@ -38,6 +38,7 @@ part '../data/datasources/metrolist_platform.dart';
 part '../data/datasources/backup_files.dart';
 part '../data/datasources/permissions_platform.dart';
 part '../data/datasources/provider_transport.dart';
+part '../data/datasources/windows_platform.dart';
 part '../data/datasources/widget_platform.dart';
 part '../data/datasources/youtube_music_discovery.dart';
 part '../data/repositories/mock_music_repository.dart';
@@ -87,6 +88,7 @@ part 'session/listening_profile.dart';
 part 'session/music_session.dart';
 part 'session/search_feed.dart';
 part 'session/widget_sync.dart';
+part 'session/windows_integration.dart';
 
 /// Artwork is fetched once and reused across screens and app launches.
 /// A bounded object count and expiry keep the cache from growing indefinitely.
@@ -113,14 +115,17 @@ void initializePlatformRuntime() {
   }
 }
 
-void main() {
+void main([List<String> arguments = const []]) {
   WidgetsFlutterBinding.ensureInitialized();
   // Keep decoded artwork from crowding the rest of the app on image-heavy feeds.
   PaintingBinding.instance.imageCache
     ..maximumSize = 180
     ..maximumSizeBytes = 48 << 20;
   const demo = bool.fromEnvironment('STILLWAVE_DEMO');
-  if (!demo) initializePlatformRuntime();
+  if (!demo) {
+    initializePlatformRuntime();
+    WindowsPlatform.instance.setLaunchArguments(arguments);
+  }
   runApp(StillwaveApp(session: demo ? MusicSession() : MusicSession.live()));
 }
 
@@ -138,13 +143,24 @@ class _StillwaveAppState extends State<StillwaveApp> {
   late final trackTheme = TrackThemeViewModel(state.playback, state.preferences);
   final _navigatorKey = GlobalKey<NavigatorState>();
 
-  /// Desktop keyboard control and state around the app; nothing elsewhere.
-  Widget _desktopFrame(Widget child) => Features.current.has(Feature.desktopShell)
-      ? DesktopHost(
+  /// Desktop keyboard control, state and Windows shell integration around the
+  /// app. Each layer exists only when its feature is on.
+  Widget _desktopFrame(Widget child) {
+    final features = Features.current;
+    var framed = child;
+    if (features.has(Feature.desktopShell)) {
+      framed = DesktopHost(
           s: state,
           child: DesktopShortcuts(
-              s: state, navigatorKey: _navigatorKey, child: child))
-      : child;
+              s: state, navigatorKey: _navigatorKey, child: framed));
+    }
+    if (features.has(Feature.systemMediaControls) ||
+        features.has(Feature.trayPlayback) ||
+        features.has(Feature.windowChrome)) {
+      framed = WindowsIntegrationHost(s: state, child: framed);
+    }
+    return framed;
+  }
   StreamSubscription<TrackThemeState>? _seedSubscription;
   @override
   void initState() {
