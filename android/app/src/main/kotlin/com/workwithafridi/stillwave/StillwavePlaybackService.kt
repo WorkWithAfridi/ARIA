@@ -516,9 +516,11 @@ class StillwavePlaybackService : MediaSessionService() {
         dspProcessor.spec = DspSpec(
             filters = if (eqEnabled) dspFilters else emptyList(),
             gainDb = level + if (eqEnabled) dspPreampDb else 0.0,
-            balance = dspStereo[0],
-            width = dspStereo[1],
-            crossfeed = dspStereo[2],
+            // Compare and EQ off bypass the stereo controls too (mono stays,
+            // it is an accessibility setting).
+            balance = if (eqEnabled) dspStereo[0] else 0.0,
+            width = if (eqEnabled) dspStereo[1] else 1.0,
+            crossfeed = if (eqEnabled) dspStereo[2] else 0.0,
             mono = monoAudio,
         )
         player.volume = 1f
