@@ -17,6 +17,12 @@ const _shipped = <TargetPlatform, Set<Feature>>{
     Feature.notificationPermission,
     Feature.webmAudio,
     Feature.mediaKitRuntime,
+    Feature.dspEngine,
+    Feature.parametricEq,
+    Feature.headphoneCorrection,
+    Feature.audioAnalyzer,
+    Feature.audioQuality,
+    Feature.originalDownloads,
   },
   TargetPlatform.windows: {
     Feature.webmAudio,
@@ -37,6 +43,11 @@ const _shipped = <TargetPlatform, Set<Feature>>{
     Feature.desktopExplore,
     Feature.desktopPlayer,
     Feature.desktopLayouts,
+    Feature.parametricEq,
+    Feature.desktopDsp,
+    Feature.headphoneCorrection,
+    Feature.audioQuality,
+    Feature.originalDownloads,
   },
   TargetPlatform.linux: {Feature.webmAudio, Feature.justAudioMediaKit},
   TargetPlatform.iOS: <Feature>{},
@@ -44,19 +55,14 @@ const _shipped = <TargetPlatform, Set<Feature>>{
   TargetPlatform.fuchsia: {Feature.webmAudio},
 };
 
-/// Built but unproven on Android (docs/AUDIO.md); on in debug builds only.
-const _androidPreview = <Feature>{
+const _audioFeatures = <Feature>{
   Feature.dspEngine,
   Feature.parametricEq,
+  Feature.desktopDsp,
   Feature.headphoneCorrection,
   Feature.audioAnalyzer,
   Feature.audioQuality,
   Feature.originalDownloads,
-};
-
-const _audioPreview = <Feature>{
-  ..._androidPreview,
-  Feature.desktopDsp,
 };
 
 void main() {
@@ -80,23 +86,23 @@ void main() {
   test('a change to one platform does not move another', () {
     // Android's behaviour must not depend on any other platform's row.
     final android = Features.resolve(TargetPlatform.android, preview: true);
-    expect(android.enabled, {
-      ..._shipped[TargetPlatform.android]!,
-      ..._androidPreview,
-    });
+    expect(android.enabled, _shipped[TargetPlatform.android]);
   });
 
-  test('audio features are preview only and stay off on Apple platforms', () {
-    for (final platform in [TargetPlatform.iOS, TargetPlatform.macOS]) {
+  test('audio rollout is limited to Android and Windows', () {
+    for (final platform in TargetPlatform.values.where(
+      (p) => p != TargetPlatform.android && p != TargetPlatform.windows,
+    )) {
       final features = Features.resolve(platform, preview: true);
-      for (final feature in _audioPreview) {
+      for (final feature in _audioFeatures) {
         expect(features.has(feature), isFalse,
             reason: '${feature.name} on ${platform.name}');
       }
     }
   });
 
-  test('Windows ships its desktop features and no other platform gets them', () {
+  test('Windows ships its desktop features and no other platform gets them',
+      () {
     const windowsOnly = [
       Feature.providerSidecar,
       Feature.mpvEngine,
@@ -113,6 +119,7 @@ void main() {
       Feature.desktopExplore,
       Feature.desktopPlayer,
       Feature.desktopLayouts,
+      Feature.desktopDsp,
     ];
     for (final feature in windowsOnly) {
       expect(

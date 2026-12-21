@@ -232,31 +232,31 @@ const _featureTable = <Feature, Map<TargetPlatform, FeatureStage>>{
   Feature.desktopLayouts: {
     TargetPlatform.windows: FeatureStage.stable,
   },
-  // docs/AUDIO.md. Everything starts at preview; macOS joins with its engine.
+  // Audio rollout (docs/AUDIO.md).
   Feature.dspEngine: {
-    TargetPlatform.android: FeatureStage.preview,
+    TargetPlatform.android: FeatureStage.stable,
   },
   Feature.parametricEq: {
-    TargetPlatform.android: FeatureStage.preview,
-    TargetPlatform.windows: FeatureStage.preview,
+    TargetPlatform.android: FeatureStage.stable,
+    TargetPlatform.windows: FeatureStage.stable,
   },
   Feature.desktopDsp: {
-    TargetPlatform.windows: FeatureStage.preview,
+    TargetPlatform.windows: FeatureStage.stable,
   },
   Feature.headphoneCorrection: {
-    TargetPlatform.android: FeatureStage.preview,
-    TargetPlatform.windows: FeatureStage.preview,
+    TargetPlatform.android: FeatureStage.stable,
+    TargetPlatform.windows: FeatureStage.stable,
   },
   Feature.audioAnalyzer: {
-    TargetPlatform.android: FeatureStage.preview,
+    TargetPlatform.android: FeatureStage.stable,
   },
   Feature.audioQuality: {
-    TargetPlatform.android: FeatureStage.preview,
-    TargetPlatform.windows: FeatureStage.preview,
+    TargetPlatform.android: FeatureStage.stable,
+    TargetPlatform.windows: FeatureStage.stable,
   },
   Feature.originalDownloads: {
-    TargetPlatform.android: FeatureStage.preview,
-    TargetPlatform.windows: FeatureStage.preview,
+    TargetPlatform.android: FeatureStage.stable,
+    TargetPlatform.windows: FeatureStage.stable,
   },
 };
 

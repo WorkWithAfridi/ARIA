@@ -68,18 +68,18 @@ back for a build: `--dart-define=STILLWAVE_FEATURES=-mpvEngine` (or any name).
 
 ## Audio rollout (docs/AUDIO.md)
 
-The audio flags are `preview` and off on iOS, macOS, Linux and web (a test in
-`test/platform_features_test.dart` checks Apple platforms):
+The audio flags below are enabled by default in release builds on the listed
+platforms. The feature tests pin their platform availability.
 
 | Flag | Android | Windows | What it turns on |
 | --- | --- | --- | --- |
-| `dspEngine` | preview | — | Stillwave DSP in the Media3 sink instead of `DynamicsProcessing` |
-| `desktopDsp` | — | preview | `AfChain` v2 filter probe and the exclusive output setting |
-| `parametricEq` | preview | preview | 15/31 bands, parametric editor, tone and stereo controls |
-| `headphoneCorrection` | preview | preview | AutoEQ search and per-output correction |
-| `audioAnalyzer` | preview | — | Live spectrum behind the curve |
-| `audioQuality` | preview | preview | Auto/High/Data saver, Opus first, stream info |
-| `originalDownloads` | preview | preview | Original downloads (default) and MP3 at 320 kbps |
+| `dspEngine` | stable | — | Stillwave DSP in the Media3 sink instead of `DynamicsProcessing` |
+| `desktopDsp` | — | stable | `AfChain` v2 filter probe and the exclusive output setting |
+| `parametricEq` | stable | stable | 15/31 bands, parametric editor, tone and stereo controls |
+| `headphoneCorrection` | stable | stable | AutoEQ search and per-output correction |
+| `audioAnalyzer` | stable | — | Live spectrum behind the curve |
+| `audioQuality` | stable | stable | Auto/High/Data saver, Opus first, stream info |
+| `originalDownloads` | stable | stable | Original downloads (default) and MP3 at 320 kbps |
 
-Turn them on for a build with
-`--dart-define=STILLWAVE_FEATURES=+dspEngine,+parametricEq` (or any names).
+On Windows, the available libmpv filters determine which effects run. The
+stock library uses the 31-band fallback described in [AUDIO.md](AUDIO.md#81-findings-so-far).

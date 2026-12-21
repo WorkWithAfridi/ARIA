@@ -180,7 +180,7 @@ the JVM and reused.
     playback state stream (AGENTS.md: keep progress paths light).
   - No `Visualizer` API, so no RECORD_AUDIO permission.
 - **Fallback:** `DynamicsProcessing` and the legacy `Equalizer` stay.
-  - Flag **`dspEngine`** (Android, preview) chooses the new path.
+  - Flag **`dspEngine`** enables this path by default on Android.
   - If the processor fails to configure, the service falls back to DP and
     reports `EqualizerProcessingStatus.fallback`.
 - **Cost estimate:**
@@ -367,6 +367,9 @@ the flag still at `preview` until the ear checklist passes on that platform.
 ---
 
 ## 8. Done list
+
+The implemented audio flags are stable on Android and Windows. See the
+[platform matrix](PLATFORM_FEATURES.md#audio-rollout-docsaudiomd) for availability.
 
 - [x] A0 findings (partial, see 8.1). Not yet measured on a device: float
       output, codec/bitrate across 20 tracks.
