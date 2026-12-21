@@ -84,16 +84,6 @@ Media3 background playback, lock-screen and headset controls, *Now Playing* and 
 - Reduced-motion and large-text support.
 - Layouts that adapt from phones to tablets.
 
-## 📸 Screenshots
-
-| Home | Search | Player | Equalizer |
-| :---: | :---: | :---: | :---: |
-| <img src="docs/screenshots/home.jpg" width="200" alt="Home"> | <img src="docs/screenshots/search.jpg" width="200" alt="Search"> | <img src="docs/screenshots/player.jpg" width="200" alt="Now playing with synced lyrics"> | <img src="docs/screenshots/equalizer.jpg" width="200" alt="Equalizer"> |
-
-| Library | Explore | Playlist |
-| :---: | :---: | :---: |
-| <img src="docs/screenshots/library.jpg" width="200" alt="Library"> | <img src="docs/screenshots/explore.jpg" width="200" alt="Explore swipe feed"> | <img src="docs/screenshots/playlist.jpg" width="200" alt="Generated playlist"> |
-
 ## 📥 Download
 
 Grab the latest build from **[Releases](https://github.com/WorkWithAfridi/Stillwave/releases/latest)**:
