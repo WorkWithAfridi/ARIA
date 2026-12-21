@@ -14,6 +14,7 @@ add_executable(${BINARY_NAME} WIN32
   "media_controls.cpp"
   "stillwave_host.cpp"
   "utils.cpp"
+  "webview_host.cpp"
   "win32_window.cpp"
   "${FLUTTER_MANAGED_DIR}/generated_plugin_registrant.cc"
   "Runner.rc"
@@ -34,10 +35,24 @@ target_compile_definitions(${BINARY_NAME} PRIVATE "FLUTTER_VERSION_BUILD=${FLUTT
 # Disable Windows macros that collide with C++ standard library functions.
 target_compile_definitions(${BINARY_NAME} PRIVATE "NOMINMAX")
 
+# WebView2 SDK (headers and static loader) from the pinned NuGet package. The
+# runtime itself ships with Windows 11 and current Windows 10 (Evergreen).
+set(WEBVIEW2_VERSION "1.0.4314.35")
+set(WEBVIEW2_SHA256 "90778deb1b77e36292828b4b5833c9255c27533f40e0ddd55891ae718944edc4")
+set(WEBVIEW2_DIR "${CMAKE_BINARY_DIR}/webview2-${WEBVIEW2_VERSION}")
+if(NOT EXISTS "${WEBVIEW2_DIR}/build/native/include/WebView2.h")
+  file(DOWNLOAD
+    "https://www.nuget.org/api/v2/package/Microsoft.Web.WebView2/${WEBVIEW2_VERSION}"
+    "${WEBVIEW2_DIR}.nupkg" EXPECTED_HASH SHA256=${WEBVIEW2_SHA256} SHOW_PROGRESS)
+  file(ARCHIVE_EXTRACT INPUT "${WEBVIEW2_DIR}.nupkg" DESTINATION "${WEBVIEW2_DIR}")
+endif()
+target_include_directories(${BINARY_NAME} PRIVATE "${WEBVIEW2_DIR}/build/native/include")
+target_link_libraries(${BINARY_NAME} PRIVATE "${WEBVIEW2_DIR}/build/native/x64/WebView2LoaderStatic.lib")
+
 # Add dependency libraries and include directories. Add any application-specific
 # dependencies here.
 target_link_libraries(${BINARY_NAME} PRIVATE flutter flutter_wrapper_app)
-target_link_libraries(${BINARY_NAME} PRIVATE "dwmapi.lib" "windowsapp.lib" "shell32.lib" "propsys.lib" "ole32.lib")
+target_link_libraries(${BINARY_NAME} PRIVATE "dwmapi.lib" "windowsapp.lib" "shell32.lib" "propsys.lib" "ole32.lib" "shlwapi.lib" "version.lib")
 # C++/WinRT headers (system media transport controls) are noisier than /W4.
 target_compile_definitions(${BINARY_NAME} PRIVATE _SILENCE_EXPERIMENTAL_COROUTINE_DEPRECATION_WARNINGS)
 target_compile_options(${BINARY_NAME} PRIVATE /wd4458 /wd4189 /wd4702 /wd4244)

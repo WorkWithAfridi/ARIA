@@ -151,6 +151,30 @@ void StillwaveHost::OnMethod(
     } catch (const std::exception& error) {
       result->Error("dialog", error.what());
     }
+  } else if (name == "potoken" && args) {
+    // The sidecar drives a hidden WebView2 through Dart: load a page, run
+    // scripts, close. Events come back on the same channel as JSON text.
+    const std::string op = [&] {
+      auto* value = Find(*args, "op");
+      return value && std::holds_alternative<std::string>(*value)
+                 ? std::get<std::string>(*value)
+                 : std::string();
+    }();
+    if (!webview_) {
+      webview_ = std::make_unique<WebViewHost>(
+          [this](const std::string& json) { Invoke("potoken", Value(json)); });
+    }
+    if (op == "load") {
+      auto* html = Find(*args, "html");
+      webview_->Load(html && std::holds_alternative<std::string>(*html)
+                         ? std::get<std::string>(*html)
+                         : std::string());
+    } else if (op == "eval") {
+      webview_->Eval(GetString(*args, "script"));
+    } else if (op == "close") {
+      webview_->Close();
+    }
+    result->Success();
   } else if (name == "quit") {
     quitting_ = true;
     DestroyWindow(window_);

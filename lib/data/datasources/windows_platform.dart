@@ -20,6 +20,7 @@ class WindowsPlatform implements WidgetBridge {
   final _seeks = StreamController<Duration>.broadcast();
   final _tray = StreamController<String>.broadcast();
   final _commands = StreamController<WidgetCommand>.broadcast();
+  final _webview = StreamController<Map<String, Object?>>.broadcast();
   List<WidgetCommand> _pending = const [];
 
   /// `play`, `pause`, `next` or `previous` from media keys and the flyout.
@@ -44,6 +45,12 @@ class WindowsPlatform implements WidgetBridge {
         _seeks.add(Duration(milliseconds: (call.arguments as num).toInt()));
       case 'tray':
         _tray.add(call.arguments as String);
+      case 'potoken':
+        // Events from the hidden WebView2 (JSON text from the runner).
+        try {
+          final event = jsonDecode(call.arguments as String);
+          if (event is Map) _webview.add(Map<String, Object?>.from(event));
+        } catch (_) {}
       case 'launch':
         for (final command
             in parseLaunchArguments((call.arguments as String).split('\n'))) {
@@ -86,6 +93,14 @@ class WindowsPlatform implements WidgetBridge {
       _invoke('tray', {'visible': visible, 'closeToTray': closeToTray});
 
   Future<void> setDarkTitleBar(bool dark) => _invoke('dark', {'dark': dark});
+
+  /// Events from the hidden WebView2 that mints PoTokens: `ready` (with the
+  /// user agent), `message` (a `PoTokenBridge` call), `error` and `dead`.
+  Stream<Map<String, Object?>> get webviewEvents => _webview.stream;
+
+  /// Drives that WebView2: `load` (html), `eval` (script) or `close`.
+  Future<void> webview(String op, [Map<String, Object?> arguments = const {}]) =>
+      _invoke('potoken', {'op': op, ...arguments});
 
   /// Taskbar jump list tasks (play mix, shuffle liked, search...).
   Future<void> jumpList(bool enabled) => _invoke('jumpList', {'enabled': enabled});

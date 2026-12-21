@@ -11,6 +11,7 @@
 #include <string>
 
 #include "media_controls.h"
+#include "webview_host.h"
 
 // Identifies a command-line forward from a second instance (WM_COPYDATA).
 constexpr ULONG_PTR kLaunchCopyData = 0x53574C43;  // 'SWLC'
@@ -47,6 +48,7 @@ class StillwaveHost {
   HWND window_;
   std::unique_ptr<flutter::MethodChannel<Value>> channel_;
   std::unique_ptr<MediaControls> media_;
+  std::unique_ptr<WebViewHost> webview_;
   bool tray_added_ = false;
   bool close_to_tray_ = false;
   bool quitting_ = false;
