@@ -53,7 +53,17 @@ Name: "{autodesktop}\Stillwave"; Filename: "{app}\stillwave.exe"; Tasks: desktop
 
 [Run]
 Filename: "{app}\stillwave.exe"; Description: "Start Stillwave"; Flags: nowait postinstall skipifsilent
+; In-app updates run the setup with /SILENT /RELAUNCH=1 (docs/UPDATES.md): the
+; progress window shows, then Stillwave starts again.
+Filename: "{app}\stillwave.exe"; Description: "Start Stillwave"; Flags: nowait postinstall; Check: ShouldRelaunch
 
 [UninstallDelete]
 ; Settings, library and downloads stay; only caches that can be rebuilt go.
 Type: filesandordirs; Name: "{localappdata}\Stillwave\core\cache"
+
+[Code]
+// True for the silent update started from inside Stillwave (/RELAUNCH=1).
+function ShouldRelaunch: Boolean;
+begin
+  Result := ExpandConstant('{param:RELAUNCH|0}') = '1';
+end;
