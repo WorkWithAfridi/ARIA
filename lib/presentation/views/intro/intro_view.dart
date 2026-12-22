@@ -118,7 +118,10 @@ class _IntroFlowState extends State<IntroFlow> {
   }
 
   @override
-  Widget build(BuildContext context) => BlocBuilder<IntroViewModel, IntroState>(
+  Widget build(BuildContext context) =>
+      _onboardingScope(context, _flow(context));
+
+  Widget _flow(BuildContext context) => BlocBuilder<IntroViewModel, IntroState>(
       bloc: vm,
       builder: (context, state) {
         final page = state.page;
@@ -146,6 +149,8 @@ class _IntroFlowState extends State<IntroFlow> {
         final slide = motionDuration(context) == Duration.zero ? 0.0 : 24.0;
         final desktopCard = Features.current.has(Feature.desktopLayouts) &&
             MediaQuery.sizeOf(context).width >= 900;
+        final twoColumn = _compact && desktopCard &&
+            MediaQuery.sizeOf(context).width >= 1000;
         final step = AnimatedSwitcher(
             duration: motionDuration(context, 280),
             switchInCurve: Curves.easeOutCubic,
@@ -192,8 +197,9 @@ class _IntroFlowState extends State<IntroFlow> {
                               child: Padding(
                                   padding: const EdgeInsets.all(24),
                                   child: ConstrainedBox(
-                                      constraints: const BoxConstraints(
-                                          maxWidth: 760, maxHeight: 800),
+                                      constraints: BoxConstraints(
+                                          maxWidth: twoColumn ? 1040 : 760,
+                                          maxHeight: twoColumn ? 680 : 800),
                                       child: Material(
                                           color: Theme.of(context)
                                               .colorScheme
@@ -201,7 +207,16 @@ class _IntroFlowState extends State<IntroFlow> {
                                           borderRadius:
                                               BorderRadius.circular(24),
                                           clipBehavior: Clip.antiAlias,
-                                          child: panel))))
+                                          child: twoColumn
+                                              ? Row(children: [
+                                                  Expanded(
+                                                      flex: 5,
+                                                      child: _IntroCollage(
+                                                          s: s)),
+                                                  Expanded(
+                                                      flex: 6, child: panel),
+                                                ])
+                                              : panel))))
                           : panel),
                 ])));
       });
@@ -1211,5 +1226,55 @@ class _ExploreHintState extends State<ExploreHint> {
               onPressed: _dismiss,
               icon: const PhosphorAssetIcon(name: 'x', size: 20)),
         ])));
+  }
+}
+
+/// Onboarding is read once, so on the compact desktop it keeps the larger
+/// 44 px buttons instead of the dense scale.
+Widget _onboardingScope(BuildContext context, Widget child) {
+  if (!_compact) return child;
+  final theme = Theme.of(context);
+  final shape = RoundedRectangleBorder(borderRadius: BorderRadius.circular(12));
+  const padding = EdgeInsets.symmetric(horizontal: 24);
+  return Theme(
+      data: theme.copyWith(
+          extensions: [DesktopTokens.comfortable],
+          filledButtonTheme: FilledButtonThemeData(
+              style: FilledButton.styleFrom(
+                  minimumSize: const Size(0, 44),
+                  padding: padding,
+                  shape: shape,
+                  textStyle: theme.textTheme.labelLarge
+                      ?.copyWith(fontSize: 14, fontWeight: FontWeight.w600))),
+          textButtonTheme: TextButtonThemeData(
+              style: TextButton.styleFrom(
+                  minimumSize: const Size(0, 44), padding: padding))),
+      child: child);
+}
+
+/// The artwork wall beside the steps on a wide window.
+class _IntroCollage extends StatelessWidget {
+  const _IntroCollage({required this.s});
+  final MusicSession s;
+
+  @override
+  Widget build(BuildContext context) {
+    final songs = s.availableTracks.take(9).toList();
+    final fill = Theme.of(context).colorScheme.surfaceContainerHigh;
+    return Padding(
+        padding: const EdgeInsets.all(12),
+        child: GridView.count(
+            crossAxisCount: 3,
+            mainAxisSpacing: 8,
+            crossAxisSpacing: 8,
+            physics: const NeverScrollableScrollPhysics(),
+            children: [
+              for (var i = 0; i < 9; i++)
+                ClipRRect(
+                    borderRadius: BorderRadius.circular(8),
+                    child: i < songs.length
+                        ? Art(song: songs[i], size: 160)
+                        : ColoredBox(color: fill)),
+            ]));
   }
 }

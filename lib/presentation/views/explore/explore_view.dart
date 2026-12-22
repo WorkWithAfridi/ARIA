@@ -664,7 +664,8 @@ class _RailButton extends StatelessWidget {
                       color: enabled
                           ? color ?? scheme.onSurface
                           : scheme.onSurface.withValues(alpha: .38)))),
-          ExcludeSemantics(
+          if (!_compact)
+            ExcludeSemantics(
               child: Text(label,
                   style: Theme.of(context)
                       .textTheme
