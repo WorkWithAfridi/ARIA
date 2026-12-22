@@ -61,12 +61,7 @@ All Windows desktop features are `stable` (`providerSidecar`, `mpvEngine`,
 `desktopShell`, `systemMediaControls`, `trayPlayback`, `windowChrome`,
 `jumpList`, `desktopDownloads`, `desktopBackup`, `pooledPreview`, `downloads`,
 `desktopInput`, `desktopMenus`, `desktopExplore`, `desktopPlayer`,
-`desktopLayouts`).
-
-`desktopCompact` (the compact desktop scale, docs/DESKTOP_COMPACT.md) is
-`preview` on Windows only: on in debug and profile builds, and in a release
-build only with `--dart-define=STILLWAVE_FEATURES=+desktopCompact`. It is not in
-Windows' shipped set yet.
+`desktopLayouts`, `desktopCompact`).
 They are in Windows' shipped set in `test/platform_features_test.dart`, and the
 same test fails if any of them turns on for another platform. To roll one
 back for a build: `--dart-define=STILLWAVE_FEATURES=-mpvEngine` (or any name).

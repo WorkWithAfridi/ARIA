@@ -17,11 +17,9 @@ Home, an album and the Equalizer at 1280 × 760.
 
 ## Status
 
-The flag is `preview` on Windows: on in debug and profile builds, off in a
-release build unless it is asked for with
-`--dart-define=STILLWAVE_FEATURES=+desktopCompact`. To ship it, move the
-`desktopCompact` row in `lib/core/platform/features.dart` to `stable` and add
-it to Windows' shipped set in `test/platform_features_test.dart`. Phone and
+The flag is `stable` on Windows (shipped after a manual pass in December
+2026). To roll it back for a build, pass
+`--dart-define=STILLWAVE_FEATURES=-desktopCompact`. Phone and
 Android output is unchanged: every compact path sits behind
 `DesktopTokens.enabled` / `_compact`.
 
@@ -505,7 +503,7 @@ rename, duplicate and delete on hover, and per-output assignment.
 
 ## 7. Flag
 
-`desktopCompact`: Windows only, starts at `preview`, joins the Windows-only
+`desktopCompact`: Windows only, now `stable`, in the Windows-only
 list in `test/platform_features_test.dart`. It depends on `desktopShell`.
 `MaterialApp` passes `compact: Features.current.has(Feature.desktopCompact)`.
 

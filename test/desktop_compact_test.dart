@@ -81,7 +81,7 @@ void main() {
           lessThanOrEqualTo(1300 + t.gridGap));
     });
 
-    test('desktopCompact is a Windows-only preview', () {
+    test('desktopCompact ships on Windows only', () {
       for (final platform in TargetPlatform.values) {
         final features = Features.resolve(platform, preview: true);
         expect(features.has(Feature.desktopCompact),
@@ -90,7 +90,7 @@ void main() {
         expect(
             Features.resolve(platform, preview: false)
                 .has(Feature.desktopCompact),
-            isFalse,
+            platform == TargetPlatform.windows,
             reason: '$platform shipped');
       }
     });

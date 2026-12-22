@@ -43,6 +43,7 @@ const _shipped = <TargetPlatform, Set<Feature>>{
     Feature.desktopExplore,
     Feature.desktopPlayer,
     Feature.desktopLayouts,
+    Feature.desktopCompact,
     Feature.parametricEq,
     Feature.desktopDsp,
     Feature.headphoneCorrection,
@@ -119,6 +120,7 @@ void main() {
       Feature.desktopExplore,
       Feature.desktopPlayer,
       Feature.desktopLayouts,
+      Feature.desktopCompact,
       Feature.desktopDsp,
     ];
     for (final feature in windowsOnly) {

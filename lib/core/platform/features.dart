@@ -237,9 +237,9 @@ const _featureTable = <Feature, Map<TargetPlatform, FeatureStage>>{
   Feature.desktopLayouts: {
     TargetPlatform.windows: FeatureStage.stable,
   },
-  // Preview until the manual pass in docs/DESKTOP_COMPACT.md §8 is done.
+  // Shipped on Windows after the manual pass (docs/DESKTOP_COMPACT.md).
   Feature.desktopCompact: {
-    TargetPlatform.windows: FeatureStage.preview,
+    TargetPlatform.windows: FeatureStage.stable,
   },
   // Audio rollout (docs/AUDIO.md).
   Feature.dspEngine: {
