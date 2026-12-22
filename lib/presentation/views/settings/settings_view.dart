@@ -17,6 +17,7 @@ class SettingsPage extends StatelessWidget {
           s: s,
           title: 'Settings',
           transport: false,
+          railMark: 'settings',
           child: LayoutBuilder(builder: (context, box) {
             final experience =
                 _FlatSettingsSection(title: 'Your experience', children: [
@@ -26,13 +27,13 @@ class SettingsPage extends StatelessWidget {
                   subtitle: Text(
                       '${s.dynamicTheme ? 'Track colors · ' : ''}${s.theme.name[0].toUpperCase()}${s.theme.name.substring(1)} theme'),
                   trailing: PhosphorAssetIcon.fromMaterialIcon(Icons.chevron_right),
-                  onTap: () => openScreen(context, AppearancePage(s: s))),
+                  onTap: () => openSetting(context, AppearancePage(s: s), 'Appearance')),
               ListTile(
                   leading: PhosphorAssetIcon.fromMaterialIcon(Icons.play_circle_outline),
                   title: const Text('Playback preferences'),
                   subtitle: const Text('Quality, shuffle and repeat'),
                   trailing: PhosphorAssetIcon.fromMaterialIcon(Icons.chevron_right),
-                  onTap: () => openScreen(context, PlaybackPreferences(s: s))),
+                  onTap: () => openSetting(context, PlaybackPreferences(s: s), 'Playback preferences')),
               ListTile(
                   leading: PhosphorAssetIcon.fromMaterialIcon(Icons.tune),
                   title: const Text('Equalizer'),
@@ -44,26 +45,26 @@ class SettingsPage extends StatelessWidget {
                   title: const Text('Audio output'),
                   subtitle: Text(s.device),
                   trailing: PhosphorAssetIcon.fromMaterialIcon(Icons.chevron_right),
-                  onTap: () => openScreen(context, DevicesPage(s: s))),
+                  onTap: () => openSetting(context, DevicesPage(s: s), 'Audio output')),
             ]);
             final connection = _FlatSettingsSection(
                 title: 'Downloads & connection',
                 children: [
-                  SwitchListTile(
+                  _SettingSwitch(
                       secondary: PhosphorAssetIcon.fromMaterialIcon(Icons.cloud_off_outlined),
                       contentPadding: EdgeInsets.zero,
                       title: const Text('Offline mode'),
                       subtitle: const Text('Browse downloaded music only'),
                       value: s.offline,
                       onChanged: s.setOffline),
-                  SwitchListTile(
+                  _SettingSwitch(
                       secondary: PhosphorAssetIcon.fromMaterialIcon(Icons.wifi_outlined),
                       contentPadding: EdgeInsets.zero,
                       title: const Text('Wi-Fi downloads only'),
                       value: s.wifiOnly,
                       onChanged: s.setWifiOnly),
                   if (Features.current.has(Feature.originalDownloads))
-                    SwitchListTile(
+                    _SettingSwitch(
                         secondary: PhosphorAssetIcon.fromMaterialIcon(
                             Icons.audio_file_outlined),
                         contentPadding: EdgeInsets.zero,
@@ -105,7 +106,7 @@ class SettingsPage extends StatelessWidget {
                       title: const Text('System status'),
                       subtitle: const Text('Connection and audio support'),
                       trailing: PhosphorAssetIcon.fromMaterialIcon(Icons.chevron_right),
-                      onTap: () => openScreen(context, StatusPage(s: s))),
+                      onTap: () => openSetting(context, StatusPage(s: s), 'System status')),
                 ]);
             final makeItYours = _FlatSettingsSection(title: 'Make it yours', children: [
                         ListTile(
@@ -131,8 +132,10 @@ class SettingsPage extends StatelessWidget {
                             }()),
                             trailing: PhosphorAssetIcon.fromMaterialIcon(
                                 Icons.chevron_right),
-                            onTap: () => openScreen(
-                                context, HiddenRecommendationsPage(s: s))),
+                            onTap: () => openSetting(
+                                context,
+                                HiddenRecommendationsPage(s: s),
+                                'Hidden music')),
                         if (s.hasWidgets)
                           ListTile(
                               leading: PhosphorAssetIcon.fromMaterialIcon(
@@ -143,7 +146,7 @@ class SettingsPage extends StatelessWidget {
                               trailing: PhosphorAssetIcon.fromMaterialIcon(
                                   Icons.chevron_right),
                               onTap: () =>
-                                  openScreen(context, WidgetsPage(s: s))),
+                                  openSetting(context, WidgetsPage(s: s), 'Home screen widgets')),
                         ListTile(
                             leading: PhosphorAssetIcon.fromMaterialIcon(
                                 Icons.backup_outlined),
@@ -152,15 +155,25 @@ class SettingsPage extends StatelessWidget {
                                 'Copy likes, playlists and saved items, or restore them'),
                             trailing: PhosphorAssetIcon.fromMaterialIcon(
                                 Icons.chevron_right),
-                            onTap: () => openScreen(
-                                context, LibraryBackupPage(s: s))),
+                            onTap: () => openSetting(
+                                context,
+                                LibraryBackupPage(s: s),
+                                'Library backup')),
                       ]);
             final desktopSection = Features.current.has(Feature.trayPlayback) ||
                     Features.current.has(Feature.desktopShell)
                 ? const DesktopSettingsSection()
                 : null;
             final tileTheme = ListTileThemeData(
-                contentPadding: const EdgeInsets.symmetric(vertical: 4),
+                contentPadding: EdgeInsets.symmetric(
+                    vertical: _compact ? 0 : 4, horizontal: _compact ? 8 : 0),
+                dense: _compact,
+                minTileHeight: _compact ? 48 : null,
+                horizontalTitleGap: _compact ? 12 : null,
+                shape: _compact
+                    ? RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(6))
+                    : null,
                 iconColor: Theme.of(context).colorScheme.onSurfaceVariant,
                 tileColor: Colors.transparent);
             // A wide window lists the groups on the left and shows one at a
@@ -228,13 +241,31 @@ class _SettingsSplit extends StatefulWidget {
 
 class _SettingsSplitState extends State<_SettingsSplit> {
   int _selected = 0;
+  Widget? _page;
+  String _pageTitle = '';
 
   @override
-  Widget build(BuildContext context) {
+  void initState() {
+    super.initState();
+    SettingsPaneController.open = (page, title) => setState(() {
+          _page = page;
+          _pageTitle = title;
+        });
+  }
+
+  @override
+  void dispose() {
+    SettingsPaneController.open = null;
+    super.dispose();
+  }
+
+  void _closePage() => setState(() => _page = null);
+
+  Widget _groupList(BuildContext context, int index) {
     final theme = Theme.of(context);
-    final index = min(_selected, widget.sections.length - 1);
-    return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      SizedBox(
+    final scheme = theme.colorScheme;
+    if (!_compact) {
+      return SizedBox(
           width: 260,
           child: ListView(
               key: const ValueKey('settings-groups'),
@@ -248,25 +279,87 @@ class _SettingsSplitState extends State<_SettingsSplit> {
                               'settings-group-${widget.sections[i].title}'),
                           selected: i == index,
                           selectedTileColor:
-                              theme.colorScheme.primary.withValues(alpha: .12),
-                          selectedColor: theme.colorScheme.primary,
+                              scheme.primary.withValues(alpha: .12),
+                          selectedColor: scheme.primary,
                           shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(16)),
                           leading:
                               PhosphorAssetIcon(name: widget.sections[i].icon),
                           title: Text(widget.sections[i].title),
                           onTap: () => setState(() => _selected = i))),
-              ])),
-      Expanded(
-          child: ListView(
-              key: PageStorageKey('settings-pane-$index'),
-              padding: const EdgeInsets.fromLTRB(16, 8, 24, 24),
-              children: [
-            ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 640),
-                child: widget.sections[index].body),
-          ])),
-    ]);
+              ]));
+    }
+    return SizedBox(
+        width: 220,
+        child: ListView(
+            key: const ValueKey('settings-groups'),
+            padding: const EdgeInsets.fromLTRB(16, 4, 8, 16),
+            children: [
+              for (var i = 0; i < widget.sections.length; i++)
+                Padding(
+                    padding: const EdgeInsets.only(bottom: 2),
+                    child: Material(
+                        color: i == index
+                            ? scheme.onSurface.withValues(alpha: .1)
+                            : Colors.transparent,
+                        borderRadius: BorderRadius.circular(6),
+                        child: InkWell(
+                            key: ValueKey(
+                                'settings-group-${widget.sections[i].title}'),
+                            borderRadius: BorderRadius.circular(6),
+                            onTap: () => setState(() {
+                                  _selected = i;
+                                  _page = null;
+                                }),
+                            child: SizedBox(
+                                height: 36,
+                                child: Row(children: [
+                                  const SizedBox(width: 10),
+                                  PhosphorAssetIcon(
+                                      name: widget.sections[i].icon,
+                                      size: 20,
+                                      color: i == index
+                                          ? scheme.onSurface
+                                          : scheme.onSurfaceVariant),
+                                  const SizedBox(width: 10),
+                                  Expanded(
+                                      child: Text(widget.sections[i].title,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: theme.textTheme.bodyMedium
+                                              ?.copyWith(
+                                                  fontWeight: i == index
+                                                      ? FontWeight.w600
+                                                      : FontWeight.w500))),
+                                ]))))),
+            ]));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final index = min(_selected, widget.sections.length - 1);
+    final page = _page;
+    return PopScope(
+        canPop: page == null,
+        onPopInvokedWithResult: (didPop, _) {
+          if (!didPop) _closePage();
+        },
+        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          _groupList(context, index),
+          Expanded(
+              child: page != null
+                  ? SettingsPaneScope(
+                      close: _closePage,
+                      child: KeyedSubtree(key: ValueKey(_pageTitle), child: page))
+                  : ListView(
+                      key: PageStorageKey('settings-pane-$index'),
+                      padding: const EdgeInsets.fromLTRB(16, 8, 24, 24),
+                      children: [
+                          ConstrainedBox(
+                              constraints: const BoxConstraints(maxWidth: 640),
+                              child: widget.sections[index].body),
+                        ])),
+        ]));
   }
 }
 
@@ -397,6 +490,8 @@ class _WidgetsPageState extends State<WidgetsPage> {
         s: s,
         title: 'Home screen widgets',
         transport: false,
+        narrow: true,
+        railMark: 'settings',
         child: ListView(padding: pagePadding, children: [
           Text(
               'Add a widget and Stillwave asks your launcher to place it. '
@@ -737,7 +832,7 @@ class HiddenRecommendationsPage extends StatelessWidget {
     final tracks = Map<String, String>.from(library.hiddenTracks);
     final ok = await showDialog<bool>(
         context: context,
-        builder: (c) => AlertDialog(
+        builder: (c) => AppDialog(
                 title: const Text('Restore everything?'),
                 content: Text(
                     '${_count(artists.length, 'artist')} and ${_count(tracks.length, 'song')} '
@@ -853,6 +948,8 @@ class HiddenRecommendationsPage extends StatelessWidget {
             s: s,
             title: 'Hidden music',
             transport: false,
+            narrow: true,
+            railMark: 'settings',
             child: artists.isEmpty && tracks.isEmpty
                 ? const Center(
                     child: EmptyView(
@@ -895,7 +992,32 @@ class AppearancePage extends StatelessWidget {
           s: s,
           title: 'Appearance',
           transport: false,
-          child: ListView(padding: pagePadding, children: [
+          narrow: true,
+          railMark: 'settings',
+          child: _compact
+              ? ListView(padding: pagePadding, children: [
+                  const SectionTitle('Theme'),
+                  SettingsRow(
+                      title: 'Appearance',
+                      subtitle: 'System follows your device',
+                      control: SegmentedTabs<ThemeMode>(
+                          options: const [
+                            (ThemeMode.system, 'System'),
+                            (ThemeMode.light, 'Light'),
+                            (ThemeMode.dark, 'Dark'),
+                          ],
+                          selected: s.theme,
+                          onChanged: s.setTheme)),
+                  SettingsRow(
+                      title: 'Dynamic track colors',
+                      subtitle:
+                          'Adapt the colors to the current track artwork',
+                      control: CompactSwitch(
+                          label: 'Dynamic track colors',
+                          value: s.dynamicTheme,
+                          onChanged: s.setDynamicTheme)),
+                ])
+              : ListView(padding: pagePadding, children: [
             const SectionTitle('Theme'),
             SwitchListTile(
                 title: const Text('Dynamic track colors'),
@@ -921,6 +1043,65 @@ class AppearancePage extends StatelessWidget {
 class PlaybackPreferences extends StatelessWidget {
   const PlaybackPreferences({super.key, required this.s});
   final MusicSession s;
+  Widget _compactPlayback(BuildContext context) {
+    String name(StreamQuality mode) => switch (mode) {
+          StreamQuality.auto => 'Auto',
+          StreamQuality.high => 'High',
+          StreamQuality.dataSaver => 'Data saver',
+        };
+    return ListView(padding: pagePadding, children: [
+      if (Features.current.has(Feature.audioQuality)) ...[
+        const SectionTitle('Streaming quality'),
+        SettingsRow(
+            title: 'Quality',
+            subtitle: switch (s.streamQuality) {
+              StreamQuality.auto =>
+                'High quality, data saver on metered connections',
+              StreamQuality.high =>
+                'Best available stream, Opus when the engine supports it',
+              StreamQuality.dataSaver => 'Lowest bitrate stream',
+            },
+            control: SelectButton(
+                label: name(s.streamQuality),
+                items: (_) => [
+                      for (final mode in StreamQuality.values)
+                        selectItem(name(mode),
+                            selected: s.streamQuality == mode,
+                            onTap: () => s.setStreamQuality(mode)),
+                    ])),
+        const SizedBox(height: 16),
+      ] else
+        SettingsRow(
+            title: 'High quality audio',
+            subtitle: s.quality
+                ? 'Preferred quality: high'
+                : 'Preferred quality: standard',
+            control: CompactSwitch(
+                label: 'High quality audio',
+                value: s.quality,
+                onChanged: s.setQuality)),
+      const SectionTitle('Playback'),
+      SettingsRow(
+          title: 'Shuffle',
+          control: CompactSwitch(
+              label: 'Shuffle', value: s.shuffle, onChanged: s.setShuffle)),
+      SettingsRow(
+          title: 'Repeat track',
+          control: CompactSwitch(
+              label: 'Repeat track', value: s.repeat, onChanged: s.setRepeat)),
+      SessionView(
+          session: s,
+          aspects: const [SessionAspect.queue],
+          builder: (context) => SettingsRow(
+              title: 'Autoplay similar music',
+              subtitle: 'Keep playing similar songs when your queue ends',
+              control: CompactSwitch(
+                  label: 'Autoplay similar music',
+                  value: s.playback.state.autoplay,
+                  onChanged: s.setAutoplay))),
+    ]);
+  }
+
   @override
   Widget build(BuildContext context) => SessionView(
       session: s,
@@ -928,7 +1109,11 @@ class PlaybackPreferences extends StatelessWidget {
           s: s,
           title: 'Playback preferences',
           transport: false,
-          child: ListView(padding: pagePadding, children: [
+          narrow: true,
+          railMark: 'settings',
+          child: _compact
+              ? _compactPlayback(context)
+              : ListView(padding: pagePadding, children: [
             if (Features.current.has(Feature.audioQuality)) ...[
               const SectionTitle('Streaming quality'),
               for (final mode in StreamQuality.values)
@@ -991,6 +1176,8 @@ class StatusPage extends StatelessWidget {
       s: s,
       title: 'System status',
       transport: false,
+      narrow: true,
+      railMark: 'settings',
       child: ListView(padding: pagePadding, children: [
         ListTile(
             leading: PhosphorAssetIcon.fromMaterialIcon(Icons.wifi_off),
@@ -1024,6 +1211,8 @@ class SystemStatePage extends StatelessWidget {
       s: s,
       title: type == 'No internet' ? 'System status' : 'Audio processing',
       transport: false,
+      narrow: true,
+      railMark: 'settings',
       child: ListView(padding: pagePadding, children: [
         StatePanel(
             flat: true,
@@ -1211,6 +1400,8 @@ class _LibraryBackupPageState extends State<LibraryBackupPage> {
         s: s,
         title: 'Library backup',
         transport: false,
+        narrow: true,
+        railMark: 'settings',
         child: ListView(padding: pagePadding, children: [
           Text(
               'Your likes, playlists, saved albums and hidden items live on '
@@ -1286,6 +1477,7 @@ class _LibraryBackupPageState extends State<LibraryBackupPage> {
           else
             pasteArea,
           const SizedBox(height: 8),
+          if (s.hasWidgets)
           Text(
               'Android also backs up this library with your Google account '
               'when device backup is on.',
@@ -1304,7 +1496,7 @@ Future<String?> confirmBackupRestore(
   final date = preview.exportedAt;
   final ok = await showDialog<bool>(
       context: context,
-      builder: (c) => AlertDialog(
+      builder: (c) => AppDialog(
               title: const Text('Restore this backup?'),
               content: Column(
                   mainAxisSize: MainAxisSize.min,
@@ -1341,4 +1533,41 @@ Future<String?> confirmBackupRestore(
       : result.isEmpty
           ? result.summary
           : 'Restored: ${result.summary}.';
+}
+
+/// [SwitchListTile] on the phone; a compact settings row with a small switch
+/// on the desktop scale.
+class _SettingSwitch extends StatelessWidget {
+  const _SettingSwitch(
+      {required this.title,
+      this.subtitle,
+      this.secondary,
+      required this.value,
+      required this.onChanged,
+      this.contentPadding});
+  final Text title;
+  final Text? subtitle;
+  final Widget? secondary;
+  final bool value;
+  final ValueChanged<bool>? onChanged;
+  final EdgeInsetsGeometry? contentPadding;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!_compact) {
+      return SwitchListTile(
+          secondary: secondary,
+          contentPadding: contentPadding,
+          title: title,
+          subtitle: subtitle,
+          value: value,
+          onChanged: onChanged);
+    }
+    final label = title.data ?? '';
+    return SettingsRow(
+        title: label,
+        subtitle: subtitle?.data,
+        control:
+            CompactSwitch(label: label, value: value, onChanged: onChanged));
+  }
 }

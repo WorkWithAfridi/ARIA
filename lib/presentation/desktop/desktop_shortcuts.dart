@@ -226,7 +226,7 @@ class _DesktopHostState extends State<DesktopHost> {
 /// The shortcut list as a dialog.
 void showShortcutHelp(BuildContext context) => showDialog<void>(
     context: context,
-    builder: (c) => AlertDialog(
+    builder: (c) => AppDialog(
             title: const Text('Keyboard shortcuts'),
             content: SizedBox(
                 width: 420,
@@ -257,7 +257,7 @@ class DesktopSettingsSection extends StatelessWidget {
         builder: (context, _) =>
             _FlatSettingsSection(title: 'Desktop', children: [
               if (Features.current.has(Feature.trayPlayback))
-                SwitchListTile(
+                _SettingSwitch(
                     secondary: const PhosphorAssetIcon(name: 'minus-circle'),
                     contentPadding: EdgeInsets.zero,
                     title: const Text('Keep playing when closed'),
@@ -275,7 +275,7 @@ class DesktopSettingsSection extends StatelessWidget {
                         .label),
                     onTap: () => showOutputPicker(context)),
               if (desktop.canUseExclusive)
-                SwitchListTile(
+                _SettingSwitch(
                     secondary: const PhosphorAssetIcon(name: 'headphones'),
                     contentPadding: EdgeInsets.zero,
                     title: const Text('Exclusive audio output'),

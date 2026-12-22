@@ -17,7 +17,7 @@ class _OutputPickerDialog extends StatelessWidget {
         builder: (context, _) {
           final devices = desktop.devices;
           final scheme = Theme.of(context).colorScheme;
-          return AlertDialog(
+          return AppDialog(
               title: const Text('Audio output'),
               contentPadding: const EdgeInsets.only(top: 12, bottom: 8),
               content: SizedBox(
