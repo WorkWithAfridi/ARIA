@@ -2,6 +2,21 @@
 
 All notable changes to Stillwave. Generated from commit messages by [git-cliff](https://git-cliff.org).
 
+## [1.3.0] - 2026-12-22
+
+### Features
+
+- **desktop:** Ship the compact desktop scale on Windows ([5c3e00f](https://github.com/WorkWithAfridi/Stillwave/commit/5c3e00fb8f5787e980b0d7d2c87da40acaea089d))
+
+### Bug fixes
+
+- **desktop:** Keep the top bar search field typeable from pushed pages ([6644bfb](https://github.com/WorkWithAfridi/Stillwave/commit/6644bfb7d27755804f389b2d0581f0c18ce11e82))
+
+### Documentation
+
+- **audio:** Lossless and hi-fi research and plan ([f8edf55](https://github.com/WorkWithAfridi/Stillwave/commit/f8edf55df3779f23a0db73dfb753605c037f6d21))
+- **readme:** Add a total downloads badge ([31ac3d5](https://github.com/WorkWithAfridi/Stillwave/commit/31ac3d581dd57975c580372142fc453ac4c9e41a))
+
 ## [1.2.0] - 2026-12-22
 
 ### Features
