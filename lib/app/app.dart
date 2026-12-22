@@ -29,6 +29,7 @@ import 'package:youtube_explode_dart/youtube_explode_dart.dart' as yt;
 part '../core/motion/app_motion.dart';
 part '../core/platform/features.dart';
 part '../core/theme/app_theme.dart';
+part '../core/theme/desktop_tokens.dart';
 part '../data/audio/just_audio_engine.dart';
 part '../data/audio/af_chain.dart';
 part '../data/audio/mpv_audio_engine.dart';
@@ -69,6 +70,7 @@ part '../presentation/viewmodels/search_view_model.dart';
 part '../presentation/viewmodels/sleep_timer_view_model.dart';
 part '../presentation/viewmodels/track_theme_view_model.dart';
 part '../presentation/desktop/adaptive_modal.dart';
+part '../presentation/desktop/compact_shell.dart';
 part '../presentation/desktop/desktop_controller.dart';
 part '../presentation/desktop/desktop_pager.dart';
 part '../presentation/desktop/desktop_shortcuts.dart';
@@ -80,6 +82,7 @@ part '../presentation/desktop/output_picker.dart';
 part '../presentation/desktop/player_side_panel.dart';
 part '../presentation/views/audio/audio_view.dart';
 part '../presentation/views/audio/eq_editor.dart';
+part '../presentation/views/audio/eq_desktop.dart';
 part '../presentation/views/explore/explore_view.dart';
 part '../presentation/views/home/home_view.dart';
 part '../presentation/views/intro/intro_view.dart';
@@ -235,6 +238,13 @@ class _StillwaveAppState extends State<StillwaveApp> {
     super.dispose();
   }
 
+  ThemeData _theme(Brightness brightness, Color seed, bool touch) =>
+      stillwaveTheme(brightness,
+          seedColor: seed,
+          pointer: Features.current.has(Feature.desktopInput),
+          compact: DesktopTokens.enabled,
+          touch: touch);
+
   @override
   Widget build(BuildContext context) => SessionScope(
       session: state,
@@ -244,7 +254,9 @@ class _StillwaveAppState extends State<StillwaveApp> {
               bloc: trackTheme,
               builder: (context, palette) {
                 final seed = preferences.dynamicTheme ? palette.seedColor ?? defaultThemeSeedColor : defaultThemeSeedColor;
-                return MaterialApp(
+                return ValueListenableBuilder<bool>(
+                    valueListenable: InputModality.instance.touchDriven,
+                    builder: (context, touch, _) => MaterialApp(
                     navigatorKey: _navigatorKey,
                     navigatorObservers: [
                       if (Features.current.has(Feature.desktopInput))
@@ -253,8 +265,8 @@ class _StillwaveAppState extends State<StillwaveApp> {
                     debugShowCheckedModeBanner: false,
                     title: 'Stillwave',
                     themeMode: preferences.theme,
-                    theme: stillwaveTheme(Brightness.light, seedColor: seed, pointer: Features.current.has(Feature.desktopInput)),
-                    darkTheme: stillwaveTheme(Brightness.dark, seedColor: seed, pointer: Features.current.has(Feature.desktopInput)),
+                    theme: _theme(Brightness.light, seed, touch),
+                    darkTheme: _theme(Brightness.dark, seed, touch),
                     themeAnimationDuration:
                         WidgetsBinding.instance.platformDispatcher.accessibilityFeatures.disableAnimations ? Duration.zero : const Duration(milliseconds: 700),
                     themeAnimationCurve: Curves.easeInOutCubicEmphasized,
@@ -267,7 +279,7 @@ class _StillwaveAppState extends State<StillwaveApp> {
                             child: Shortcuts(
                                 shortcuts: const {SingleActivator(LogicalKeyboardKey.select): ActivateIntent()},
                                 child: FocusTraversalGroup(child: _desktopFrame(DisplayFeatureSubScreen(child: child!))))),
-                    home: EntryPage(s: state));
+                    home: EntryPage(s: state)));
               })));
 }
 
@@ -324,6 +336,7 @@ Widget _shellBody(BuildContext context, MusicSession state, bool wide) {
   final page = Expanded(
     child: Column(
       children: [
+        if (desktop && wide && _compact) DesktopTopBar(s: state),
         Expanded(child: tabs),
         if (desktop && !wide) NowPlayingBar.maybe(state, compact: true),
         if (!wide) AppNavigation(s: state),

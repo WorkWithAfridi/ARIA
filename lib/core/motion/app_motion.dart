@@ -156,12 +156,16 @@ class _PressMotionState extends State<_PressMotion> {
 
   @override
   Widget build(BuildContext context) => InkWell(
-      borderRadius: BorderRadius.circular(12),
+      borderRadius: BorderRadius.circular(DesktopTokens.enabled ? 8 : 12),
       onTap: widget.onTap,
       onHighlightChanged: (value) => setState(() => _pressed = value),
       child: AnimatedScale(
-          scale:
-              _pressed && motionDuration(context) != Duration.zero ? .965 : 1,
+          // A mouse click on a compact desktop card reads as lag, not feedback.
+          scale: _pressed &&
+                  motionDuration(context) != Duration.zero &&
+                  !DesktopTokens.enabled
+              ? .965
+              : 1,
           duration: motionDuration(context, _pressed ? 100 : 220),
           curve: Curves.easeOutCubic,
           child: widget.child));

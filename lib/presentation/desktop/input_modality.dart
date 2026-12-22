@@ -32,9 +32,18 @@ class InputModality extends ChangeNotifier {
   static bool get pointerFirst =>
       Features.current.has(Feature.desktopInput) && instance.hasPointer;
 
+  /// A finger drove a desktop window last (a Windows touch screen). The
+  /// compact scale steps back up to touch-sized rows and targets.
+  bool get touchOnDesktop => _attachments > 0 && _kind == InputKind.touch;
+
+  /// Changes only when [touchOnDesktop] does, so the app theme does not
+  /// rebuild on every mouse-to-keyboard switch.
+  final ValueNotifier<bool> touchDriven = ValueNotifier(false);
+
   void _set(InputKind kind) {
     if (_kind == kind) return;
     _kind = kind;
+    touchDriven.value = touchOnDesktop;
     notifyListeners();
   }
 
@@ -42,6 +51,7 @@ class InputModality extends ChangeNotifier {
   void attach() {
     if (_attachments++ > 0) return;
     _set(InputKind.mouse);
+    touchDriven.value = false;
     GestureBinding.instance.pointerRouter.addGlobalRoute(_onPointer);
     HardwareKeyboard.instance.addHandler(_onKey);
   }
@@ -51,6 +61,7 @@ class InputModality extends ChangeNotifier {
     GestureBinding.instance.pointerRouter.removeGlobalRoute(_onPointer);
     HardwareKeyboard.instance.removeHandler(_onKey);
     _set(InputKind.touch);
+    touchDriven.value = false;
   }
 
   void _onPointer(PointerEvent event) {
@@ -128,7 +139,17 @@ class _DesktopInputHostState extends State<DesktopInputHost> {
 }
 
 /// Forward reopens detail pages that were closed from the current route.
-class _DesktopHistory extends NavigatorObserver {
+class _DesktopHistory extends NavigatorObserver with ChangeNotifier {
+  _DesktopHistory() {
+    current = this;
+  }
+
+  /// The history of the running app, for the top bar's forward button.
+  static _DesktopHistory? current;
+  static final ChangeNotifier none = ChangeNotifier();
+
+  bool get canGoForward => _forward.isNotEmpty && _parent?.isCurrent == true;
+
   final _forward = <_DetailRoute>[];
   Route<dynamic>? _parent;
   _DetailRoute? _reopening;
@@ -139,6 +160,7 @@ class _DesktopHistory extends NavigatorObserver {
     _reopening = route;
     unawaited(navigator?.push(route));
     _reopening = null;
+    notifyListeners();
   }
 
   @override
@@ -148,6 +170,7 @@ class _DesktopHistory extends NavigatorObserver {
     } else if (route is PageRoute) {
       _forward.clear();
     }
+    notifyListeners();
   }
 
   @override
@@ -159,6 +182,7 @@ class _DesktopHistory extends NavigatorObserver {
     } else if (route is PageRoute) {
       _forward.clear();
     }
+    notifyListeners();
   }
 }
 

@@ -325,6 +325,7 @@ class _AdaptiveShelfState extends State<AdaptiveShelf> {
   @override
   Widget build(BuildContext context) {
     if (!Features.current.has(Feature.desktopLayouts)) return _shelf();
+    if (_compact) return _compactShelf(context);
     return LayoutBuilder(builder: (context, constraints) {
       final available = constraints.maxWidth;
       if (!available.isFinite) return _shelf();
@@ -359,6 +360,30 @@ class _AdaptiveShelfState extends State<AdaptiveShelf> {
       ]);
     });
   }
+
+  /// One sideways row of cards that fill the width, `gridColumns` of them
+  /// at a time (docs/DESKTOP_COMPACT.md §3.2). Arrows and the wheel move it;
+  /// the section's "Show all" opens the full list.
+  Widget _compactShelf(BuildContext context) =>
+      LayoutBuilder(builder: (context, constraints) {
+        final tokens = DesktopTokens.of(context);
+        final available = constraints.maxWidth;
+        if (!available.isFinite) return _shelf();
+        final gap = tokens.gridGap - 8;
+        final columns = tokens.gridColumns(available + 16);
+        final width = (available - gap * (columns - 1)) / columns;
+        return SizedBox(
+            height: widget.heightFor(width),
+            child: ShelfScroller(
+                child: ListView.separated(
+                    primary: true,
+                    scrollDirection: Axis.horizontal,
+                    itemCount: widget.itemCount,
+                    separatorBuilder: (_, __) => SizedBox(width: gap),
+                    itemBuilder: (context, index) => SizedBox(
+                        width: width,
+                        child: widget.itemBuilder(context, index)))));
+      });
 
   Widget _shelf() => SizedBox(
       height: widget.shelfHeight,

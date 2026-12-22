@@ -36,24 +36,30 @@ class LibraryBrowseState {
       {this.filter = LibraryFilter.all,
       this.query = '',
       this.sort = LibrarySort.libraryOrder,
-      this.listLayout = false});
+      this.listLayout = false,
+      this.pinned = const []});
   final LibraryFilter filter;
   final String query;
   final LibrarySort sort;
 
   /// Rows instead of the cover grid.
   final bool listLayout;
+
+  /// Collection ids pinned to the desktop rail, in order.
+  final List<String> pinned;
   bool get sortByTitle => sort == LibrarySort.title;
   LibraryBrowseState copyWith(
           {LibraryFilter? filter,
           String? query,
           LibrarySort? sort,
-          bool? listLayout}) =>
+          bool? listLayout,
+          List<String>? pinned}) =>
       LibraryBrowseState(
           filter: filter ?? this.filter,
           query: query ?? this.query,
           sort: sort ?? this.sort,
-          listLayout: listLayout ?? this.listLayout);
+          listLayout: listLayout ?? this.listLayout,
+          pinned: pinned ?? this.pinned);
 }
 
 class LibraryBrowseViewModel extends Cubit<LibraryBrowseState> {
@@ -67,10 +73,29 @@ class LibraryBrowseViewModel extends Cubit<LibraryBrowseState> {
           : LibrarySort.title));
   void setListLayout(bool value) => emit(state.copyWith(listLayout: value));
 
+  /// Most collections the desktop rail shows.
+  static const maxPinned = 5;
+
+  bool isPinned(String id) => state.pinned.contains(id);
+
+  /// Pins [id] to the end of the rail (dropping the oldest past
+  /// [maxPinned]), or unpins it.
+  void togglePin(String id) {
+    final next = [...state.pinned];
+    if (!next.remove(id)) {
+      next.add(id);
+      while (next.length > maxPinned) {
+        next.removeAt(0);
+      }
+    }
+    emit(state.copyWith(pinned: List.unmodifiable(next)));
+  }
+
   Map<String, Object> toJson() => {
         'filter': state.filter.index,
         'sort': state.sort.index,
         'list': state.listLayout,
+        if (state.pinned.isNotEmpty) 'pinned': state.pinned,
       };
 
   /// Restores filter, sort and layout; the search text is never saved.
@@ -89,7 +114,11 @@ class LibraryBrowseViewModel extends Cubit<LibraryBrowseState> {
     emit(LibraryBrowseState(
         filter: filter ?? LibraryFilter.all,
         sort: sort ?? LibrarySort.libraryOrder,
-        listLayout: saved['list'] == true));
+        listLayout: saved['list'] == true,
+        pinned: [
+          for (final id in saved['pinned'] as List? ?? const [])
+            if (id is String) id
+        ]));
   }
 
   List<CollectionPreview> visible(Iterable<CollectionPreview> items,

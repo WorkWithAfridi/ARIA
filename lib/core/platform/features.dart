@@ -96,6 +96,11 @@ enum Feature {
   /// Wide-window layouts: two-pane settings, tables, centred cards.
   desktopLayouts,
 
+  /// The compact desktop scale: smaller type, 16 px icons, 32 px targets, an
+  /// icon-only rail, a top bar with search, track tables and the desktop
+  /// Equalizer (docs/DESKTOP_COMPACT.md). Needs [desktopShell].
+  desktopCompact,
+
   /// Stillwave's own DSP in the Media3 sink (biquads, limiter, stereo) in
   /// place of DynamicsProcessing, which stays as the fallback (docs/AUDIO.md
   /// A2).
@@ -231,6 +236,10 @@ const _featureTable = <Feature, Map<TargetPlatform, FeatureStage>>{
   },
   Feature.desktopLayouts: {
     TargetPlatform.windows: FeatureStage.stable,
+  },
+  // Preview until the manual pass in docs/DESKTOP_COMPACT.md §8 is done.
+  Feature.desktopCompact: {
+    TargetPlatform.windows: FeatureStage.preview,
   },
   // Audio rollout (docs/AUDIO.md).
   Feature.dspEngine: {

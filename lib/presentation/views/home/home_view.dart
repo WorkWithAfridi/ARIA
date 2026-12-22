@@ -53,8 +53,13 @@ class Art extends StatelessWidget {
                       fit: BoxFit.cover,
                       semanticLabel: '${song.album} artwork');
           return ClipRRect(
-              borderRadius:
-                  BorderRadius.circular(min(artworkCornerRadius, logicalSize * .2)),
+              borderRadius: BorderRadius.circular(DesktopTokens.enabled
+                  ? (logicalSize <= 64
+                      ? 4
+                      : logicalSize <= 240
+                          ? 6
+                          : 8)
+                  : min(artworkCornerRadius, logicalSize * .2)),
               child: image);
         },
       );
@@ -66,65 +71,76 @@ class ArtistProfileStrip extends StatelessWidget {
   final List<SearchHit> artists;
 
   @override
-  Widget build(BuildContext context) => AdaptiveShelf(shelfHeight: 154, itemCount: artists.length, spacing: 14, itemWidth: 104, heightFor: (_) => 154, rows: 1, itemBuilder: (context, index) {
-            final artist = artists[index];
-            return SizedBox(
-              width: 104,
-              child: InkWell(
-                borderRadius: BorderRadius.circular(14),
-                onTap: () => openScreen(
-                    context,
-                    CollectionPage(
-                        s: s,
-                        title: artist.title,
-                        items: const [],
-                        kind: 'Artist',
-                        providerId: artist.id)),
-                child: Column(children: [
-                  collectionArtworkFrame(
+  Widget build(BuildContext context) => AdaptiveShelf(
+      shelfHeight: 154,
+      itemCount: artists.length,
+      spacing: 14,
+      itemWidth: 104,
+      heightFor: (_) => 154,
+      rows: 1,
+      itemBuilder: (context, index) {
+        final artist = artists[index];
+        return SizedBox(
+          width: 104,
+          child: InkWell(
+            borderRadius: BorderRadius.circular(14),
+            onTap: () => openScreen(
+                context,
+                CollectionPage(
+                    s: s,
+                    title: artist.title,
+                    items: const [],
                     kind: 'Artist',
-                    variant: index,
-                    child: artist.artworkUrl == null
-                        ? SizedBox(
+                    providerId: artist.id)),
+            child: Column(children: [
+              collectionArtworkFrame(
+                kind: 'Artist',
+                variant: index,
+                child: artist.artworkUrl == null
+                    ? SizedBox(
+                        width: 88,
+                        height: 88,
+                        child: ColoredBox(
+                            color: Color(0xFF24373B),
+                            child: PhosphorAssetIcon.fromMaterialIcon(
+                                Icons.person,
+                                color: Colors.white,
+                                size: 38)))
+                    : Image(
+                        image: ResizeImage(artworkImageProvider(sizedArtworkUrl(artist.artworkUrl, (88 * MediaQuery.devicePixelRatioOf(context)).round())!),
+                            width: (88 * MediaQuery.devicePixelRatioOf(context))
+                                .round(),
+                            height:
+                                (88 * MediaQuery.devicePixelRatioOf(context))
+                                    .round()),
+                        width: 88,
+                        height: 88,
+                        fit: BoxFit.cover,
+                        errorBuilder: (_, __, ___) => SizedBox(
                             width: 88,
                             height: 88,
                             child: ColoredBox(
                                 color: Color(0xFF24373B),
-                                child: PhosphorAssetIcon.fromMaterialIcon(Icons.person,
-                                    color: Colors.white, size: 38)))
-                        : Image(
-                            image: ResizeImage(
-                                artworkImageProvider(sizedArtworkUrl(
-                                    artist.artworkUrl,
-                                    (88 * MediaQuery.devicePixelRatioOf(context))
-                                        .round())!),
-                                width: (88 * MediaQuery.devicePixelRatioOf(context))
-                                    .round(),
-                                height: (88 * MediaQuery.devicePixelRatioOf(context))
-                                    .round()),
-                            width: 88,
-                            height: 88,
-                            fit: BoxFit.cover,
-                            errorBuilder: (_, __, ___) => SizedBox(
-                                width: 88,
-                                height: 88,
-                                child: ColoredBox(color: Color(0xFF24373B), child: PhosphorAssetIcon.fromMaterialIcon(Icons.person, color: Colors.white, size: 38)))),
-                  ),
-                  const SizedBox(height: 8),
-                  Text(artist.title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      textAlign: TextAlign.center,
-                      style: Theme.of(context).textTheme.labelLarge),
-                  Text(artist.subtitle.isEmpty ? 'Artist' : artist.subtitle,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      textAlign: TextAlign.center,
-                      style: Theme.of(context).textTheme.labelSmall),
-                ]),
+                                child: PhosphorAssetIcon.fromMaterialIcon(
+                                    Icons.person,
+                                    color: Colors.white,
+                                    size: 38)))),
               ),
-            );
-          });
+              const SizedBox(height: 8),
+              Text(artist.title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.center,
+                  style: Theme.of(context).textTheme.labelLarge),
+              Text(artist.subtitle.isEmpty ? 'Artist' : artist.subtitle,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.center,
+                  style: Theme.of(context).textTheme.labelSmall),
+            ]),
+          ),
+        );
+      });
 }
 
 class HomePage extends StatelessWidget {
@@ -149,9 +165,11 @@ class HomePage extends StatelessWidget {
         final chipSelected = showChips && chipsState.selected != null;
         final jumpBackIndex =
             feed.shelves.indexWhere((shelf) => shelf.title == 'Jump back in');
-        final quickPickIndex = jumpBackIndex >= 0
-            ? jumpBackIndex
-            : (feed.shelves.isEmpty ? -1 : 0);
+        final quickPickIndex = _compact
+            ? -2
+            : jumpBackIndex >= 0
+                ? jumpBackIndex
+                : (feed.shelves.isEmpty ? -1 : 0);
         final shelfWidgets = <Widget>[];
         void addQuickPicks() {
           if (feed.quickPicks.isEmpty) return;
@@ -195,7 +213,15 @@ class HomePage extends StatelessWidget {
           ]);
           if (index == quickPickIndex) addQuickPicks();
         }
-        if (quickPickIndex < 0) addQuickPicks();
+        if (quickPickIndex == -1) addQuickPicks();
+        // The compact desktop opens with quick picks, then the mixes.
+        final compactQuickPicks = <Widget>[];
+        if (_compact) {
+          final before = shelfWidgets.length;
+          addQuickPicks();
+          compactQuickPicks.addAll(shelfWidgets.sublist(before));
+          shelfWidgets.removeRange(before, shelfWidgets.length);
+        }
         return Page(
             title: 'Home',
             action: Features.current.has(Feature.desktopInput)
@@ -211,86 +237,92 @@ class HomePage extends StatelessWidget {
                 // including artwork and cards first built during scrolling.
                 data: MediaQuery.of(context).copyWith(disableAnimations: true),
                 child: RefreshIndicator(
-                onRefresh: s.refreshHome,
-                child: ListView(
-                    key: const PageStorageKey('home-scroll'),
-                    physics: const AlwaysScrollableScrollPhysics(),
-                    padding: pagePadding,
-                    children: [
-                      if (!s.offline && s.catalog.state.loading)
-                        const Padding(
-                            padding: EdgeInsets.only(bottom: 12),
-                            child: LinearProgressIndicator(minHeight: 2)),
-                      if (!s.offline && s.catalog.state.error.isNotEmpty)
-                        Padding(
-                            padding: const EdgeInsets.only(bottom: 12),
-                            child: Surface(
-                                child: Row(children: [
-                              const PhosphorAssetIcon(
-                                  name: 'cloud-slash', size: 20),
-                              const SizedBox(width: 10),
-                              Expanded(child: Text(s.catalog.state.error)),
-                              TextButton(
-                                  onPressed: s.refreshHome,
-                                  child: const Text('Retry')),
-                            ]))),
-                      if (s.offline)
-                        Padding(
-                            padding: const EdgeInsets.only(bottom: 16),
-                            child: Surface(
-                                child: Row(children: [
-                              const PhosphorAssetIcon(
-                                  name: 'music-notes', size: 20),
-                              const SizedBox(width: 8),
-                              const Expanded(child: Text('Offline library')),
-                              TextButton(
-                                  onPressed: () => s.setOffline(false),
-                                  child: const Text('Go online')),
-                            ]))),
-                      if (s.showExploreHint && !s.offline) ExploreHint(s: s),
-                      if (showChips) _HomeChipRow(s: s),
-                      if (chipSelected) ..._chipContent(context, s),
-                      if (chipSelected)
-                        const SizedBox.shrink()
-                      else if (feed.mix.isNotEmpty) ...[
-                        _CuratedPlaylistCarousel(s: s, feed: feed),
-                        const SizedBox(height: 24),
-                        ...shelfWidgets,
-                      ] else if (!s.catalog.state.loading || s.offline)
-                        EmptyView(
-                            title: s.offline
-                                ? 'No music saved yet'
-                                : 'Find your first favorite',
-                            message: s.offline
-                                ? 'Turn off offline mode and download a few favorites.'
-                                : 'Search for a song or artist. Your home will adapt as you listen and like tracks.',
-                            illustration: PhosphorAssetIcon(
-                                name: s.offline ? 'wifi-slash' : 'headphones',
-                                size: 36),
-                            action: TextButton(
-                                onPressed: () => s.offline
-                                    ? s.setOffline(false)
-                                    : s.selectTab(1),
-                                child: Text(s.offline
-                                    ? 'Browse music'
-                                    : 'Search music'))),
-                      if (!chipSelected && feed.artists.isNotEmpty) ...[
-                        const SectionTitle('Artists for you'),
-                        const SizedBox(height: 2),
-                        CollectionPreviewGrid(
-                            s: s, items: feed.artists, slideNavigation: false),
-                        const SizedBox(height: 24),
-                      ],
-                      if (!chipSelected && feed.collections.isNotEmpty) ...[
-                        const SectionTitle('Albums & playlists'),
-                        const SizedBox(height: 2),
-                        CollectionPreviewGrid(
-                            s: s,
-                            items: feed.collections,
-                            slideNavigation: false),
-                      ],
-                      const SizedBox(height: 24),
-                    ]))));
+                    onRefresh: s.refreshHome,
+                    child: ListView(
+                        key: const PageStorageKey('home-scroll'),
+                        physics: const AlwaysScrollableScrollPhysics(),
+                        padding: pagePadding,
+                        children: [
+                          if (!s.offline && s.catalog.state.loading)
+                            const Padding(
+                                padding: EdgeInsets.only(bottom: 12),
+                                child: LinearProgressIndicator(minHeight: 2)),
+                          if (!s.offline && s.catalog.state.error.isNotEmpty)
+                            Padding(
+                                padding: const EdgeInsets.only(bottom: 12),
+                                child: Surface(
+                                    child: Row(children: [
+                                  const PhosphorAssetIcon(
+                                      name: 'cloud-slash', size: 20),
+                                  const SizedBox(width: 10),
+                                  Expanded(child: Text(s.catalog.state.error)),
+                                  TextButton(
+                                      onPressed: s.refreshHome,
+                                      child: const Text('Retry')),
+                                ]))),
+                          if (s.offline)
+                            Padding(
+                                padding: const EdgeInsets.only(bottom: 16),
+                                child: Surface(
+                                    child: Row(children: [
+                                  const PhosphorAssetIcon(
+                                      name: 'music-notes', size: 20),
+                                  const SizedBox(width: 8),
+                                  const Expanded(
+                                      child: Text('Offline library')),
+                                  TextButton(
+                                      onPressed: () => s.setOffline(false),
+                                      child: const Text('Go online')),
+                                ]))),
+                          if (s.showExploreHint && !s.offline)
+                            ExploreHint(s: s),
+                          if (showChips) _HomeChipRow(s: s),
+                          if (chipSelected) ..._chipContent(context, s),
+                          if (chipSelected)
+                            const SizedBox.shrink()
+                          else if (feed.mix.isNotEmpty) ...[
+                            ...compactQuickPicks,
+                            _CuratedPlaylistCarousel(s: s, feed: feed),
+                            const SizedBox(height: 24),
+                            ...shelfWidgets,
+                          ] else if (!s.catalog.state.loading || s.offline)
+                            EmptyView(
+                                title: s.offline
+                                    ? 'No music saved yet'
+                                    : 'Find your first favorite',
+                                message: s.offline
+                                    ? 'Turn off offline mode and download a few favorites.'
+                                    : 'Search for a song or artist. Your home will adapt as you listen and like tracks.',
+                                illustration: PhosphorAssetIcon(
+                                    name:
+                                        s.offline ? 'wifi-slash' : 'headphones',
+                                    size: 36),
+                                action: TextButton(
+                                    onPressed: () => s.offline
+                                        ? s.setOffline(false)
+                                        : s.selectTab(1),
+                                    child: Text(s.offline
+                                        ? 'Browse music'
+                                        : 'Search music'))),
+                          if (!chipSelected && feed.artists.isNotEmpty) ...[
+                            const SectionTitle('Artists for you'),
+                            const SizedBox(height: 2),
+                            CollectionPreviewGrid(
+                                s: s,
+                                items: feed.artists,
+                                slideNavigation: false),
+                            const SizedBox(height: 24),
+                          ],
+                          if (!chipSelected && feed.collections.isNotEmpty) ...[
+                            const SectionTitle('Albums & playlists'),
+                            const SizedBox(height: 2),
+                            CollectionPreviewGrid(
+                                s: s,
+                                items: feed.collections,
+                                slideNavigation: false),
+                          ],
+                          const SizedBox(height: 24),
+                        ]))));
       });
 }
 
@@ -320,17 +352,19 @@ class _HomeChipRow extends StatelessWidget {
                       () => s.homeChips.select(item)),
               ])
             : SizedBox(
-            height: 40,
-            child: ShelfScroller(child: ListView(primary: true, 
-                key: const PageStorageKey('home-chips'),
-                scrollDirection: Axis.horizontal,
-                children: [
-                  chip('All', state.selected == null,
-                      () => s.homeChips.select(null)),
-                  for (final item in state.chips)
-                    chip(item.title, item == state.selected,
-                        () => s.homeChips.select(item)),
-                ]))));
+                height: 40,
+                child: ShelfScroller(
+                    child: ListView(
+                        primary: true,
+                        key: const PageStorageKey('home-chips'),
+                        scrollDirection: Axis.horizontal,
+                        children: [
+                      chip('All', state.selected == null,
+                          () => s.homeChips.select(null)),
+                      for (final item in state.chips)
+                        chip(item.title, item == state.selected,
+                            () => s.homeChips.select(item)),
+                    ]))));
   }
 }
 
@@ -422,13 +456,52 @@ class _CuratedPlaylistCarousel extends StatelessWidget {
         .where((shelf) => shelf.tracks.isNotEmpty)
         .toList();
     if (shelves.isEmpty) return const SizedBox.shrink();
+    if (_compact) {
+      return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const SectionTitle('Made for you'),
+        AdaptiveShelf(
+            shelfHeight: 0,
+            itemCount: shelves.length,
+            itemWidth: 176,
+            spacing: 16,
+            heightFor: (w) => w + 54,
+            itemBuilder: (context, index) {
+              final shelf = shelves[index];
+              void open() => openScreen(
+                  context,
+                  CollectionPage(
+                      s: s,
+                      title: shelf.title,
+                      items: shelf.tracks,
+                      kind: 'Mix'),
+                  slide: false);
+              void play() =>
+                  s.playFromCollection(shelf.tracks.first, shelf.tracks,
+                      source: QueueSource('Home', shelf.title));
+              return ArtworkCard(
+                  song: shelf.tracks.first,
+                  title: shelf.title,
+                  subtitle: shelf.hint,
+                  order: index,
+                  animateEntrance: false,
+                  onPlay: play,
+                  onTap: open);
+            }),
+      ]);
+    }
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       const SectionTitle('Curated & trending'),
       const SizedBox(height: 8),
-      AdaptiveShelf(shelfHeight: 196, itemCount: shelves.length, spacing: 12, itemWidth: 350, heightFor: (_) => 196, rows: 1, itemBuilder: (context, index) => SizedBox(
-                  width: 350,
-                  child: _CuratedPlaylistCard(
-                      s: s, shelf: shelves[index]))),
+      AdaptiveShelf(
+          shelfHeight: 196,
+          itemCount: shelves.length,
+          spacing: 12,
+          itemWidth: 350,
+          heightFor: (_) => 196,
+          rows: 1,
+          itemBuilder: (context, index) => SizedBox(
+              width: 350,
+              child: _CuratedPlaylistCard(s: s, shelf: shelves[index]))),
     ]);
   }
 }
@@ -457,95 +530,105 @@ class _CuratedPlaylistCard extends StatelessWidget {
     return FutureBuilder<Color?>(
         future: _ArtworkColorCache.forSong(cover),
         builder: (context, snapshot) {
-          final coverColor = Color.lerp(
-                  snapshot.data ?? cover.color,
-                  theme.colorScheme.surfaceContainerHigh,
-                  .28) ??
+          final coverColor = Color.lerp(snapshot.data ?? cover.color,
+                  theme.colorScheme.surfaceContainerHigh, .28) ??
               theme.colorScheme.surfaceContainerHigh;
-          final foreground =
-              ThemeData.estimateBrightnessForColor(coverColor) ==
-                      Brightness.dark
-                  ? Colors.white
-                  : Colors.black;
+          final foreground = ThemeData.estimateBrightnessForColor(coverColor) ==
+                  Brightness.dark
+              ? Colors.white
+              : Colors.black;
           return Material(
-        color: coverColor,
-        borderRadius: BorderRadius.circular(20),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-            onTap: () => openScreen(
-                context,
-                CollectionPage(
-                    s: s, title: shelf.title, items: shelf.tracks, kind: 'Mix'),
-                slide: false),
-            child: Row(children: [
-              SizedBox(
-                  width: 210,
-                  height: 196,
-                  child: Stack(fit: StackFit.expand, children: [
-                    ClipRect(
-                        child: FittedBox(
-                            fit: BoxFit.cover,
-                            child: SizedBox.square(
-                                dimension: 210,
-                                child: Art(song: cover, size: 210)))),
-                    DecoratedBox(
-                        decoration: BoxDecoration(
-                            gradient: LinearGradient(
-                                begin: Alignment.centerLeft,
-                                end: Alignment.centerRight,
-                                stops: const [0, .55, 1],
-                                colors: [
-                                  coverColor.withValues(alpha: 0),
-                                  coverColor.withValues(alpha: .72),
-                                  coverColor,
+              color: coverColor,
+              borderRadius: BorderRadius.circular(20),
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
+                  onTap: () => openScreen(
+                      context,
+                      CollectionPage(
+                          s: s,
+                          title: shelf.title,
+                          items: shelf.tracks,
+                          kind: 'Mix'),
+                      slide: false),
+                  child: Row(children: [
+                    SizedBox(
+                        width: 210,
+                        height: 196,
+                        child: Stack(fit: StackFit.expand, children: [
+                          ClipRect(
+                              child: FittedBox(
+                                  fit: BoxFit.cover,
+                                  child: SizedBox.square(
+                                      dimension: 210,
+                                      child: Art(song: cover, size: 210)))),
+                          DecoratedBox(
+                              decoration: BoxDecoration(
+                                  gradient: LinearGradient(
+                                      begin: Alignment.centerLeft,
+                                      end: Alignment.centerRight,
+                                      stops: const [
+                                0,
+                                .55,
+                                1
+                              ],
+                                      colors: [
+                                coverColor.withValues(alpha: 0),
+                                coverColor.withValues(alpha: .72),
+                                coverColor,
+                              ]))),
+                        ])),
+                    Expanded(
+                        child: Padding(
+                            padding: const EdgeInsets.fromLTRB(12, 12, 8, 8),
+                            child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text('PERSONALIZED',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: theme.textTheme.labelSmall
+                                          ?.copyWith(
+                                              letterSpacing: .7,
+                                              color: foreground.withValues(
+                                                  alpha: .72))),
+                                  const SizedBox(height: 4),
+                                  Text(shelf.title,
+                                      maxLines: 2,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: theme.textTheme.titleSmall
+                                          ?.copyWith(
+                                              color: foreground,
+                                              fontWeight: FontWeight.w700)),
+                                  Expanded(
+                                      child: Align(
+                                          alignment: Alignment.topLeft,
+                                          child: Text(shelf.hint,
+                                              maxLines: 2,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: theme.textTheme.bodySmall
+                                                  ?.copyWith(
+                                                      color:
+                                                          foreground.withValues(
+                                                              alpha: .78))))),
+                                  Row(children: [
+                                    IconButton.filledTonal(
+                                        tooltip: 'Play ${shelf.title}',
+                                        visualDensity: VisualDensity.compact,
+                                        onPressed: () => s.playFromCollection(
+                                            shelf.tracks.first, shelf.tracks,
+                                            source: QueueSource(
+                                                'Home', shelf.title)),
+                                        icon: const PhosphorAssetIcon(
+                                            name: 'play')),
+                                    IconButton(
+                                        tooltip: 'Save as a playlist',
+                                        visualDensity: VisualDensity.compact,
+                                        onPressed: () => _save(context),
+                                        icon: const PhosphorAssetIcon(
+                                            name: 'bookmark-simple')),
+                                  ]),
                                 ]))),
-                  ])),
-              Expanded(
-                  child: Padding(
-                      padding: const EdgeInsets.fromLTRB(12, 12, 8, 8),
-                      child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text('PERSONALIZED',
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: theme.textTheme.labelSmall?.copyWith(
-                                    letterSpacing: .7,
-                                    color: foreground.withValues(alpha: .72))),
-                            const SizedBox(height: 4),
-                            Text(shelf.title,
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                                style: theme.textTheme.titleSmall?.copyWith(
-                                    color: foreground,
-                                    fontWeight: FontWeight.w700)),
-                            Expanded(
-                                child: Align(
-                                    alignment: Alignment.topLeft,
-                                    child: Text(shelf.hint,
-                                        maxLines: 2,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: theme.textTheme.bodySmall
-                                            ?.copyWith(
-                                                color: foreground.withValues(
-                                                    alpha: .78))))),
-                            Row(children: [
-                              IconButton.filledTonal(
-                                  tooltip: 'Play ${shelf.title}',
-                                  visualDensity: VisualDensity.compact,
-                                  onPressed: () => s.playFromCollection(
-                                      shelf.tracks.first, shelf.tracks,
-                                      source: QueueSource('Home', shelf.title)),
-                                  icon: const PhosphorAssetIcon(name: 'play')),
-                              IconButton(
-                                  tooltip: 'Save as a playlist',
-                                  visualDensity: VisualDensity.compact,
-                                  onPressed: () => _save(context),
-                                  icon: const PhosphorAssetIcon(
-                                      name: 'bookmark-simple')),
-                            ]),
-                          ]))),
-            ])));
+                  ])));
         });
   }
 }
@@ -578,8 +661,8 @@ class _ArtworkColorCache {
               await info.image.toByteData(format: ui.ImageByteFormat.rawRgba);
           final pixels = data?.buffer.asUint8List().toList();
           if (!completer.isCompleted && pixels != null) {
-            completer.complete(
-                Color(await compute(_seedFromArtworkPixels, pixels)));
+            completer
+                .complete(Color(await compute(_seedFromArtworkPixels, pixels)));
           }
         } catch (_) {
           if (!completer.isCompleted) completer.complete(null);
@@ -612,6 +695,28 @@ class QuickPickGrid extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (tracks.isEmpty) return const SizedBox.shrink();
+    if (_compact) {
+      return LayoutBuilder(builder: (context, box) {
+        final columns = box.maxWidth >= 1000
+            ? 4
+            : box.maxWidth >= 640
+                ? 3
+                : 2;
+        final shown = tracks.take(columns * 2).toList();
+        return GridView.builder(
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            padding: EdgeInsets.zero,
+            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: columns,
+                crossAxisSpacing: 8,
+                mainAxisSpacing: 8,
+                mainAxisExtent: 48),
+            itemCount: shown.length,
+            itemBuilder: (context, index) => _CompactQuickPick(
+                s: s, song: shown[index], collection: tracks));
+      });
+    }
     final tileHeight = 64.0 +
         max(0.0, MediaQuery.textScalerOf(context).scale(14) / 14 - 1) * 40;
     const spacing = 8.0;
@@ -635,29 +740,89 @@ class QuickPickGrid extends StatelessWidget {
           140.0, (constraints.maxWidth - spacing * (columns - 1)) / columns);
       return SizedBox(
           height: rowsPerColumn * tileHeight + (rowsPerColumn - 1) * spacing,
-          child: ShelfScroller(child: ListView.separated(primary: true, 
-              scrollDirection: Axis.horizontal,
-              itemCount: columnCount,
-              separatorBuilder: (_, __) => const SizedBox(width: spacing),
-              itemBuilder: (context, columnIndex) => SizedBox(
-                  width: tileWidth,
-                  child: Column(
-                      children: List.generate(rowsPerColumn, (rowIndex) {
-                    final index = columnIndex * rowsPerColumn + rowIndex;
-                    return Padding(
-                        padding: EdgeInsets.only(
-                            bottom:
-                                rowIndex == rowsPerColumn - 1 ? 0 : spacing),
-                        child: SizedBox(
-                            height: tileHeight,
-                            child: index >= tracks.length
-                                ? const SizedBox.shrink()
-                                : _QuickPickTile(
-                                    s: s,
-                                    song: tracks[index],
-                                    collection: tracks)));
-                  }))))));
+          child: ShelfScroller(
+              child: ListView.separated(
+                  primary: true,
+                  scrollDirection: Axis.horizontal,
+                  itemCount: columnCount,
+                  separatorBuilder: (_, __) => const SizedBox(width: spacing),
+                  itemBuilder: (context, columnIndex) => SizedBox(
+                      width: tileWidth,
+                      child: Column(
+                          children: List.generate(rowsPerColumn, (rowIndex) {
+                        final index = columnIndex * rowsPerColumn + rowIndex;
+                        return Padding(
+                            padding: EdgeInsets.only(
+                                bottom: rowIndex == rowsPerColumn - 1
+                                    ? 0
+                                    : spacing),
+                            child: SizedBox(
+                                height: tileHeight,
+                                child: index >= tracks.length
+                                    ? const SizedBox.shrink()
+                                    : _QuickPickTile(
+                                        s: s,
+                                        song: tracks[index],
+                                        collection: tracks)));
+                      }))))));
     });
+  }
+}
+
+/// A 48 px quick pick: cover flush left, title and artist, a play button on
+/// hover.
+class _CompactQuickPick extends StatelessWidget {
+  const _CompactQuickPick(
+      {required this.s, required this.song, required this.collection});
+  final MusicSession s;
+  final Song song;
+  final List<Song> collection;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    void play() => s.playFromCollection(song, collection,
+        source: const QueueSource('Home', 'Quick picks'));
+    return HoverBuilder(
+        builder: (context, hovered, pointer) => Material(
+            color: scheme.onSurface.withValues(alpha: hovered ? .12 : .06),
+            borderRadius: BorderRadius.circular(6),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+                onTap: play,
+                child: Row(children: [
+                  ClipRect(child: Art(song: song, size: 48)),
+                  const SizedBox(width: 12),
+                  Expanded(
+                      child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                        Text(song.title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.titleSmall?.copyWith(
+                                fontSize: 13, fontWeight: FontWeight.w600)),
+                        Text(song.artist,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.bodySmall),
+                      ])),
+                  if (hovered || !pointer)
+                    Padding(
+                        padding: const EdgeInsets.only(right: 8),
+                        child: Container(
+                            width: 32,
+                            height: 32,
+                            decoration: BoxDecoration(
+                                color: scheme.primary, shape: BoxShape.circle),
+                            child: Center(
+                                child: PhosphorAssetIcon(
+                                    name: 'play-fill',
+                                    size: 20,
+                                    color: scheme.onPrimary)))),
+                ]))));
   }
 }
 
@@ -674,51 +839,45 @@ class _QuickPickTile extends StatelessWidget {
     return FutureBuilder<Color?>(
         future: _ArtworkColorCache.forSong(song),
         builder: (context, snapshot) {
-          final background = Color.lerp(
-              snapshot.data ?? song.color,
-              theme.colorScheme.surfaceContainerHighest,
-              .42)!;
-          final foreground =
-              ThemeData.estimateBrightnessForColor(background) ==
-                      Brightness.dark
-                  ? Colors.white
-                  : Colors.black;
+          final background = Color.lerp(snapshot.data ?? song.color,
+              theme.colorScheme.surfaceContainerHighest, .42)!;
+          final foreground = ThemeData.estimateBrightnessForColor(background) ==
+                  Brightness.dark
+              ? Colors.white
+              : Colors.black;
           return Material(
-      color: background,
-      borderRadius: BorderRadius.circular(16),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-          onTap: () => s.playFromCollection(song, collection,
-              source: const QueueSource('Home', 'Quick picks')),
-          child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 8),
-              child: Row(children: [
-                Art(song: song, size: 44),
-                const SizedBox(width: 9),
-                Expanded(
-                    child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                      Text(song.title,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.bodyMedium
-                              ?.copyWith(
-                                  fontWeight: FontWeight.w600,
-                                  color: foreground)),
-                      Text(song.artist,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.bodySmall?.copyWith(
-                              color: foreground.withValues(alpha: .72)))
-                    ])),
-                const SizedBox(width: 4),
-                PhosphorAssetIcon(
-                    name: 'play',
-                    size: 20,
-                    color: foreground)
-              ]))));
+              color: background,
+              borderRadius: BorderRadius.circular(16),
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
+                  onTap: () => s.playFromCollection(song, collection,
+                      source: const QueueSource('Home', 'Quick picks')),
+                  child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                      child: Row(children: [
+                        Art(song: song, size: 44),
+                        const SizedBox(width: 9),
+                        Expanded(
+                            child: Column(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                              Text(song.title,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: theme.textTheme.bodyMedium?.copyWith(
+                                      fontWeight: FontWeight.w600,
+                                      color: foreground)),
+                              Text(song.artist,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: theme.textTheme.bodySmall?.copyWith(
+                                      color: foreground.withValues(alpha: .72)))
+                            ])),
+                        const SizedBox(width: 4),
+                        PhosphorAssetIcon(
+                            name: 'play', size: 20, color: foreground)
+                      ]))));
         });
   }
 }
@@ -728,21 +887,31 @@ class HomeTrackStrip extends StatelessWidget {
   final MusicSession s;
   final List<Song> tracks;
   @override
-  Widget build(BuildContext context) => AdaptiveShelf(shelfHeight: 174 +
-          max(0, MediaQuery.textScalerOf(context).scale(14) / 14 - 1) * 64, itemCount: tracks.length, spacing: 12, itemWidth: 120, heightFor: (w) => w + 54 + max(0, MediaQuery.textScalerOf(context).scale(14) / 14 - 1) * 64, rows: 2, itemBuilder: (context, index) => SizedBox(
-              width: 120,
-              child: ArtworkCard(
-                  song: tracks[index],
-                  title: tracks[index].title,
-                  order: index,
-                  animateEntrance: false,
-                  actions: (menuContext) =>
-                      trackActions(menuContext, s, tracks[index]),
-                  playlist: (s, tracks[index]),
-                  onPlay: () => s.playFromCollection(tracks[index], tracks,
-                      source: const QueueSource('Home', '')),
-                  onTap: () => s.playFromCollection(tracks[index], tracks,
-                      source: const QueueSource('Home', '')))));
+  Widget build(BuildContext context) => AdaptiveShelf(
+      shelfHeight: 174 +
+          max(0, MediaQuery.textScalerOf(context).scale(14) / 14 - 1) * 64,
+      itemCount: tracks.length,
+      spacing: 12,
+      itemWidth: 120,
+      heightFor: (w) =>
+          w +
+          54 +
+          max(0, MediaQuery.textScalerOf(context).scale(14) / 14 - 1) * 64,
+      rows: 2,
+      itemBuilder: (context, index) => SizedBox(
+          width: 120,
+          child: ArtworkCard(
+              song: tracks[index],
+              title: tracks[index].title,
+              order: index,
+              animateEntrance: false,
+              actions: (menuContext) =>
+                  trackActions(menuContext, s, tracks[index]),
+              playlist: (s, tracks[index]),
+              onPlay: () => s.playFromCollection(tracks[index], tracks,
+                  source: const QueueSource('Home', '')),
+              onTap: () => s.playFromCollection(tracks[index], tracks,
+                  source: const QueueSource('Home', '')))));
 }
 
 class SectionHeading extends StatelessWidget {
@@ -757,12 +926,15 @@ class SectionHeading extends StatelessWidget {
   Widget build(BuildContext context) => Row(children: [
         Expanded(
             child: Text(title,
-                style: Theme.of(context)
-                    .textTheme
-                    .titleLarge
-                    ?.copyWith(fontSize: 18))),
+                style: _compact
+                    ? Theme.of(context).textTheme.titleMedium
+                    : Theme.of(context)
+                        .textTheme
+                        .titleLarge
+                        ?.copyWith(fontSize: 18))),
         TextButton(
             onPressed: onAction,
-            child: Text(action, style: const TextStyle(fontSize: 12)))
+            child: Text(_compact && action == 'View all' ? 'Show all' : action,
+                style: const TextStyle(fontSize: 12)))
       ]);
 }

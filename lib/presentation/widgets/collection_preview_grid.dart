@@ -33,14 +33,20 @@ class CollectionPreviewGrid extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(builder: (context, box) {
-        final columns = box.maxWidth >= 900
-            ? 4
-            : box.maxWidth >= 600
-                ? 3
-                : 3;
-        const gap = 12.0;
+        final tokens = DesktopTokens.of(context);
+        final columns = _compact
+            ? tokens.gridColumns(box.maxWidth + 16)
+            : box.maxWidth >= 900
+                ? 4
+                : box.maxWidth >= 600
+                    ? 3
+                    : 3;
+        final gap = _compact ? tokens.gridGap - 8 : 12.0;
         final width = (box.maxWidth - (columns - 1) * gap) / columns;
-        final artSize = min(160.0, max(48.0, width - 12));
+        final inset = _compact ? 16.0 : 12.0;
+        final artSize = _compact
+            ? max(48.0, width - inset)
+            : min(160.0, max(48.0, width - inset));
         final scale = MediaQuery.textScalerOf(context);
         return GridView.builder(
             shrinkWrap: true,
@@ -50,10 +56,12 @@ class CollectionPreviewGrid extends StatelessWidget {
                 crossAxisCount: columns,
                 crossAxisSpacing: gap,
                 mainAxisSpacing: gap,
-                mainAxisExtent: artSize +
-                    scale.scale(14) * 2.8 +
-                    scale.scale(12) * 2.8 +
-                    36),
+                mainAxisExtent: _compact
+                    ? artSize + scale.scale(13) * 1.4 + scale.scale(12) * 1.4 + 36
+                    : artSize +
+                        scale.scale(14) * 2.8 +
+                        scale.scale(12) * 2.8 +
+                        36),
             itemCount: items.length,
             itemBuilder: (context, index) {
               final item = items[index];
@@ -126,15 +134,15 @@ class _CollectionPreviewTileState extends State<_CollectionPreviewTile> {
         : !artist && item.tracks.isNotEmpty
             ? Art(song: item.coverTrack ?? item.tracks.first, size: artSize)
             : placeholder;
-    return Material(
+    final tile = Material(
         color: Colors.transparent,
-        borderRadius: BorderRadius.circular(artworkCornerRadius),
+        borderRadius: BorderRadius.circular(_compact ? 8 : artworkCornerRadius),
         clipBehavior: Clip.antiAlias,
         child: _PressMotion(
             onTap: () => openCollectionPreview(context, s, item,
                 artworkTag: artworkTag, slide: widget.slideNavigation),
             child: Padding(
-                padding: const EdgeInsets.all(6),
+                padding: EdgeInsets.all(_compact ? 8 : 6),
                 child: Column(
                     crossAxisAlignment: artist
                         ? CrossAxisAlignment.center
@@ -146,7 +154,11 @@ class _CollectionPreviewTileState extends State<_CollectionPreviewTile> {
                           child: _artworkHero(
                               context,
                               artworkTag,
-                              const ['Artist', 'Album', 'Playlist', 'Mix']
+                              _compact && artist
+                                  ? ClipOval(
+                                      child: SizedBox.square(
+                                          dimension: artSize, child: image))
+                                  : const ['Artist', 'Album', 'Playlist', 'Mix']
                                       .contains(item.kind)
                                   ? collectionArtworkFrame(
                                       kind: item.kind,
@@ -155,25 +167,43 @@ class _CollectionPreviewTileState extends State<_CollectionPreviewTile> {
                                           dimension: artSize, child: image))
                                   : ClipRRect(
                                       borderRadius: BorderRadius.circular(
-                                          min(artworkCornerRadius, artSize * .2)),
+                                          _compact
+                                              ? 6
+                                              : min(artworkCornerRadius,
+                                                  artSize * .2)),
                                       child: SizedBox.square(
                                           dimension: artSize, child: image)))),
-                      const SizedBox(height: 10),
+                      SizedBox(height: _compact ? 8 : 10),
                       Text(item.title,
-                          maxLines: 2,
+                          maxLines: _compact ? 1 : 2,
                           overflow: TextOverflow.ellipsis,
                           textAlign:
                               artist ? TextAlign.center : TextAlign.start,
-                          style: theme.textTheme.bodyMedium
-                              ?.copyWith(fontWeight: FontWeight.w600)),
-                      const SizedBox(height: 4),
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                              fontSize: _compact ? 13 : null,
+                              fontWeight: FontWeight.w600)),
+                      SizedBox(height: _compact ? 2 : 4),
                       Text(artist ? item.hint : '${item.kind} · ${item.hint}',
-                          maxLines: 2,
+                          maxLines: _compact ? 1 : 2,
                           overflow: TextOverflow.ellipsis,
                           textAlign:
                               artist ? TextAlign.center : TextAlign.start,
                           style: theme.textTheme.bodySmall?.copyWith(
                               color: theme.colorScheme.onSurfaceVariant)),
                     ]))));
+    if (!_compact || !contextMenusOn) return tile;
+    void open() => openCollectionPreview(context, s, item,
+        artworkTag: artworkTag, slide: widget.slideNavigation);
+    return ActionMenuArea(
+        actions: (_) => [
+              (label: 'Open', run: open),
+              (
+                label: s.libraryBrowse.isPinned(item.id)
+                    ? 'Unpin from sidebar'
+                    : 'Pin to sidebar',
+                run: () => s.libraryBrowse.togglePin(item.id)
+              ),
+            ],
+        child: tile);
   }
 }

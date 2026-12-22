@@ -33,15 +33,23 @@ class NowPlayingBar extends StatelessWidget {
         if (!s.hasCurrent) return const SizedBox.shrink();
         final scheme = Theme.of(context).colorScheme;
         final bar = Material(
-            color: scheme.surfaceContainer,
+            color: _compact
+                ? scheme.surfaceContainerLowest
+                : scheme.surfaceContainer,
             child: DecoratedBox(
                 decoration: BoxDecoration(
                     border: Border(
                         top: BorderSide(
                             color: scheme.outlineVariant, width: 1))),
                 child: SizedBox(
-                    height: compact ? 64 : 88,
-                    child: compact ? _CompactBar(s: s) : _WideBar(s: s))));
+                    height: compact
+                        ? 64
+                        : DesktopTokens.of(context).barHeight,
+                    child: compact
+                        ? _CompactBar(s: s)
+                        : _compact
+                            ? _CompactWideBar(s: s)
+                            : _WideBar(s: s))));
         if (!Features.current.has(Feature.desktopInput)) return bar;
         return SongDropTarget(
             radius: 0,
@@ -216,8 +224,9 @@ class _BarProgressLine extends StatelessWidget {
 
 /// Seek slider with elapsed and total time.
 class _BarSeek extends StatefulWidget {
-  const _BarSeek({required this.s});
+  const _BarSeek({required this.s, this.compact = false});
   final MusicSession s;
+  final bool compact;
   @override
   State<_BarSeek> createState() => _BarSeekState();
 }
@@ -236,18 +245,24 @@ class _BarSeekState extends State<_BarSeek> {
         final duration = s.duration.toDouble();
         final position = (_scrub ?? s.position.toDouble()).clamp(0.0, duration);
         final canScrub = !s.busy && duration > 0;
-        final label = Theme.of(context).textTheme.bodySmall;
+        final label = widget.compact
+            ? Theme.of(context).textTheme.labelSmall
+            : Theme.of(context).textTheme.bodySmall;
         return SizedBox(
-            height: 28,
+            height: widget.compact ? 20 : 28,
             child: Row(children: [
               SizedBox(
-                  width: 44,
+                  width: widget.compact ? 40 : 44,
                   child: Text(fmt(position.round()),
                       textAlign: TextAlign.end, style: label)),
+              if (widget.compact) const SizedBox(width: 4),
               Expanded(
                   child: SliderTheme(
                       data: SliderTheme.of(context).copyWith(
-                          trackHeight: 3,
+                          trackHeight: widget.compact ? 4 : 3,
+                          activeTrackColor: widget.compact
+                              ? Theme.of(context).colorScheme.onSurface
+                              : null,
                           thumbShape: const RoundSliderThumbShape(
                               enabledThumbRadius: 6),
                           overlayShape:
@@ -275,20 +290,25 @@ class _BarSeekState extends State<_BarSeek> {
                                           setState(() => _scrub = null);
                                         }
                                       : null))))),
-              SizedBox(width: 44, child: Text(fmt(s.duration), style: label)),
+              if (widget.compact) const SizedBox(width: 4),
+              SizedBox(
+                  width: widget.compact ? 40 : 44,
+                  child: Text(fmt(s.duration), style: label)),
             ]));
       });
 }
 
 /// Like, panels, equalizer, volume.
 class _BarActions extends StatelessWidget {
-  const _BarActions({required this.s});
+  const _BarActions({required this.s, this.compact = false});
   final MusicSession s;
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
     final desktop = DesktopController.instance;
     final scheme = Theme.of(context).colorScheme;
+    if (compact) return _compactActions(context, desktop, scheme);
     return LayoutBuilder(
         builder: (context, box) => ListenableBuilder(
             listenable: desktop,
@@ -347,5 +367,189 @@ class _BarActions extends StatelessWidget {
                                 value: desktop.effectiveVolume,
                                 onChanged: desktop.setVolume))),
                 ])))));
+  }
+}
+
+/// The 72 px bar of the compact desktop: track and like on the left,
+/// transport and a thin seek bar in the middle, queue, lyrics, output and
+/// volume on the right.
+class _CompactWideBar extends StatelessWidget {
+  const _CompactWideBar({required this.s});
+  final MusicSession s;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      child: Row(children: [
+        Expanded(child: _CompactBarTrack(s: s)),
+        ConstrainedBox(
+            constraints: const BoxConstraints(minWidth: 380, maxWidth: 560),
+            child: SizedBox(
+                width: 560,
+                child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      _CompactTransport(s: s),
+                      _BarSeek(s: s, compact: true),
+                    ]))),
+        Expanded(child: _BarActions(s: s, compact: true)),
+      ]));
+}
+
+class _CompactBarTrack extends StatelessWidget {
+  const _CompactBarTrack({required this.s});
+  final MusicSession s;
+
+  @override
+  Widget build(BuildContext context) {
+    final song = s.current;
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    return Row(children: [
+      InkWell(
+          borderRadius: BorderRadius.circular(4),
+          onTap: () => Features.current.has(Feature.desktopPlayer)
+              ? DesktopController.instance.togglePanel(DesktopPanel.nowPlaying)
+              : openPlayer(context, s),
+          child: ClipRRect(
+              borderRadius: BorderRadius.circular(4),
+              child: Art(song: song, size: 48))),
+      const SizedBox(width: 12),
+      Flexible(
+          child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+            Text(song.title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.titleSmall),
+            const SizedBox(height: 2),
+            Text(song.artist,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.bodySmall),
+          ])),
+      const SizedBox(width: 4),
+      IconButton(
+          tooltip: s.liked ? 'Unlike (Ctrl+L)' : 'Like (Ctrl+L)',
+          onPressed: () => s.like(s.current),
+          icon: PhosphorAssetIcon(
+              name: s.liked ? 'heart-fill' : 'heart',
+              color: s.liked ? scheme.primary : null)),
+    ]);
+  }
+}
+
+/// Shuffle, previous, play, next, repeat in 32 px targets; the play button is
+/// a 36 px circle (docs/DESKTOP_COMPACT.md §4.1).
+class _CompactTransport extends StatelessWidget {
+  const _CompactTransport({required this.s});
+  final MusicSession s;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Row(mainAxisSize: MainAxisSize.min, children: [
+      IconButton(
+          tooltip: 'Shuffle (Ctrl+S)',
+          isSelected: s.shuffle,
+          onPressed: () => s.setShuffle(!s.shuffle),
+          icon: PhosphorAssetIcon(
+              name: 'shuffle', color: s.shuffle ? scheme.primary : null)),
+      IconButton(
+          tooltip: 'Previous (Ctrl+←)',
+          onPressed: () => s.next(-1),
+          icon: const PhosphorAssetIcon(name: 'skip-back', size: 20, fixed: true)),
+      const SizedBox(width: 4),
+      IconButton(
+          tooltip: s.busy
+              ? 'Loading'
+              : s.playing
+                  ? 'Pause (Space)'
+                  : 'Play (Space)',
+          onPressed: s.busy ? null : s.toggle,
+          style: IconButton.styleFrom(
+              backgroundColor: scheme.onSurface,
+              foregroundColor: scheme.surface,
+              disabledBackgroundColor: scheme.onSurface.withValues(alpha: .4),
+              shape: const CircleBorder(),
+              minimumSize: const Size.square(36),
+              maximumSize: const Size.square(36),
+              padding: EdgeInsets.zero),
+          icon: s.busy
+              ? SizedBox.square(
+                  dimension: 16,
+                  child: CircularProgressIndicator(
+                      strokeWidth: 2, color: scheme.surface))
+              : PhosphorAssetIcon(
+                  name: s.playing ? 'pause-fill' : 'play-fill',
+                  size: 20,
+                  color: scheme.surface)),
+      const SizedBox(width: 4),
+      IconButton(
+          tooltip: 'Next (Ctrl+→)',
+          onPressed: () => s.next(),
+          icon: const PhosphorAssetIcon(name: 'skip-forward', size: 20, fixed: true)),
+      IconButton(
+          tooltip: switch (s.repeatMode) {
+            QueueRepeat.off => 'Repeat queue (Ctrl+R)',
+            QueueRepeat.all => 'Repeat track (Ctrl+R)',
+            QueueRepeat.one => 'Turn repeat off (Ctrl+R)',
+          },
+          isSelected: s.repeatMode != QueueRepeat.off,
+          onPressed: s.cycleRepeat,
+          icon: PhosphorAssetIcon(
+              name:
+                  s.repeatMode == QueueRepeat.one ? 'repeat-once' : 'repeat',
+              color: s.repeatMode != QueueRepeat.off ? scheme.primary : null)),
+    ]);
+  }
+}
+
+extension on _BarActions {
+  /// Queue, lyrics, output and volume (the like button sits beside the song).
+  Widget _compactActions(
+      BuildContext context, DesktopController desktop, ColorScheme scheme) {
+    Widget panelButton(String icon, String tooltip, DesktopPanel target) =>
+        IconButton(
+            tooltip: tooltip,
+            isSelected: desktop.panelOpen && desktop.panel == target,
+            onPressed: () => desktop.togglePanel(target),
+            icon: PhosphorAssetIcon(
+                name: icon,
+                color: desktop.panelOpen && desktop.panel == target
+                    ? scheme.primary
+                    : null));
+    return ListenableBuilder(
+        listenable: desktop,
+        builder: (context, _) => Align(
+            alignment: Alignment.centerRight,
+            child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerRight,
+                child: Row(mainAxisSize: MainAxisSize.min, children: [
+                  panelButton('queue', 'Queue (Ctrl+Q)', DesktopPanel.queue),
+                  panelButton('text-aa', 'Lyrics (Ctrl+Y)', DesktopPanel.lyrics),
+                  if (desktop.devices.length > 1)
+                    IconButton(
+                        tooltip: 'Audio output',
+                        onPressed: () => showOutputPicker(context),
+                        icon: const PhosphorAssetIcon(name: 'headphones')),
+                  IconButton(
+                      tooltip: desktop.muted ? 'Unmute (M)' : 'Mute (M)',
+                      onPressed: desktop.toggleMute,
+                      icon: PhosphorAssetIcon(
+                          name: desktop.effectiveVolume == 0
+                              ? 'speaker-slash'
+                              : 'speaker-high')),
+                  SizedBox(
+                      width: 96,
+                      child: Slider(
+                          semanticFormatterCallback: (v) =>
+                              '${(v * 100).round()} percent',
+                          value: desktop.effectiveVolume,
+                          onChanged: desktop.setVolume)),
+                ]))));
   }
 }
