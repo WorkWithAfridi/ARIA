@@ -10,6 +10,7 @@ import io.flutter.embedding.engine.FlutterEngine
 class MainActivity : FlutterActivity() {
     private var backupFiles: StillwaveBackupFiles? = null
     private var permissions: StillwavePermissions? = null
+    private var updater: StillwaveUpdater? = null
 
     override fun provideFlutterEngine(context: Context): FlutterEngine =
         (application as StillwaveApplication).playbackEngine
@@ -20,6 +21,8 @@ class MainActivity : FlutterActivity() {
         backupFiles = StillwaveBackupFiles(this, flutterEngine.dartExecutor.binaryMessenger)
         permissions?.dispose()
         permissions = StillwavePermissions(this, flutterEngine.dartExecutor.binaryMessenger)
+        updater?.dispose()
+        updater = StillwaveUpdater(this, flutterEngine.dartExecutor.binaryMessenger)
     }
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
@@ -32,6 +35,8 @@ class MainActivity : FlutterActivity() {
         backupFiles = null
         permissions?.dispose()
         permissions = null
+        updater?.dispose()
+        updater = null
         super.cleanUpFlutterEngine(flutterEngine)
     }
 
