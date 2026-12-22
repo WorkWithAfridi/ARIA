@@ -139,6 +139,15 @@ class DesktopController extends ChangeNotifier {
     _changed();
   }
 
+  /// Switches the open panel to [target] (the panel's own tabs).
+  void selectPanel(DesktopPanel target) {
+    if (panelOpen && panel == target) return;
+    panelOpen = true;
+    panel = target;
+    reveals++;
+    _changed();
+  }
+
   void closePanel() {
     if (!panelOpen) return;
     panelOpen = false;

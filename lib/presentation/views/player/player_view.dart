@@ -173,7 +173,13 @@ class _NowPlayingState extends State<NowPlaying> {
                                       Navigator.of(context).maybePop(),
                                   icon: PhosphorAssetIcon.fromMaterialIcon(
                                       Icons.expand_more)),
-                              title: const Text('Now Playing'),
+                              title: Text(
+                                  _compact
+                                      ? 'Playing from ${s.playback.state.source?.label ?? 'your music'}'
+                                      : 'Now Playing',
+                                  style: _compact
+                                      ? Theme.of(context).textTheme.bodySmall
+                                      : null),
                               centerTitle: true,
                               foregroundColor: Colors.white,
                               backgroundColor: Colors.transparent,
@@ -381,9 +387,11 @@ class _CoverPlayerContent extends StatelessWidget {
     // A wide window puts the cover and controls beside the lyrics and queue.
     final wide =
         Features.current.has(Feature.desktopPlayer) && screen.width >= 1000;
-    final width = min(screen.width - 48, wide ? 1100.0 : 760.0);
+    final width = min(screen.width - 48, wide ? (_compact ? 1280.0 : 1100.0) : 760.0);
     final artSize = wide
-        ? min(width * .4, 340.0)
+        ? (_compact
+            ? (screen.height - 360).clamp(240.0, 440.0).toDouble()
+            : min(width * .4, 340.0))
         : min(width * .64, 250.0).clamp(190.0, 250.0).toDouble();
     final theme = Theme.of(context);
     final art = Center(
@@ -414,8 +422,9 @@ class _CoverPlayerContent extends StatelessWidget {
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
           textAlign: TextAlign.center,
-          style: theme.textTheme.headlineSmall
-              ?.copyWith(fontWeight: FontWeight.w600)),
+          style: theme.textTheme.headlineSmall?.copyWith(
+              fontWeight: _compact ? FontWeight.w700 : FontWeight.w600,
+              fontSize: _compact ? 24 : null)),
       const SizedBox(height: 2),
       Center(
           child: _PlayerArtistLink(
@@ -452,6 +461,32 @@ class _CoverPlayerContent extends StatelessWidget {
               }
             })
         : PlaybackControls(key: ValueKey(s.current.id), s: s);
+    if (wide && _compact) {
+      return Center(
+          child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 1280),
+              child: Padding(
+                  padding: const EdgeInsets.fromLTRB(32, 12, 32, 24),
+                  child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(
+                            child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                              art,
+                              const SizedBox(height: 16),
+                              ...titles,
+                              const SizedBox(height: 12),
+                              controls,
+                            ])),
+                        const SizedBox(width: 48),
+                        Expanded(
+                            child: SizedBox(
+                                height: max(360, screen.height - 140),
+                                child: _PlayerTabs(s: s, lyrics: lyrics))),
+                      ]))));
+    }
     return Center(
         child: ConstrainedBox(
             constraints: BoxConstraints(maxWidth: wide ? 1100 : 760),
@@ -1008,7 +1043,7 @@ class _PlaybackControlsState extends State<PlaybackControls> {
                         onHorizontalDragCancel: () =>
                             setState(() => _scrubPosition = null),
                         child: SizedBox(
-                            height: 44,
+                            height: _compact ? 32 : 44,
                             width: double.infinity,
                             child: CustomPaint(
                                 painter: _TrackWaveformPainter(
@@ -1061,10 +1096,16 @@ class _PlaybackControlsState extends State<PlaybackControls> {
                                           .onPrimary))))
                       : TransportIcon(playing: s.playing),
                   style: IconButton.styleFrom(
-                      minimumSize: const Size(68, 68),
-                      maximumSize: const Size(68, 68),
+                      minimumSize: Size.square(_compact ? 48 : 68),
+                      maximumSize: Size.square(_compact ? 48 : 68),
+                      backgroundColor: _compact
+                          ? Theme.of(context).colorScheme.onSurface
+                          : null,
+                      foregroundColor: _compact
+                          ? Theme.of(context).colorScheme.surface
+                          : null,
                       shape: const CircleBorder()),
-                  iconSize: 32),
+                  iconSize: _compact ? 24 : 32),
               IconButton(
                   tooltip: _hint('Next', 'Ctrl+→'),
                   onPressed: () => s.next(),
@@ -1257,11 +1298,12 @@ class QueueSongRow extends StatelessWidget {
           playlist: (s, song),
           child: ListTile(
               contentPadding: const EdgeInsets.symmetric(horizontal: 8),
-              shape:
-                  RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+              minTileHeight: _compact ? 52 : null,
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(_compact ? 6 : 16)),
               leading: ClipRRect(
-                  borderRadius: BorderRadius.circular(10),
-                  child: Art(song: song, size: 48)),
+                  borderRadius: BorderRadius.circular(_compact ? 4 : 10),
+                  child: Art(song: song, size: _compact ? 40 : 48)),
               title:
                   Text(song.title, maxLines: 1, overflow: TextOverflow.ellipsis),
               subtitle:
@@ -1684,4 +1726,76 @@ class _QueuePageState extends State<QueuePage> with _QueueSelection<QueuePage> {
                   ])),
             ]));
       });
+}
+
+/// The wide compact player's right column: lyrics or the queue.
+class _PlayerTabs extends StatefulWidget {
+  const _PlayerTabs({required this.s, required this.lyrics});
+  final MusicSession s;
+  final Future<TrackLyrics?> lyrics;
+  @override
+  State<_PlayerTabs> createState() => _PlayerTabsState();
+}
+
+class _PlayerTabsState extends State<_PlayerTabs> {
+  String _tab = 'lyrics';
+
+  @override
+  Widget build(BuildContext context) {
+    final s = widget.s;
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Align(
+          alignment: Alignment.centerLeft,
+          child: SegmentedTabs<String>(
+              options: const [
+                ('lyrics', 'Lyrics'),
+                ('queue', 'Up next'),
+                ('related', 'Related'),
+              ],
+              selected: _tab,
+              onChanged: (v) => setState(() => _tab = v))),
+      const SizedBox(height: 12),
+      Expanded(
+          child: _tab == 'lyrics'
+              ? SessionView(
+                  session: s,
+                  aspects: const [SessionAspect.progress],
+                  builder: (context) => LyricsPanel(
+                      key: ValueKey(s.current.id),
+                      lyrics: widget.lyrics,
+                      position: s.position,
+                      positionMilliseconds: s.positionMilliseconds))
+              : _tab == 'queue'
+                  ? SingleChildScrollView(child: _PanelQueue(s: s))
+                  : SessionView(
+                      session: s,
+                      aspects: const [
+                        SessionAspect.track,
+                        SessionAspect.catalog
+                      ],
+                      builder: (context) {
+                        final related =
+                            s._relatedTracksBySeed[s.current.id] ??
+                                const <Song>[];
+                        if (related.isEmpty) {
+                          return Padding(
+                              padding: const EdgeInsets.all(8),
+                              child: Text(
+                                  'Related songs appear while this one plays.',
+                                  style:
+                                      Theme.of(context).textTheme.bodySmall));
+                        }
+                        return ListView(children: [
+                          for (final song in related.take(30))
+                            TrackRow(
+                                song: song,
+                                s: s,
+                                onPlay: () => s.playFromCollection(
+                                    song, related,
+                                    source: QueueSource(
+                                        'Related', s.current.title)))
+                        ]);
+                      })),
+    ]);
+  }
 }

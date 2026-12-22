@@ -8,7 +8,9 @@ class PlayerSidePanel extends StatelessWidget {
   const PlayerSidePanel({super.key, required this.s});
   final MusicSession s;
 
-  static const width = 360.0;
+  /// 320 on the compact desktop, 360 otherwise.
+  static double get width =>
+      DesktopTokens.enabled ? DesktopTokens.compact.panelWidth : 360;
 
   @override
   Widget build(BuildContext context) {
@@ -21,7 +23,9 @@ class PlayerSidePanel extends StatelessWidget {
                 border: Border(left: BorderSide(color: scheme.outlineVariant))),
             child: SizedBox(
                 width: width,
-                child: Column(children: [
+                child: _compact
+                    ? _CompactPanelBody(s: s)
+                    : Column(children: [
                   Padding(
                       padding: const EdgeInsets.fromLTRB(20, 12, 8, 0),
                       child: Row(children: [
@@ -61,7 +65,7 @@ class _PanelQueueState extends State<_PanelQueue>
       ReorderableListView.builder(
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),
-          buildDefaultDragHandles: true,
+          buildDefaultDragHandles: !_compact,
           itemCount: songs.length,
           onReorder: (from, to) {
             final ids = [for (final song in songs) song.id];
@@ -117,7 +121,26 @@ class _PanelQueueState extends State<_PanelQueue>
                         alt: true): () => move(1),
                   }
                 },
-                child: row);
+                child: _compact
+                    ? Row(children: [
+                        ReorderableDragStartListener(
+                            index: i,
+                            child: MouseRegion(
+                                cursor: SystemMouseCursors.grab,
+                                child: SizedBox(
+                                    width: 24,
+                                    height: 52,
+                                    child: Center(
+                                        child: PhosphorAssetIcon(
+                                            name: 'dots-six-vertical',
+                                            size: 20,
+                                            color: Theme.of(context)
+                                                .colorScheme
+                                                .onSurfaceVariant
+                                                .withValues(alpha: .6)))))),
+                        Expanded(child: row),
+                      ])
+                    : row);
           }),
     ]);
   }
@@ -194,5 +217,150 @@ class DesktopPanelOverlay extends StatelessWidget {
             bottom: 0,
             width: min(PlayerSidePanel.width, width),
             child: Material(elevation: 8, child: PlayerSidePanel(s: s)));
+      });
+}
+
+/// The compact panel: tabs for Now playing, Queue and Lyrics, one at a time.
+class _CompactPanelBody extends StatelessWidget {
+  const _CompactPanelBody({required this.s});
+  final MusicSession s;
+
+  @override
+  Widget build(BuildContext context) {
+    final desktop = DesktopController.instance;
+    return Column(children: [
+      Padding(
+          padding: const EdgeInsets.fromLTRB(12, 12, 4, 8),
+          child: Row(children: [
+            Expanded(
+                child: SegmentedTabs<DesktopPanel>(
+                    expand: true,
+                    options: const [
+                      (DesktopPanel.nowPlaying, 'Playing'),
+                      (DesktopPanel.queue, 'Queue'),
+                      (DesktopPanel.lyrics, 'Lyrics'),
+                    ],
+                    selected: desktop.panel,
+                    onChanged: desktop.selectPanel)),
+            IconButton(
+                tooltip: 'Close panel',
+                onPressed: desktop.closePanel,
+                icon: const PhosphorAssetIcon(name: 'x', size: 20)),
+          ])),
+      Expanded(
+          child: switch (desktop.panel) {
+        DesktopPanel.nowPlaying => NowPlayingPanel(s: s),
+        DesktopPanel.queue => _QueueTab(s: s),
+        DesktopPanel.lyrics => _LyricsTab(s: s),
+      }),
+    ]);
+  }
+}
+
+/// The whole queue with its actions as 32 px icon buttons.
+class _QueueTab extends StatelessWidget {
+  const _QueueTab({required this.s});
+  final MusicSession s;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return SessionView(
+        session: s,
+        aspects: const [SessionAspect.queue, SessionAspect.track],
+        builder: (context) {
+          final state = s.playback.state;
+          final upcoming = QueueSections.of(state).all;
+          return Column(children: [
+            Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 8, 0),
+                child: Row(children: [
+                  Expanded(
+                      child: Text(
+                          upcoming.isEmpty
+                              ? 'Queue'
+                              : 'Queue · ${upcoming.length} next',
+                          style: theme.textTheme.titleMedium)),
+                  IconButton(
+                      tooltip: state.shuffle ? 'Shuffle is on' : 'Shuffle',
+                      onPressed: () => s.setShuffle(!state.shuffle),
+                      icon:
+                          const PhosphorAssetIcon(name: 'shuffle', size: 20)),
+                  IconButton(
+                      tooltip: 'Save as playlist',
+                      onPressed: upcoming.isEmpty
+                          ? null
+                          : () async {
+                              final name = await playlistNameDialog(context, s);
+                              if (name != null) {
+                                s.addPlaylistTracks(name, upcoming);
+                              }
+                            },
+                      icon:
+                          const PhosphorAssetIcon(name: 'list-plus', size: 20)),
+                  IconButton(
+                      tooltip: 'Clear the queue',
+                      onPressed: upcoming.isEmpty ? null : s.clearUpcoming,
+                      icon: const PhosphorAssetIcon(name: 'trash', size: 20)),
+                ])),
+            Expanded(
+                child: SingleChildScrollView(
+                    padding: const EdgeInsets.fromLTRB(4, 0, 4, 16),
+                    child: _PanelQueue(s: s))),
+          ]);
+        });
+  }
+}
+
+/// The lyrics of the current song, synced when the source has timing.
+class _LyricsTab extends StatefulWidget {
+  const _LyricsTab({required this.s});
+  final MusicSession s;
+  @override
+  State<_LyricsTab> createState() => _LyricsTabState();
+}
+
+class _LyricsTabState extends State<_LyricsTab> {
+  final _lyrics = LyricsRepository();
+  late Future<TrackLyrics?> _loaded;
+  String _key = '';
+  MusicSession get s => widget.s;
+
+  @override
+  void initState() {
+    super.initState();
+    if (s.hasCurrent) {
+      _key = LyricsRepository.metadataKey(s.current);
+      _loaded = _lyrics.forSong(s.current);
+    } else {
+      _loaded = Future.value(null);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => SessionView(
+      session: s,
+      aspects: const [SessionAspect.track],
+      builder: (context) {
+        if (!s.hasCurrent) {
+          return Center(
+              child: Text('Nothing is playing yet.',
+                  style: panelMetaStyle(context)));
+        }
+        final key = LyricsRepository.metadataKey(s.current);
+        if (key != _key) {
+          _key = key;
+          _loaded = _lyrics.forSong(s.current);
+        }
+        return Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+            child: SessionView(
+                session: s,
+                aspects: const [SessionAspect.progress],
+                builder: (context) => LyricsPanel(
+                    key: ValueKey(s.current.id),
+                    lyrics: _loaded,
+                    position: s.position,
+                    positionMilliseconds: s.positionMilliseconds)));
       });
 }

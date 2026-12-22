@@ -163,6 +163,7 @@ class _NowPlayingPanelState extends State<NowPlayingPanel> {
               const SizedBox(height: 16),
               _PanelTitle(s: s, song: song),
               const SizedBox(height: 16),
+              if (!_compact)
               _LyricsCard(
                   key: _lyricsKey,
                   s: s,
@@ -170,6 +171,7 @@ class _NowPlayingPanelState extends State<NowPlayingPanel> {
                   onToggle: () => setState(() => _lyricsOpen = !_lyricsOpen)),
               _ArtistCard(s: s, song: song),
               _CreditsCard(s: s, song: song),
+              if (!_compact)
               _QueueCard(
                   key: _queueKey,
                   s: s,
@@ -257,8 +259,11 @@ class _PanelCard extends StatelessWidget {
   Widget build(BuildContext context) => Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: Material(
-          color: color ?? Theme.of(context).colorScheme.surfaceContainerHigh,
-          borderRadius: BorderRadius.circular(12),
+          color: color ??
+              (_compact
+                  ? Colors.transparent
+                  : Theme.of(context).colorScheme.surfaceContainerHigh),
+          borderRadius: BorderRadius.circular(_compact ? 0 : 12),
           clipBehavior: Clip.antiAlias,
           child: Padding(
               padding: EdgeInsets.fromLTRB(flush ? 0 : 16, 12, flush ? 0 : 16, 12),
