@@ -268,6 +268,7 @@ jobs:
         env:
           TAG: ${{ needs.plan.outputs.tag }}
           VERSION: ${{ needs.plan.outputs.version }}
+          UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
         run: |
           set -euo pipefail
           packages="$RUNNER_TEMP/release-packages"
@@ -279,6 +280,10 @@ jobs:
           cp "$packages/release-package-windows/Stillwave-$VERSION-windows-x64-setup.exe" "$assets/"
           cp "$packages/release-package-windows/Stillwave-$VERSION-windows-x64.zip" "$assets/"
           (cd "$assets" && sha256sum * > SHA256SUMS.txt)
+          # The app's update manifest (docs/UPDATES.md): checksums and sizes
+          # of the packages above, signed with the update key.
+          build=$(grep -m1 '^version:' pubspec.yaml | sed -E 's/.*\+//')
+          bash scripts/update_manifest.sh "$assets" "$TAG" "$VERSION" "$build" RELEASE_NOTES.md
           echo "path=$assets" >> "$GITHUB_OUTPUT"
 
       - name: Commit version and push the release tag
@@ -302,10 +307,24 @@ jobs:
           git push --atomic origin HEAD:main "refs/tags/$TAG"
 
       - uses: softprops/action-gh-release@v2
+        id: release
         with:
           tag_name: ${{ needs.plan.outputs.tag }}
           name: Stillwave ${{ needs.plan.outputs.tag }}
           body_path: RELEASE_NOTES.md
           prerelease: ${{ needs.plan.outputs.prerelease }}
+          # A draft first: /releases/latest only moves to this release once
+          # update.json and every package are attached (docs/UPDATES.md).
+          draft: true
           files: ${{ steps.assets.outputs.path }}/*
           fail_on_unmatched_files: true
+
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_ID: ${{ steps.release.outputs.id }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID" --jq '.assets[].name' | grep -qx update.json \
+            || { echo "::error::update.json is missing from the draft"; exit 1; }
+          gh api -X PATCH "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID" -F draft=false
