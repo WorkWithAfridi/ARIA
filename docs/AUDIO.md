@@ -8,7 +8,8 @@ alongside the current path until it is proven on a device and by ear.
 Related docs: [STREAMING.md](STREAMING.md) (provider, EQ processing today),
 [PLAYER_QUEUE.md](PLAYER_QUEUE.md) (Q4 loudness and DynamicsProcessing),
 [WINDOWS.md](WINDOWS.md) (libmpv engine, `AfChain`),
-[PLATFORM_FEATURES.md](PLATFORM_FEATURES.md) (flags).
+[PLATFORM_FEATURES.md](PLATFORM_FEATURES.md) (flags). Lossless sources and hi-fi
+listening continue in [AUDIO_HIFI.md](AUDIO_HIFI.md).
 
 ---
 
