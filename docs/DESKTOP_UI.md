@@ -324,6 +324,7 @@ never changes.
 | `desktopExplore` | `DesktopPager`, Explore buttons and keys, wide layout | preview → stable after U2 |
 | `desktopPlayer` | two-column full player, Esc/F11, scrub hover | preview → stable after U4 |
 | `desktopLayouts` | settings two pane, detail tables, intro card, Library two pane | preview → stable after U6 |
+| `desktopCompact` | compact scale, icon-only rail, top bar search, desktop Equalizer ([DESKTOP_COMPACT.md](DESKTOP_COMPACT.md)) | preview |
 
 All Windows-only. They join the Windows-only list in
 `test/platform_features_test.dart`, which proves they are off everywhere else.

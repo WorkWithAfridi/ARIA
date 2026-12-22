@@ -1,0 +1,364 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stillwave compact desktop</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  /* Mockup of docs/DESKTOP_COMPACT.md. Colours approximate the app's dark
+     expressive scheme seeded from the current artwork; the app reads them
+     from ColorScheme, never from literals. */
+  .app {
+    --bg: #151a14; --rail: #10140f; --surface: #1c2219; --hi: #262d22;
+    --fg: #e7ecdf; --fg2: #a9b2a0; --fg3: #7d8676; --line: #2f372b;
+    --accent: #f4a9c4; --on-accent: #3d1426; --tonal: #34452f;
+    --art1: #c98b6a; --art2: #4f6a7a; --art3: #6b5a86; --art4: #8aa08a; --art5: #b6564d; --art6: #2c3f57;
+    font-family: Manrope, system-ui, sans-serif; color: var(--fg);
+    width: 1280px; height: 760px; position: relative; overflow: hidden;
+    background: radial-gradient(1200px 520px at 60% -10%, #3c4a3a 0%, var(--bg) 60%);
+    border-radius: 10px; display: grid;
+    grid-template-columns: 64px 1fr; grid-template-rows: 1fr 72px;
+    font-size: 13px; line-height: 1.35;
+  }
+  .scaler { transform-origin: top left; margin-bottom: 28px; }
+  .cap { font: 600 13px/1.4 var(--font-sans, system-ui); color: var(--muted-foreground, #888); margin: 0 0 8px; }
+  svg.i { width: 20px; height: 20px; stroke: currentColor; fill: none; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+  svg.s { width: 16px; height: 16px; }
+
+  /* Rail: icons only, like the phone bar */
+  .rail { background: var(--rail); grid-row: 1 / 2; display: flex; flex-direction: column; align-items: center; padding: 12px 0; gap: 4px; }
+  .rec { width: 32px; height: 32px; border-radius: 50%; background: repeating-radial-gradient(circle, #d9dccd 0 2px, #6d8a96 2px 4px); margin-bottom: 12px; }
+  .nav { width: 40px; height: 40px; border-radius: 8px; display: grid; place-items: center; color: var(--fg2); position: relative; }
+  .nav.on { color: var(--accent); background: var(--hi); }
+  .nav.on::before { content: ""; position: absolute; left: -12px; width: 3px; height: 16px; border-radius: 2px; background: var(--accent); }
+  .rail .sep { width: 24px; height: 1px; background: var(--line); margin: 8px 0; }
+  .pin { width: 40px; height: 40px; border-radius: 6px; margin: 2px 0; }
+  .rail .grow { flex: 1; }
+
+  .main { overflow: hidden; display: flex; flex-direction: column; }
+  .top { height: 48px; display: flex; align-items: center; gap: 8px; padding: 0 24px; flex: none; }
+  .circ { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; background: rgba(0,0,0,.28); color: var(--fg2); }
+  .field { height: 36px; width: 360px; border-radius: 8px; background: var(--hi); display: flex; align-items: center; gap: 8px; padding: 0 12px; color: var(--fg3); margin-left: 8px; }
+  .kbd { margin-left: auto; font-size: 11px; padding: 1px 6px; border-radius: 4px; border: 1px solid var(--line); }
+  .top .end { margin-left: auto; display: flex; gap: 4px; }
+  .ib { width: 32px; height: 32px; border-radius: 8px; display: grid; place-items: center; color: var(--fg2); }
+  .content { padding: 4px 24px 24px; overflow: hidden; }
+  h1 { font-size: 24px; font-weight: 700; letter-spacing: -.4px; margin: 4px 0 16px; }
+  h2 { font-size: 16px; font-weight: 700; margin: 0; }
+  .sec { display: flex; align-items: baseline; justify-content: space-between; margin: 24px 0 10px; }
+  .more { font-size: 12px; font-weight: 600; color: var(--fg2); }
+  .chips { display: flex; gap: 6px; }
+  .chip { height: 28px; padding: 0 12px; border-radius: 8px; background: var(--hi); display: grid; place-items: center; font-size: 13px; font-weight: 500; }
+  .chip.on { background: var(--fg); color: var(--bg); }
+
+  /* Home */
+  .quick { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+  .qp { height: 48px; border-radius: 6px; background: rgba(255,255,255,.06); display: flex; align-items: center; gap: 10px; overflow: hidden; font-weight: 600; font-size: 13px; }
+  .qp i { width: 48px; height: 48px; flex: none; }
+  .shelf { display: grid; grid-template-columns: repeat(6, 1fr); gap: 16px; }
+  .card .art { aspect-ratio: 1; border-radius: 6px; margin-bottom: 8px; position: relative; }
+  .card .art.round { border-radius: 50%; }
+  .card b { display: block; font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .card span { font-size: 12px; color: var(--fg2); }
+  .hoverplay { position: absolute; right: 8px; bottom: 8px; width: 40px; height: 40px; border-radius: 50%; background: var(--accent); color: var(--on-accent); display: grid; place-items: center; }
+
+  /* Detail */
+  .hero { display: flex; gap: 24px; align-items: flex-end; padding: 8px 0 20px; }
+  .hero .cover { width: 192px; height: 192px; border-radius: 8px; flex: none; background: repeating-radial-gradient(circle at 50% 50%, #e8e2c9 0 9px, #8fb2c4 9px 18px); }
+  .kind { font-size: 12px; font-weight: 600; color: var(--fg2); }
+  .display { font-size: 56px; font-weight: 800; letter-spacing: -2px; line-height: 1; margin: 6px 0 12px; }
+  .meta { font-size: 13px; color: var(--fg2); }
+  .meta b { color: var(--fg); font-weight: 600; }
+  .actions { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+  .bigplay { width: 48px; height: 48px; border-radius: 50%; background: var(--accent); color: var(--on-accent); display: grid; place-items: center; }
+  .bigplay svg { width: 22px; height: 22px; fill: currentColor; stroke: none; }
+  table { width: 100%; border-collapse: collapse; }
+  th { text-align: left; font-size: 12px; font-weight: 500; color: var(--fg2); padding: 0 8px 8px; border-bottom: 1px solid var(--line); }
+  td { padding: 0 8px; height: 52px; font-size: 13px; color: var(--fg2); }
+  tr.row td:first-child { width: 32px; text-align: right; font-variant-numeric: tabular-nums; }
+  tr.row.hover td { background: rgba(255,255,255,.06); }
+  tr.row.hover td:first-child { border-radius: 6px 0 0 6px; color: var(--fg); }
+  tr.row.hover td:last-child { border-radius: 0 6px 6px 0; }
+  .t { display: flex; gap: 12px; align-items: center; }
+  .t i { width: 40px; height: 40px; border-radius: 4px; flex: none; background: repeating-radial-gradient(circle, #e8e2c9 0 3px, #8fb2c4 3px 6px); }
+  .t b { display: block; color: var(--fg); font-weight: 600; font-size: 14px; }
+  .t b.now { color: var(--accent); }
+  .num { text-align: right; font-variant-numeric: tabular-nums; }
+
+  /* Bar */
+  .bar { grid-column: 1 / 3; background: var(--rail); border-top: 1px solid var(--line); display: grid; grid-template-columns: 1fr minmax(420px, 560px) 1fr; align-items: center; padding: 0 16px; }
+  .np { display: flex; align-items: center; gap: 12px; }
+  .np i { width: 48px; height: 48px; border-radius: 4px; background: repeating-radial-gradient(circle, #e8e2c9 0 3px, #8fb2c4 3px 6px); }
+  .np b { display: block; font-size: 14px; font-weight: 600; }
+  .np span { font-size: 12px; color: var(--fg2); }
+  .tp { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+  .tp .row1 { display: flex; align-items: center; gap: 12px; color: var(--fg2); }
+  .tp .play { width: 36px; height: 36px; border-radius: 50%; background: var(--fg); color: var(--bg); display: grid; place-items: center; }
+  .tp .play svg { fill: currentColor; stroke: none; width: 16px; height: 16px; }
+  .prog { display: flex; align-items: center; gap: 8px; width: 100%; font-size: 11px; color: var(--fg2); font-variant-numeric: tabular-nums; }
+  .track { flex: 1; height: 4px; border-radius: 2px; background: var(--line); position: relative; }
+  .track::after { content: ""; position: absolute; inset: 0 70% 0 0; background: var(--fg); border-radius: 2px; }
+  .right { display: flex; justify-content: flex-end; align-items: center; gap: 4px; color: var(--fg2); }
+  .vol { width: 96px; height: 4px; border-radius: 2px; background: var(--line); position: relative; margin-left: 4px; }
+  .vol::after { content: ""; position: absolute; inset: 0 25% 0 0; background: var(--fg); border-radius: 2px; }
+
+  /* Equalizer */
+  .eqgrid { display: grid; grid-template-columns: 1fr 288px; gap: 24px; }
+  .toolbar { display: flex; align-items: center; gap: 8px; margin: 4px 0 16px; }
+  .switch { width: 36px; height: 20px; border-radius: 10px; background: var(--accent); position: relative; }
+  .switch::after { content: ""; position: absolute; right: 3px; top: 3px; width: 14px; height: 14px; border-radius: 50%; background: var(--on-accent); }
+  .select { height: 32px; padding: 0 10px 0 12px; border-radius: 8px; background: var(--hi); display: flex; align-items: center; gap: 8px; font-weight: 600; }
+  .seg { display: flex; background: var(--hi); border-radius: 8px; padding: 2px; }
+  .seg span { height: 28px; padding: 0 12px; border-radius: 6px; display: grid; place-items: center; font-weight: 500; color: var(--fg2); }
+  .seg span.on { background: var(--fg); color: var(--bg); font-weight: 600; }
+  .btn { height: 32px; padding: 0 12px; border-radius: 8px; display: flex; align-items: center; gap: 6px; font-weight: 600; }
+  .btn.tonal { background: var(--tonal); }
+  .graph { height: 200px; border-radius: 8px; background: rgba(0,0,0,.22); position: relative; }
+  .graph svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .faders { display: grid; grid-template-columns: repeat(10, 1fr); gap: 0; margin-top: 16px; text-align: center; }
+  .f { display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 11px; color: var(--fg2); font-variant-numeric: tabular-nums; }
+  .f .db { color: var(--fg); font-size: 12px; font-weight: 600; }
+  .slot { width: 4px; height: 168px; border-radius: 2px; background: var(--line); position: relative; }
+  .slot .fill { position: absolute; left: 0; right: 0; background: var(--accent); border-radius: 2px; }
+  .slot .knob { position: absolute; left: 50%; width: 24px; height: 12px; margin: -6px 0 0 -12px; border-radius: 4px; background: var(--fg); }
+  .f.focus .knob { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .zero { position: absolute; left: -10px; right: -10px; top: 50%; height: 1px; background: var(--fg3); opacity: .5; }
+  .insp h3 { font-size: 13px; font-weight: 700; margin: 0 0 8px; }
+  .insp section { padding: 14px 0; border-bottom: 1px solid var(--line); }
+  .insp section:first-child { padding-top: 0; }
+  .kv { display: flex; align-items: center; justify-content: space-between; height: 32px; font-size: 13px; }
+  .kv span:last-child { color: var(--fg2); font-variant-numeric: tabular-nums; }
+  .hs { height: 4px; border-radius: 2px; background: var(--line); position: relative; margin: 4px 0 10px; }
+  .hs::after { content: ""; position: absolute; top: -4px; width: 12px; height: 12px; border-radius: 50%; background: var(--fg); left: var(--v); }
+  .mini-sw { width: 28px; height: 16px; border-radius: 8px; background: var(--line); position: relative; }
+  .mini-sw::after { content: ""; position: absolute; left: 2px; top: 2px; width: 12px; height: 12px; border-radius: 50%; background: var(--fg2); }
+  .mini-sw.on { background: var(--accent); } .mini-sw.on::after { left: auto; right: 2px; background: var(--on-accent); }
+  .hint { font-size: 12px; color: var(--fg3); margin-top: 12px; }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute">
+  <defs>
+    <symbol id="home" viewBox="0 0 24 24"><path d="M4 10.5 12 4l8 6.5V20h-5v-5h-6v5H4z"/></symbol>
+    <symbol id="search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/></symbol>
+    <symbol id="lib" viewBox="0 0 24 24"><path d="M9 18V6l10-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/></symbol>
+    <symbol id="spark" viewBox="0 0 24 24"><path d="M12 4l1.8 5.2L19 11l-5.2 1.8L12 18l-1.8-5.2L5 11l5.2-1.8z"/></symbol>
+    <symbol id="eq" viewBox="0 0 24 24"><path d="M6 4v16M12 4v16M18 4v16"/><path d="M4 14h4M10 8h4M16 16h4"/></symbol>
+    <symbol id="gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/></symbol>
+    <symbol id="left" viewBox="0 0 24 24"><path d="m14 6-6 6 6 6"/></symbol>
+    <symbol id="right" viewBox="0 0 24 24"><path d="m10 6 6 6-6 6"/></symbol>
+    <symbol id="down" viewBox="0 0 24 24"><path d="m6 10 6 6 6-6"/></symbol>
+    <symbol id="play" viewBox="0 0 24 24"><path d="M7 4.5v15l12-7.5z"/></symbol>
+    <symbol id="prev" viewBox="0 0 24 24"><path d="M6 5v14M18 5 9 12l9 7z"/></symbol>
+    <symbol id="next" viewBox="0 0 24 24"><path d="M18 5v14M6 5l9 7-9 7z"/></symbol>
+    <symbol id="shuf" viewBox="0 0 24 24"><path d="M4 7h3c5 0 5 10 10 10h3M4 17h3c2 0 3-1.5 4-3M17 7h3M14 9c1-1.3 1.8-2 3-2M18 4l3 3-3 3M18 14l3 3-3 3"/></symbol>
+    <symbol id="rep" viewBox="0 0 24 24"><path d="M4 12V9a3 3 0 0 1 3-3h13l-3-3M20 12v3a3 3 0 0 1-3 3H4l3 3"/></symbol>
+    <symbol id="heart" viewBox="0 0 24 24"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></symbol>
+    <symbol id="queue" viewBox="0 0 24 24"><path d="M4 6h16M4 12h10M4 18h10M17 14l4 2.5-4 2.5z"/></symbol>
+    <symbol id="vol" viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4zM16 9a4 4 0 0 1 0 6M18.5 6.5a7.5 7.5 0 0 1 0 11"/></symbol>
+    <symbol id="dl" viewBox="0 0 24 24"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></symbol>
+    <symbol id="dots" viewBox="0 0 24 24"><circle cx="6" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="18" cy="12" r="1"/></symbol>
+    <symbol id="plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="wave" viewBox="0 0 24 24"><path d="M4 10v4M8 7v10M12 4v16M16 8v8M20 11v2"/></symbol>
+    <symbol id="clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></symbol>
+    <symbol id="grid" viewBox="0 0 24 24"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/></symbol>
+  </defs>
+</svg>
+
+<template id="rail">
+  <nav class="rail">
+    <div class="rec" title="Player"></div>
+    <div class="nav" data-k="home"><svg class="i"><use href="#home"/></svg></div>
+    <div class="nav" data-k="search"><svg class="i"><use href="#search"/></svg></div>
+    <div class="nav" data-k="lib"><svg class="i"><use href="#lib"/></svg></div>
+    <div class="nav" data-k="spark"><svg class="i"><use href="#spark"/></svg></div>
+    <div class="sep"></div>
+    <div class="pin" style="background:var(--art1)"></div>
+    <div class="pin" style="background:var(--art6)"></div>
+    <div class="pin" style="background:var(--art3)"></div>
+    <div class="grow"></div>
+    <div class="nav" data-k="eq"><svg class="i"><use href="#eq"/></svg></div>
+    <div class="nav" data-k="gear"><svg class="i"><use href="#gear"/></svg></div>
+  </nav>
+</template>
+<template id="bar">
+  <footer class="bar">
+    <div class="np"><i></i><div><b>Glass Tides</b><span>Nora Vale</span></div>
+      <div class="ib"><svg class="i s"><use href="#heart"/></svg></div></div>
+    <div class="tp">
+      <div class="row1">
+        <div class="ib"><svg class="i s"><use href="#shuf"/></svg></div>
+        <div class="ib"><svg class="i"><use href="#prev"/></svg></div>
+        <div class="play"><svg><use href="#play"/></svg></div>
+        <div class="ib"><svg class="i"><use href="#next"/></svg></div>
+        <div class="ib"><svg class="i s"><use href="#rep"/></svg></div>
+      </div>
+      <div class="prog"><span>0:42</span><div class="track"></div><span>3:44</span></div>
+    </div>
+    <div class="right">
+      <div class="ib"><svg class="i s"><use href="#queue"/></svg></div>
+      <div class="ib"><svg class="i s"><use href="#vol"/></svg></div>
+      <div class="vol"></div>
+    </div>
+  </footer>
+</template>
+
+<p class="cap">Home at 1280 × 760: icon-only rail with pinned collections, 48 px top bar, 72 px now-playing bar</p>
+<div class="scaler"><div class="app" data-on="home">
+  <div class="main">
+    <div class="top">
+      <div class="circ"><svg class="i s"><use href="#left"/></svg></div>
+      <div class="circ"><svg class="i s"><use href="#right"/></svg></div>
+      <div class="field"><svg class="i s"><use href="#search"/></svg>Search songs, albums, artists<span class="kbd">Ctrl F</span></div>
+      <div class="end"><div class="ib"><svg class="i s"><use href="#rep"/></svg></div></div>
+    </div>
+    <div class="content">
+      <div class="chips"><span class="chip on">All</span><span class="chip">Energize</span><span class="chip">Focus</span><span class="chip">Relax</span><span class="chip">Evening</span></div>
+      <div class="sec"><h2>Quick picks</h2><span class="more">Show all</span></div>
+      <div class="quick">
+        <div class="qp"><i style="background:var(--art1)"></i>Afterimage</div>
+        <div class="qp"><i style="background:var(--art6)"></i>Lunar Field</div>
+        <div class="qp"><i style="background:var(--art4)"></i>Undertow</div>
+        <div class="qp"><i style="background:var(--art3)"></i>Quiet Orbit</div>
+        <div class="qp"><i style="background:var(--art2)"></i>Slow Motion</div>
+        <div class="qp"><i style="background:var(--art5)"></i>Soft Geometry</div>
+        <div class="qp"><i style="background:#9b8a5c"></i>Salt Air</div>
+        <div class="qp"><i style="background:#5c7d6e"></i>Quiet Water</div>
+      </div>
+      <div class="sec"><h2>Made for you</h2><span class="more">Show all</span></div>
+      <div class="shelf">
+        <div class="card"><div class="art" style="background:var(--art1)"><span class="hoverplay"><svg class="i s" style="fill:currentColor;stroke:none"><use href="#play"/></svg></span></div><b>Jump back in</b><span>Your recent listening</span></div>
+        <div class="card"><div class="art" style="background:var(--art4)"></div><b>From artists you return to</b><span>Mira Sol, Nora Vale</span></div>
+        <div class="card"><div class="art" style="background:var(--art3)"></div><b>Discover something new</b><span>Unplayed tracks</span></div>
+        <div class="card"><div class="art" style="background:var(--art6)"></div><b>Evening rotation</b><span>Playlist</span></div>
+        <div class="card"><div class="art" style="background:var(--art5)"></div><b>Forgotten favorites</b><span>Mix</span></div>
+        <div class="card"><div class="art" style="background:var(--art2)"></div><b>Recently added</b><span>Mix</span></div>
+      </div>
+      <div class="sec"><h2>Your artists</h2><span class="more">Show all</span></div>
+      <div class="shelf">
+        <div class="card"><div class="art round" style="background:var(--art1)"></div><b>Mira Sol</b><span>Artist</span></div>
+        <div class="card"><div class="art round" style="background:var(--art2)"></div><b>Nora Vale</b><span>Artist</span></div>
+        <div class="card"><div class="art round" style="background:var(--art6)"></div><b>Aster North</b><span>Artist</span></div>
+        <div class="card"><div class="art round" style="background:#c9a36a"></div><b>June Sable</b><span>Artist</span></div>
+        <div class="card"><div class="art round" style="background:var(--art3)"></div><b>Lumen Park</b><span>Artist</span></div>
+        <div class="card"><div class="art round" style="background:var(--art4)"></div><b>Field Notes</b><span>Artist</span></div>
+      </div>
+    </div>
+  </div>
+</div></div>
+
+<p class="cap">Album: large display title is the one bold move; the track list is a 52 px table with hover play, like and more</p>
+<div class="scaler"><div class="app" data-on="home">
+  <div class="main">
+    <div class="top">
+      <div class="circ"><svg class="i s"><use href="#left"/></svg></div>
+      <div class="circ"><svg class="i s"><use href="#right"/></svg></div>
+    </div>
+    <div class="content">
+      <div class="hero"><div class="cover"></div>
+        <div><div class="kind">Album</div><div class="display">Glass Tides</div>
+        <div class="meta"><b>Nora Vale</b>, 2024, 4 songs, 15 min</div></div></div>
+      <div class="actions">
+        <div class="bigplay"><svg><use href="#play"/></svg></div>
+        <div class="ib"><svg class="i"><use href="#shuf"/></svg></div>
+        <div class="ib"><svg class="i"><use href="#plus"/></svg></div>
+        <div class="ib"><svg class="i"><use href="#dl"/></svg></div>
+        <div class="ib"><svg class="i"><use href="#dots"/></svg></div>
+      </div>
+      <table>
+        <tr><th class="num">#</th><th>Title</th><th>Album</th><th class="num"><svg class="i s"><use href="#clock"/></svg></th><th style="width:72px"></th></tr>
+        <tr class="row"><td>1</td><td><div class="t"><i></i><div><b class="now">Glass Tides</b>Nora Vale</div></div></td><td>Glass Tides</td><td class="num">3:44</td><td></td></tr>
+        <tr class="row hover"><td><svg class="i s" style="fill:currentColor;stroke:none"><use href="#play"/></svg></td><td><div class="t"><i></i><div><b>Quiet Water</b>Nora Vale</div></div></td><td>Glass Tides</td><td class="num">3:11</td><td><span style="display:flex;gap:4px;justify-content:flex-end"><svg class="i s"><use href="#heart"/></svg><svg class="i s"><use href="#dots"/></svg></span></td></tr>
+        <tr class="row"><td>3</td><td><div class="t"><i></i><div><b>Undertow</b>Nora Vale</div></div></td><td>Glass Tides</td><td class="num">3:57</td><td></td></tr>
+        <tr class="row"><td>4</td><td><div class="t"><i></i><div><b>First Light</b>Nora Vale</div></div></td><td>Glass Tides</td><td class="num">3:28</td><td></td></tr>
+      </table>
+    </div>
+  </div>
+</div></div>
+
+<p class="cap">Equalizer: one toolbar, a draggable response graph, a fader bank, and an inspector column for output, tone and headphones</p>
+<div class="scaler"><div class="app" data-on="eq">
+  <div class="main">
+    <div class="top">
+      <div class="circ"><svg class="i s"><use href="#left"/></svg></div>
+      <div class="circ"><svg class="i s"><use href="#right"/></svg></div>
+    </div>
+    <div class="content">
+      <div class="toolbar">
+        <h1 style="margin:0 12px 0 0">Equalizer</h1>
+        <div class="switch"></div>
+        <div style="width:12px"></div>
+        <div class="select">Warm <svg class="i s"><use href="#down"/></svg></div>
+        <div class="seg"><span>Simple</span><span class="on">10 bands</span><span>15</span><span>31</span><span>Parametric</span></div>
+        <div style="flex:1"></div>
+        <div class="btn"><svg class="i s"><use href="#wave"/></svg>Hold to compare</div>
+        <div class="btn tonal">Save preset</div>
+        <div class="ib"><svg class="i s"><use href="#dots"/></svg></div>
+      </div>
+      <div class="eqgrid">
+        <div>
+          <div class="graph">
+            <svg viewBox="0 0 840 200" preserveAspectRatio="none">
+              <g stroke="#2f372b" stroke-width="1">
+                <line x1="0" y1="50" x2="840" y2="50"/><line x1="0" y1="100" x2="840" y2="100" stroke="#4a5444"/><line x1="0" y1="150" x2="840" y2="150"/>
+                <line x1="210" y1="0" x2="210" y2="200"/><line x1="420" y1="0" x2="420" y2="200"/><line x1="630" y1="0" x2="630" y2="200"/>
+              </g>
+              <path d="M0 70 C80 66 120 72 170 84 S260 104 340 104 S470 98 520 108 S640 124 700 118 S800 100 840 96 L840 200 L0 200Z" fill="rgba(244,169,196,.12)"/>
+              <path d="M0 70 C80 66 120 72 170 84 S260 104 340 104 S470 98 520 108 S640 124 700 118 S800 100 840 96" stroke="#f4a9c4" stroke-width="2" fill="none"/>
+              <g fill="#e7ecdf"><circle cx="42" cy="68" r="5"/><circle cx="126" cy="72" r="5"/><circle cx="210" cy="92" r="5"/><circle cx="294" cy="102" r="5"/><circle cx="378" cy="103" r="5"/><circle cx="462" cy="100" r="5"/><circle cx="546" cy="111" r="5"/><circle cx="630" cy="122" r="7" fill="#f4a9c4" stroke="#e7ecdf" stroke-width="2"/><circle cx="714" cy="116" r="5"/><circle cx="798" cy="99" r="5"/></g>
+              <g fill="#7d8676" font-size="11" font-family="Manrope"><text x="6" y="46">+6</text><text x="6" y="146">−6</text><text x="214" y="194">125</text><text x="424" y="194">1k</text><text x="634" y="194">8k</text></g>
+            </svg>
+          </div>
+          <div class="faders">
+            <div class="f"><span class="db">+3.5</span><div class="slot"><div class="zero"></div><div class="fill" style="top:36%;bottom:50%"></div><div class="knob" style="top:36%"></div></div>31</div>
+            <div class="f"><span class="db">+3.0</span><div class="slot"><div class="zero"></div><div class="fill" style="top:38%;bottom:50%"></div><div class="knob" style="top:38%"></div></div>62</div>
+            <div class="f"><span class="db">+1.5</span><div class="slot"><div class="zero"></div><div class="fill" style="top:44%;bottom:50%"></div><div class="knob" style="top:44%"></div></div>125</div>
+            <div class="f"><span class="db">0.0</span><div class="slot"><div class="zero"></div><div class="knob" style="top:50%"></div></div>250</div>
+            <div class="f"><span class="db">0.0</span><div class="slot"><div class="zero"></div><div class="knob" style="top:50%"></div></div>500</div>
+            <div class="f"><span class="db">0.0</span><div class="slot"><div class="zero"></div><div class="knob" style="top:50%"></div></div>1k</div>
+            <div class="f"><span class="db">−1.0</span><div class="slot"><div class="zero"></div><div class="fill" style="top:50%;bottom:46%"></div><div class="knob" style="top:54%"></div></div>2k</div>
+            <div class="f focus"><span class="db">−2.5</span><div class="slot"><div class="zero"></div><div class="fill" style="top:50%;bottom:40%"></div><div class="knob" style="top:60%"></div></div>4k</div>
+            <div class="f"><span class="db">−1.5</span><div class="slot"><div class="zero"></div><div class="fill" style="top:50%;bottom:44%"></div><div class="knob" style="top:56%"></div></div>8k</div>
+            <div class="f"><span class="db">+0.5</span><div class="slot"><div class="zero"></div><div class="fill" style="top:48%;bottom:50%"></div><div class="knob" style="top:48%"></div></div>16k</div>
+          </div>
+          <div class="hint">Drag a point or fader. Scroll for ±0.5 dB, arrow keys when focused, double-click to reset a band.</div>
+        </div>
+        <aside class="insp">
+          <section><h3>Output level</h3>
+            <div class="kv"><span>Preamp</span><span>−3.5 dB</span></div><div class="hs" style="--v:38%"></div>
+            <div class="kv"><span>Automatic headroom</span><span class="mini-sw on"></span></div>
+            <div class="kv"><span>Mono audio</span><span class="mini-sw"></span></div></section>
+          <section><h3>Tone</h3>
+            <div class="kv"><span>Bass</span><span>+2.0 dB</span></div><div class="hs" style="--v:58%"></div>
+            <div class="kv"><span>Treble</span><span>0.0 dB</span></div><div class="hs" style="--v:48%"></div></section>
+          <section><h3>Headphone correction</h3>
+            <div class="kv"><span>Sennheiser HD 600</span><span class="more">Change</span></div></section>
+          <section style="border:0"><h3>Outputs</h3>
+            <div class="kv"><span>Remember per output</span><span class="mini-sw on"></span></div></section>
+        </aside>
+      </div>
+    </div>
+  </div>
+</div></div>
+
+<script>
+  const rail = document.getElementById('rail').content;
+  const bar = document.getElementById('bar').content;
+  document.querySelectorAll('.app').forEach(app => {
+    const r = rail.cloneNode(true);
+    r.querySelector(`[data-k="${app.dataset.on}"]`)?.classList.add('on');
+    app.prepend(r);
+    app.append(bar.cloneNode(true));
+  });
+  const fit = () => document.querySelectorAll('.scaler').forEach(s => {
+    const k = Math.min(1, s.parentElement.clientWidth / 1280);
+    s.style.transform = `scale(${k})`;
+    s.style.height = (760 * k) + 'px';
+    s.style.width = (1280 * k) + 'px';
+  });
+  fit(); addEventListener('resize', fit);
+</script>
+</body>
+</html>

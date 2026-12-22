@@ -218,3 +218,10 @@ onboarding and branding; `WaveMark` (bars only) is just the artwork placeholder.
   styles.
 - `HomeView` and others call `Icons.*` through `fromMaterialIcon`; direct
   Phosphor names are preferred for new icons.
+
+## 9. Desktop scale
+The Windows shell uses a compact scale (smaller type, 8 radius controls, 16 px
+icons, 32 px targets, icon-only rail, track tables). It is defined in
+[DESKTOP_COMPACT.md](DESKTOP_COMPACT.md) and applied through `DesktopTokens`
+only under `Feature.desktopCompact`. Everything above stays the default and is
+what Android ships.
