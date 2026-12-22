@@ -130,6 +130,26 @@ void main() {
       await _finish(tester, s);
     });
 
+    testWidgets('typing in the top bar keeps working from a pushed page',
+        (tester) async {
+      final s = await _pumpShell(tester, const Size(1440, 900));
+      final nav = tester.state<NavigatorState>(find.byType(Navigator).first);
+      nav.push(MaterialPageRoute<void>(builder: (_) => PlaylistList(s: s)));
+      await tester.pumpAndSettle();
+      final field = find.descendant(
+          of: find.byType(GlobalSearchField), matching: find.byType(TextField));
+      await tester.tap(field);
+      await tester.pumpAndSettle();
+      // The page is left and the tab's field has the keyboard.
+      expect(s.tab, NavigationViewModel.search);
+      expect(find.byType(GlobalSearchField), findsOneWidget);
+      tester.testTextInput.updateEditingValue(const TextEditingValue(
+          text: 'no', selection: TextSelection.collapsed(offset: 2)));
+      await tester.pumpAndSettle();
+      expect(s.search.state.query, 'no');
+      await _finish(tester, s);
+    });
+
     testWidgets('a pinned collection appears on the rail and unpins',
         (tester) async {
       final s = await _pumpShell(tester, const Size(1440, 900));

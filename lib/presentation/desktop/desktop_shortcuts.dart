@@ -71,8 +71,10 @@ class DesktopShortcuts extends StatelessWidget {
               _tab(NavigationViewModel.library),
           const SingleActivator(LogicalKeyboardKey.digit4, control: true): () =>
               _tab(NavigationViewModel.explore),
-          const SingleActivator(LogicalKeyboardKey.keyF, control: true): () =>
-              _tab(NavigationViewModel.search),
+          const SingleActivator(LogicalKeyboardKey.keyF, control: true): () {
+            _tab(NavigationViewModel.search);
+            if (_compact) DesktopSearch.instance.requestFocus();
+          },
           const SingleActivator(LogicalKeyboardKey.keyP, control: true):
               _togglePlayer,
           const SingleActivator(LogicalKeyboardKey.keyQ, control: true): () =>

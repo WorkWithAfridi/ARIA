@@ -13,14 +13,37 @@ class DesktopSearch {
   DesktopSearch._();
   static final DesktopSearch instance = DesktopSearch._();
 
-  final FocusNode focus = FocusNode(debugLabel: 'global search');
+  /// The focus nodes of the search fields on screen, the newest last. Each
+  /// page frame draws its own field, so they cannot share one node.
+  final List<FocusNode> _fields = [];
+
+  void attach(FocusNode node) => _fields.add(node);
+  void detach(FocusNode node) => _fields.remove(node);
 
   /// The suggestion the arrow keys are on, or null.
   final ValueNotifier<String?> picked = ValueNotifier(null);
 
-  /// Moves focus to the field once the page that shows it has built.
-  void requestFocus() =>
-      WidgetsBinding.instance.addPostFrameCallback((_) => focus.requestFocus());
+  /// Moves focus to the newest field once the page that shows it has built.
+  void requestFocus() => _tryFocus(0);
+
+  void _tryFocus(int attempt) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      for (final node in _fields.reversed) {
+        final context = node.context;
+        if (context != null &&
+            context.mounted &&
+            (ModalRoute.of(context)?.isCurrent ?? true)) {
+          node.requestFocus();
+          return;
+        }
+      }
+      // The page being left is still animating out; try again next frame.
+      if (attempt < 60) {
+        _tryFocus(attempt + 1);
+        WidgetsBinding.instance.scheduleFrame();
+      }
+    });
+  }
 
   KeyEventResult onKey(MusicSession s, KeyEvent event) {
     if (event is! KeyDownEvent && event is! KeyRepeatEvent) {
@@ -45,7 +68,7 @@ class DesktopSearch {
         s.search.query('');
         return KeyEventResult.handled;
       }
-      focus.unfocus();
+      FocusManager.instance.primaryFocus?.unfocus();
       return KeyEventResult.handled;
     }
     if (state.submitted || suggestions.isEmpty) return KeyEventResult.ignored;
@@ -64,9 +87,13 @@ class DesktopSearch {
 
 /// Opens the Search tab over whatever page is showing.
 void _showSearchTab(BuildContext context, MusicSession s) {
-  if (s.tab != NavigationViewModel.search) {
+  final onPage = ModalRoute.of(context)?.isFirst == false;
+  if (s.tab != NavigationViewModel.search || onPage) {
     Navigator.of(context).popUntil((route) => route.isFirst);
     s.selectTab(NavigationViewModel.search);
+    // The field being typed in goes with the page; the one on the tab takes
+    // over, with the text already in it.
+    DesktopSearch.instance.requestFocus();
   }
 }
 
@@ -154,10 +181,14 @@ class _GlobalSearchFieldState extends State<GlobalSearchField> {
   late final _controller =
       TextEditingController(text: widget.s.search.state.query);
   StreamSubscription<SearchState>? _subscription;
+  final _focus = FocusNode(debugLabel: 'global search');
 
   @override
   void initState() {
     super.initState();
+    DesktopSearch.instance.attach(_focus);
+    _controller.selection =
+        TextSelection.collapsed(offset: _controller.text.length);
     // The text follows the view model when something else changes the query
     // (a recent search, a suggestion, Esc).
     _subscription = widget.s.search.stream.listen((state) {
@@ -173,6 +204,8 @@ class _GlobalSearchFieldState extends State<GlobalSearchField> {
   @override
   void dispose() {
     unawaited(_subscription?.cancel());
+    DesktopSearch.instance.detach(_focus);
+    _focus.dispose();
     _controller.dispose();
     super.dispose();
   }
@@ -205,7 +238,7 @@ class _GlobalSearchFieldState extends State<GlobalSearchField> {
                 DesktopSearch.instance.onKey(widget.s, event),
             child: TextField(
                 controller: _controller,
-                focusNode: DesktopSearch.instance.focus,
+                focusNode: _focus,
                 onTap: () => _showSearchTab(context, widget.s),
                 onChanged: (text) {
                   DesktopSearch.instance.picked.value = null;
