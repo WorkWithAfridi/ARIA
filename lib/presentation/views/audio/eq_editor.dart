@@ -79,10 +79,17 @@ class EqSpectrumFeed extends ValueNotifier<List<double>?> {
 /// optional live spectrum, and draggable nodes in parametric mode.
 class EqCurveView extends StatefulWidget {
   const EqCurveView(
-      {super.key, required this.s, required this.state, this.spectrum});
+      {super.key,
+      required this.s,
+      required this.state,
+      this.spectrum,
+      this.height = 168});
   final MusicSession s;
   final EqualizerState state;
   final ValueListenable<List<double>?>? spectrum;
+
+  /// The graph's height; the compact desktop draws it taller.
+  final double height;
 
   @override
   State<EqCurveView> createState() => _EqCurveViewState();
@@ -177,7 +184,7 @@ class _EqCurveViewState extends State<EqCurveView> {
         '${_frequencyLabel(hz)} ${EqResponse.magnitudeDb(settings.pipeline, hz).toStringAsFixed(1)} decibels'
     ].join(', ');
     final curve = LayoutBuilder(builder: (context, box) {
-      final size = Size(box.maxWidth, 168);
+      final size = Size(box.maxWidth, widget.height);
       final painter = _EqResponsePainter(
           pipeline: state.enabled
               ? AudioEqualizerSettings(
@@ -603,7 +610,7 @@ Future<void> _showImport(BuildContext context, MusicSession s) async {
   await showDialog<void>(
       context: context,
       builder: (context) => StatefulBuilder(
-          builder: (context, setState) => AlertDialog(
+          builder: (context, setState) => AppDialog(
                   title: const Text('Import a profile'),
                   content: SizedBox(
                       width: 480,
@@ -644,7 +651,7 @@ Future<void> _showExport(BuildContext context, MusicSession s) {
   final text = s.equalizer.exportText();
   return showDialog<void>(
       context: context,
-      builder: (context) => AlertDialog(
+      builder: (context) => AppDialog(
               title: const Text('Export'),
               content: SizedBox(
                   width: 480,
@@ -809,7 +816,7 @@ class _AutoEqSearchDialogState extends State<_AutoEqSearchDialog> {
   }
 
   @override
-  Widget build(BuildContext context) => AlertDialog(
+  Widget build(BuildContext context) => AppDialog(
           title: const Text('Headphone correction'),
           content: SizedBox(
               width: 480,

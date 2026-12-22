@@ -65,9 +65,29 @@ class _EqualizerPageState extends State<EqualizerPage> {
           if (_rich) ...state.savedCurves.keys,
           if (state.preset == 'Custom') 'Custom',
         ];
+        if (_compact) {
+          return DetailFrame(
+              s: s,
+              title: 'Equalizer',
+              transport: false,
+              railMark: 'equalizer',
+              showTitle: false,
+              child: EqualizerDesktop(
+                  s: s,
+                  state: state,
+                  spectrum: _spectrum,
+                  status: _status(state),
+                  detailed: _detailed,
+                  rich: _rich,
+                  onMode: (mode, detailed) {
+                    setState(() => _detailed = detailed);
+                    s.equalizer.setMode(mode);
+                  }));
+        }
         return DetailFrame(
             s: s,
             title: 'Equalizer',
+            railMark: 'equalizer',
             transport: false,
             child: Center(
                 child: ConstrainedBox(
@@ -481,7 +501,7 @@ class _SaveEqualizerPresetDialogState
   }
 
   @override
-  Widget build(BuildContext context) => AlertDialog(
+  Widget build(BuildContext context) => AppDialog(
           title: const Text('Save band preset'),
           content: TextField(
               controller: _name,
@@ -529,6 +549,8 @@ class PresetsPage extends StatelessWidget {
           s: s,
           title: 'Equalizer presets',
           transport: false,
+          railMark: 'equalizer',
+          narrow: true,
           child: ListView(padding: pagePadding, children: [
             const SectionTitle('Built-in sounds'),
             for (final name in [...EqualizerViewModel.presets.keys, 'Custom'])
@@ -558,7 +580,7 @@ class PresetsPage extends StatelessWidget {
                           onPressed: () async {
                             final confirmed = await showDialog<bool>(
                                 context: context,
-                                builder: (dialog) => AlertDialog(
+                                builder: (dialog) => AppDialog(
                                         title: Text('Delete "$name"?'),
                                         actions: [
                                           TextButton(
@@ -589,6 +611,8 @@ class DevicesPage extends StatelessWidget {
           s: s,
           title: 'Audio output',
           transport: false,
+          railMark: 'settings',
+          narrow: true,
           child: ListView(padding: pagePadding, children: [
             const SectionTitle('Available devices'),
             if (s.repository.isOnline)
