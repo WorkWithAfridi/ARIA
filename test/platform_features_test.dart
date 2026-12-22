@@ -23,6 +23,7 @@ const _shipped = <TargetPlatform, Set<Feature>>{
     Feature.audioAnalyzer,
     Feature.audioQuality,
     Feature.originalDownloads,
+    Feature.packageUpdates,
   },
   TargetPlatform.windows: {
     Feature.webmAudio,
@@ -49,6 +50,7 @@ const _shipped = <TargetPlatform, Set<Feature>>{
     Feature.headphoneCorrection,
     Feature.audioQuality,
     Feature.originalDownloads,
+    Feature.installerUpdates,
   },
   TargetPlatform.linux: {Feature.webmAudio, Feature.justAudioMediaKit},
   TargetPlatform.iOS: <Feature>{},

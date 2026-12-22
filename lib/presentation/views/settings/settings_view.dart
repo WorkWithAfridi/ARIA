@@ -147,6 +147,16 @@ class SettingsPage extends StatelessWidget {
                                   Icons.chevron_right),
                               onTap: () =>
                                   openSetting(context, WidgetsPage(s: s), 'Home screen widgets')),
+                        if (s.updates != null)
+                          ListTile(
+                              leading: const PhosphorAssetIcon(name: 'download-simple'),
+                              title: const Text('About & updates'),
+                              subtitle: const Text(
+                                  'Version, check for updates and install them'),
+                              trailing: PhosphorAssetIcon.fromMaterialIcon(
+                                  Icons.chevron_right),
+                              onTap: () => openSetting(
+                                  context, UpdatesPage(s: s), 'About & updates')),
                         ListTile(
                             leading: PhosphorAssetIcon.fromMaterialIcon(
                                 Icons.backup_outlined),

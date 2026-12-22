@@ -23,6 +23,8 @@ class MusicSession {
       AudioEngine? audioEngine,
       WidgetBridge? widgets,
       PreviewEngine Function()? previewEngine,
+      UpdateInstaller? updateInstaller,
+      ReleaseFeed? releaseFeed,
       DateTime Function()? clock})
       : _clock = clock ?? DateTime.now {
     catalog = CatalogViewModel(repository);
@@ -116,6 +118,14 @@ class MusicSession {
                     : Features.current.has(Feature.pooledPreview)
                         ? MediaKitPreviewEngine()
                         : JustAudioPreviewEngine());
+    if (updateInstaller != null) {
+      updates = UpdateViewModel(
+          feed: releaseFeed ?? ReleaseFeed(),
+          installer: updateInstaller,
+          wifiOnly: () => wifiOnly,
+          canCheck: () => repository.isOnline && !offline && !_closed,
+          clock: _clock);
+    }
     ready = _initialize();
     _widgets = widgets;
     if (widgets != null) {
@@ -134,7 +144,11 @@ class MusicSession {
             .map((v) => (v.filter, v.sort, v.listLayout))
             .distinct(),
         catalog.stream,
-        explore.stream
+        explore.stream,
+        if (updates != null)
+          updates!.stream
+              .map((v) => (v.autoCheck, v.lastCheckAt, v.skipped))
+              .distinct()
       ]) {
         _subscriptions.add(stream.listen((event) {
           if (_restoring || _closed) return;
@@ -216,7 +230,16 @@ class MusicSession {
     engine.updateEqualizer(settings);
   }
 
-  factory MusicSession.live({bool persist = true}) => MusicSession(
+  factory MusicSession.live({bool persist = true}) {
+    MusicSession? session;
+    final features = Features.current;
+    final installer = features.has(Feature.packageUpdates)
+        ? AndroidUpdateInstaller()
+        : features.has(Feature.installerUpdates)
+            ? WindowsUpdateInstaller(beforeExit: () async => session?.prepareToQuit())
+            : null;
+    return session = MusicSession(
+      updateInstaller: installer,
       persist: persist,
       repository: YoutubeMusicRepository(),
       widgets: AndroidWidgetBridge.available
@@ -229,8 +252,32 @@ class MusicSession {
           : Features.current.has(Feature.mpvEngine)
               ? MpvAudioEngine()
               : JustAudioEngine());
+  }
+  /// In-app updates; null in demo mode and on platforms without them.
+  UpdateViewModel? updates;
+  Timer? _updateTimer;
+
+  /// Looks for a release shortly after launch, once the first screens have
+  /// their data, and not more than once a day.
+  void _scheduleUpdateCheck() {
+    final updates = this.updates;
+    if (updates == null) return;
+    unawaited(updates.cleanup());
+    _updateTimer = Timer(const Duration(seconds: 12), () {
+      if (!_closed) unawaited(updates.checkIfDue());
+    });
+  }
+
+  /// Stops the music and saves everything before a Windows setup replaces
+  /// the app's files.
+  Future<void> prepareToQuit() async {
+    if (playing) toggle();
+    if (persist) await save();
+  }
+
   Future<void> _initialize() async {
     if (persist) await restore();
+    _scheduleUpdateCheck();
     if (persist &&
         repository.isOnline &&
         !IntroViewModel.wasCompleted(await SharedPreferences.getInstance()))
@@ -1293,6 +1340,7 @@ class MusicSession {
         if (_extraSeeds.isNotEmpty)
           'tasteSeeds': [for (final song in _extraSeeds) song.toJson()],
         if (_exploreHintPending) 'exploreHint': true,
+        if (updates != null) 'updates': updates!.persisted,
         'downloads': downloaded.toList(),
         'downloadFiles': downloads.state.files,
         ...downloads.persisted,
@@ -1384,6 +1432,10 @@ class MusicSession {
       ];
       catalog.register(_extraSeeds);
       _exploreHintPending = data['exploreHint'] == true;
+      final savedUpdates = data['updates'];
+      if (savedUpdates is Map) {
+        updates?.restore(Map<String, dynamic>.from(savedUpdates));
+      }
       catalog.restoreSections((data['homeSections'] as List? ?? [])
           .whereType<Map>()
           .map((e) => Map<String, dynamic>.from(e)));
@@ -1464,6 +1516,7 @@ class MusicSession {
     if (_closed) return;
     _closed = true;
     _saveTimer?.cancel();
+    _updateTimer?.cancel();
     await _widgetSync?.close();
     // Stop periodic callbacks synchronously before awaiting stream teardown.
     playback.stopClock();
@@ -1483,6 +1536,7 @@ class MusicSession {
     await libraryBrowse.close();
     await intro.close();
     await explore.close();
+    await updates?.close();
     await homeChips.close();
     await catalog.close();
     final engine = _engine;

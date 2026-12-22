@@ -28,7 +28,7 @@ jobs:
           test/platform_features_test.dart test/platform_guard_test.dart
           test/af_chain_test.dart test/desktop_shell_test.dart
           test/windows_platform_test.dart test/desktop_downloads_test.dart
-          test/provider_transport_test.dart
+          test/provider_transport_test.dart test/update_test.dart
 
   core:
     runs-on: ubuntu-latest

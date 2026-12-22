@@ -128,6 +128,14 @@ enum Feature {
   /// Downloads that keep the original stream (no re-encode), and MP3 at
   /// 320 kbps.
   originalDownloads,
+
+  /// In-app updates from GitHub Releases: download the signed APK and hand it
+  /// to Android's package installer (docs/UPDATES.md U2).
+  packageUpdates,
+
+  /// In-app updates from GitHub Releases: download the setup and run it
+  /// silently with Inno Setup's progress window (docs/UPDATES.md U3).
+  installerUpdates,
 }
 
 /// How far a feature has rolled out on one platform.
@@ -265,6 +273,13 @@ const _featureTable = <Feature, Map<TargetPlatform, FeatureStage>>{
   },
   Feature.originalDownloads: {
     TargetPlatform.android: FeatureStage.stable,
+    TargetPlatform.windows: FeatureStage.stable,
+  },
+  // In-app updates (docs/UPDATES.md).
+  Feature.packageUpdates: {
+    TargetPlatform.android: FeatureStage.stable,
+  },
+  Feature.installerUpdates: {
     TargetPlatform.windows: FeatureStage.stable,
   },
 };
