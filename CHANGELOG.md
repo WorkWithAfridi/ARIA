@@ -2,6 +2,28 @@
 
 All notable changes to Stillwave. Generated from commit messages by [git-cliff](https://git-cliff.org).
 
+## [1.2.0] - 2026-12-22
+
+### Features
+
+- **desktop:** Compact scale, icon-only rail and top bar ([ff9a34b](https://github.com/WorkWithAfridi/Stillwave/commit/ff9a34b2311ecb9fe125e2acf4985d12c4d237d6))
+- **equalizer:** Desktop equalizer with faders, graph and parametric table ([b4cb3a0](https://github.com/WorkWithAfridi/Stillwave/commit/b4cb3a0b0f999c3317f6ee3df91510291b6029f2))
+- **player:** Tabbed side panel and two-column full player ([3a732db](https://github.com/WorkWithAfridi/Stillwave/commit/3a732dbaf3731be2ca0c1faa02d51f47eec8cd28))
+- **settings:** Compact settings rows, right pane sub-pages and dialogs ([a321568](https://github.com/WorkWithAfridi/Stillwave/commit/a321568994e401eecf9738e054238940285efcc1))
+- **desktop:** Compact Library, Search, Explore and onboarding ([623a5d3](https://github.com/WorkWithAfridi/Stillwave/commit/623a5d37a0a146b0d500e8454319ee92dabe7aa7))
+
+### Design
+
+- **desktop:** Slide tabs vertically ([f06b77c](https://github.com/WorkWithAfridi/Stillwave/commit/f06b77cd9cdf475d081ee8b210db74d1f0125a73))
+
+### Documentation
+
+- **desktop:** Compact desktop design system, plan, audit and status ([2d63c38](https://github.com/WorkWithAfridi/Stillwave/commit/2d63c385899862cb02edff290f0c829ff4f6ce76))
+
+### Tests
+
+- **desktop:** Cover the compact shell, equalizer and remaining pages ([b01cc11](https://github.com/WorkWithAfridi/Stillwave/commit/b01cc118a8da70e1b1933f35f1ccdfcd9ab5fba8))
+
 ## [1.1.0] - 2026-12-21
 
 ### Features
