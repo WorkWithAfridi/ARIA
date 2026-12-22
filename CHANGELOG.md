@@ -2,6 +2,22 @@
 
 All notable changes to Stillwave. Generated from commit messages by [git-cliff](https://git-cliff.org).
 
+## [1.4.0] - 2026-12-22
+
+### Features
+
+- **updates:** Check GitHub releases and offer the update in the app ([0ce5438](https://github.com/WorkWithAfridi/Stillwave/commit/0ce5438764f425e275b455eb78b9570699c7bc45))
+- **android:** Download and install updates with PackageInstaller ([7dfb80a](https://github.com/WorkWithAfridi/Stillwave/commit/7dfb80a30d1ca581628d733bd1072d508e0dc777))
+- **windows:** Start Stillwave again after a silent update ([6a0e609](https://github.com/WorkWithAfridi/Stillwave/commit/6a0e609d1b39584295b0900a3aa8c466c7d591b1))
+
+### Documentation
+
+- **updates:** In-app update research, plan and rollout ([f8c9fe5](https://github.com/WorkWithAfridi/Stillwave/commit/f8c9fe5c8073f2ceaca65eb8e297636fe1b123e0))
+
+### Build and CI
+
+- **release:** Publish a signed update.json with every release ([343f54b](https://github.com/WorkWithAfridi/Stillwave/commit/343f54bf5bca5a35063d889acbf2091b5ec7e519))
+
 ## [1.3.0] - 2026-12-22
 
 ### Features
