@@ -38,6 +38,9 @@ under `android/app/src/main/kotlin/com/workwithafridi/stillwave/`.
   4. Once both builds pass, generate `SHA256SUMS.txt` for all packages, commit
      `chore(release): vX.Y.Z` to `main` as `github-actions[bot]`, and push the commit
      and tag together. Publish one GitHub Release with the assets for both platforms.
+  5. The release is first a draft. It gets `update.json` (and `update.json.sig`) next to the
+     packages and becomes public only when all are attached. Installed apps read
+     `update.json` from `releases/latest/download` (docs/UPDATES.md).
   Bot commits never retrigger the workflow. If `main` moves during a run, its push
   fails and the newer run releases everything instead.
 - **Manual control:** Actions → Release → *Run workflow* forces a `patch`/`minor`/`major`
@@ -54,6 +57,7 @@ under `android/app/src/main/kotlin/com/workwithafridi/stillwave/`.
 | `ANDROID_KEYSTORE_PASSWORD` | `storePassword` from `key.properties` |
 | `ANDROID_KEY_ALIAS` | `stillwave` |
 | `ANDROID_KEY_PASSWORD` | `keyPassword` from `key.properties` |
+| `UPDATE_SIGNING_KEY` | PEM of the Ed25519 key that signs `update.json` (`~/Desktop/stillwave-signing/update-signing.pem`); see [UPDATES.md](UPDATES.md) |
 
 The workflows write these to a temporary `STILLWAVE_SIGNING_DIR` and delete it after
 the build. Without them, CI APKs are debug-signed and the release workflow fails on purpose.

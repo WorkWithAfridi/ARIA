@@ -83,3 +83,13 @@ platforms. The feature tests pin their platform availability.
 
 On Windows, the available libmpv filters determine which effects run. The
 stock library uses the 31-band fallback described in [AUDIO.md](AUDIO.md#81-findings-so-far).
+
+## Update rollout (docs/UPDATES.md)
+
+| Flag | Android | Windows | What it turns on |
+| --- | --- | --- | --- |
+| `packageUpdates` | stable | — | Download the release APK and install it through `PackageInstaller` |
+| `installerUpdates` | — | stable | Download the setup and run it silently with Inno Setup's progress window |
+
+`MusicSession.updates` exists only when one of them is on. To turn them off for a
+build: `--dart-define=STILLWAVE_FEATURES=-packageUpdates,-installerUpdates`.
