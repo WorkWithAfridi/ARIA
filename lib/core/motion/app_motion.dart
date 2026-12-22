@@ -169,9 +169,13 @@ class _PressMotionState extends State<_PressMotion> {
 
 class AnimatedTabStack extends StatefulWidget {
   const AnimatedTabStack(
-      {super.key, required this.index, required this.children});
+      {super.key,
+      required this.index,
+      required this.children,
+      this.axis = Axis.horizontal});
   final int index;
   final List<Widget> children;
+  final Axis axis;
   @override
   State<AnimatedTabStack> createState() => _AnimatedTabStackState();
 }
@@ -205,37 +209,48 @@ class _AnimatedTabStackState extends State<AnimatedTabStack>
   }
 
   @override
-  Widget build(BuildContext context) => AnimatedBuilder(
-      animation: _controller,
-      builder: (context, _) {
-        final progress =
-            Curves.easeInOutCubicEmphasized.transform(_controller.value);
-        final transitioning = _previousIndex != widget.index && progress < 1;
-        final width = MediaQuery.sizeOf(context).width;
-        return Stack(clipBehavior: Clip.hardEdge, children: [
-          for (var i = 0; i < widget.children.length; i++)
-            if (i == widget.index)
-              Positioned.fill(
-                  child: Transform.translate(
-                      offset: transitioning
-                          ? Offset(_direction * width * (1 - progress), 0)
-                          : Offset.zero,
-                      child:
-                          TickerMode(enabled: true, child: widget.children[i])))
-            else if (transitioning && i == _previousIndex)
-              Positioned.fill(
-                  child: IgnorePointer(
-                      child: Transform.translate(
-                          offset: Offset(-_direction * width * progress, 0),
-                          child: TickerMode(
-                              enabled: false, child: widget.children[i]))))
-            else
-              Positioned.fill(
-                  child: Offstage(
-                      offstage: true,
-                      child: TickerMode(
-                          enabled: false, child: widget.children[i])))
-        ]);
+  Widget build(BuildContext context) =>
+      LayoutBuilder(builder: (context, constraints) {
+        final vertical = widget.axis == Axis.vertical;
+        final travel = vertical
+            ? Offset(0, constraints.maxHeight)
+            : Offset(MediaQuery.sizeOf(context).width, 0);
+        return ClipRect(
+          clipBehavior: vertical ? Clip.hardEdge : Clip.none,
+          child: AnimatedBuilder(
+              animation: _controller,
+              builder: (context, _) {
+                final progress = Curves.easeInOutCubicEmphasized
+                    .transform(_controller.value);
+                final transitioning =
+                    _previousIndex != widget.index && progress < 1;
+                return Stack(clipBehavior: Clip.hardEdge, children: [
+                  for (var i = 0; i < widget.children.length; i++)
+                    if (i == widget.index)
+                      Positioned.fill(
+                          child: Transform.translate(
+                              offset: transitioning
+                                  ? travel * (_direction * (1 - progress))
+                                  : Offset.zero,
+                              child: TickerMode(
+                                  enabled: true, child: widget.children[i])))
+                    else if (transitioning && i == _previousIndex)
+                      Positioned.fill(
+                          child: IgnorePointer(
+                              child: Transform.translate(
+                                  offset: travel * (-_direction * progress),
+                                  child: TickerMode(
+                                      enabled: false,
+                                      child: widget.children[i]))))
+                    else
+                      Positioned.fill(
+                          child: Offstage(
+                              offstage: true,
+                              child: TickerMode(
+                                  enabled: false, child: widget.children[i])))
+                ]);
+              }),
+        );
       });
 }
 

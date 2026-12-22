@@ -59,6 +59,42 @@ void main() {
     await _finish(tester, s);
   });
 
+  for (final desktop in [true, false]) {
+    testWidgets(
+        'tab transitions run ${desktop ? 'vertically' : 'horizontally'}',
+        (tester) async {
+      final s = await _pump(tester, const Size(1440, 900), desktop: desktop);
+      final home = find.byType(HomePage);
+      final search = find.byType(SearchPage);
+      final origin = tester.getTopLeft(home);
+
+      s.selectTab(NavigationViewModel.search);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 160));
+      final entering = tester.getTopLeft(search) - origin;
+      final leaving = tester.getTopLeft(home) - origin;
+      if (desktop) {
+        expect(entering.dx, closeTo(0, 0.01));
+        expect(entering.dy, greaterThan(0));
+        expect(leaving.dy, lessThan(0));
+      } else {
+        expect(entering.dx, greaterThan(0));
+        expect(entering.dy, closeTo(0, 0.01));
+        expect(leaving.dx, lessThan(0));
+      }
+
+      await tester.pump(const Duration(milliseconds: 160));
+      expect(tester.getTopLeft(search), origin);
+
+      s.selectTab(NavigationViewModel.home);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 160));
+      final returning = tester.getTopLeft(home) - origin;
+      expect(desktop ? returning.dy : returning.dx, lessThan(0));
+      await _finish(tester, s);
+    });
+  }
+
   testWidgets('a narrow window overlays the panel and keeps the bar compact',
       (tester) async {
     final s = await _pump(tester, const Size(1000, 800), desktop: true);

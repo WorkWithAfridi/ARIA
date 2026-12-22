@@ -313,6 +313,7 @@ Widget _shellBody(BuildContext context, MusicSession state, bool wide) {
   final desktop = Features.current.has(Feature.desktopShell);
   final tabs = AnimatedTabStack(
     index: state.tab,
+    axis: desktop ? Axis.vertical : Axis.horizontal,
     children: [
       HomePage(s: state),
       SearchPage(s: state),
