@@ -130,6 +130,13 @@ flutter test integration_test/ios_playback_test.dart -d <simulator>
 
 Run step 1 again after any change under `native/core`.
 
+`flutter test integration_test/...` rewrites the git-ignored
+`ios/Flutter/Generated.xcconfig` to point at a temporary test entry
+(`build/test/listener_0.dart`). Building from Xcode afterwards fails in the
+Runner's "Run Script" phase ("Command PhaseScriptExecution failed"). Restore
+the app entry with `flutter build ios --config-only --debug` (or any
+`flutter run`/`flutter build`) before building in Xcode.
+
 ## Feature flags
 
 | Feature | iOS |
