@@ -29,7 +29,9 @@ under `android/app/src/main/kotlin/com/workwithafridi/stillwave/`.
   `windows.yml` builds the Windows app, `macos.yml` builds the packaged macOS
   app and DMG on an Apple Silicon runner. Both run the platform and desktop test
   suites (which must stay green) and the sidecar's Gradle tests, and keep the
-  build as a 7-day artifact.
+  build as a 7-day artifact. `ios.yml` runs the platform and Explore tests and
+  builds the Kotlin/Native core and the unsigned IPA (`tool/build_ios.sh`) on
+  `macos-15`, also kept for 7 days.
 - **Automatic releases** (`.github/workflows/release.yml`) run on every push to `main`:
   1. Read the conventional commits since the last `v*` tag and pick the bump:
      breaking (`type!:` or `BREAKING CHANGE`) → major, `feat` → minor,
@@ -40,7 +42,8 @@ under `android/app/src/main/kotlin/com/workwithafridi/stillwave/`.
   3. Build the signed universal APK, per-ABI APKs and AAB on Linux. Build the
      Windows x64 installer and portable ZIP on Windows with JDK 21 and Inno Setup 6.
      Build the macOS Apple Silicon DMG and ZIP on `macos-15` with JDK 21
-     (`tool/build_macos.sh`). All jobs use the same source revision and version files.
+     (`tool/build_macos.sh`). Build the unsigned iOS IPA on `macos-15`
+     (`tool/build_ios.sh`). All jobs use the same source revision and version files.
   4. Once all builds pass, generate `SHA256SUMS.txt` for all packages, commit
      `chore(release): vX.Y.Z` to `main` as `github-actions[bot]`, and push the commit
      and tag together. Publish one GitHub Release with the assets for every platform.
@@ -160,10 +163,36 @@ tool/build_macos.sh --dmg --zip
 - Check before a release: open the DMG on a Mac without Java or Homebrew,
   launch, search and play.
 
+## iOS
+
+iOS ships as one **unsigned** IPA for sideloading, `Stillwave-<version>-ios.ipa`,
+under the same tag. No App Store or TestFlight, and no signing secrets: the
+installer's tool (AltStore, SideStore, Sideloadly, or Xcode's `devicectl`)
+signs it with the user's own Apple ID. iPhone and iPad, arm64, iOS 15+.
+
+```sh
+# Xcode, CocoaPods and a JDK (17+) for the Kotlin/Native core.
+tool/build_ios.sh
+# -> build/installer/Stillwave-<version>-ios.ipa
+```
+
+- The script builds `StillwaveCore.xcframework` (`native/ios`), then
+  `flutter build ios --release --no-codesign`, checks the version, the `audio`
+  background mode, the embedded libmpv and an arm64-only binary, and zips
+  `Payload/Runner.app`.
+- iOS has no in-app updates: the IPA is not in `update.json`. Users reinstall
+  the new IPA (AltStore/SideStore can refresh it).
+- Free Apple IDs re-sign for 7 days and allow 3 sideloaded apps; paid
+  accounts for a year. The app uses no entitlements beyond what re-signing
+  keeps (background audio is an `Info.plist` mode, not an entitlement).
+- Check before a release: sideload the IPA from the release on an iPhone,
+  search, play, lock the phone through a track change, and open Explore.
+
 ## Notes
 
 - Changing the application ID installs as a **separate app**. The old
   `com.example.stillwave` install and its data are not migrated or touched.
 - The debug install command now targets the new ID; the same device keeps both apps.
-- iOS only had its bundle ID changed; no signing team is configured. macOS
-  signing is set up through the release secrets above.
+- iOS release builds are unsigned (see [iOS](#ios)); local device builds use a
+  personal, git-ignored `ios/Signing.xcconfig`. macOS signing is set up through
+  the release secrets above.

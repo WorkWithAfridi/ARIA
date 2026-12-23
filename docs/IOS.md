@@ -4,8 +4,9 @@ Stillwave on iPhone and iPad, distributed by sideloading (GitHub Releases,
 AltStore/SideStore, Xcode). No App Store or TestFlight.
 
 iOS is **release ready**: its rows in `lib/core/platform/features.dart` are
-`FeatureStage.stable` (see [Feature flags](#feature-flags)). There is no IPA in
-the release workflow yet; build and sideload from source.
+`FeatureStage.stable` (see [Feature flags](#feature-flags)). Releases carry an
+unsigned `Stillwave-X.Y.Z-ios.ipa` for sideloading (`tool/build_ios.sh`,
+docs/RELEASE.md#ios).
 
 ## Status
 
@@ -32,7 +33,7 @@ verified · **—** = not started.
 | Downloads | — | |
 | Explore previews | Device | `pooledPreview` + `exclusiveAudioOutput`: libmpv pool, one output at a time |
 | Widgets, App Intents, CarPlay | — | |
-| Release IPA in CI | — | |
+| Release IPA in CI | Build | `tool/build_ios.sh`, `ios.yml`, `release.yml` `ios` job; local IPA built, CI run and sideload of a release IPA pending |
 
 ## Architecture
 
@@ -134,7 +135,9 @@ flutter build ios --simulator --debug
 # 3. Device: copy ios/Signing.example.xcconfig to ios/Signing.xcconfig and set
 #    your team ID (git-ignored), then
 flutter run -d <device>              # USB; Wi-Fi needs flutter drive
-# 4. The vertical slice (simulator: null audio output, see above)
+# 4. Unsigned release IPA -> build/installer/Stillwave-<version>-ios.ipa
+tool/build_ios.sh
+# 5. The vertical slice (simulator: null audio output, see above)
 flutter test integration_test/ios_playback_test.dart -d <simulator>
 ```
 
@@ -199,7 +202,7 @@ an iPhone; `test/platform_features_test.dart` pins the iOS set.
 6. **Downloads**: original-format files in the app container, background
    `URLSession`; MP3 off on iOS.
 7. **UI**: safe areas, iPad layouts, haptics, Dynamic Type.
-8. **Release**: unsigned IPA from CI, attached to GitHub Releases, AltStore
-   source.
+8. **Release**: first CI run of the `ios` job; sideload a release IPA;
+   optional AltStore/SideStore source JSON.
 9. **Extras**: WidgetKit, App Intents, CarPlay (entitlements survive
    re-signing only on paid teams).

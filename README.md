@@ -38,7 +38,7 @@ It looks like a modern streaming app, with big artwork, colours that follow the 
 | Android | **Ready** · [APK downloads](https://github.com/WorkWithAfridi/Stillwave/releases/latest) |
 | Windows (x64) | **Ready** · [Installer and portable ZIP](https://github.com/WorkWithAfridi/Stillwave/releases/latest) |
 | macOS (Apple Silicon) | **Ready** · [DMG and ZIP](https://github.com/WorkWithAfridi/Stillwave/releases/latest) |
-| iOS | **Ready** · build and sideload from source, see [docs/IOS.md](docs/IOS.md) |
+| iOS | **Ready** · [IPA for sideloading](https://github.com/WorkWithAfridi/Stillwave/releases/latest) |
 | Linux | 🍳 Cooking |
 
 ## Screenshots
@@ -167,6 +167,14 @@ Builds aren't notarized by Apple yet, so macOS blocks the first launch with "Sti
 
 On macOS 14 or older you can instead right-click Stillwave in Applications and choose **Open**. If you prefer the terminal, `xattr -dr com.apple.quarantine /Applications/Stillwave.app` does the same.
 
+### iPhone and iPad
+
+iOS releases include an unsigned IPA under the same tag, for sideloading (there is no App Store build). Install it with [AltStore](https://altstore.io), [SideStore](https://sidestore.io) or [Sideloadly](https://sideloadly.io), which sign it with your own Apple ID. With a free Apple ID the app has to be refreshed every 7 days. Build it from source with [Build on iOS](#build-on-ios).
+
+| File | How to use it |
+| --- | --- |
+| `Stillwave-X.Y.Z-ios.ipa` | Open it in AltStore, SideStore or Sideloadly and install it to your device. |
+
 ## 🛠️ Getting started
 
 Clone the project and install its Flutter dependencies. You don't need an API key, an account or a server.
@@ -218,6 +226,15 @@ For development, build the catalog helper, then run the app.
 ```powershell
 .\android\gradlew.bat -p native\desktop installDist
 flutter run -d windows
+```
+
+### Build on iOS
+
+Use Xcode, CocoaPods and a JDK (17 or newer) on an Apple Silicon Mac. The unsigned IPA is written to `build/installer/`. To run on your own device, copy `ios/Signing.example.xcconfig` to `ios/Signing.xcconfig` and set your team ID. See [docs/IOS.md](docs/IOS.md).
+
+```sh
+tool/build_ios.sh                                   # unsigned IPA
+flutter run --profile -d <your-device>              # on your device
 ```
 
 ### Offline demo
