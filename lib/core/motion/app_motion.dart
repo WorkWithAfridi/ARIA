@@ -19,8 +19,8 @@ class Entrance extends StatelessWidget {
     if (motionDuration(context) == Duration.zero) return child;
     return TweenAnimationBuilder<double>(
         tween: Tween(begin: 0, end: 1),
-        duration: motionDuration(
-            context, StudioMotion.state + (order % 5) * 20),
+        duration:
+            motionDuration(context, StudioMotion.state + (order % 5) * 20),
         curve: StudioMotion.enter,
         child: child,
         builder: (context, value, child) => Opacity(
@@ -169,7 +169,8 @@ class _PressMotionState extends State<_PressMotion> {
                   !DesktopTokens.enabled
               ? .965
               : 1,
-          duration: motionDuration(context, _pressed ? 100 : 220),
+          duration: motionDuration(
+              context, _pressed ? StudioMotion.press : StudioMotion.state),
           curve: StudioMotion.enter,
           child: widget.child));
 }
@@ -229,8 +230,8 @@ class _AnimatedTabStackState extends State<AnimatedTabStack>
           child: AnimatedBuilder(
               animation: _controller,
               builder: (context, _) {
-                final progress = StudioMotion.standard
-                    .transform(_controller.value);
+                final progress =
+                    StudioMotion.standard.transform(_controller.value);
                 final transitioning =
                     _previousIndex != widget.index && progress < 1;
                 return Stack(clipBehavior: Clip.hardEdge, children: [
