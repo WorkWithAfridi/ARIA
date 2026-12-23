@@ -374,6 +374,23 @@ Newest last. Each entry: what, how, result, status level.
    is not granted to the agent, so the real window (traffic lights over the
    band, menu clicks, full screen) is **not yet checked by hand**.
    *Build verified; layout runtime verified in Flutter.*
+9. **Songs ending at one minute** (2026-12-23, Mac mini M4): reported as
+   "pauses and switches to the next after 1 minute". The saved listening
+   events showed every affected song "completed" at 59.7 s. A loopback
+   stream that breaks mid-song (upstream refusal or a SABR session stopping
+   early; the sidecar then answers the reconnect with an error) reaches
+   libmpv as an ordinary end of file. `MpvAudioEngine` reported that as
+   `ended`, or libmpv rolled onto the queued song, so the queue advanced.
+   Reproduced in a scratch integration test with a server that stops after
+   60 s of a real track: `buffering → paused → ended` at 58.9 s of 175 s.
+   Fix: an end of file more than 5 s before the known duration is a failed
+   source; the next candidate opens at that position, otherwise the
+   controller resolves a fresh stream and resumes there. With the fix the
+   same test, with and without a queued gapless song, resumes at 58.96 s on
+   the same track; `test/mpv_early_end_test.dart` covers it. The upstream
+   trigger was not reproduced: in later runs `VISIONOS`, `WEB_REMIX__po`
+   and `WEB_REMIX_SABR__po` streams all delivered and played in full. The
+   fix is in the shared engine, so Windows gets it too.
 
 Pre-existing failing tests (baseline, not caused by macOS work):
 `test/accessibility_test.dart` (3), `collection_design_test.dart` (3),

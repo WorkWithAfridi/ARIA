@@ -158,6 +158,7 @@ class MpvAudioEngine
     }
     _deviceChanges.add(null);
   }
+
   @override
   Stream<RemoteTransportCommand> get remoteCommands => _remoteCommands.stream;
   @override
@@ -230,6 +231,12 @@ class MpvAudioEngine
     if (_opening || !moved) return;
     final next = _nextSource, generation = _nextGeneration;
     if (next == null || generation == null) return;
+    // libmpv rolls onto the queued item at any end of file, including one
+    // from a stream that broke mid-song.
+    if (_endedEarly) {
+      _recoverEarlyEnd();
+      return;
+    }
     // libmpv moved onto the queued item by itself.
     _endTimer?.cancel();
     _sources = List.unmodifiable([next]);
@@ -247,6 +254,10 @@ class MpvAudioEngine
 
   void _onCompleted(bool completed) {
     if (_closed || !completed || !_active) return;
+    if (_endedEarly) {
+      _recoverEarlyEnd();
+      return;
+    }
     // With a queued next item libmpv can flag end of file a moment before the
     // playlist index moves. Wait briefly before calling it the end.
     _endTimer?.cancel();
@@ -260,6 +271,32 @@ class MpvAudioEngine
       _status = PlaybackStatus.ended;
       _emit();
     });
+  }
+
+  /// How far short of the known duration an end of file may come and still
+  /// be the real end of the song.
+  static const earlyEndTolerance = Duration(seconds: 5);
+
+  /// A loopback stream that breaks mid-song (the upstream refuses the rest,
+  /// or a SABR session stops early) reaches libmpv as an ordinary end of
+  /// file once its reconnects fail. Reporting that as the end skipped to the
+  /// next song about a minute in.
+  bool get _endedEarly {
+    final duration = _duration;
+    return !_loading &&
+        duration != null &&
+        _position < duration - earlyEndTolerance;
+  }
+
+  /// Treats an early end as a failed source: the next candidate opens at
+  /// the same position, and when none is left the error lets the controller
+  /// resolve a fresh stream and resume there.
+  void _recoverEarlyEnd() {
+    _endTimer?.cancel();
+    _nextSource = null;
+    _nextGeneration = null;
+    unawaited(_advance(_operation, _position,
+        const _PlaybackUnavailable('The audio stream ended early.')));
   }
 
   void _cancelWatchdog() {
@@ -406,8 +443,7 @@ class MpvAudioEngine
     });
   }
 
-  Future<void> _applyEqualizer(
-      {bool immediately = false}) async {
+  Future<void> _applyEqualizer({bool immediately = false}) async {
     if (_closed) return;
     // The full chain needs a libmpv with more FFmpeg filters (docs/AUDIO.md
     // A3); the stock build gets the peak-only rendering.
@@ -441,9 +477,8 @@ class MpvAudioEngine
   }
 
   /// The user's volume with the preamp gain folded in.
-  Future<void> _pushVolume() => _player.setVolume(AfChain.outputVolume(
-      _eqSettings, _volume,
-      limiter: _limiter));
+  Future<void> _pushVolume() => _player
+      .setVolume(AfChain.outputVolume(_eqSettings, _volume, limiter: _limiter));
 
   /// Whether the current `af` ends in a limiter, so boosts are safe.
   bool _limiter = false;
