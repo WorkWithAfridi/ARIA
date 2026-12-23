@@ -3,10 +3,21 @@
 # publishes.
 name: ios
 
+# On main, only pushes that touch iOS code run it: a releasing push already
+# builds the IPA in release.yml, and every macOS arm64 job competes for the
+# same scarce hosted runners (a run was cancelled after 15 minutes queued).
 on:
   pull_request:
+  workflow_dispatch:
   push:
     branches: [main]
+    paths:
+      - 'ios/**'
+      - 'native/**'
+      - 'tool/build_ios.sh'
+      - 'pubspec.yaml'
+      - 'pubspec.lock'
+      - '.github/workflows/ios.yml'
 
 concurrency:
   group: ios-${{ github.ref }}
