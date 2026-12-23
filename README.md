@@ -8,8 +8,12 @@
   <a href="https://github.com/WorkWithAfridi/Stillwave/actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/WorkWithAfridi/Stillwave/ci.yml?branch=main&style=for-the-badge&labelColor=141617&label=CI"></a>
   <a href="LICENSE"><img alt="License: GPL-3.0" src="https://img.shields.io/badge/license-GPL--3.0-C6F000?style=for-the-badge&labelColor=141617"></a>
   <img alt="Built with Flutter" src="https://img.shields.io/badge/Flutter-02569B?style=for-the-badge&logo=flutter&logoColor=white">
+</p>
+
+<p align="center">
   <img alt="Android" src="https://img.shields.io/badge/Android-3DDC84?style=for-the-badge&logo=android&logoColor=white">
   <img alt="Windows" src="https://img.shields.io/badge/Windows-0078D4?style=for-the-badge">
+  <img alt="macOS" src="https://img.shields.io/badge/macOS-333333?style=for-the-badge&logo=apple&logoColor=white">
 </p>
 
 <p align="center">
@@ -33,7 +37,7 @@ It looks like a modern streaming app, with big artwork, colours that follow the 
 | --- | --- |
 | Android | **Ready** · [APK downloads](#android-apk) |
 | Windows (x64) | **Ready** · [Installer and portable ZIP](#windows-x64) |
-| macOS | 🍳 Cooking |
+| macOS (Apple Silicon) | **Ready** · [DMG and ZIP](#macos-apple-silicon) |
 | iOS | 🍳 Cooking |
 | Linux | 🍳 Cooking |
 
