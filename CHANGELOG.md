@@ -2,6 +2,59 @@
 
 All notable changes to Stillwave. Generated from commit messages by [git-cliff](https://git-cliff.org).
 
+## [1.5.0] - 2026-12-23
+
+### Features
+
+- **macos:** Stream and play through the desktop sidecar and libmpv ([a82191b](https://github.com/WorkWithAfridi/Stillwave/commit/a82191b81d62f61a1b87d9d83c3d853918bfa295))
+- **macos:** Desktop shell at preview with a clear title band ([82d76a8](https://github.com/WorkWithAfridi/Stillwave/commit/82d76a83025f59ff6e50eb775c1583d5d8758c16))
+- **macos:** ⌘ shortcuts and a native menu bar ([bb35ff7](https://github.com/WorkWithAfridi/Stillwave/commit/bb35ff7bdc5ad6320351ebb23b00c83ad20f1f9f))
+- **design:** Studio tokens, monochrome theme adapter and Inter ([239997a](https://github.com/WorkWithAfridi/Stillwave/commit/239997ad86c579e43c5e340b15b06682476d87b1))
+- **macos:** Explore clips on the libmpv preview pool ([bc5b09a](https://github.com/WorkWithAfridi/Stillwave/commit/bc5b09a3b4da6b384175e1187e1e6f806d2c16d9))
+- **macos:** Promote the macOS feature flags to stable ([b6e83a4](https://github.com/WorkWithAfridi/Stillwave/commit/b6e83a4eb26263bba764b71277daf587f108ab4d))
+
+### Bug fixes
+
+- **audio:** Automatic headroom off by default ([8779326](https://github.com/WorkWithAfridi/Stillwave/commit/8779326b66943331290b36ff8270aa8511cee836))
+- **audio:** Recover a stream that ends early instead of skipping ([dc45101](https://github.com/WorkWithAfridi/Stillwave/commit/dc45101fcc2b084288bce5575178e99d588ce277))
+- **macos:** Stop libmpv players before the app quits ([744ab3a](https://github.com/WorkWithAfridi/Stillwave/commit/744ab3ad17f701bbe785d67185d34431f9bbbf31))
+- **catalog:** Credit album tracks to artists, not play counts ([acfb8e8](https://github.com/WorkWithAfridi/Stillwave/commit/acfb8e89c049a2c0c9532753b31b62dc3b1b0f73))
+- **onboarding:** Desktop-correct intro copy, setup and artwork ([6b6b0b1](https://github.com/WorkWithAfridi/Stillwave/commit/6b6b0b1b95702fcd068c292d5557f4130f719e1c))
+- **desktop:** Lead artist in About the artist, macOS Back tooltip ([3671ea8](https://github.com/WorkWithAfridi/Stillwave/commit/3671ea8c64517f9e4afbd91dda51d05d8031d308))
+
+### Design
+
+- **components:** Studio rows, cards, mini player, navigation and motion ([3cc12d4](https://github.com/WorkWithAfridi/Stillwave/commit/3cc12d442461ea2294ae3f821d692f1ec37bcaeb))
+- **screens:** Studio Home, Now Playing, collections and Search ([dbb2f29](https://github.com/WorkWithAfridi/Stillwave/commit/dbb2f29aaa3c8a4f4f9aae84eedc70e18dbb342c))
+- **settings:** Artwork ambience preference, desktop toggles and fixes ([300b12b](https://github.com/WorkWithAfridi/Stillwave/commit/300b12b33cbabec46c6efe39de5500bea83f83bf))
+- **motion:** Press release uses the state duration token ([c15d505](https://github.com/WorkWithAfridi/Stillwave/commit/c15d5050334d4f7026b0624baacab84b429f8e0d))
+
+### Refactoring
+
+- **desktop:** Share one desktop host channel and folder lookup ([4d64c1b](https://github.com/WorkWithAfridi/Stillwave/commit/4d64c1b988a16ecc5b042e9c28c9c5bfdd87f962))
+
+### Documentation
+
+- **macos:** Audit, parity matrix and plan for the macOS port ([1d8cc7f](https://github.com/WorkWithAfridi/Stillwave/commit/1d8cc7f7f6be86f0ea9fa43289c5ffe262fdc3b1))
+- **macos:** Log PoTokens and the desktop UI, add decision D7 ([9a86168](https://github.com/WorkWithAfridi/Stillwave/commit/9a861689cccdbb610486f2861ab4451d2e11747c))
+- **design:** Stillwave Studio design system, governance docs and skills ([1589c9e](https://github.com/WorkWithAfridi/Stillwave/commit/1589c9ed446e7aaaa74d109881d9fd0c58003020))
+- **macos:** Record the stable promotion ahead of packaging ([cf347ab](https://github.com/WorkWithAfridi/Stillwave/commit/cf347ab6c3edc5cdc78fb95a863103b626eadecd))
+- **readme:** Refresh the Android screenshots from a release build ([7c70a7b](https://github.com/WorkWithAfridi/Stillwave/commit/7c70a7be1ba70d88cc839ebe6363539f9b294350))
+- **readme:** Add macOS screenshots from the release build ([7313280](https://github.com/WorkWithAfridi/Stillwave/commit/7313280636d695047f86ed9d31fb527e5c8b3ced))
+- **macos:** Record the quit crash and walkthrough fixes ([ad63374](https://github.com/WorkWithAfridi/Stillwave/commit/ad63374a86768940e79415eee289e301d3db5965))
+- **macos:** Document macOS downloads, packaging and release secrets ([d5c5f6a](https://github.com/WorkWithAfridi/Stillwave/commit/d5c5f6af76a352a43a88c8f15151dc91543050e3))
+- **macos:** Explain Open Anyway and record the Gatekeeper check ([d10e852](https://github.com/WorkWithAfridi/Stillwave/commit/d10e8525656e8dd05794f8f570ef3f2f568b11c9))
+
+### Build and CI
+
+- **macos:** Package a self-contained app, DMG and ZIP ([0524648](https://github.com/WorkWithAfridi/Stillwave/commit/0524648efdc7f321cade110a6640522acfe0b6bd))
+- **macos:** Build macOS in CI and ship it with every release ([d1aedb2](https://github.com/WorkWithAfridi/Stillwave/commit/d1aedb2f5f8dcd4f2c535fdd700c4d32929390fd))
+- **release:** Give the Open Anyway steps for unnotarized macOS builds ([14cfefe](https://github.com/WorkWithAfridi/Stillwave/commit/14cfefe95ab11a71904df175473d784474779335))
+
+### Maintenance
+
+- **agents:** Cover macOS and shared desktop work ([d498bf6](https://github.com/WorkWithAfridi/Stillwave/commit/d498bf614f115a5e1b11bf4f785755b817f34daf))
+
 ## [1.4.0] - 2026-12-22
 
 ### Features
