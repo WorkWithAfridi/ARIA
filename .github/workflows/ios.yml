@@ -1,0 +1,46 @@
+# iOS checks (docs/IOS.md), the counterpart of macos.yml: the Kotlin/Native
+# core, the iOS platform tests and an unsigned IPA. Nothing here signs or
+# publishes.
+name: ios
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  ios:
+    # Apple Silicon runner: the core has no x86_64 simulator slice.
+    runs-on: macos-15
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.50.2
+          cache: true
+      - run: flutter pub get
+      - run: >
+          flutter test --dart-define=STILLWAVE_DEMO=true
+          test/platform_features_test.dart test/platform_guard_test.dart
+          test/explore_test.dart
+      - name: Build the unsigned IPA
+        run: tool/build_ios.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: stillwave-ios
+          path: build/installer/*.ipa
+          retention-days: 7

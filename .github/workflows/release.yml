@@ -4,8 +4,8 @@ name: Release
 #   feat -> minor, fix/perf/ui/style/refactor -> patch, "!" or BREAKING CHANGE -> major.
 # docs/ci/test/chore-only pushes are skipped. The bot commits the version bump and
 # CHANGELOG.md back to main ("chore(release): vX.Y.Z") and tags it once the
-# signed Android packages, Windows packages and macOS packages are ready to
-# publish together.
+# signed Android packages, Windows packages, macOS packages and the unsigned
+# iOS IPA are ready to publish together.
 # Pushing a v*.*.* tag by hand (scripts/release.sh) still works.
 
 on:
@@ -137,6 +137,7 @@ jobs:
             if [[ "$MACOS_NOTARIZED" != true ]]; then
               echo "  This build is not notarized yet, so macOS blocks the first launch. Click Done on the warning, then go to System Settings → Privacy & Security and click Open Anyway next to Stillwave (on macOS 14 or older, right-click the app and choose Open)."
             fi
+            echo "- iOS / iPadOS: sideload \`Stillwave-$VERSION-ios.ipa\` with AltStore, SideStore or Sideloadly. It is unsigned; the tool signs it with your Apple ID (free accounts need a reinstall every 7 days)."
             echo "- Verify downloads with \`SHA256SUMS.txt\`."
             echo
             echo "**Full changelog:** [CHANGELOG.md]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/blob/$TAG/CHANGELOG.md)"
@@ -331,8 +332,50 @@ jobs:
           security delete-keychain "$RUNNER_TEMP/stillwave-signing.keychain-db" 2>/dev/null || true
           rm -f "$RUNNER_TEMP/stillwave-cert.p12"
 
+  ios:
+    needs: plan
+    if: needs.plan.outputs.mode != 'skip'
+    # Apple Silicon runner: the core has no x86_64 simulator slice.
+    runs-on: macos-15
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-metadata
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.50.2
+          cache: true
+
+      # Unsigned: sideloading tools re-sign with the installer's Apple ID
+      # (docs/IOS.md), so no signing secrets are involved.
+      - name: Build and verify the iOS IPA
+        env:
+          VERSION: ${{ needs.plan.outputs.version }}
+        run: |
+          set -euo pipefail
+          tool/build_ios.sh
+          ipa="build/installer/Stillwave-$VERSION-ios.ipa"
+          [[ -s "$ipa" ]] || { echo "::error::Empty or missing iOS package: $ipa"; exit 1; }
+          unzip -l "$ipa" | grep -q 'Payload/Runner.app/Info.plist'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-package-ios
+          path: build/installer/*.ipa
+          if-no-files-found: error
+          overwrite: true
+
   publish:
-    needs: [plan, android, windows, macos]
+    needs: [plan, android, windows, macos, ios]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -367,6 +410,7 @@ jobs:
           cp "$packages/release-package-windows/Stillwave-$VERSION-windows-x64.zip" "$assets/"
           cp "$packages/release-package-macos/Stillwave-$VERSION-macos-arm64.dmg" "$assets/"
           cp "$packages/release-package-macos/Stillwave-$VERSION-macos-arm64.zip" "$assets/"
+          cp "$packages/release-package-ios/Stillwave-$VERSION-ios.ipa" "$assets/"
           (cd "$assets" && sha256sum * > SHA256SUMS.txt)
           # The app's update manifest (docs/UPDATES.md): checksums and sizes
           # of the packages above, signed with the update key.
