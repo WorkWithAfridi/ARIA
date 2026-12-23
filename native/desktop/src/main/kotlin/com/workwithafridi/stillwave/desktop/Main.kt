@@ -1,5 +1,7 @@
 package com.workwithafridi.stillwave.desktop
 
+import com.workwithafridi.stillwave.core.toJson
+import com.workwithafridi.stillwave.core.toPlain
 import com.workwithafridi.stillwave.core.CoreCall
 import com.workwithafridi.stillwave.core.CoreResult
 import com.workwithafridi.stillwave.core.StillwaveCore

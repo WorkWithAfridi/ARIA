@@ -1,5 +1,6 @@
 package com.workwithafridi.stillwave.desktop
 
+import com.workwithafridi.stillwave.core.toJson
 import com.metrolist.innertubex.cipher.PlayerConfigRepository
 import com.metrolist.innertubex.extraction.PoTokenResult
 import com.metrolist.innertubex.extraction.TokenProvider

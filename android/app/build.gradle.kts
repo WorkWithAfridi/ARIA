@@ -43,6 +43,7 @@ android {
     sourceSets {
         getByName("main") {
             java.directories.add("../../native/core/src/main/kotlin")
+            java.directories.add("../../native/core/src/jvm/kotlin")
         }
     }
 

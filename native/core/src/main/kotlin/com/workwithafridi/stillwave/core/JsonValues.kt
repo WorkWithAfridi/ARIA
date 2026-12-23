@@ -1,4 +1,4 @@
-package com.workwithafridi.stillwave.desktop
+package com.workwithafridi.stillwave.core
 
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -14,7 +14,7 @@ import kotlinx.serialization.json.longOrNull
  * shared core sees the same types on every platform: whole numbers are Int
  * when they fit and Long otherwise, fractions are Double.
  */
-internal fun JsonElement.toPlain(): Any? = when (this) {
+fun JsonElement.toPlain(): Any? = when (this) {
     is JsonNull -> null
     is JsonObject -> mapValues { it.value.toPlain() }
     is JsonArray -> map { it.toPlain() }
@@ -26,7 +26,7 @@ internal fun JsonElement.toPlain(): Any? = when (this) {
     }
 }
 
-internal fun Any?.toJson(): JsonElement = when (this) {
+fun Any?.toJson(): JsonElement = when (this) {
     null -> JsonNull
     is JsonElement -> this
     is String -> JsonPrimitive(this)

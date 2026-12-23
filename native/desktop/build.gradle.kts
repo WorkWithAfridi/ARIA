@@ -8,7 +8,10 @@ plugins {
 
 kotlin {
     compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17) }
-    sourceSets.main { kotlin.srcDir("../core/src/main/kotlin") }
+    sourceSets.main {
+        kotlin.srcDir("../core/src/main/kotlin")
+        kotlin.srcDir("../core/src/jvm/kotlin")
+    }
 }
 
 java {

@@ -39,13 +39,11 @@ import com.metrolist.innertubex.pages.playlistPage
 import com.metrolist.innertubex.pages.moreItems
 import com.metrolist.innertubex.pages.moreSearchResults
 import io.ktor.client.HttpClient
-import io.ktor.client.engine.okhttp.OkHttp
 import io.ktor.client.statement.bodyAsText
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
@@ -59,7 +57,6 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.contentOrNull
-import java.util.concurrent.ConcurrentHashMap
 
 /**
  * The provider logic shared by Android (through a MethodChannel adapter) and
@@ -67,7 +64,7 @@ import java.util.concurrent.ConcurrentHashMap
  * `io.flutter.*`; platform pieces come from [CorePlatform].
  */
 class StillwaveCore(private val platform: CorePlatform) : AutoCloseable {
-    private val httpClient = HttpClient(OkHttp)
+    private val httpClient = coreHttpClient()
     private val innerTube = InnerTube(httpClient)
     private val playerConfigRepository = platform.playerConfigRepository
     private val playerConfigStore =
@@ -93,12 +90,12 @@ class StillwaveCore(private val platform: CorePlatform) : AutoCloseable {
             tokenProvider = tokenProvider,
             clientHealthMonitor = healthMonitor,
         )
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    private val resolvedStreams = ConcurrentHashMap<StreamCacheKey, CachedStream>()
-    private val collectionCursors = ConcurrentHashMap<String, MutableList<PageContinuation>>()
-    private val allSearchCursors = ConcurrentHashMap<String, List<Pair<String, PageContinuation>>>()
-    private val searchCursors = ConcurrentHashMap<String, PageContinuation>()
-    private val searchCursorCategories = ConcurrentHashMap<String, String>()
+    private val scope = CoroutineScope(SupervisorJob() + coreIoDispatcher)
+    private val resolvedStreams = ConcurrentTable<StreamCacheKey, CachedStream>()
+    private val collectionCursors = ConcurrentTable<String, MutableList<PageContinuation>>()
+    private val allSearchCursors = ConcurrentTable<String, List<Pair<String, PageContinuation>>>()
+    private val searchCursors = ConcurrentTable<String, PageContinuation>()
+    private val searchCursorCategories = ConcurrentTable<String, String>()
 
     /** Handles one call. Replies through [result], possibly later. */
     fun handle(call: CoreCall, result: CoreResult) {
@@ -192,7 +189,7 @@ class StillwaveCore(private val platform: CorePlatform) : AutoCloseable {
                             val continuations = pages.mapNotNull { (filter, page) ->
                                 page.continuation?.let { filter.name to it }
                             }
-                            val token = if (continuations.isEmpty()) null else java.util.UUID.randomUUID().toString().also {
+                            val token = if (continuations.isEmpty()) null else newToken().also {
                                 allSearchCursors[it] = continuations
                             }
                             mapOf("items" to items, "nextPageToken" to token)
@@ -210,7 +207,7 @@ class StillwaveCore(private val platform: CorePlatform) : AutoCloseable {
                             }
                             val page = innerTube.searchPage(query, filter)
                             val nextPageToken = page.continuation?.let { continuation ->
-                                java.util.UUID.randomUUID().toString().also {
+                                newToken().also {
                                     searchCursors[it] = continuation
                                     searchCursorCategories[it] = category
                                 }
@@ -242,13 +239,13 @@ class StillwaveCore(private val platform: CorePlatform) : AutoCloseable {
                             bundle.map { (category, cursor) -> async { category to innerTube.moreSearchResults(cursor) } }.awaitAll()
                         }
                         val next = pages.mapNotNull { (category, page) -> page.continuation?.let { category to it } }
-                        val nextToken = if (next.isEmpty()) null else java.util.UUID.randomUUID().toString().also { allSearchCursors[it] = next }
+                        val nextToken = if (next.isEmpty()) null else newToken().also { allSearchCursors[it] = next }
                         allSearchCursors.remove(token)
                         mapOf("items" to pages.flatMap { (category, page) -> page.items.map { it.toMap() + mapOf("searchCategory" to category) } }, "nextPageToken" to nextToken)
                     } else if (continuation != null) {
                         val page = innerTube.moreSearchResults(continuation)
                         val nextPageToken = page.continuation?.let { next ->
-                            java.util.UUID.randomUUID().toString().also {
+                            newToken().also {
                                 searchCursors[it] = next
                                 searchCursorCategories[it] = category
                             }
@@ -390,7 +387,7 @@ class StillwaveCore(private val platform: CorePlatform) : AutoCloseable {
                         val sabrFirst = call.argument<Boolean>("sabrFirst") == true
                         val clientOverride = call.argument<String>("client")?.takeIf { it.isNotBlank() }
                         val cacheKey = StreamCacheKey(videoId, highQuality, explicit)
-                        val now = System.currentTimeMillis()
+                        val now = nowMillis()
                         val cached = resolvedStreams[cacheKey]?.takeIf {
                             !sabrFirst && clientOverride == null &&
                                 now + 30_000L < it.expiresAtMillis && it.stream.audioUrl !in failedUrls
@@ -419,7 +416,7 @@ class StillwaveCore(private val platform: CorePlatform) : AutoCloseable {
                 val profileId = call.argument<String>("profileId")
                 if (!profileId.isNullOrBlank()) {
                     call.argument<String>("videoId")?.let { videoId ->
-                        resolvedStreams.keys.removeIf { it.videoId == videoId }
+                        resolvedStreams.removeKeysIf { it.videoId == videoId }
                     }
                     val clientId = PlaybackClientCatalog.manifestIdFromProfileId(profileId) ?: profileId
                     val kind =
@@ -842,7 +839,7 @@ class StillwaveCore(private val platform: CorePlatform) : AutoCloseable {
         items: List<SongItem>,
         cursors: List<PageContinuation>,
     ): Map<String, Any?> {
-        val nextPageToken = if (cursors.isEmpty()) null else java.util.UUID.randomUUID().toString().also { collectionCursors[it] = cursors.toMutableList() }
+        val nextPageToken = if (cursors.isEmpty()) null else newToken().also { collectionCursors[it] = cursors.toMutableList() }
         return mapOf(
             "title" to title,
             "description" to description,
@@ -899,12 +896,12 @@ private data class StreamCacheKey(val videoId: String, val highQuality: Boolean,
 private data class CachedStream(val stream: ExtractedStream, val expiresAtMillis: Long)
 
 private class StillwaveClientHealthMonitor : ClientHealthMonitor {
-    private val cooldowns = ConcurrentHashMap<Pair<String, ClientHealthScope?>, Long>()
+    private val cooldowns = ConcurrentTable<Pair<String, ClientHealthScope?>, Long>()
 
     override fun scoreAdjustment(clientId: String, scope: ClientHealthScope?): Int {
         val key = clientId to scope
         val expiry = cooldowns[key] ?: return 0
-        if (System.currentTimeMillis() >= expiry) {
+        if (nowMillis() >= expiry) {
             cooldowns.remove(key, expiry)
             return 0
         }
@@ -913,7 +910,7 @@ private class StillwaveClientHealthMonitor : ClientHealthMonitor {
 
     override fun recordFailure(clientId: String, kind: ClientFailureKind, scope: ClientHealthScope?) {
         val duration = if (kind == ClientFailureKind.MEDIA_FORBIDDEN) 10 * 60_000L else 2 * 60_000L
-        cooldowns[clientId to scope] = System.currentTimeMillis() + duration
+        cooldowns[clientId to scope] = nowMillis() + duration
     }
 
     override fun recordSuccess(clientId: String, scope: ClientHealthScope?) {
