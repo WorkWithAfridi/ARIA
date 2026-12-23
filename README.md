@@ -14,10 +14,11 @@
   <img alt="Android" src="https://img.shields.io/badge/Android-3DDC84?style=for-the-badge&logo=android&logoColor=white">
   <img alt="Windows" src="https://img.shields.io/badge/Windows-0078D4?style=for-the-badge">
   <img alt="macOS" src="https://img.shields.io/badge/macOS-333333?style=for-the-badge&logo=apple&logoColor=white">
+  <img alt="iOS" src="https://img.shields.io/badge/iOS-000000?style=for-the-badge&logo=apple&logoColor=white">
 </p>
 
 <p align="center">
-  <b><a href="#-download">Downloads</a></b>
+  <b><a href="https://github.com/WorkWithAfridi/Stillwave/releases/latest">Downloads</a></b>
   &nbsp;·&nbsp; <a href="#screenshots">Screenshots</a>
   &nbsp;·&nbsp; <a href="#-features">Features</a>
   &nbsp;·&nbsp; <a href="#%EF%B8%8F-getting-started">Build it</a>
