@@ -35,8 +35,8 @@ It looks like a modern streaming app, with big artwork, colours that follow the 
 
 | Platform | Build status |
 | --- | --- |
-| Android | **Ready** · [APK downloads](#android-apk) |
-| Windows (x64) | **Ready** · [Installer and portable ZIP](#windows-x64) |
+| Android | **Ready** · [APK downloads](https://github.com/WorkWithAfridi/Stillwave/releases/latest) |
+| Windows (x64) | **Ready** · [Installer and portable ZIP](https://github.com/WorkWithAfridi/Stillwave/releases/latest) |
 | macOS (Apple Silicon) | **Ready** · [DMG and ZIP](https://github.com/WorkWithAfridi/Stillwave/releases/latest) |
 | iOS | 🍳 Cooking |
 | Linux | 🍳 Cooking |
