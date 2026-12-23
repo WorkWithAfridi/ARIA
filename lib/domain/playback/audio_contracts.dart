@@ -93,7 +93,7 @@ class AudioEqualizerSettings {
       {required this.enabled,
       required Iterable<double> bands,
       this.preampDb = 0,
-      this.autoHeadroom = true,
+      this.autoHeadroom = false,
       this.mono = false,
       Iterable<EqFilter>? curve,
       Iterable<EqFilter> correction = const [],

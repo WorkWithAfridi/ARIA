@@ -70,7 +70,7 @@ void main() {
       'bands': [8, 5, 0, -2, -3]
     });
     expect(legacy.state.enabled, false);
-    expect(legacy.state.autoHeadroom, true);
+    expect(legacy.state.autoHeadroom, false);
     expect(legacy.state.preampDb, 0);
     legacy.restore({
       'bands': [double.nan],

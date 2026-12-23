@@ -415,14 +415,14 @@ class StillwavePlaybackService : MediaSessionService() {
     private var eqEnabled = true
     private var eqBands = DoubleArray(BAND_COUNT)
     private var preampDb = 0.0
-    private var autoHeadroom = true
+    private var autoHeadroom = false
     private var eqStatus = "idle"
 
     internal fun configureEqualizer(intent: Intent): String {
         eqEnabled = intent.getBooleanExtra(EXTRA_EQ_ENABLED, true)
         eqBands = intent.getDoubleArrayExtra(EXTRA_EQ_BANDS)?.takeIf { it.size == BAND_COUNT } ?: DoubleArray(BAND_COUNT)
         preampDb = intent.getDoubleExtra(EXTRA_EQ_PREAMP, 0.0).coerceIn(-12.0, MAX_PREAMP_DB)
-        autoHeadroom = intent.getBooleanExtra(EXTRA_EQ_HEADROOM, true)
+        autoHeadroom = intent.getBooleanExtra(EXTRA_EQ_HEADROOM, false)
         monoAudio = intent.getBooleanExtra(EXTRA_MONO, false)
         dspProcessor.mono = monoAudio
         dspMode = intent.getBooleanExtra(EXTRA_DSP, false)

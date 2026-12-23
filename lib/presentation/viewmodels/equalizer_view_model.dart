@@ -141,7 +141,7 @@ class EqualizerState {
       List<double>? bands,
       List<double>? customBands,
       this.preampDb = 0,
-      this.autoHeadroom = true,
+      this.autoHeadroom = false,
       this.mono = false,
       this.comparing = false,
       this.perOutput = true,
@@ -511,7 +511,7 @@ class EqualizerViewModel extends Cubit<EqualizerState> {
       bands: presets['Flat'],
       preset: 'Flat',
       preampDb: 0,
-      autoHeadroom: true,
+      autoHeadroom: false,
       dense15: List.filled(GraphicLayout.fifteen.centres.length, 0.0),
       dense31: List.filled(GraphicLayout.thirtyOne.centres.length, 0.0),
       parametric: const [],
@@ -653,7 +653,7 @@ class EqualizerViewModel extends Cubit<EqualizerState> {
                 .toDouble()
                 .clamp(-12.0, AudioEqualizerSettings.maxPreampDb)
             : 0,
-        autoHeadroom: flag('autoHeadroom') ?? true,
+        autoHeadroom: flag('autoHeadroom') ?? false,
         mono: flag('monoAudio') ?? false,
         perOutput: flag('perOutputEq') ?? true,
         outputPresets: outputs,
