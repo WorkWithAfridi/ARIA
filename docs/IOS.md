@@ -33,7 +33,7 @@ verified · **—** = not started.
 | Downloads | — | |
 | Explore previews | Device | `pooledPreview` + `exclusiveAudioOutput`: libmpv pool, one output at a time |
 | Widgets, App Intents, CarPlay | — | |
-| Release IPA in CI | Build | `tool/build_ios.sh`, `ios.yml`, `release.yml` `ios` job; local IPA built, CI run and sideload of a release IPA pending |
+| Release IPA | Build | `tool/build_ios.sh` builds it, `tool/release_ios.sh` adds it to a published release from a Mac; `ios.yml` builds it as a check. Sideload of a release IPA pending |
 
 ## Architecture
 
@@ -202,7 +202,7 @@ an iPhone; `test/platform_features_test.dart` pins the iOS set.
 6. **Downloads**: original-format files in the app container, background
    `URLSession`; MP3 off on iOS.
 7. **UI**: safe areas, iPad layouts, haptics, Dynamic Type.
-8. **Release**: first CI run of the `ios` job; sideload a release IPA;
+8. **Release**: first `tool/release_ios.sh` upload; sideload a release IPA;
    optional AltStore/SideStore source JSON.
 9. **Extras**: WidgetKit, App Intents, CarPlay (entitlements survive
    re-signing only on paid teams).

@@ -42,8 +42,9 @@ under `android/app/src/main/kotlin/com/workwithafridi/stillwave/`.
   3. Build the signed universal APK, per-ABI APKs and AAB on Linux. Build the
      Windows x64 installer and portable ZIP on Windows with JDK 21 and Inno Setup 6.
      Build the macOS Apple Silicon DMG and ZIP on `macos-15` with JDK 21
-     (`tool/build_macos.sh`). Build the unsigned iOS IPA on `macos-15`
-     (`tool/build_ios.sh`). All jobs use the same source revision and version files.
+     (`tool/build_macos.sh`). All jobs use the same source revision and version
+     files. The iOS IPA is not built here; it is added afterwards from a Mac
+     (see [iOS](#ios)).
   4. Once all builds pass, generate `SHA256SUMS.txt` for all packages, commit
      `chore(release): vX.Y.Z` to `main` as `github-actions[bot]`, and push the commit
      and tag together. Publish one GitHub Release with the assets for every platform.
@@ -175,6 +176,19 @@ signs it with the user's own Apple ID. iPhone and iPad, arm64, iOS 15+.
 tool/build_ios.sh
 # -> build/installer/Stillwave-<version>-ios.ipa
 ```
+
+The Release workflow does not build the IPA: GitHub's arm64 macOS runners are
+often unavailable, and a stuck iOS job would hold back every platform. After
+the workflow publishes a release, add the IPA from a Mac:
+
+```sh
+git pull                 # the chore(release): vX.Y.Z commit
+tool/release_ios.sh      # builds, uploads the IPA, updates SHA256SUMS.txt
+```
+
+`tool/release_ios.sh` refuses to run unless `HEAD` is the release tag, the
+tree is clean and the release exists. `ios.yml` still builds the IPA on iOS
+changes as a check.
 
 - The script builds `StillwaveCore.xcframework` (`native/ios`), then
   `flutter build ios --release --no-codesign`, checks the version, the `audio`
