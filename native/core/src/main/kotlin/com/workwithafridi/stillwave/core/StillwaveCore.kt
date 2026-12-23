@@ -16,6 +16,7 @@ import com.metrolist.innertubex.extraction.strategy.ContentAwareFallbackStrategy
 import com.metrolist.innertubex.extraction.strategy.PlaybackClientCatalog
 import com.metrolist.innertubex.pages.AlbumItem
 import com.metrolist.innertubex.pages.ArtistItem
+import com.metrolist.innertubex.pages.ArtistRef
 import com.metrolist.innertubex.pages.BrowseLink
 import com.metrolist.innertubex.pages.EpisodeItem
 import com.metrolist.innertubex.pages.PlaylistItem
@@ -571,10 +572,10 @@ class StillwaveCore(private val platform: CorePlatform) : AutoCloseable {
                     "id" to id,
                     "videoId" to id,
                     "title" to title,
-                    "artist" to artists.joinToString(", ") { it.name },
+                    "artist" to creditedArtists(artists).joinToString(", ") { it.name }.takeIf { it.isNotBlank() },
                     "album" to album?.name.orEmpty(),
                     "albumId" to album?.id,
-                    "artistId" to artists.firstOrNull()?.id,
+                    "artistId" to creditedArtists(artists).firstOrNull()?.id,
                     "duration" to (durationSeconds ?: 0),
                     "artworkUrl" to thumbnail.officialArtworkUrl(),
                     "explicit" to explicit,
@@ -611,7 +612,11 @@ class StillwaveCore(private val platform: CorePlatform) : AutoCloseable {
                 description = page.description.orEmpty()
                 subtitle = listOfNotNull(page.album.artists.joinToString(", ") { it.name }.takeIf { it.isNotBlank() }, page.album.year?.toString()).joinToString(" · ")
                 artwork = page.album.thumbnail
-                items += page.songs
+                // Album rows often leave the artist column empty; the album's
+                // artists are the right credit then.
+                items += page.songs.map { song ->
+                    if (creditedArtists(song.artists).isEmpty()) song.copy(artists = page.album.artists) else song
+                }
                 page.songsContinuation?.let(cursors::add)
             }
             "artist" -> {
@@ -915,3 +920,12 @@ private class StillwaveClientHealthMonitor : ClientHealthMonitor {
         cooldowns.remove(clientId to scope)
     }
 }
+
+private val countText = Regex("""^[\d.,]+\s*\p{L}{0,3}\s+(plays?|views?|listens?|streams?)$""", RegexOption.IGNORE_CASE)
+
+/**
+ * The real artists of a row. The parser files a row's play count ("2.2bn
+ * plays") as an artist when the artist column is empty, as on album pages.
+ */
+internal fun creditedArtists(artists: List<ArtistRef>): List<ArtistRef> =
+    artists.filterNot { it.id.isNullOrBlank() && countText.matches(it.name.trim()) }
