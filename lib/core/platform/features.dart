@@ -229,6 +229,9 @@ const _featureTable = <Feature, Map<TargetPlatform, FeatureStage>>{
   },
   Feature.pooledPreview: {
     TargetPlatform.windows: FeatureStage.stable,
+    // macOS: just_audio is AVPlayer there, which cannot play the WebM/Opus
+    // clips, so Explore skipped every card. libmpv plays them.
+    TargetPlatform.macOS: FeatureStage.preview,
   },
   Feature.desktopDownloads: {
     TargetPlatform.windows: FeatureStage.stable,

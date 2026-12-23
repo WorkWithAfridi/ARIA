@@ -70,7 +70,8 @@ any name).
 
 macOS has these at `preview` only (debug and profile builds), and release
 builds ship nothing new until each phase is checked: `providerSidecar`,
-`webmAudio`, `mpvEngine`, `systemMediaControls`, `trayPlayback`,
+`webmAudio`, `mpvEngine`, `pooledPreview` (Explore clips on libmpv; AVPlayer
+cannot play WebM/Opus), `systemMediaControls`, `trayPlayback`,
 `windowChrome`, the desktop UI flags (`desktopShell`, `desktopInput`,
 `desktopMenus`, `desktopExplore`, `desktopPlayer`, `desktopLayouts`,
 `desktopCompact`), and two macOS-only flags: `nativeTitleBar` (keeps the top

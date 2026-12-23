@@ -152,6 +152,7 @@ void main() {
       Feature.providerSidecar,
       Feature.webmAudio,
       Feature.mpvEngine,
+      Feature.pooledPreview,
       Feature.systemMediaControls,
       Feature.trayPlayback,
       Feature.windowChrome,

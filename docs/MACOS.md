@@ -157,7 +157,7 @@ unsupported. Risk: L/M/H.
 | Limiter, crossfeed, width, balance | DSP | Not in stock libmpv | No | Not in stock libmpv | X | Custom libmpv (AUDIO.md A3/H7) | Build infra | H |
 | Spectrum analyzer | Yes | No | No | No | X | Out of parity | — | — |
 | Audio quality (Auto/High/Saver), Opus first | Yes | Yes | No | Yes | C | Flag; metered state unknown on macOS → High | — | L |
-| Explore preview player | Native pool | libmpv pool | None | libmpv pool | C | Flag, verify | libmpv | L |
+| Explore preview player | Native pool | libmpv pool | libmpv pool (preview) | libmpv pool | C | Done, runtime verified (log 10) | libmpv | L |
 | Downloads (Original, MP3 320k) | FFmpegKit | Dart + ffmpeg.exe | None | Dart + ffmpeg | A | ffmpeg locator, Music path, reveal | ffmpeg (LGPL) | M |
 | Offline playback | Yes | Yes | No | Yes | P | Verify | — | L |
 | Backup to and restore from file | SAF | Native dialogs | Clipboard only | Native panels | N | `pickFile` in Swift | AppKit | L |
@@ -391,6 +391,12 @@ Newest last. Each entry: what, how, result, status level.
    trigger was not reproduced: in later runs `VISIONOS`, `WEB_REMIX__po`
    and `WEB_REMIX_SABR__po` streams all delivered and played in full. The
    fix is in the shared engine, so Windows gets it too.
+10. **Explore skipped every card** (2026-12-23, Mac mini M4): macOS had no
+   `pooledPreview`, so Explore used `JustAudioPreviewEngine`, which is
+   AVPlayer on macOS and cannot open WebM/Opus: a real clip failed with
+   `-11828 Cannot Open` and the feed moved on. `pooledPreview` is now at
+   macOS preview, as on Windows (`MediaKitPreviewEngine`, libmpv). The same
+   clip now goes ready → playing and advances from 30 s to 35.8 s.
 
 Pre-existing failing tests (baseline, not caused by macOS work):
 `test/accessibility_test.dart` (3), `collection_design_test.dart` (3),
