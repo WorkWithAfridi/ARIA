@@ -50,6 +50,17 @@ It looks like a modern streaming app, with big artwork, colours that follow the 
   <a href="docs/screenshots/windows/library.png"><img src="docs/screenshots/windows/library.png" width="48%" alt="Windows Library with filters and the playback queue"></a>
 </p>
 
+### macOS
+
+<p align="center">
+  <a href="docs/screenshots/macos/home.png"><img src="docs/screenshots/macos/home.png" width="48%" alt="macOS Home with quick picks, mixes and the Now playing panel"></a>
+  <a href="docs/screenshots/macos/player.png"><img src="docs/screenshots/macos/player.png" width="48%" alt="macOS full-window player with synced lyrics"></a>
+</p>
+<p align="center">
+  <a href="docs/screenshots/macos/explore.png"><img src="docs/screenshots/macos/explore.png" width="48%" alt="macOS Explore feed with a clip from a followed artist and Up next"></a>
+  <a href="docs/screenshots/macos/library.png"><img src="docs/screenshots/macos/library.png" width="48%" alt="macOS Library with filters, collections and mixes"></a>
+</p>
+
 ### Android
 
 <p align="center">

@@ -404,6 +404,17 @@ Newest last. Each entry: what, how, result, status level.
    `-11828 Cannot Open` and the feed moved on. `pooledPreview` is now at
    macOS preview, as on Windows (`MediaKitPreviewEngine`, libmpv). The same
    clip now goes ready → playing and advances from 30 s to 35.8 s.
+11. **Release build walkthrough** (2026-12-23, Mac mini M4): `flutter build
+   macos --release` from a clean profile, with all macOS flags stable.
+   Onboarding, the taste picker, artist and album pages, saving albums,
+   likes from track rows, album playback, the Now playing panel, the
+   full-window player with synced lyrics, Home, Library and Explore (libmpv
+   clip from a followed artist) all worked. These are the README
+   screenshots (`docs/screenshots/macos/`). Seen on the way, not fixed yet:
+   the intro still says "on this phone" and offers "Add a home screen
+   widget", "Skip" wraps in the intro header, the intro artwork grid stays
+   empty, the Back tooltip says "Alt+←" instead of ⌥, and a song with two
+   artists shows them as one name under "About the artist".
 
 Pre-existing failing tests (baseline, not caused by macOS work):
 `test/accessibility_test.dart` (3), `collection_design_test.dart` (3),
