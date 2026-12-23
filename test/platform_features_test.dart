@@ -155,7 +155,26 @@ void main() {
       Feature.systemMediaControls,
       Feature.trayPlayback,
       Feature.windowChrome,
+      Feature.desktopShell,
+      Feature.desktopInput,
+      Feature.desktopMenus,
+      Feature.desktopExplore,
+      Feature.desktopPlayer,
+      Feature.desktopLayouts,
+      Feature.desktopCompact,
+      Feature.nativeTitleBar,
+      Feature.commandKeyShortcuts,
     });
+  });
+
+  test('the title band and ⌘ shortcuts are macOS only', () {
+    for (final platform in TargetPlatform.values) {
+      if (platform == TargetPlatform.macOS) continue;
+      final features = Features.resolve(platform, preview: true);
+      expect(features.has(Feature.nativeTitleBar), isFalse, reason: '$platform');
+      expect(features.has(Feature.commandKeyShortcuts), isFalse,
+          reason: '$platform');
+    }
   });
 
   test('the browser has no native features', () {

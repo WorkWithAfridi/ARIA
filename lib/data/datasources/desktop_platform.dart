@@ -26,6 +26,10 @@ class DesktopPlatform implements WidgetBridge {
   final _webview = StreamController<Map<String, Object?>>.broadcast();
   List<WidgetCommand> _pending = const [];
 
+  /// Whether the window is full screen (macOS reports it; the title bar is
+  /// hidden then, so the app drops its title band).
+  final fullScreen = ValueNotifier<bool>(false);
+
   /// `play`, `pause`, `next` or `previous` from media keys and the flyout.
   Stream<String> get buttons => _buttons.stream;
 
@@ -34,6 +38,11 @@ class DesktopPlatform implements WidgetBridge {
 
   /// `toggle`, `next` or `previous` from the tray menu.
   Stream<String> get trayCommands => _tray.stream;
+
+  final _menu = StreamController<String>.broadcast();
+
+  /// Menu bar clicks by action name (macOS), e.g. `next` or `queue`.
+  Stream<String> get menuCommands => _menu.stream;
 
   /// Command-line arguments of this launch, before the session exists.
   void setLaunchArguments(Iterable<String> arguments) {
@@ -54,6 +63,10 @@ class DesktopPlatform implements WidgetBridge {
           final event = jsonDecode(call.arguments as String);
           if (event is Map) _webview.add(Map<String, Object?>.from(event));
         } catch (_) {}
+      case 'menu':
+        _menu.add(call.arguments as String);
+      case 'fullscreen':
+        fullScreen.value = call.arguments == true;
       case 'launch':
         for (final command
             in parseLaunchArguments((call.arguments as String).split('\n'))) {
@@ -165,4 +178,44 @@ class DesktopPaths {
     }
     return '${env['TEMP'] ?? '.'}${sep}Stillwave';
   }
+}
+
+/// Keeps the top of the window free for the macOS title bar and its traffic
+/// lights ([Feature.nativeTitleBar]): every route, dialog and overlay starts
+/// [height] below the top, so no control ever sits where the title bar takes
+/// the clicks (it drags and zooms the window instead). The band is painted
+/// with the theme surface, and with the rail colour on the left when the wide
+/// desktop shell shows the rail. Full screen hides the title bar and the band.
+class MacTitleBand extends StatelessWidget {
+  const MacTitleBand({super.key, required this.child});
+  final Widget child;
+
+  /// The standard macOS title bar height.
+  static const height = 28.0;
+
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder<bool>(
+      valueListenable: DesktopPlatform.instance.fullScreen,
+      builder: (context, fullScreen, child) {
+        if (fullScreen) return child!;
+        final scheme = Theme.of(context).colorScheme;
+        final wideShell = DesktopTokens.enabled &&
+            Features.current.has(Feature.desktopShell) &&
+            MediaQuery.sizeOf(context).width >= 760;
+        return ColoredBox(
+            color: scheme.surface,
+            child: Column(children: [
+              SizedBox(
+                  height: height,
+                  child: Row(children: [
+                    if (wideShell)
+                      SizedBox(
+                          width: DesktopTokens.of(context).railWidth,
+                          child: ColoredBox(
+                              color: scheme.surfaceContainerLowest)),
+                  ])),
+              Expanded(child: child!),
+            ]));
+      },
+      child: child);
 }

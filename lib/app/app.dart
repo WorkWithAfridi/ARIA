@@ -188,6 +188,9 @@ class _StillwaveAppState extends State<StillwaveApp> {
         features.has(Feature.windowChrome)) {
       framed = WindowsIntegrationHost(s: state, child: framed);
     }
+    if (features.has(Feature.nativeTitleBar)) {
+      framed = MacTitleBand(child: framed);
+    }
     return framed;
   }
   StreamSubscription<TrackThemeState>? _seedSubscription;

@@ -62,9 +62,20 @@ All Windows desktop features are `stable` (`providerSidecar`, `mpvEngine`,
 `jumpList`, `desktopDownloads`, `desktopBackup`, `pooledPreview`, `downloads`,
 `desktopInput`, `desktopMenus`, `desktopExplore`, `desktopPlayer`,
 `desktopLayouts`, `desktopCompact`).
-They are in Windows' shipped set in `test/platform_features_test.dart`, and the
-same test fails if any of them turns on for another platform. To roll one
-back for a build: `--dart-define=STILLWAVE_FEATURES=-mpvEngine` (or any name).
+They are in Windows' shipped set in `test/platform_features_test.dart`. To
+roll one back for a build: `--dart-define=STILLWAVE_FEATURES=-mpvEngine` (or
+any name).
+
+## macOS rollout (docs/MACOS.md)
+
+macOS has these at `preview` only (debug and profile builds), and release
+builds ship nothing new until each phase is checked: `providerSidecar`,
+`webmAudio`, `mpvEngine`, `systemMediaControls`, `trayPlayback`,
+`windowChrome`, the desktop UI flags (`desktopShell`, `desktopInput`,
+`desktopMenus`, `desktopExplore`, `desktopPlayer`, `desktopLayouts`,
+`desktopCompact`), and two macOS-only flags: `nativeTitleBar` (keeps the top
+28 px clear for the traffic lights) and `commandKeyShortcuts` (⌘ instead of
+Ctrl). The test pins this set and an empty macOS release set.
 
 ## Audio rollout (docs/AUDIO.md)
 

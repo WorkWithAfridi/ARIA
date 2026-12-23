@@ -35,6 +35,15 @@ class MainFlutterWindow: NSWindow, NSWindowDelegate {
     super.awakeFromNib()
   }
 
+  /// The title bar disappears in full screen; the app drops its title band.
+  func windowDidEnterFullScreen(_ notification: Notification) {
+    host?.fullScreenChanged(true)
+  }
+
+  func windowDidExitFullScreen(_ notification: Notification) {
+    host?.fullScreenChanged(false)
+  }
+
   /// Closing hides the window and playback continues (Dock click reopens),
   /// unless the "keep playing when closed" setting is off.
   func windowShouldClose(_ sender: NSWindow) -> Bool {

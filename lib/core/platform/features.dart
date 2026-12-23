@@ -102,6 +102,15 @@ enum Feature {
   /// Equalizer (docs/DESKTOP_COMPACT.md). Needs [desktopShell].
   desktopCompact,
 
+  /// The system title bar is transparent over the app (macOS): the traffic
+  /// lights sit on the app's own surface and the top of the window is kept
+  /// free of controls (docs/MACOS.md D7).
+  nativeTitleBar,
+
+  /// Desktop shortcuts use ⌘ instead of Ctrl, with the platform's reserved
+  /// keys (⌘Q, ⌘H, ⌘M, ⌘W, ⌘,) left to the system menu (docs/MACOS.md D6).
+  commandKeyShortcuts,
+
   /// Stillwave's own DSP in the Media3 sink (biquads, limiter, stereo) in
   /// place of DynamicsProcessing, which stays as the fallback (docs/AUDIO.md
   /// A2).
@@ -215,6 +224,8 @@ const _featureTable = <Feature, Map<TargetPlatform, FeatureStage>>{
   },
   Feature.desktopShell: {
     TargetPlatform.windows: FeatureStage.stable,
+    // macOS (docs/MACOS.md): preview until its phase check passes.
+    TargetPlatform.macOS: FeatureStage.preview,
   },
   Feature.pooledPreview: {
     TargetPlatform.windows: FeatureStage.stable,
@@ -245,22 +256,41 @@ const _featureTable = <Feature, Map<TargetPlatform, FeatureStage>>{
   },
   Feature.desktopInput: {
     TargetPlatform.windows: FeatureStage.stable,
+    // macOS (docs/MACOS.md): preview until its phase check passes.
+    TargetPlatform.macOS: FeatureStage.preview,
   },
   Feature.desktopMenus: {
     TargetPlatform.windows: FeatureStage.stable,
+    // macOS (docs/MACOS.md): preview until its phase check passes.
+    TargetPlatform.macOS: FeatureStage.preview,
   },
   Feature.desktopExplore: {
     TargetPlatform.windows: FeatureStage.stable,
+    // macOS (docs/MACOS.md): preview until its phase check passes.
+    TargetPlatform.macOS: FeatureStage.preview,
   },
   Feature.desktopPlayer: {
     TargetPlatform.windows: FeatureStage.stable,
+    // macOS (docs/MACOS.md): preview until its phase check passes.
+    TargetPlatform.macOS: FeatureStage.preview,
   },
   Feature.desktopLayouts: {
     TargetPlatform.windows: FeatureStage.stable,
+    // macOS (docs/MACOS.md): preview until its phase check passes.
+    TargetPlatform.macOS: FeatureStage.preview,
   },
   // Shipped on Windows after the manual pass (docs/DESKTOP_COMPACT.md).
   Feature.desktopCompact: {
     TargetPlatform.windows: FeatureStage.stable,
+    // macOS (docs/MACOS.md): preview until its phase check passes.
+    TargetPlatform.macOS: FeatureStage.preview,
+  },
+  // macOS window and keyboard conventions (docs/MACOS.md).
+  Feature.nativeTitleBar: {
+    TargetPlatform.macOS: FeatureStage.preview,
+  },
+  Feature.commandKeyShortcuts: {
+    TargetPlatform.macOS: FeatureStage.preview,
   },
   // Audio rollout (docs/AUDIO.md).
   Feature.dspEngine: {

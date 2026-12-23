@@ -7,7 +7,8 @@ import FlutterMacOS
 ///
 /// - Dart → host: `media`, `tray`, `toggleFullscreen`, `dark`, `jumpList`,
 ///   `pickFile`, `potoken`, `reveal`, `quit`.
-/// - Host → Dart: `button`, `seek`, `tray`, `potoken`, `launch`.
+/// - Host → Dart: `button`, `seek`, `tray`, `potoken`, `launch`,
+///   `fullscreen`, `menu` (macOS only).
 final class StillwaveHost: NSObject {
   static private(set) var shared: StillwaveHost?
 
@@ -137,6 +138,15 @@ final class StillwaveHost: NSObject {
 
   func button(_ name: String) {
     channel.invokeMethod("button", arguments: name)
+  }
+
+  /// A menu bar click by action name (`next`, `queue`…).
+  func menu(_ action: String) {
+    channel.invokeMethod("menu", arguments: action)
+  }
+
+  func fullScreenChanged(_ fullScreen: Bool) {
+    channel.invokeMethod("fullscreen", arguments: fullScreen)
   }
 
   func toggle() {

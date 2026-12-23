@@ -81,11 +81,13 @@ void main() {
           lessThanOrEqualTo(1300 + t.gridGap));
     });
 
-    test('desktopCompact ships on Windows only', () {
+    test('desktopCompact ships on Windows, macOS has it at preview', () {
       for (final platform in TargetPlatform.values) {
         final features = Features.resolve(platform, preview: true);
-        expect(features.has(Feature.desktopCompact),
-            platform == TargetPlatform.windows,
+        expect(
+            features.has(Feature.desktopCompact),
+            platform == TargetPlatform.windows ||
+                platform == TargetPlatform.macOS,
             reason: '$platform');
         expect(
             Features.resolve(platform, preview: false)
