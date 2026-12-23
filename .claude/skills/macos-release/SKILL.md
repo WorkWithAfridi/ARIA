@@ -42,7 +42,7 @@ Stillwave.app/Contents/
 ## Commands
 
 ```sh
-tool/build_macos.sh                  # release app + DMG in build/installer
+tool/build_macos.sh --dmg --zip      # release app + DMG and ZIP in build/installer
 codesign --verify --deep --strict --verbose=2 build/macos/Build/Products/Release/Stillwave.app
 spctl --assess --type execute -vv Stillwave.app   # needs a notarized build to pass
 xcrun notarytool submit Stillwave.dmg --keychain-profile stillwave --wait
