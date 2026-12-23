@@ -58,6 +58,13 @@ TextStyle panelMetaStyle(BuildContext context) =>
   );
 }
 
+/// The first of a provider's `A, B` artist list: the artist the card is
+/// about. Only commas split, since `&` is also part of duo names.
+String panelLeadArtist(String name) {
+  final lead = name.split(',').first.trim();
+  return lead.isEmpty ? name : lead;
+}
+
 /// The Now playing column of the desktop side panel: large artwork, the title
 /// with a like button, lyrics, the artist, credits and the queue, in one
 /// scrolling view beside the page. Browsing continues while it shows; the
@@ -419,7 +426,8 @@ class _ArtistCard extends StatelessWidget {
               padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
               child:
                   Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(artist.name, style: panelNameStyle(context)),
+                Text(panelLeadArtist(artist.name),
+                    style: panelNameStyle(context)),
                 if (artist.detail != null)
                   Text(artist.detail!, style: panelMetaStyle(context)),
               ])),
@@ -455,7 +463,8 @@ class _CreditsCard extends StatelessWidget {
     return _PanelCard(
         title: 'Credits',
         child: Column(children: [
-          row(artist.name, 'Artist', () => openArtist(context, s, song)),
+          row(artist.name, artist.name.contains(',') ? 'Artists' : 'Artist',
+              () => openArtist(context, s, song)),
           if (song.album.trim().isNotEmpty)
             row(song.album, 'Album', () => openAlbum(context, s, song)),
         ]));

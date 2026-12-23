@@ -143,7 +143,7 @@ class DesktopTopBar extends StatelessWidget {
               Builder(
                   builder: (context) => _TopBarCircle(
                       icon: 'caret-left',
-                      tooltip: 'Back (Alt+←)',
+                      tooltip: shortcutLabel('Back (Alt+←)'),
                       onPressed: Navigator.of(context).canPop()
                           ? () => unawaited(Navigator.of(context).maybePop())
                           : null)),
