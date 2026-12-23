@@ -410,11 +410,29 @@ Newest last. Each entry: what, how, result, status level.
    likes from track rows, album playback, the Now playing panel, the
    full-window player with synced lyrics, Home, Library and Explore (libmpv
    clip from a followed artist) all worked. These are the README
-   screenshots (`docs/screenshots/macos/`). Seen on the way, not fixed yet:
-   the intro still says "on this phone" and offers "Add a home screen
-   widget", "Skip" wraps in the intro header, the intro artwork grid stays
-   empty, the Back tooltip says "Alt+←" instead of ⌥, and a song with two
-   artists shows them as one name under "About the artist".
+   screenshots (`docs/screenshots/macos/`). Issues seen on the way, all
+   fixed the same day and checked in a second clean-profile release run:
+   the intro said "on this phone" and offered "Add a home screen widget"
+   (`hasWidgets` now needs `homeWidgets`; the desktop host is only a media
+   controls bridge), "Skip" wrapped, the intro artwork grid was empty on a
+   fresh install (now filled from the bundled artwork), the Back tooltip
+   said "Alt+←" (now `shortcutLabel`, ⌘[), and "About the artist" showed
+   "Juice WRLD, YoungBoy Never Broke Again" as one artist (now the lead
+   artist; Credits says "Artists"). Shared core: album tracks were credited
+   to their play count ("2.2B plays"), which also broke lyrics lookup; seen
+   on Android, same core on desktop. `creditedArtists` drops count text and
+   album rows fall back to the album's artists.
+12. **Crash on quit** (2026-12-23, Mac mini M4): two reports, both at
+   shutdown (⌘Q, and the end of an integration test). An `mpv core` thread
+   called media_kit's wakeup `NativeCallable` after the Dart isolate had
+   gone: `abort` in `DLRT_GetFfiCallbackMetadata`, or `SIGSEGV` jumping to
+   the freed trampoline. On macOS `FlutterAppDelegate` turns a quit into a
+   `requestAppExit`, so `_StillwaveAppState` now answers it with
+   `MusicSession.prepareExit()`: save, then dispose the libmpv engine and
+   the Explore preview pool (media_kit clears the wakeup callback first),
+   capped at 2 s. Release build, quit by menu and by ⌘Q, with a song and
+   Explore clips playing and with a text field focused: clean exit, no new
+   report. Windows runs the same hook.
 
 Pre-existing failing tests (baseline, not caused by macOS work):
 `test/accessibility_test.dart` (3), `collection_design_test.dart` (3),
