@@ -134,12 +134,28 @@ void main() {
           Features.resolve(TargetPlatform.windows, preview: false).has(feature),
           isTrue,
           reason: feature.name);
-      for (final other
-          in TargetPlatform.values.where((p) => p != TargetPlatform.windows)) {
+      // macOS gets desktop features at preview only (pinned below).
+      for (final other in TargetPlatform.values.where((p) =>
+          p != TargetPlatform.windows && p != TargetPlatform.macOS)) {
         expect(Features.resolve(other, preview: true).has(feature), isFalse,
             reason: '${feature.name} on ${other.name}');
       }
     }
+  });
+
+  test('macOS has its desktop features at preview only (docs/MACOS.md)', () {
+    // Release builds ship nothing new on macOS until a phase check passes;
+    // `_shipped[macOS]` above stays empty until then.
+    expect(Features.resolve(TargetPlatform.macOS, preview: false).enabled,
+        isEmpty);
+    expect(Features.resolve(TargetPlatform.macOS, preview: true).enabled, {
+      Feature.providerSidecar,
+      Feature.webmAudio,
+      Feature.mpvEngine,
+      Feature.systemMediaControls,
+      Feature.trayPlayback,
+      Feature.windowChrome,
+    });
   });
 
   test('the browser has no native features', () {

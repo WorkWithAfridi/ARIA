@@ -167,7 +167,7 @@ class LibmpvFilters {
 
   static Set<String>? _cached;
 
-  /// Probes the libmpv next to the running executable. Falls back to the
+  /// Probes the libmpv (or, in a macOS bundle, libavfilter) of the running app. Falls back to the
   /// stock set when the file cannot be read.
   static Future<Set<String>> probe() async {
     final cached = _cached;
@@ -175,8 +175,15 @@ class LibmpvFilters {
     var found = const {'equalizer'};
     try {
       final dir = io.File(io.Platform.resolvedExecutable).parent.path;
-      for (final name in ['libmpv-2.dll', 'libmpv.2.dylib', 'libmpv.so.2']) {
-        final file = io.File('$dir${io.Platform.pathSeparator}$name');
+      final sep = io.Platform.pathSeparator;
+      for (final name in [
+        'libmpv-2.dll',
+        // macOS app bundle: the FFmpeg filters live in libavfilter.
+        '..${sep}Frameworks${sep}Avfilter.framework${sep}Avfilter',
+        'libmpv.2.dylib',
+        'libmpv.so.2',
+      ]) {
+        final file = io.File('$dir$sep$name');
         if (await file.exists()) {
           found = {'equalizer', ...scan(await file.readAsBytes())};
           break;

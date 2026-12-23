@@ -2,9 +2,11 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<!-- Distributed outside the Mac App Store without the sandbox (docs/MACOS.md D5).
+	     The hardened runtime needs no exceptions for the app process itself: Dart
+	     is AOT and every bundled framework is re-signed with the app's identity.
+	     The JVM child has its own entitlements (Sidecar.entitlements). -->
 	<key>com.apple.security.app-sandbox</key>
-	<true/>
-<key>com.apple.security.network.client</key>
-	<true/>
+	<false/>
 </dict>
 </plist>

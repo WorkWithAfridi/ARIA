@@ -2,13 +2,13 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<!-- Distributed outside the Mac App Store without the sandbox (docs/MACOS.md D5):
+	     the app starts a bundled JVM and ffmpeg, serves streams on loopback and
+	     writes to ~/Music/Stillwave. -->
 	<key>com.apple.security.app-sandbox</key>
-	<true/>
+	<false/>
+	<!-- Dart JIT in debug builds. -->
 	<key>com.apple.security.cs.allow-jit</key>
-	<true/>
-	<key>com.apple.security.network.server</key>
-	<true/>
-<key>com.apple.security.network.client</key>
 	<true/>
 </dict>
 </plist>

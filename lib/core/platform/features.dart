@@ -39,7 +39,8 @@ enum Feature {
   /// A runtime notification permission prompt.
   notificationPermission,
 
-  /// WebM/Opus streams are playable. iOS and macOS cannot play them.
+  /// WebM/Opus streams are playable. AVPlayer (iOS, macOS without libmpv)
+  /// cannot play them; libmpv on macOS can.
   webmAudio,
 
   /// `just_audio_media_kit` backs `just_audio` (Linux and Windows).
@@ -167,6 +168,8 @@ const _featureTable = <Feature, Map<TargetPlatform, FeatureStage>>{
   },
   Feature.providerSidecar: {
     TargetPlatform.windows: FeatureStage.stable,
+    // macOS (docs/MACOS.md): preview until its phase check passes.
+    TargetPlatform.macOS: FeatureStage.preview,
   },
   Feature.nativePlayback: {
     TargetPlatform.android: FeatureStage.stable,
@@ -195,6 +198,8 @@ const _featureTable = <Feature, Map<TargetPlatform, FeatureStage>>{
     TargetPlatform.linux: FeatureStage.stable,
     TargetPlatform.windows: FeatureStage.stable,
     TargetPlatform.fuchsia: FeatureStage.stable,
+    // macOS (docs/MACOS.md): preview until its phase check passes.
+    TargetPlatform.macOS: FeatureStage.preview,
   },
   Feature.justAudioMediaKit: {
     TargetPlatform.linux: FeatureStage.stable,
@@ -205,6 +210,8 @@ const _featureTable = <Feature, Map<TargetPlatform, FeatureStage>>{
   },
   Feature.mpvEngine: {
     TargetPlatform.windows: FeatureStage.stable,
+    // macOS (docs/MACOS.md): preview until its phase check passes.
+    TargetPlatform.macOS: FeatureStage.preview,
   },
   Feature.desktopShell: {
     TargetPlatform.windows: FeatureStage.stable,
@@ -217,12 +224,18 @@ const _featureTable = <Feature, Map<TargetPlatform, FeatureStage>>{
   },
   Feature.systemMediaControls: {
     TargetPlatform.windows: FeatureStage.stable,
+    // macOS (docs/MACOS.md): preview until its phase check passes.
+    TargetPlatform.macOS: FeatureStage.preview,
   },
   Feature.trayPlayback: {
     TargetPlatform.windows: FeatureStage.stable,
+    // macOS (docs/MACOS.md): preview until its phase check passes.
+    TargetPlatform.macOS: FeatureStage.preview,
   },
   Feature.windowChrome: {
     TargetPlatform.windows: FeatureStage.stable,
+    // macOS (docs/MACOS.md): preview until its phase check passes.
+    TargetPlatform.macOS: FeatureStage.preview,
   },
   Feature.jumpList: {
     TargetPlatform.windows: FeatureStage.stable,

@@ -30,11 +30,16 @@ the table wins.
 | --- | --- |
 | M0 Audit and baseline | Done (section 1, section 7) |
 | M1 Docs and agent infrastructure | Done: this document, agent profiles, `.claude/skills/` |
-| M2 Platform foundation | See section 7 |
-| M3 Shared desktop host | See section 7 |
-| M4 Catalog sidecar | See section 7 |
-| M5 Audio engine | See section 7 |
-| M6–M13 | Not started |
+| M2 Platform foundation | Done, runtime verified: name `Stillwave`, macOS 12 minimum, no sandbox, transparent title bar, frame autosave, hide on close and Dock reopen, Dock menu |
+| M3 Shared desktop host | Done: `stillwave/desktop` + `DesktopPlatform`, Swift `StillwaveHost`, `DesktopPaths`, bundle-aware sidecar locator. Windows C++ build not re-run (no Windows machine here) |
+| M4 Catalog sidecar | Done, runtime verified in the app (`providerSidecar` preview) |
+| M5 Audio engine | Done, runtime verified: vertical slice passes (`integration_test/macos_playback_test.dart`) |
+| M6 PoTokens | Implemented (`PoTokenWebView.swift`), not yet verified |
+| M7–M13 | Not started |
+
+Flags on macOS (all `preview`: on in debug and profile builds, off in
+release): `providerSidecar`, `webmAudio`, `mpvEngine`, `systemMediaControls`,
+`trayPlayback`, `windowChrome`.
 
 The README label stays "🍳 Cooking" until macOS passes the M12 release
 checklist.
@@ -212,9 +217,10 @@ framework. Rejected for now:
 
 ### D4. One desktop host protocol: `stillwave/desktop`
 
-The Windows runner's channel becomes `stillwave/desktop` (a string change in
-`stillwave_host.cpp`) and the Dart client `DesktopPlatform`
-(`WindowsPlatform` stays as a typedef). The macOS runner implements the same
+The Windows runner's channel was renamed from `stillwave/windows` to
+`stillwave/desktop` (one string in `stillwave_host.cpp`), and the Dart client
+from `WindowsPlatform` to `DesktopPlatform` (`desktop_platform.dart`). No
+alias is kept: nothing outside the repo uses them. The macOS runner implements the same
 methods in Swift. Methods a host does not have answer "not implemented" and
 the Dart side already swallows that.
 
@@ -304,6 +310,28 @@ Newest last. Each entry: what, how, result, status level.
 3. **libmpv package** (2026-12-23): frameworks universal arm64+x86_64, minos
    11.0; filters `equalizer`, `aresample` only; decoders listed in 1.3.
    *Build verified.*
+
+4. **Shared host rename** (2026-12-23): `flutter analyze` clean; unit
+   tests +455 ~3 −42, the same 41 baseline failures plus
+   `platform_features_test` "Windows ships its desktop features and no other
+   platform gets them", which was updated on purpose (macOS may hold desktop
+   features at preview; a new test pins the macOS preview set and an empty
+   macOS release set). Windows runner: one string literal changed
+   (`stillwave/windows` → `stillwave/desktop`); **not compiled here**, owed a
+   Windows CI run and `windows_playback_test`. *Build verified (Dart).*
+5. **Swift runner** (2026-12-23): `flutter build macos --debug` builds with
+   `StillwaveHost`, `NowPlayingController`, `PoTokenWebView`. *Build verified.*
+6. **Vertical slice** (2026-12-23, Mac mini M4):
+   `flutter test integration_test/macos_playback_test.dart -d macos` passes
+   three runs in a row. Real search through the sidecar from the app (20
+   songs, 1.6–2.3 s including sidecar start), first sound 1.5–3.1 s after
+   `playCollection`, pause holds position, resume, seek to 45 s then playback
+   continues from there, manual next 1.4–4.5 s, and a gapless roll-over: the
+   controller pre-resolves the next song about 8 s in and libmpv moves onto
+   it by itself (one engine `autoTransitions` event, no re-resolve). The
+   sidecar is gone a few seconds after the app exits (`pgrep`). Note: libmpv
+   reports buffering for a moment at the boundary, so `busy` flickers there
+   (same engine on Windows). *Runtime verified, device verified (Mac mini).*
 
 Pre-existing failing tests (baseline, not caused by macOS work):
 `test/accessibility_test.dart` (3), `collection_design_test.dart` (3),
