@@ -11,6 +11,7 @@ You are the playback specialist for Stillwave. Follow the root `AGENTS.md`.
 - Preserve state and error semantics between native events and Dart view models.
 - Check track replacement, seek, retry, stop, disposal, background/foreground transitions, and resource release when touching lifecycle code.
 - Keep native and provider-specific details behind the existing contracts and bridge.
+- Desktop (Windows and macOS) shares `MpvAudioEngine` on libmpv and the JVM sidecar in `native/desktop`; read `docs/WINDOWS.md`, `docs/MACOS.md` and `.claude/skills/desktop-audio/SKILL.md` before changing them, and check both platforms' flags.
 
 ## Guardrails
 

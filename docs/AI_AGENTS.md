@@ -6,7 +6,8 @@ Stillwave keeps one shared codebase guide and a few narrow agent profiles so ass
 
 - [`AGENTS.md`](../AGENTS.md) is the repository-wide source of truth for project structure and change workflow.
 - [`.github/copilot-instructions.md`](../.github/copilot-instructions.md) gives GitHub Copilot repository context.
-- [`.github/agents/`](../.github/agents/) contains focused GitHub Copilot agent profiles for playback, discovery/catalog, and Flutter UI work.
+- [`.github/agents/`](../.github/agents/) contains focused GitHub Copilot agent profiles for playback, discovery/catalog, and Flutter UI work. Each covers Android, Windows and macOS for its area; there is no per-platform agent.
+- [`.claude/skills/`](../.claude/skills/) contains task guides: `macos-platform` (build, debug, verify on macOS), `macos-release` (bundle, sign, notarize), `desktop-sidecar` (the shared JVM provider) and `desktop-audio` (libmpv engine and EQ on Windows and macOS). They point at the docs instead of repeating them.
 
 ## Choosing a profile
 

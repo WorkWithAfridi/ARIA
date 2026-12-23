@@ -17,6 +17,7 @@ The long-form docs are the source of truth. Read the relevant one before a non-t
 - `docs/EXPLORE.md`: the Explore swipe feed: free candidate sources, the on-device ranking/bandit engine, preview playback and the phased plan (E0–E4). Read it before adding Explore code or the `stillwave/preview` channel.
 - `docs/PLATFORM_FEATURES.md`: the feature-flag table that keeps platforms apart. **Never read the platform outside `lib/core/platform/features.dart`**; use `Features.current.has(Feature.x)`. A guard test enforces it.
 - `docs/WINDOWS.md`: Windows parity research and the phased plan (D0–D6 + DL: shared Kotlin core in a JVM sidecar, libmpv engine with EQ/gapless, desktop layout and shortcuts, SMTC/tray/jump list, downloads, packaging, CI, flag rollout). Read it before any Windows or `native/` work.
+- `docs/MACOS.md`: macOS audit, parity matrix, architecture decisions (sidecar, WKWebView PoTokens, libmpv engine, shared `stillwave/desktop` host, no sandbox), risks, roadmap (M2–M13) and the verification log. Read it before any macOS or `macos/` work, and record checks there.
 - `docs/DESKTOP_UI.md`: adapting touch/gesture UI for mouse and keyboard (audit of swipes, long-presses, sheets, shelves, hover, focus; phases U0–U7, flags `desktopInput`/`desktopMenus`/`desktopExplore`/`desktopPlayer`/`desktopLayouts`). Read it before changing desktop input or layouts.
 - `docs/DESKTOP_COMPACT.md`: the compact desktop scale (type, spacing, radius, icon and target tokens in `DesktopTokens`, icon-only rail, top bar search, track tables, desktop Equalizer; phases C0–C7, flag `desktopCompact`). Read it before changing desktop sizes or layouts.
 - `docs/AUDIO.md`: audio quality and equalizer research and plan (A0–A7: one `AudioPipelineSpec` rendered by every engine, own Media3 DSP on Android, fuller libmpv on Windows, parametric EQ, headphone correction, Original downloads). Read it before touching the EQ, `AfChain`, the playback service DSP or stream quality.
@@ -25,6 +26,7 @@ The long-form docs are the source of truth. Read the relevant one before a non-t
 - `docs/UPDATES.md`: in-app updates from GitHub Releases (U0–U5: `update.json` release manifest, update check and notice, Android `PackageInstaller` updates, Windows silent Inno update, signed manifest). Read it before touching the release workflow, `installer/stillwave.iss` or any update code.
 - `docs/ONBOARDING.md`: the intro/onboarding audit and the phased plan (O1–O4: welcome and feature tour, artist taste picker, setup and building, What's new). Read it before touching `intro_view.dart`, `IntroViewModel` or `seedHomeFromSong`.
 - `.github/agents/*.agent.md`: focused guardrails for playback, discovery/catalog and Flutter UI work. Follow the one that matches the task.
+- `.claude/skills/`: `macos-platform`, `macos-release`, `desktop-sidecar`, `desktop-audio`. Load the matching one for macOS and shared desktop work.
 
 ## Non-obvious structure (read this first)
 

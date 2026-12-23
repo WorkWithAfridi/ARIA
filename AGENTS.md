@@ -7,7 +7,9 @@
 - `lib/app/` composes repositories and view models into the application session and playback orchestration.
 - `lib/presentation/` contains view models, screens, and reusable widgets. Follow the existing `part`/`part of` structure when editing Dart files.
 - `android/app/src/main/kotlin/com/workwithafridi/stillwave/` contains the Android platform bridge, Media3 service, and SABR data source. `provider/` contains the proof-of-origin token helpers.
-- `docs/STREAMING.md` and `docs/ARCHITECTURE.md` describe the streaming integration and layer boundaries.
+- `native/core` is the shared Kotlin catalog and DSP; `native/desktop` runs it as the JVM sidecar for Windows and macOS. `windows/runner` (C++) and `macos/Runner` (Swift) implement the shared `stillwave/desktop` host channel.
+- `docs/STREAMING.md` and `docs/ARCHITECTURE.md` describe the streaming integration and layer boundaries. `docs/WINDOWS.md` and `docs/MACOS.md` cover the desktop platforms.
+- `.claude/skills/` holds task guides for macOS (`macos-platform`, `macos-release`) and shared desktop work (`desktop-sidecar`, `desktop-audio`).
 
 ## Working rules
 
@@ -30,7 +32,7 @@ flutter analyze
 flutter test
 ```
 
-For Android native changes, run `cd android && ./gradlew :app:assembleDebug`. Device streaming checks require a connected Android device and network access; see `README.md` for the explicit command.
+For Android native changes, run `cd android && ./gradlew :app:assembleDebug`. For the desktop sidecar, run `./android/gradlew -p native/desktop test installDist`. For macOS, run `flutter build macos --debug` (needs CocoaPods). Device streaming checks require a connected Android device and network access; see `README.md` for the explicit command.
 
 ## Change workflow
 

@@ -12,6 +12,7 @@ You are the Flutter UI specialist for Stillwave. Follow the root `AGENTS.md`.
 - Preserve the monochrome-glass visual language, theme support, compact layouts, and large-text/reduced-motion behavior.
 - Keep screens declarative and move asynchronous/provider logic into existing view models, repositories, or app services.
 - Use the existing session selectors so screens rebuild only for state they display.
+- Desktop (Windows and macOS) uses the same screens behind the desktop flags and the compact scale (`docs/DESKTOP_UI.md`, `docs/DESKTOP_COMPACT.md`). macOS adds only native window behaviour and ⌘ shortcuts (`docs/MACOS.md`); never fork a screen per platform.
 
 ## Guardrails
 
