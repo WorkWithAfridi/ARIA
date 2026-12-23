@@ -135,7 +135,7 @@ jobs:
             echo "- Windows x64: run \`Stillwave-$VERSION-windows-x64-setup.exe\`, or extract \`Stillwave-$VERSION-windows-x64.zip\` and run \`stillwave.exe\`."
             echo "- macOS (Apple Silicon): open \`Stillwave-$VERSION-macos-arm64.dmg\` and drag Stillwave to Applications, or unzip \`Stillwave-$VERSION-macos-arm64.zip\`."
             if [[ "$MACOS_NOTARIZED" != true ]]; then
-              echo "  This build is not notarized yet: the first time, right-click Stillwave and choose Open."
+              echo "  This build is not notarized yet, so macOS blocks the first launch. Click Done on the warning, then go to System Settings → Privacy & Security and click Open Anyway next to Stillwave (on macOS 14 or older, right-click the app and choose Open)."
             fi
             echo "- Verify downloads with \`SHA256SUMS.txt\`."
             echo
