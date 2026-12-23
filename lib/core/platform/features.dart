@@ -183,7 +183,7 @@ const _featureTable = <Feature, Map<TargetPlatform, FeatureStage>>{
   Feature.nativeProvider: {
     TargetPlatform.android: FeatureStage.stable,
     // iOS (docs/IOS.md): the same core, compiled with Kotlin/Native.
-    TargetPlatform.iOS: FeatureStage.preview,
+    TargetPlatform.iOS: FeatureStage.stable,
   },
   Feature.providerSidecar: {
     TargetPlatform.windows: FeatureStage.stable,
@@ -220,7 +220,7 @@ const _featureTable = <Feature, Map<TargetPlatform, FeatureStage>>{
     // macOS (docs/MACOS.md).
     TargetPlatform.macOS: FeatureStage.stable,
     // iOS (docs/IOS.md): libmpv plays Opus/WebM where AVPlayer cannot.
-    TargetPlatform.iOS: FeatureStage.preview,
+    TargetPlatform.iOS: FeatureStage.stable,
   },
   Feature.justAudioMediaKit: {
     TargetPlatform.linux: FeatureStage.stable,
@@ -234,7 +234,7 @@ const _featureTable = <Feature, Map<TargetPlatform, FeatureStage>>{
     // macOS (docs/MACOS.md).
     TargetPlatform.macOS: FeatureStage.stable,
     // iOS (docs/IOS.md): media_kit_libs_ios_audio.
-    TargetPlatform.iOS: FeatureStage.preview,
+    TargetPlatform.iOS: FeatureStage.stable,
   },
   Feature.desktopShell: {
     TargetPlatform.windows: FeatureStage.stable,
@@ -247,11 +247,11 @@ const _featureTable = <Feature, Map<TargetPlatform, FeatureStage>>{
     // clips, so Explore skipped every card. libmpv plays them.
     TargetPlatform.macOS: FeatureStage.stable,
     // iOS (docs/IOS.md): AVPlayer cannot play the WebM/Opus clips either.
-    TargetPlatform.iOS: FeatureStage.preview,
+    TargetPlatform.iOS: FeatureStage.stable,
   },
   Feature.exclusiveAudioOutput: {
     // iOS (docs/IOS.md): libmpv's audiounit output owns the audio session.
-    TargetPlatform.iOS: FeatureStage.preview,
+    TargetPlatform.iOS: FeatureStage.stable,
   },
   Feature.desktopDownloads: {
     TargetPlatform.windows: FeatureStage.stable,
@@ -261,7 +261,7 @@ const _featureTable = <Feature, Map<TargetPlatform, FeatureStage>>{
     // macOS (docs/MACOS.md).
     TargetPlatform.macOS: FeatureStage.stable,
     // iOS (docs/IOS.md): lock screen and Control Center.
-    TargetPlatform.iOS: FeatureStage.preview,
+    TargetPlatform.iOS: FeatureStage.stable,
   },
   Feature.trayPlayback: {
     TargetPlatform.windows: FeatureStage.stable,

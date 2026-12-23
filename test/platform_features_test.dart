@@ -53,7 +53,7 @@ const _shipped = <TargetPlatform, Set<Feature>>{
     Feature.installerUpdates,
   },
   TargetPlatform.linux: {Feature.webmAudio, Feature.justAudioMediaKit},
-  TargetPlatform.iOS: <Feature>{},
+  TargetPlatform.iOS: _iosShipped,
   TargetPlatform.macOS: {
     Feature.providerSidecar,
     Feature.webmAudio,
@@ -75,8 +75,8 @@ const _shipped = <TargetPlatform, Set<Feature>>{
   TargetPlatform.fuchsia: {Feature.webmAudio},
 };
 
-/// What iOS gets in debug and profile builds (docs/IOS.md).
-const _iosPreview = <Feature>{
+/// What iOS ships (docs/IOS.md).
+const _iosShipped = <Feature>{
   Feature.nativeProvider,
   Feature.webmAudio,
   Feature.mpvEngine,
@@ -161,11 +161,11 @@ void main() {
           Features.resolve(TargetPlatform.windows, preview: false).has(feature),
           isTrue,
           reason: feature.name);
-      // macOS ships its own set (pinned in _shipped). iOS previews the
-      // libmpv engine and the Now Playing host (pinned below).
+      // macOS ships its own set (pinned in _shipped). iOS ships the libmpv
+      // engine, pooled previews and the Now Playing host (pinned below).
       for (final other in TargetPlatform.values.where(
           (p) => p != TargetPlatform.windows && p != TargetPlatform.macOS)) {
-        if (other == TargetPlatform.iOS && _iosPreview.contains(feature)) {
+        if (other == TargetPlatform.iOS && _iosShipped.contains(feature)) {
           continue;
         }
         expect(Features.resolve(other, preview: true).has(feature), isFalse,
@@ -174,13 +174,12 @@ void main() {
     }
   });
 
-  test('iOS previews the shared core, libmpv and Now Playing (docs/IOS.md)',
+  test('iOS ships the shared core, libmpv and Now Playing (docs/IOS.md)',
       () {
     expect(Features.resolve(TargetPlatform.iOS, preview: true).enabled,
-        _iosPreview);
-    // Nothing reaches a release build until the device checks pass.
-    expect(
-        Features.resolve(TargetPlatform.iOS, preview: false).enabled, isEmpty);
+        _iosShipped);
+    expect(Features.resolve(TargetPlatform.iOS, preview: false).enabled,
+        _iosShipped);
   });
 
   test('macOS ships its desktop features in release builds (docs/MACOS.md)',
