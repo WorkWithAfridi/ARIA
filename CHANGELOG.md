@@ -2,6 +2,44 @@
 
 All notable changes to Stillwave. Generated from commit messages by [git-cliff](https://git-cliff.org).
 
+## [1.6.0] - 2026-12-23
+
+### Features
+
+- **ios:** Build the shared core for iOS with Kotlin/Native ([ff84bc9](https://github.com/WorkWithAfridi/Stillwave/commit/ff84bc9c9484be42efcf308fac43c6307750c79b))
+- **ios:** Add the iOS host: catalog bridge, Now Playing, audio session ([14368d9](https://github.com/WorkWithAfridi/Stillwave/commit/14368d97d61769b0653e76e8f7b6b6da39f44ab5))
+- **ios:** Preview the shared core and libmpv playback on iOS ([28170a6](https://github.com/WorkWithAfridi/Stillwave/commit/28170a686eebf64facc98223f69675f4d1a2bc99))
+- **ios:** Ship the iOS features in release builds ([d3f5ba4](https://github.com/WorkWithAfridi/Stillwave/commit/d3f5ba4394e9cc25047c7b6af275281d818bd235))
+
+### Bug fixes
+
+- **ios:** Play Explore previews through the libmpv pool ([b5625c2](https://github.com/WorkWithAfridi/Stillwave/commit/b5625c20ea46c0506bbbc8781ccffb13b7303f3c))
+- **ios:** Give one Explore clip at a time the audio output ([4892dff](https://github.com/WorkWithAfridi/Stillwave/commit/4892dff46f93e02ca816e4b8d679e649671bc8c6))
+- **desktop:** Subscribe to BotGuard browser events before loading the page ([397e2ec](https://github.com/WorkWithAfridi/Stillwave/commit/397e2ec48f9ed72899e696fe4239740a54fd10d6))
+
+### Refactoring
+
+- **core:** Put the core's JVM runtime pieces behind CoreRuntime ([e8214bb](https://github.com/WorkWithAfridi/Stillwave/commit/e8214bb9f74e8e9de213e0cb1a57ec64df5870b3))
+
+### Documentation
+
+- **readme:** Add a macOS badge and split badges into info and platforms ([7f378e2](https://github.com/WorkWithAfridi/Stillwave/commit/7f378e214056713c4b6772742bad8e9c60e935d0))
+- **readme:** Link the macOS row to the latest release ([65a52c1](https://github.com/WorkWithAfridi/Stillwave/commit/65a52c101fcb717aa107da20c03425231bcf2068))
+- **readme:** Link the Android and Windows rows to the latest release ([e3a8d73](https://github.com/WorkWithAfridi/Stillwave/commit/e3a8d7307d8371b7b972d45e03fd820d10b7fa10))
+- **ios:** Add docs/IOS.md and mark iOS as preview ([c9f7f60](https://github.com/WorkWithAfridi/Stillwave/commit/c9f7f60b69485d8aab095136d767f6db8f0588a0))
+- **ios:** Explain the Xcode build failure after integration tests ([9048354](https://github.com/WorkWithAfridi/Stillwave/commit/9048354167fac65847fa9b1ca156fa2a19553128))
+- **ios:** Mark iOS as release ready ([8c2bce2](https://github.com/WorkWithAfridi/Stillwave/commit/8c2bce2fe55a176f8afe00a1b480d43036fa7211))
+- **ios:** Document the IPA release and sideloading ([36c16ab](https://github.com/WorkWithAfridi/Stillwave/commit/36c16ab6c3c9f666bbb9658e750b726258422665))
+- **readme:** Add an iOS badge and link Downloads to the latest release ([60657d6](https://github.com/WorkWithAfridi/Stillwave/commit/60657d687bb4092486b86b42809e96819d9e1325))
+- **readme:** Add iOS screenshots and AltStore sideloading steps ([8d57271](https://github.com/WorkWithAfridi/Stillwave/commit/8d57271cc66f644b90a802341defbaa36ec4e6fc))
+
+### Build and CI
+
+- **ios:** Add tool/build_ios.sh for unsigned sideload IPAs ([15ca8f9](https://github.com/WorkWithAfridi/Stillwave/commit/15ca8f9aa62db2f29ed39652c38dd2b42c9a3f42))
+- **ios:** Build the IPA on every PR and attach it to releases ([190efac](https://github.com/WorkWithAfridi/Stillwave/commit/190efacc7b0adfd2641e7ca787108c18a48684d2))
+- **ios:** Run the iOS check on main only for iOS changes ([e329c9e](https://github.com/WorkWithAfridi/Stillwave/commit/e329c9e18e59ca3849b7930a4495fde2f67c2ae9))
+- **release:** Add the iOS IPA from a Mac instead of a CI runner ([a8fdab9](https://github.com/WorkWithAfridi/Stillwave/commit/a8fdab99d7b5bbc834b32e7630d44e39b8e65bd5))
+
 ## [1.5.0] - 2026-12-23
 
 ### Features
