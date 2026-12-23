@@ -604,6 +604,16 @@ class ExploreViewModel extends Cubit<ExploreState> {
         mode: mode ?? ExploreMode.forYou, loop: data['exploreLoop'] == true));
   }
 
+  /// Frees the preview players now (the app is quitting); the next clip
+  /// would create a fresh engine.
+  Future<void> releasePreview() async {
+    final engine = _engine;
+    _engine = null;
+    await _events?.cancel();
+    _events = null;
+    await engine?.dispose();
+  }
+
   @override
   Future<void> close() async {
     _closed = true;

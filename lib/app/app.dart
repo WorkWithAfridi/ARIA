@@ -197,9 +197,19 @@ class _StillwaveAppState extends State<StillwaveApp> {
     return framed;
   }
   StreamSubscription<TrackThemeState>? _seedSubscription;
+  AppLifecycleListener? _exit;
   @override
   void initState() {
     super.initState();
+    final features = Features.current;
+    if (features.has(Feature.mpvEngine) ||
+        features.has(Feature.pooledPreview)) {
+      // libmpv players must stop before the isolate does (docs/MACOS.md).
+      _exit = AppLifecycleListener(onExitRequested: () async {
+        await state.prepareExit();
+        return ui.AppExitResponse.exit;
+      });
+    }
     state.setWidgetSeedColor(trackTheme.state.seedColor);
     _seedSubscription = trackTheme.stream.listen((palette) => state.setWidgetSeedColor(palette.seedColor));
     state.setWidgetOpenHandler((target) => unawaited(_openFromWidget(target)));
@@ -244,6 +254,7 @@ class _StillwaveAppState extends State<StillwaveApp> {
 
   @override
   void dispose() {
+    _exit?.dispose();
     state.setWidgetOpenHandler(null);
     unawaited(_seedSubscription?.cancel());
     unawaited(trackTheme.close());

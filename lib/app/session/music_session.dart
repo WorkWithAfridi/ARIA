@@ -1545,6 +1545,29 @@ class MusicSession {
   }
 
   void dispose() => unawaited(close());
+
+  /// Runs when the app is asked to quit, before the Dart isolate goes away.
+  /// Saves, then releases the audio engines: libmpv calls back into Dart from
+  /// its own threads, and a handle still running at isolate shutdown aborts
+  /// the process (docs/MACOS.md log 12). Bounded, so a stuck engine can
+  /// never hold the quit.
+  Future<void> prepareExit(
+      {Duration limit = const Duration(seconds: 2)}) async {
+    _saveTimer?.cancel();
+    playback.stopClock();
+    Future<void> quiet(Future<void> Function() step) async {
+      try {
+        await step();
+      } catch (_) {}
+    }
+
+    final engine = _engine;
+    await Future.wait([
+      if (persist) quiet(save),
+      quiet(explore.releasePreview),
+      if (engine != null) quiet(engine.dispose),
+    ]).timeout(limit, onTimeout: () => const []);
+  }
 }
 
 /// Explore's view of the session: taste, hidden lists, playback hooks.
