@@ -25,6 +25,11 @@ under `android/app/src/main/kotlin/com/workwithafridi/stillwave/`.
 - **CI** (`.github/workflows/ci.yml`) runs on every push to `main` and every PR:
   `flutter analyze` (blocking), a format report and `flutter test` (reported, not
   blocking yet because the suite has known failures).
+- **Platform checks** run on the same triggers and never sign or publish:
+  `windows.yml` builds the Windows app, `macos.yml` builds the packaged macOS
+  app and DMG on an Apple Silicon runner. Both run the platform and desktop test
+  suites (which must stay green) and the sidecar's Gradle tests, and keep the
+  build as a 7-day artifact.
 - **Automatic releases** (`.github/workflows/release.yml`) run on every push to `main`:
   1. Read the conventional commits since the last `v*` tag and pick the bump:
      breaking (`type!:` or `BREAKING CHANGE`) → major, `feat` → minor,
@@ -34,10 +39,11 @@ under `android/app/src/main/kotlin/com/workwithafridi/stillwave/`.
      `CHANGELOG.md` and release notes with git-cliff.
   3. Build the signed universal APK, per-ABI APKs and AAB on Linux. Build the
      Windows x64 installer and portable ZIP on Windows with JDK 21 and Inno Setup 6.
-     Both jobs use the same source revision and version files.
-  4. Once both builds pass, generate `SHA256SUMS.txt` for all packages, commit
+     Build the macOS Apple Silicon DMG and ZIP on `macos-15` with JDK 21
+     (`tool/build_macos.sh`). All jobs use the same source revision and version files.
+  4. Once all builds pass, generate `SHA256SUMS.txt` for all packages, commit
      `chore(release): vX.Y.Z` to `main` as `github-actions[bot]`, and push the commit
-     and tag together. Publish one GitHub Release with the assets for both platforms.
+     and tag together. Publish one GitHub Release with the assets for every platform.
   5. The release is first a draft. It gets `update.json` (and `update.json.sig`) next to the
      packages and becomes public only when all are attached. Installed apps read
      `update.json` from `releases/latest/download` (docs/UPDATES.md).
@@ -58,9 +64,16 @@ under `android/app/src/main/kotlin/com/workwithafridi/stillwave/`.
 | `ANDROID_KEY_ALIAS` | `stillwave` |
 | `ANDROID_KEY_PASSWORD` | `keyPassword` from `key.properties` |
 | `UPDATE_SIGNING_KEY` | PEM of the Ed25519 key that signs `update.json` (`~/Desktop/stillwave-signing/update-signing.pem`); see [UPDATES.md](UPDATES.md) |
+| `MACOS_CERT_P12_BASE64` | Optional. `base64 -i DeveloperID.p12` (Developer ID Application certificate and key) |
+| `MACOS_CERT_PASSWORD` | Optional. Password of that `.p12` |
+| `MACOS_SIGN_IDENTITY` | Optional. `Developer ID Application: <name> (<team id>)` |
+| `APPLE_ID`, `APPLE_TEAM_ID`, `APPLE_APP_PASSWORD` | Optional. Apple ID, team ID and app-specific password for `notarytool` |
 
-The workflows write these to a temporary `STILLWAVE_SIGNING_DIR` and delete it after
-the build. Without them, CI APKs are debug-signed and the release workflow fails on purpose.
+The workflows write the Android keystore to a temporary `STILLWAVE_SIGNING_DIR` and delete it after
+the build. Without it, CI APKs are debug-signed and the release workflow fails on purpose.
+The macOS secrets are optional: without them the macOS packages are ad-hoc signed and not
+notarized, the release still publishes, and the release notes tell users to right-click → Open
+the first time. The certificate goes into a temporary keychain that the job deletes.
 
 ## Build
 
@@ -117,9 +130,37 @@ pwsh tool/build_windows.ps1 -Installer -Zip -Ffmpeg C:\path\to\ffmpeg.exe
   (and `windows_downloads_test`, `windows_output_test`, `windows_preview_test`),
   then a silent install to a scratch folder, launch and uninstall.
 
+## macOS
+
+macOS ships as a DMG (drag to Applications) and a ZIP of the app, for Apple
+Silicon: `Stillwave-<version>-macos-arm64.dmg` and `...-macos-arm64.zip`, under
+the same tag. The app bundles the sidecar (`Contents/Resources/core`: a jlink
+runtime and the jars), so users need no Java. Intel Macs are not supported
+until an x86_64 build has been checked (docs/MACOS.md).
+
+```sh
+# JDK with jmods (Temurin 21) for the trimmed core runtime; CocoaPods for the app.
+tool/build_macos.sh --dmg --zip
+# -> build/installer/Stillwave-<version>-macos-arm64.dmg and ...-macos-arm64.zip
+```
+
+- The runtime is jlinked from the JDK that runs the script, so the package is
+  for that machine's architecture; the asset name says which.
+- Signing is optional and only through the environment: `MACOS_SIGN_IDENTITY`
+  (a keychain identity) signs inside-out with the hardened runtime and a
+  timestamp (`macos/Runner/Distribution.entitlements` for the app,
+  `Sidecar.entitlements` for `java`); `APPLE_ID`, `APPLE_TEAM_ID` and
+  `APPLE_APP_PASSWORD` also notarize and staple the DMG and the app. Without an
+  identity everything is ad-hoc signed and Gatekeeper asks for right-click → Open.
+- No App Sandbox (docs/MACOS.md D5). FFmpeg is not bundled: downloads are not
+  a macOS feature yet.
+- Check before a release: open the DMG on a Mac without Java or Homebrew,
+  launch, search and play.
+
 ## Notes
 
 - Changing the application ID installs as a **separate app**. The old
   `com.example.stillwave` install and its data are not migrated or touched.
 - The debug install command now targets the new ID; the same device keeps both apps.
-- iOS and macOS only had their bundle IDs changed; no signing team is configured.
+- iOS only had its bundle ID changed; no signing team is configured. macOS
+  signing is set up through the release secrets above.

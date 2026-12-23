@@ -146,6 +146,17 @@ Windows releases include a per-user installer and a portable ZIP under the same 
 | `Stillwave-X.Y.Z-windows-x64-setup.exe` | Run the installer to add Stillwave to your Start menu. |
 | `Stillwave-X.Y.Z-windows-x64.zip` | Extract the entire ZIP, then run `stillwave.exe` from the extracted folder. |
 
+### macOS (Apple Silicon)
+
+macOS releases include a DMG and a ZIP of the app under the same tag. They need an Apple Silicon Mac (M1 or newer); Intel Macs aren't supported yet. Nothing else to install: Java and the audio engine are inside the app. Package them from source with [Build on macOS](#build-on-macos).
+
+| File | How to use it |
+| --- | --- |
+| `Stillwave-X.Y.Z-macos-arm64.dmg` | Open it and drag Stillwave to Applications. |
+| `Stillwave-X.Y.Z-macos-arm64.zip` | Unzip it and move `Stillwave.app` to Applications. |
+
+If the release notes say the build isn't notarized, right-click Stillwave and choose **Open** the first time.
+
 ## 🛠️ Getting started
 
 Clone the project and install its Flutter dependencies. You don't need an API key, an account or a server.
@@ -182,6 +193,14 @@ Use PowerShell with the Flutter Windows toolchain, JDK 21 and Inno Setup 6. The 
 
 ```powershell
 pwsh tool/build_windows.ps1 -Installer -Zip
+```
+
+### Build on macOS
+
+Use Xcode, CocoaPods and JDK 21 (Temurin). The DMG and ZIP are written to `build/installer/`; the app bundles its own trimmed Java runtime. See the [release guide](docs/RELEASE.md#macos) for signing and notarization.
+
+```sh
+tool/build_macos.sh --dmg --zip
 ```
 
 For development, build the catalog helper, then run the app.

@@ -36,16 +36,18 @@ the table wins.
 | M5 Audio engine | Done, runtime verified: vertical slice passes (`integration_test/macos_playback_test.dart`) |
 | M6 PoTokens | Done, runtime verified: two mints in the app, SABR streams 206 (log 7) |
 | M7 Desktop UI | Implemented, build verified, Flutter captures checked: desktop flags at preview, title band (D7), ⌘ shortcuts and menu bar (D6). Menu clicks and full-screen switching not yet checked by hand |
-| M8–M13 | Not started |
+| M8–M11 | Not started |
+| M12 Packaging | In progress: `tool/build_macos.sh` bundles a jlink runtime and the sidecar jars in `Contents/Resources/core`, signs inside-out, builds the DMG/ZIP and notarizes when credentials exist. A packaged app run from outside the repository used its bundled runtime, searched and streamed (log 13). Still open: a check on a Mac with no Java, a Developer ID signed and notarized run |
+| M13 CI and updates | In progress: `macos.yml` (checks and the packaged DMG on every PR and `main` push) and a `macos` job in `release.yml`, so every release ships `Stillwave-<version>-macos-arm64.dmg` and `.zip`. Ad-hoc signed until the Developer ID secrets exist; no in-app updater |
 
 Flags on macOS (all `stable` since 2026-12-23, promoted on request ahead of
 M12, so release builds have them too): `providerSidecar`, `webmAudio`,
 `mpvEngine`, `pooledPreview`, `systemMediaControls`, `trayPlayback`,
 `windowChrome`, the desktop UI flags and `nativeTitleBar`,
-`commandKeyShortcuts`. Until M12 bundles the JVM runtime and sidecar jars
-in `Contents/Resources/core`, a release build finds the sidecar only as a
-development build does (Gradle output in the repository and a system Java),
-so a release app copied to another Mac has no catalog or streaming.
+`commandKeyShortcuts`. A plain `flutter build macos --release` still finds
+the sidecar only as a development build does (Gradle output in the
+repository and a system Java); `tool/build_macos.sh` is what bundles the
+runtime and jars into `Contents/Resources/core` for a portable app.
 
 The README label stays "🍳 Cooking" until macOS passes the M12 release
 checklist.
@@ -325,8 +327,9 @@ window buttons are drawn.
 
 Flags were meant to move from `preview` to `stable` only after their phase's
 exit check passed. On 2026-12-23 all macOS flags were promoted to `stable`
-at the owner's request, before M8–M13; those phases still gate the README
-label and any published macOS build.
+at the owner's request, before M8–M13. Releases publish macOS packages since
+2026-12-23, also at the owner's request (log 13); the README label still waits
+for the M12 checklist.
 
 ## 7. Verification log
 
@@ -433,6 +436,17 @@ Newest last. Each entry: what, how, result, status level.
    capped at 2 s. Release build, quit by menu and by ⌘Q, with a song and
    Explore clips playing and with a text field focused: clean exit, no new
    report. Windows runs the same hook.
+13. **Packaging and CI** (2026-12-23, Mac mini M4): `tool/build_macos.sh
+   --dmg --zip` built a 122 MB app (49 MB of it the jlink runtime and jars),
+   ad-hoc signed inside-out, `codesign --verify --deep --strict` clean,
+   plus `Stillwave-1.4.0-macos-arm64.dmg` and `.zip`. The app unzipped
+   outside the repository, launched without `JAVA_HOME`, started
+   `Contents/Resources/core/runtime/bin/java`, searched and streamed, and
+   quit with no crash report. The runtime is arm64 (jlinked from the
+   build machine's JDK), so packages are named `macos-arm64`; Intel needs
+   its own runtime and a check first. `macos.yml` and the `release.yml`
+   job are not yet run on GitHub; Developer ID signing and notarization
+   are wired but untested without credentials.
 
 Pre-existing failing tests (baseline, not caused by macOS work):
 `test/accessibility_test.dart` (3), `collection_design_test.dart` (3),

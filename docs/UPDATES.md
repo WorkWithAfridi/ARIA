@@ -334,8 +334,11 @@ Play builds must not include the updater:
 
 ### 3.7 Other platforms
 
-iOS, macOS, Linux and web publish no release assets and keep `selfUpdate` off. If Linux ships
-later, AppImage with zsync, or a Flatpak, brings its own update path. macOS would use Sparkle.
+macOS publishes a DMG and a ZIP per release, and `update.json` lists them under
+`macos: {dmg, zip}` (url, sha256, size), but the app has no macOS updater yet and keeps
+`selfUpdate` off; older apps ignore the extra key. A macOS updater would use Sparkle or read
+that entry. iOS, Linux and web publish no release assets. If Linux ships later, AppImage with
+zsync, or a Flatpak, brings its own update path.
 
 ### 3.8 Security summary
 
