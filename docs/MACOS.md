@@ -34,8 +34,9 @@ the table wins.
 | M3 Shared desktop host | Done: `stillwave/desktop` + `DesktopPlatform`, Swift `StillwaveHost`, `DesktopPaths`, bundle-aware sidecar locator. Windows C++ build not re-run (no Windows machine here) |
 | M4 Catalog sidecar | Done, runtime verified in the app (`providerSidecar` preview) |
 | M5 Audio engine | Done, runtime verified: vertical slice passes (`integration_test/macos_playback_test.dart`) |
-| M6 PoTokens | Implemented (`PoTokenWebView.swift`), not yet verified |
-| M7–M13 | Not started |
+| M6 PoTokens | Done, runtime verified: two mints in the app, SABR streams 206 (log 7) |
+| M7 Desktop UI | Implemented, build verified, Flutter captures checked: desktop flags at preview, title band (D7), ⌘ shortcuts and menu bar (D6). Menu clicks and full-screen switching not yet checked by hand |
+| M8–M13 | Not started |
 
 Flags on macOS (all `preview`: on in debug and profile builds, off in
 release): `providerSidecar`, `webmAudio`, `mpvEngine`, `systemMediaControls`,
@@ -242,7 +243,30 @@ README explains the Gatekeeper prompt.
 
 Desktop shortcuts use Ctrl on Windows and ⌘ on macOS through one
 `Feature.commandKeyShortcuts` (macOS) read in `desktop_shortcuts.dart`, not a
-platform check.
+platform check. The macOS keys:
+
+- ⌘ replaces Ctrl everywhere (`primaryShortcut`, `shortcutLabel`,
+  `primaryModifierPressed` in `desktop_shortcuts.dart`). ⌘-click picks rows,
+  because Ctrl+click is a right click on macOS.
+- The queue moves from Ctrl+Q to ⌥⌘U (as in Music), Back is ⌘[, and full
+  screen is ⌃⌘F from the View menu. Flutter never binds ⌘Q, ⌘H, ⌘M, ⌘W or
+  ⌘,, so they reach the menu bar.
+- `StillwaveMenu.swift` builds the menu bar: the app menu (About, Settings…,
+  Services, Hide, Quit), Edit, View (Refresh Home, Enter Full Screen),
+  Controls, Go, Window and Help (Keyboard Shortcuts). A ⌘ key reaches Flutter
+  first, so the app's items only show their keys; a click sends the action
+  name over `menu` to the same actions as the keys.
+
+### D7. The title bar stays clear: `Feature.nativeTitleBar`
+
+The window keeps the system title bar transparent over full-size content, so
+the traffic lights sit on the app. Instead of moving controls around per
+screen, `MacTitleBand` in `_desktopFrame` starts every route, dialog and
+overlay 28 px down and paints that band with the surface colour (rail colour
+above the rail in the wide shell). Nothing interactive can sit where the
+title bar takes clicks for dragging and zooming. In full screen the title bar
+is hidden, the runner sends `fullscreen`, and the band goes away. No custom
+window buttons are drawn.
 
 ## 4. Native dependencies and packaging
 
@@ -332,6 +356,24 @@ Newest last. Each entry: what, how, result, status level.
    sidecar is gone a few seconds after the app exits (`pgrep`). Note: libmpv
    reports buffering for a moment at the boundary, so `busy` flickers there
    (same engine on Windows). *Runtime verified, device verified (Mac mini).*
+7. **PoTokens** (2026-12-23, Mac mini M4):
+   `flutter test integration_test/windows_potoken_test.dart -d macos` passes.
+   First mint through the offscreen WKWebView 2.3 s (player token 708 chars,
+   stream token 120), second 1.2 s. `sabrFirst` resolves to VISIONOS SABR
+   and the loopback answers 206 with 300001 bytes; `WEB_REMIX`,
+   `WEB_REMIX_SABR` and `WEB` SABR also answer 206. `WEB_CREATOR` fails with
+   `metrolist_request_failed` (the test allows it; same on Windows).
+   *Runtime verified, device verified.*
+8. **Desktop UI** (2026-12-23): desktop flags, `nativeTitleBar` and
+   `commandKeyShortcuts` at macOS preview. `flutter build macos --debug`
+   builds with `StillwaveMenu.swift`. Unit tests +460 ~3 −41, the same 41
+   baseline failures; new tests check ⌘S, that ⌘Q is left unhandled for the
+   menu bar, ⌥⌘U for the queue, and the macOS labels. Flutter layer captures
+   (`integration_test/macos_ui_capture_test.dart`, 1440×900, 1000×760,
+   640×800) show the band clear of content and ⌘ labels. Screen Recording
+   is not granted to the agent, so the real window (traffic lights over the
+   band, menu clicks, full screen) is **not yet checked by hand**.
+   *Build verified; layout runtime verified in Flutter.*
 
 Pre-existing failing tests (baseline, not caused by macOS work):
 `test/accessibility_test.dart` (3), `collection_design_test.dart` (3),
