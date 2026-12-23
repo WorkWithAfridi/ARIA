@@ -1,0 +1,329 @@
+# macOS: audit, architecture and plan for desktop parity
+
+Goal: Stillwave on macOS as the same product as Windows and Android. It uses
+the same catalog, stream resolution, queue, gapless playback, EQ, downloads,
+Explore previews and desktop UI, with native macOS window behaviour and
+system media controls. This is a platform expansion. It reuses the Windows
+desktop path (JVM sidecar, libmpv engine, desktop shell) wherever that path
+is not Windows-specific, and every macOS difference sits behind a feature
+flag (`docs/PLATFORM_FEATURES.md`).
+
+Read with [WINDOWS.md](WINDOWS.md) (the reference desktop implementation),
+[PLATFORM_FEATURES.md](PLATFORM_FEATURES.md), [STREAMING.md](STREAMING.md),
+[DESKTOP_UI.md](DESKTOP_UI.md), [DESKTOP_COMPACT.md](DESKTOP_COMPACT.md),
+[AUDIO.md](AUDIO.md) and [RELEASE.md](RELEASE.md).
+
+Contents: Status · 1 Audit · 2 Parity matrix · 3 Architecture decisions ·
+4 Dependencies and packaging · 5 Risks · 6 Roadmap · 7 Verification log ·
+8 Developer setup
+
+Status words used below: **Implemented** (code exists), **Build verified**
+(compiles), **Runtime verified** (seen running), **Device verified** (on the
+target Mac), **Release verified** (from the packaged app), **Blocked**.
+
+## Status (as built)
+
+The status table is updated per phase. Where it differs from the plan below,
+the table wins.
+
+| Phase | State |
+| --- | --- |
+| M0 Audit and baseline | Done (section 1, section 7) |
+| M1 Docs and agent infrastructure | Done: this document, agent profiles, `.claude/skills/` |
+| M2 Platform foundation | See section 7 |
+| M3 Shared desktop host | See section 7 |
+| M4 Catalog sidecar | See section 7 |
+| M5 Audio engine | See section 7 |
+| M6–M13 | Not started |
+
+The README label stays "🍳 Cooking" until macOS passes the M12 release
+checklist.
+
+## 1. Audit (December 2026, Mac mini M4, macOS 27.2, Xcode 27.3, Flutter 3.50.2)
+
+### 1.1 Baseline before any macOS change
+
+- `flutter analyze`: no issues.
+- `flutter test`: **450 passed, 3 skipped, 41 failed**. The 41 failures
+  predate this work. They are layout and widget tests in `accessibility`,
+  `collection_design`, `cubit_motion`, `equalizer`, `home_browse`,
+  `home_personalization`, `library`, `mini_player_gestures`, `playback_dock`,
+  `quick_picks`, `remote_artwork`, `screen_audit` (setUpAll), `state` and
+  `widget`. WINDOWS.md counted 39; the list is kept in section 7 so a macOS
+  change is never blamed for one of them, and none is hidden.
+- `./android/gradlew -p native/desktop installDist test` on macOS: **passes**.
+  The sidecar build has nothing Windows-specific.
+- `flutter build macos --debug` on the untouched runner: **failed** only
+  because the local CocoaPods install was broken. After `brew install
+  cocoapods` it builds and launches, as a phone-layout app with no catalog
+  (no flag is on for macOS).
+
+### 1.2 What runs where today
+
+**Shared Dart, already portable** (needs only verification on macOS):
+`MusicSession`, every view model, `home_feed`, `listening_profile`,
+`library_feed`, `search_feed`, `explore_engine`, `explore_sources`,
+`StreamingPlaybackController`, `AutoplayViewModel`, persistence
+(`shared_preferences`, the `stillwave` blob), `CatalogPlatform`,
+`CoreProcessTransport` and its JSON-lines protocol, `MpvAudioEngine`,
+`MediaKitPreviewEngine`, `AfChain`, `DesktopDownloads`, the desktop shell
+(`lib/presentation/desktop/`), `DesktopTokens`, `DesktopController`,
+`ReleaseFeed` and the signature check.
+
+**Shared Kotlin, already portable:** `native/core` (`StillwaveCore`, SABR,
+DSP) and `native/desktop` (sidecar `Main.kt`, `DesktopPlatform`,
+`StreamServer`, `DesktopTokenProvider`, `DesktopBotGuard`, `DesktopBrowser`).
+`DesktopBrowser` only relays `load`/`eval`/`close` to the UI process, so
+nothing in the sidecar knows about WebView2.
+
+**Windows-only, needs a macOS counterpart:**
+
+| Piece | Windows | macOS counterpart |
+| --- | --- | --- |
+| Host channel (`media`, `tray`, `toggleFullscreen`, `dark`, `jumpList`, `pickFile`, `potoken`, `quit`, `launch`) | `windows/runner/stillwave_host.cpp` | Swift in `macos/Runner/` implementing the same channel |
+| Hidden browser for BotGuard | WebView2 (`webview_host.cpp`) | `WKWebView` (offscreen), same JSON events |
+| Media flyout and keys | SMTC | `MPNowPlayingInfoCenter` + `MPRemoteCommandCenter` |
+| Tray and close-to-tray | Notification area | Dock menu, then optionally a menu bar extra |
+| Jump list | Taskbar | Dock menu items |
+| Window placement, dark title bar | Win32 + INI | `NSWindow` frame autosave, system title bar |
+| File dialogs | `IFileDialog` | `NSSavePanel` / `NSOpenPanel` |
+| Reveal a file | `explorer.exe /select` | `NSWorkspace.activateFileViewerSelecting` |
+| Single instance, launch args | Mutex + `WM_COPYDATA` | Free on macOS (LaunchServices); Dock menu sends commands in-process |
+| Sidecar locator | `core\runtime\bin\javaw.exe` | `Contents/Resources/core/runtime/bin/java` |
+| ffmpeg locator | `ffmpeg.exe` beside the app | `Contents/Resources/ffmpeg/ffmpeg` |
+| App data | `%LOCALAPPDATA%\Stillwave` | `~/Library/Application Support/Stillwave` |
+| libmpv filter probe | `libmpv-2.dll` beside the exe | `Contents/Frameworks/Avfilter.framework` |
+| Installer and updates | Inno Setup, `installerUpdates` | DMG/ZIP; updater is later (M13) |
+
+**Android-only (not part of macOS parity):** Media3 service, home screen
+widgets, `PackageInstaller` updates, notification permission, the Android
+`DynamicsProcessing`/Stillwave DSP in the Media3 sink, the spectrum analyzer.
+
+### 1.3 Findings that shape the design
+
+1. **The sidecar runs on macOS unchanged.** Run by hand from the Gradle
+   output: `ready` in 0.5 s, a real search (20 results) in 1.1 s, `resolve`
+   in 0.3 s (VISIONOS client, Opus 147 kbps, no PoToken), served through the
+   loopback `StreamServer` at `http://127.0.0.1:<port>/s/<id>`.
+2. **libmpv for macOS exists as a maintained, pinned package.**
+   `media_kit_libs_macos_audio` 1.1.4 vendors libmpv-darwin-build v0.6.0
+   (SHA-256 checked by its Makefile) as **universal arm64 + x86_64**
+   xcframeworks, macOS 11 minimum. It decodes Opus, AAC (AudioToolbox and
+   `aac_fixed`), FLAC, ALAC, Vorbis and MP3, demuxes WebM/Matroska and MP4,
+   and has HTTPS.
+3. **Its FFmpeg has the same filters as the stock Windows build**: only
+   `equalizer` (plus `aresample`). No `volume`, `pan`, `aformat`, shelves,
+   `alimiter`, `crossfeed` or `stereotools`. So `AfChain`'s fitted 31-band
+   fallback applies on macOS exactly as on Windows; the filter probe must read
+   `Avfilter.framework` (the filters live there, not in the Mpv binary).
+4. **The PoToken page needs no network.** `DesktopBotGuard` fetches the
+   challenge and interpreter in the JVM; the page only runs script under a
+   `youtube.com` origin and calls `window.PoTokenBridge.<name>(…)`. That maps
+   onto `WKWebView.loadHTMLString(_:baseURL:)` plus a script message handler
+   and a blocking content rule list. Tokens are a fallback anyway: the
+   extractor tries VISIONOS first, which needs none.
+5. **Desktop Dart code has a handful of Windows assumptions**, all small:
+   the channel name `stillwave/windows`, the sidecar and ffmpeg locators,
+   `%LOCALAPPDATA%`/`%USERPROFILE%`, `explorer.exe`, the libmpv probe path.
+6. **Screen capture of the real window is not available** to the coding
+   agent on this Mac (no Screen Recording permission). Flutter-rendered
+   captures from an integration test work; the native title bar and traffic
+   lights need a human look or that permission.
+
+## 2. Feature parity matrix
+
+Class: **P** already portable · **C** configuration · **A** minor adaptation
+· **N** native implementation · **I** needs investigation · **X**
+unsupported. Risk: L/M/H.
+
+| Feature | Android | Windows | macOS current | macOS target | Class | Required work | Dependencies | Risk |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Catalog: search, home, charts, moods, related, collections | Native bridge | Sidecar | None | Sidecar | A | Locator, data dir, flag | Bundled JRE | L |
+| Stream resolution, SABR, loopback ranges | Native | Sidecar | None | Sidecar | P | Verify through app | Sidecar | L |
+| PoTokens (BotGuard) | WebView | WebView2 | None | WKWebView | N | Swift host + PoC | WebKit | M |
+| Playback engine | Media3 | libmpv | just_audio (AVPlayer) | libmpv | C | Add libs package, flag | media_kit libs | L |
+| Gapless, pre-resolve | Yes | Yes | No | Yes | P | Verify | libmpv | L |
+| Queue, shuffle, repeat, history, autoplay | Shared | Shared | Shared | Shared | P | Verify | — | L |
+| Resume position, session restore | Shared | Shared | Shared | Shared | P | Verify | — | L |
+| Output device list and switching | Native | libmpv | None | libmpv (coreaudio) | A | Verify device names | libmpv | M |
+| 10/15/31-band and parametric EQ | DSP | AfChain (31 peaks) | None | AfChain (31 peaks) | A | Probe path, flags | libmpv filters | M |
+| AutoEQ headphone correction | Yes | Yes | No | Yes | P | Flag, verify | Network | L |
+| Limiter, crossfeed, width, balance | DSP | Not in stock libmpv | No | Not in stock libmpv | X | Custom libmpv (AUDIO.md A3/H7) | Build infra | H |
+| Spectrum analyzer | Yes | No | No | No | X | Out of parity | — | — |
+| Audio quality (Auto/High/Saver), Opus first | Yes | Yes | No | Yes | C | Flag; metered state unknown on macOS → High | — | L |
+| Explore preview player | Native pool | libmpv pool | None | libmpv pool | C | Flag, verify | libmpv | L |
+| Downloads (Original, MP3 320k) | FFmpegKit | Dart + ffmpeg.exe | None | Dart + ffmpeg | A | ffmpeg locator, Music path, reveal | ffmpeg (LGPL) | M |
+| Offline playback | Yes | Yes | No | Yes | P | Verify | — | L |
+| Backup to and restore from file | SAF | Native dialogs | Clipboard only | Native panels | N | `pickFile` in Swift | AppKit | L |
+| Desktop shell (rail, bar, side panel) | — | Yes | No | Yes | C | Flags, title bar inset | — | M |
+| Compact scale, menus, input, layouts, desktop player/Explore | — | Yes | No | Yes | C | Flags, ⌘ shortcuts | — | M |
+| Keyboard shortcuts | — | Ctrl-based | No | ⌘-based | A | Map Ctrl→⌘ via a flag | — | M |
+| Native window: traffic lights, full screen, drag | — | Win32 | Default | NSWindow | N | Transparent title bar, inset, drag region | AppKit | M |
+| Application menu | — | — | Default template | Stillwave menus | N | NSMenu items → channel | AppKit | L |
+| System media controls | Media3 | SMTC | None | Now Playing + remote commands | N | Swift `MediaPlayer` | MediaPlayer.framework | M |
+| Media keys | Media3 | SMTC | None | Remote commands | N | Same as above | — | M |
+| Close-to-tray / background playback | Service | Tray | Quits | Window close keeps playing; Dock reopens | N | `applicationShouldTerminateAfterLastWindowClosed` false | — | L |
+| Jump list equivalents | Shortcuts | Jump list | None | Dock menu | N | `applicationDockMenu` | — | L |
+| Home screen widgets | Yes | — | — | Later (WidgetKit) | X | Out of parity | — | — |
+| In-app updates | PackageInstaller | Inno silent | None | Notify, then DMG swap | I | M13 | Signing | H |
+| Persistence | prefs | prefs | prefs (NSUserDefaults) | prefs | P | Verify | — | L |
+| Universal (Intel) build | — | — | arm64 debug | arm64 first, universal later | I | Universal JRE + ffmpeg | Build | M |
+| Signing, notarization | Keystore | Optional | None | Developer ID + notarytool | I | Credentials | Apple account | H (credentials) |
+
+## 3. Architecture decisions
+
+### D1. Catalog and streams: the existing JVM sidecar
+
+Run `native/desktop` on macOS exactly as on Windows: the Flutter process
+starts it, speaks JSON lines over stdio, and plays the loopback URLs it
+returns. One catalog implementation (the Kotlin core) for all three
+platforms. Rejected: a Kotlin/Native or GraalVM native-image build (InnerTubeX
+and OkHttp/Ktor reflection make native-image costly; the JVM start is 0.5 s)
+and a Swift reimplementation (a third catalog).
+
+Changes: the locator learns the app-bundle layout and a macOS data directory;
+`Feature.providerSidecar` gets a macOS row. No protocol change.
+
+### D2. PoTokens: offscreen WKWebView behind the same relay
+
+The Swift host owns one `WKWebView` that is never shown. `load` builds a
+fresh web view with a non-persistent data store, a content rule list that
+blocks every URL, a user script defining `window.PoTokenBridge` as a Proxy
+that posts `{name, args}` to `webkit.messageHandlers`, and loads the HTML
+with base URL `https://www.youtube.com/__stillwave/potoken.html`. It reports
+`ready` (with `navigator.userAgent`), `message`, `error` and `dead`
+(`webViewWebContentProcessDidTerminate`) with the same JSON as the Windows
+runner, so `DesktopBrowser` and `DesktopBotGuard` are unchanged. Validated by
+the sidecar's `diagnostics.potoken` call before it is relied on.
+
+### D3. Playback: `MpvAudioEngine` with `media_kit_libs_macos_audio`
+
+Same engine class as Windows. It meets the whole `AudioEngine` contract set
+already (positioned start, gapless through `playlist.index`, AfChain EQ,
+remote transport, transitions, output awareness, device choice, volume),
+plays the loopback SABR and HTTP streams, and comes as a pinned universal
+framework. Rejected for now:
+
+- **AVFoundation/AVAudioEngine:** no WebM/Opus in `AVPlayer` (the main YouTube
+  format), so it would need its own demux path; it would be a third engine
+  and a second set of gapless and EQ semantics.
+- **just_audio on macOS (AVPlayer):** the current fallback. AAC only, no
+  gapless contract, no EQ. Kept as the fallback when `mpvEngine` is off.
+
+### D4. One desktop host protocol: `stillwave/desktop`
+
+The Windows runner's channel becomes `stillwave/desktop` (a string change in
+`stillwave_host.cpp`) and the Dart client `DesktopPlatform`
+(`WindowsPlatform` stays as a typedef). The macOS runner implements the same
+methods in Swift. Methods a host does not have answer "not implemented" and
+the Dart side already swallows that.
+
+### D5. Distribution outside the Mac App Store; no App Sandbox
+
+Stillwave is distributed from GitHub Releases. It runs a bundled JVM child
+process, a loopback HTTP server, ffmpeg and writes to `~/Music/Stillwave`.
+The App Sandbox would require helper-tool entitlement inheritance for both
+child binaries and security-scoped bookmarks for the Music folder, and the
+Mac App Store would not accept the product anyway. So the release build uses
+**Developer ID + hardened runtime + notarization**, without the sandbox.
+Hardened runtime entitlements: `cs.allow-jit` (JVM), `cs.allow-unsigned-executable-memory`
+(JVM), `cs.disable-library-validation` (libmpv frameworks signed by a third
+party until re-signed), network client and server. Without Apple
+credentials the build is ad-hoc signed (arm64 needs at least that) and the
+README explains the Gatekeeper prompt.
+
+### D6. Shortcuts follow the platform modifier
+
+Desktop shortcuts use Ctrl on Windows and ⌘ on macOS through one
+`Feature.commandKeyShortcuts` (macOS) read in `desktop_shortcuts.dart`, not a
+platform check.
+
+## 4. Native dependencies and packaging
+
+| Dependency | Source | Arch | Licence | Bundled at |
+| --- | --- | --- | --- | --- |
+| libmpv + FFmpeg (audio) | `media_kit_libs_macos_audio` 1.1.4 → libmpv-darwin-build v0.6.0 | universal | LGPL-2.1+/GPL (mpv), LGPL (FFmpeg) | `Contents/Frameworks/*.framework` |
+| JVM runtime | `jlink` from Temurin 21 (with jmods) | per arch | GPL-2.0 + Classpath Exception | `Contents/Resources/core/runtime` |
+| Sidecar jars (InnerTubeX, OkHttp, Ktor, kotlinx) | Gradle `installDist` | JVM | GPL-3.0 (InnerTubeX), Apache-2.0 | `Contents/Resources/core/lib` |
+| ffmpeg CLI (downloads) | LGPL static build (optional) | per arch | LGPL-2.1+ | `Contents/Resources/ffmpeg/ffmpeg` |
+
+- Users never install Java, Homebrew, mpv or ffmpeg. Without ffmpeg,
+  downloads keep the original stream (m4a/webm), as on Windows.
+- A universal app needs a universal JRE: jlink arm64 and x86_64 runtimes
+  separately and ship both under `runtime-arm64`/`runtime-x86_64`, or ship
+  per-arch DMGs. Decided in M12; arm64 DMG first.
+- Every bundled Mach-O is re-signed inside-out with the app's identity and
+  the hardened runtime before notarization (`tool/build_macos.sh`).
+- Notices: `THIRD_PARTY_NOTICES.md` gains the libmpv/FFmpeg and Temurin
+  entries; the DMG carries the GPL source offer (the GitHub tag).
+
+## 5. Risk register
+
+| # | Risk | Likelihood | Impact | Mitigation |
+| --- | --- | --- | --- | --- |
+| R1 | BotGuard behaves differently in WebKit than in Chromium | M | M | Tokens are a fallback; PoC with `diagnostics.potoken`; VISIONOS path needs none |
+| R2 | Hardened runtime blocks the JVM child or libmpv | M | H | Entitlements in D5; verify on a notarized build; jlink runtime signed with the same identity |
+| R3 | No Apple Developer credentials | H | M | Ad-hoc signed DMG path documented; notarization job dormant until secrets exist |
+| R4 | Universal JRE doubles the bundle | M | L | Per-arch DMGs first |
+| R5 | Only `equalizer` in libmpv's FFmpeg | Known | M | 31-band fit (as Windows); custom build is AUDIO.md A3/H7 |
+| R6 | Windows regression from the shared host rename | L | H | Single string change in C++; Windows CI job; owed manual run noted in section 7 |
+| R7 | Screen capture unavailable to the agent | Known | L | In-app Flutter captures; human check of native chrome |
+| R8 | Orphaned sidecar after a crash | L | M | Sidecar exits when stdin closes (already true); verified in M4 |
+| R9 | Ctrl vs ⌘ shortcut drift between platforms | M | L | One flag, tests for both maps |
+
+## 6. Roadmap
+
+| Phase | Scope | Exit check |
+| --- | --- | --- |
+| M2 Foundation | Runner config: name, minimum macOS 12, entitlements, transparent title bar with traffic lights, window frame autosave, keep running when the window closes, Dock reopen | Debug app launches the desktop shell |
+| M3 Shared host | `stillwave/desktop`, `DesktopPlatform`, Swift host skeleton, app data directory helper | Unit tests green, Windows code path unchanged |
+| M4 Catalog | Sidecar locator and data dir, `providerSidecar` preview on macOS | Real search in the app |
+| M5 Engine | `media_kit_libs_macos_audio`, `mpvEngine` preview, probe path | Vertical slice: search → resolve → play → pause → seek → next (integration test) |
+| M6 Tokens | WKWebView host, `diagnostics.potoken` | Token minted on device |
+| M7 Desktop UI | Desktop flags preview, title bar inset, ⌘ shortcuts, app menu | Flutter captures at 1440×900 and 1000×800 |
+| M8 Features | Explore pool, downloads (ffmpeg, reveal), backup panels, audio quality, parametric EQ, AutoEQ | Integration tests per feature |
+| M9 System | Now Playing, remote commands, Dock menu, lifecycle | Media keys and Control Center by hand |
+| M10 Persistence | Paths, migration-free reuse of the blob, backup format round trip | Tests |
+| M11 Performance | Startup, first sound, memory, idle CPU, sidecar overhead | Numbers in section 7 |
+| M12 Packaging | jlink runtime, re-sign, DMG/ZIP, notarization path, notices | Packaged app plays with no developer tools installed |
+| M13 CI and updates | `macos.yml`, release job behind a preview channel, update notice | Green CI; preview release artifacts |
+
+Flags move from `preview` to `stable` on macOS only after their phase's exit
+check passes on the Mac mini and, for M12+, from the packaged app.
+
+## 7. Verification log
+
+Newest last. Each entry: what, how, result, status level.
+
+1. **Baseline** (2026-12-23): analyze clean; tests +450 ~3 −41 (list
+   below); sidecar `installDist test` green on macOS; untouched macOS runner
+   builds after a CocoaPods fix. *Build verified.*
+2. **Sidecar on macOS** (2026-12-23): `stillwave-core` from Gradle answers
+   `search` and `resolve` against YouTube Music; loopback URL returned.
+   *Runtime verified* (outside the app).
+3. **libmpv package** (2026-12-23): frameworks universal arm64+x86_64, minos
+   11.0; filters `equalizer`, `aresample` only; decoders listed in 1.3.
+   *Build verified.*
+
+Pre-existing failing tests (baseline, not caused by macOS work):
+`test/accessibility_test.dart` (3), `collection_design_test.dart` (3),
+`cubit_motion_test.dart` (1), `equalizer_test.dart` (1),
+`home_browse_test.dart` (2), `home_personalization_test.dart` (2),
+`library_test.dart` (2), `mini_player_gestures_test.dart` (6),
+`playback_dock_test.dart` (12), `quick_picks_test.dart` (2),
+`remote_artwork_test.dart` (2), `screen_audit_test.dart` (setUpAll),
+`state_test.dart` (2), `widget_test.dart` (2).
+
+## 8. Developer setup
+
+```sh
+brew install cocoapods                    # Flutter's macOS plugins use CocoaPods
+./android/gradlew -p native/desktop installDist   # the sidecar, found by the debug app
+flutter run -d macos                      # live
+flutter run -d macos --dart-define=STILLWAVE_DEMO=true   # offline demo
+```
+
+- JDK 17+ must be on the machine for the development sidecar (the packaged
+  app bundles its own runtime). Temurin 21 is used.
+- If an old `pod` shim shadows Homebrew's, put `/opt/homebrew/bin` first in
+  `PATH` for builds.
