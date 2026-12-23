@@ -42,6 +42,9 @@ flutter:
     - family: Manrope
       fonts:
         - asset: assets/fonts/ManropeVariable.ttf
+    - family: Inter
+      fonts:
+        - asset: assets/fonts/InterVariable.ttf
     - family: SpaceGrotesk
       fonts:
         - asset: assets/fonts/SpaceGrotesk-Variable.ttf

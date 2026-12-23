@@ -33,6 +33,7 @@ part '../core/motion/app_motion.dart';
 part '../core/platform/features.dart';
 part '../core/theme/app_theme.dart';
 part '../core/theme/desktop_tokens.dart';
+part '../core/theme/studio_tokens.dart';
 part '../data/audio/just_audio_engine.dart';
 part '../data/audio/af_chain.dart';
 part '../data/audio/mpv_audio_engine.dart';
@@ -151,7 +152,9 @@ void main([List<String> arguments = const []]) {
   runApp(StillwaveApp(session: demo ? MusicSession() : MusicSession.live()));
 }
 
-const defaultThemeSeedColor = Color(0xFFC4F000);
+/// The brand green: the Android widget's seed when no artwork colour is
+/// known. Never an interface accent (docs/design/DESIGN_DECISIONS.md).
+const defaultThemeSeedColor = StudioPalette.brand;
 
 class StillwaveApp extends StatefulWidget {
   const StillwaveApp({super.key, this.session});
@@ -248,9 +251,11 @@ class _StillwaveAppState extends State<StillwaveApp> {
     super.dispose();
   }
 
-  ThemeData _theme(Brightness brightness, Color seed, bool touch) =>
+  ThemeData _theme(
+          Brightness brightness, Color? seed, bool ambience, bool touch) =>
       stillwaveTheme(brightness,
           seedColor: seed,
+          ambience: ambience,
           pointer: Features.current.has(Feature.desktopInput),
           compact: DesktopTokens.enabled,
           touch: touch);
@@ -263,7 +268,10 @@ class _StillwaveAppState extends State<StillwaveApp> {
           builder: (context, preferences) => BlocBuilder<TrackThemeViewModel, TrackThemeState>(
               bloc: trackTheme,
               builder: (context, palette) {
-                final seed = preferences.dynamicTheme ? palette.seedColor ?? defaultThemeSeedColor : defaultThemeSeedColor;
+                // The palette is monochrome; the artwork colour only feeds
+                // the ambient player and collection backdrops.
+                final ambience = preferences.dynamicTheme;
+                final seed = ambience ? palette.seedColor : null;
                 return ValueListenableBuilder<bool>(
                     valueListenable: InputModality.instance.touchDriven,
                     builder: (context, touch, _) => MaterialApp(
@@ -275,11 +283,11 @@ class _StillwaveAppState extends State<StillwaveApp> {
                     debugShowCheckedModeBanner: false,
                     title: 'Stillwave',
                     themeMode: preferences.theme,
-                    theme: _theme(Brightness.light, seed, touch),
-                    darkTheme: _theme(Brightness.dark, seed, touch),
+                    theme: _theme(Brightness.light, seed, ambience, touch),
+                    darkTheme: _theme(Brightness.dark, seed, ambience, touch),
                     themeAnimationDuration:
-                        WidgetsBinding.instance.platformDispatcher.accessibilityFeatures.disableAnimations ? Duration.zero : const Duration(milliseconds: 700),
-                    themeAnimationCurve: Curves.easeInOutCubicEmphasized,
+                        WidgetsBinding.instance.platformDispatcher.accessibilityFeatures.disableAnimations ? Duration.zero : const Duration(milliseconds: StudioMotion.player),
+                    themeAnimationCurve: StudioMotion.standard,
                     builder: (context, child) => CallbackShortcuts(
                             bindings: {
                               primaryShortcut(LogicalKeyboardKey.space): state.toggle,
@@ -303,21 +311,18 @@ class Shell extends StatelessWidget {
       builder: (context) {
         final wide = MediaQuery.sizeOf(context).width >= 760;
         return AnnotatedRegion<SystemUiOverlayStyle>(
-          value: SystemUiOverlayStyle.light.copyWith(
-            statusBarColor: Colors.transparent,
-            systemNavigationBarColor: Colors.transparent,
-            systemNavigationBarDividerColor: Colors.transparent,
-            systemNavigationBarContrastEnforced: false,
-          ),
+          value: studioOverlayStyle(context),
           child: Scaffold(
             backgroundColor: Colors.transparent,
             body: Stack(
               fit: StackFit.expand,
               children: [
                 // Drawn behind the safe area so it runs under the status bar.
+                // The tabs sit on the monochrome canvas; only Explore is
+                // a full-bleed artwork feed.
                 state.tab == NavigationViewModel.explore
                     ? ExploreBackdrop(s: state)
-                    : TrackBackdrop(song: state.current),
+                    : ColoredBox(color: context.studio.canvas),
                 SafeArea(
                   child: _shellBody(context, state, wide),
                 ),
