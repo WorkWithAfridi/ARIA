@@ -733,7 +733,7 @@ class LyricsPanel extends StatelessWidget {
                   child: Column(mainAxisSize: MainAxisSize.min, children: [
                     PhosphorAssetIcon.fromMaterialIcon(Icons.lyrics_outlined,
                         size: 34,
-                        color: Theme.of(context).colorScheme.secondary),
+                        color: context.studio.foregroundMuted),
                     const SizedBox(height: 12),
                     Text(
                         snapshot.hasError

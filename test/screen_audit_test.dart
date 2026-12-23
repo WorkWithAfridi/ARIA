@@ -84,6 +84,10 @@ void main() {
           'appearance': AppearancePage(s: s),
           'playback-preferences': PlaybackPreferences(s: s),
           'system-status': StatusPage(s: s),
+          'settings': SettingsPage(s: s),
+          'widgets': WidgetsPage(s: s),
+          'hidden-music': HiddenRecommendationsPage(s: s),
+          'backup': LibraryBackupPage(s: s),
           'no-internet': SystemStatePage(s: s, type: 'No internet'),
           'unsupported-audio':
               SystemStatePage(s: s, type: 'Feature unavailable'),

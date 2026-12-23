@@ -168,15 +168,13 @@ ThemeData stillwaveTheme(Brightness brightness,
               weight: FontWeight.w500),
           subtitleTextStyle: inter(
               compact ? t.secondary : 13, compact ? 16 : 18, color: secondary)),
-      // Primary: the inverse foreground (ink on ivory, paper on obsidian).
+      // Primary FilledButton takes ColorScheme.primary (ink on ivory, paper
+      // on obsidian); FilledButton.tonal takes secondaryContainer (the
+      // interactive surface). No colours here, or tonal would turn ink too.
       filledButtonTheme: FilledButtonThemeData(
           style: FilledButton.styleFrom(
                   shape: radius,
                   elevation: 0,
-                  backgroundColor: studio.action,
-                  foregroundColor: studio.onAction,
-                  disabledBackgroundColor: interactive,
-                  disabledForegroundColor: studio.foregroundMuted,
                   shadowColor: Colors.transparent,
                   minimumSize: Size(compact ? 32 : 48, t.buttonHeight),
                   padding: buttonPadding,

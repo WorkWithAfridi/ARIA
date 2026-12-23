@@ -234,7 +234,7 @@ class _PanelTitle extends StatelessWidget {
           onPressed: () => s.like(song),
           icon: PhosphorAssetIcon.fromMaterialIcon(
               s.liked ? Icons.favorite : Icons.favorite_border,
-              color: s.liked ? scheme.secondary : null)),
+              color: s.liked ? scheme.onSurface : null)),
     ]);
   }
 }

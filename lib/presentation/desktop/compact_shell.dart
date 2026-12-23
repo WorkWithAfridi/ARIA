@@ -109,8 +109,9 @@ class _TopBarCircle extends StatelessWidget {
       onPressed: onPressed,
       style: IconButton.styleFrom(
           shape: const CircleBorder(),
-          backgroundColor: Colors.black.withValues(alpha: .28),
-          disabledBackgroundColor: Colors.black.withValues(alpha: .16),
+          backgroundColor: context.studio.surfaceInteractive,
+          disabledBackgroundColor:
+              context.studio.surfaceInteractive.withValues(alpha: .5),
           minimumSize: const Size.square(32),
           maximumSize: const Size.square(32),
           padding: EdgeInsets.zero),

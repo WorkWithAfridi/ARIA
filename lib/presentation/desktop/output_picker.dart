@@ -36,7 +36,7 @@ class _OutputPickerDialog extends StatelessWidget {
                                         ? 'check'
                                         : 'speaker-high',
                                     color: desktop.audioDevice == device.id
-                                        ? scheme.secondary
+                                        ? scheme.onSurface
                                         : null),
                                 title: Text(device.label,
                                     maxLines: 2,

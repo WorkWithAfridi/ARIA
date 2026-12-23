@@ -25,7 +25,7 @@ class SettingsPage extends StatelessWidget {
                   leading: PhosphorAssetIcon.fromMaterialIcon(Icons.palette_outlined),
                   title: const Text('Appearance'),
                   subtitle: Text(
-                      '${s.dynamicTheme ? 'Track colors · ' : ''}${s.theme.name[0].toUpperCase()}${s.theme.name.substring(1)} theme'),
+                      '${s.dynamicTheme ? 'Artwork ambience · ' : ''}${s.theme.name[0].toUpperCase()}${s.theme.name.substring(1)} theme'),
                   trailing: PhosphorAssetIcon.fromMaterialIcon(Icons.chevron_right),
                   onTap: () => openSetting(context, AppearancePage(s: s), 'Appearance')),
               ListTile(
@@ -1019,34 +1019,42 @@ class AppearancePage extends StatelessWidget {
                           selected: s.theme,
                           onChanged: s.setTheme)),
                   SettingsRow(
-                      title: 'Dynamic track colors',
+                      title: 'Artwork ambience',
                       subtitle:
-                          'Adapt the colors to the current track artwork',
+                          'Tint the player and album headers with the artwork',
                       control: CompactSwitch(
-                          label: 'Dynamic track colors',
+                          label: 'Artwork ambience',
                           value: s.dynamicTheme,
                           onChanged: s.setDynamicTheme)),
                 ])
               : ListView(padding: pagePadding, children: [
             const SectionTitle('Theme'),
-            SwitchListTile(
-                title: const Text('Dynamic track colors'),
-                subtitle: const Text(
-                    'Adapt Material 3 colors to the current track artwork'),
-                value: s.dynamicTheme,
-                onChanged: s.setDynamicTheme),
             for (final mode in ThemeMode.values)
               ListTile(
+                  selected: s.theme == mode,
+                  selectedColor: context.studio.foreground,
                   title: Text(mode == ThemeMode.system
                       ? 'System'
                       : mode == ThemeMode.light
                           ? 'Light'
                           : 'Dark'),
-                  subtitle: mode == ThemeMode.system
-                      ? const Text('Follow your device appearance')
+                  subtitle: Text(mode == ThemeMode.system
+                      ? 'Follow your device appearance'
+                      : mode == ThemeMode.light
+                          ? 'Studio Ivory'
+                          : 'Studio Obsidian'),
+                  trailing: s.theme == mode
+                      ? const PhosphorAssetIcon(name: 'check-circle')
                       : null,
-                  trailing: s.theme == mode ? PhosphorAssetIcon.fromMaterialIcon(Icons.check) : null,
-                  onTap: () => s.setTheme(mode))
+                  onTap: () => s.setTheme(mode)),
+            const SizedBox(height: Space.s24),
+            const SectionTitle('Artwork'),
+            SwitchListTile(
+                title: const Text('Artwork ambience'),
+                subtitle: const Text(
+                    'Tint the player and album headers with the current artwork. Off keeps every screen monochrome.'),
+                value: s.dynamicTheme,
+                onChanged: s.setDynamicTheme),
           ])));
 }
 

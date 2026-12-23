@@ -710,16 +710,20 @@ class ToggleGlyph extends StatelessWidget {
   Widget build(BuildContext context) {
     final studio = context.studio;
     final extent = PhosphorAssetIcon.resolve(size);
-    return SizedBox(
-        width: extent,
-        height: extent + 8,
-        child: Stack(alignment: Alignment.topCenter, clipBehavior: Clip.none, children: [
+    // The dot hangs below the glyph without adding height, so a toggle
+    // fits the same button box as its neighbours.
+    return SizedBox.square(
+        dimension: extent,
+        child: Stack(
+            alignment: Alignment.center,
+            clipBehavior: Clip.none,
+            children: [
           PhosphorAssetIcon(
               name: name,
               size: size,
               color: selected ? studio.foreground : studio.foregroundSecondary),
           Positioned(
-              bottom: 0,
+              bottom: -7,
               child: AnimatedOpacity(
                   opacity: selected ? 1 : 0,
                   duration: motionDuration(context, StudioMotion.state),
@@ -769,15 +773,20 @@ class PhosphorAssetIcon extends StatelessWidget {
     final assetName = name.replaceAllMapped(
         RegExp('[A-Z]'), (match) => '-${match.group(0)!.toLowerCase()}');
     final drawn = resolve(size, fixed: fixed);
-    return SvgPicture.asset('assets/icons/phosphor/light/$assetName.svg',
-        width: drawn,
-        height: drawn,
-        excludeFromSemantics: true,
-        colorFilter: ColorFilter.mode(
-            color ??
-                IconTheme.of(context).color ??
-                Theme.of(context).colorScheme.onSurfaceVariant,
-            BlendMode.srcIn));
+    // Like Material's Icon: keep the glyph at its size and centre it when a
+    // parent (an input's prefix slot, a tight button) forces a larger box.
+    return Align(
+        widthFactor: 1,
+        heightFactor: 1,
+        child: SvgPicture.asset('assets/icons/phosphor/light/$assetName.svg',
+            width: drawn,
+            height: drawn,
+            excludeFromSemantics: true,
+            colorFilter: ColorFilter.mode(
+                color ??
+                    IconTheme.of(context).color ??
+                    Theme.of(context).colorScheme.onSurfaceVariant,
+                BlendMode.srcIn)));
   }
 }
 

@@ -1009,9 +1009,9 @@ class _IntroSetupState extends State<_IntroSetup> {
               const SizedBox(height: 4),
               SwitchListTile(
                   contentPadding: EdgeInsets.zero,
-                  title: const Text('Colours from artwork'),
-                  subtitle:
-                      const Text('The app takes on the playing song’s colours'),
+                  title: const Text('Artwork ambience'),
+                  subtitle: const Text(
+                      'The player and album headers take on the artwork’s colours'),
                   value: s.dynamicTheme,
                   onChanged: s.setDynamicTheme),
               const SizedBox(height: 16),

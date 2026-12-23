@@ -191,14 +191,14 @@ class _AnimatedTabStackState extends State<AnimatedTabStack>
     with SingleTickerProviderStateMixin {
   late final AnimationController _controller = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: StudioMotion.player),
+      duration: const Duration(milliseconds: StudioMotion.navigation),
       value: 1);
   late int _previousIndex = widget.index;
   double _direction = 1;
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    _controller.duration = motionDuration(context, StudioMotion.player);
+    _controller.duration = motionDuration(context, StudioMotion.navigation);
   }
 
   @override

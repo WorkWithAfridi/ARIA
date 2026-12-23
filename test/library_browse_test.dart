@@ -165,7 +165,7 @@ void main() {
     await tester.pumpAndSettle();
     final previous = s.dynamicTheme;
     await tester
-        .tap(find.widgetWithText(SwitchListTile, 'Dynamic track colors'));
+        .tap(find.widgetWithText(SwitchListTile, 'Artwork ambience'));
     await tester.pumpAndSettle();
     expect(s.dynamicTheme, !previous);
     await tester.binding.handlePopRoute();

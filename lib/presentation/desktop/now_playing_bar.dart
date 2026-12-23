@@ -117,8 +117,7 @@ class _TransportButtons extends StatelessWidget {
                 tooltip: shortcutLabel('Shuffle (Ctrl+S)'),
                 isSelected: s.shuffle,
                 onPressed: () => s.setShuffle(!s.shuffle),
-                icon: PhosphorAssetIcon.fromMaterialIcon(Icons.shuffle,
-                    color: s.shuffle ? scheme.secondary : null)),
+                icon: ToggleGlyph(name: 'shuffle', selected: s.shuffle)),
           IconButton(
               tooltip: shortcutLabel('Previous (Ctrl+←)'),
               onPressed: () => s.next(-1),
@@ -153,13 +152,11 @@ class _TransportButtons extends StatelessWidget {
                 },
                 isSelected: s.repeatMode != QueueRepeat.off,
                 onPressed: s.cycleRepeat,
-                icon: PhosphorAssetIcon.fromMaterialIcon(
-                    s.repeatMode == QueueRepeat.one
-                        ? Icons.repeat_one
-                        : Icons.repeat,
-                    color: s.repeatMode != QueueRepeat.off
-                        ? scheme.secondary
-                        : null)),
+                icon: ToggleGlyph(
+                    name: s.repeatMode == QueueRepeat.one
+                        ? 'repeat-once'
+                        : 'repeat',
+                    selected: s.repeatMode != QueueRepeat.off)),
         ]));
   }
 }
@@ -326,7 +323,7 @@ class _BarActions extends StatelessWidget {
                       onPressed: () => s.like(s.current),
                       icon: PhosphorAssetIcon.fromMaterialIcon(
                           s.liked ? Icons.favorite : Icons.favorite_border,
-                          color: s.liked ? scheme.secondary : null)),
+                          color: s.liked ? scheme.onSurface : null)),
                   IconButton(
                       tooltip: shortcutLabel('Queue (Ctrl+Q)'),
                       isSelected: desktop.panelOpen &&
@@ -336,7 +333,7 @@ class _BarActions extends StatelessWidget {
                           name: 'queue',
                           color: desktop.panelOpen &&
                                   desktop.panel == DesktopPanel.queue
-                              ? scheme.secondary
+                              ? scheme.onSurface
                               : null)),
                   if (desktop.devices.length > 1)
                     IconButton(
@@ -455,8 +452,7 @@ class _CompactTransport extends StatelessWidget {
           tooltip: shortcutLabel('Shuffle (Ctrl+S)'),
           isSelected: s.shuffle,
           onPressed: () => s.setShuffle(!s.shuffle),
-          icon: PhosphorAssetIcon(
-              name: 'shuffle', color: s.shuffle ? scheme.primary : null)),
+          icon: ToggleGlyph(name: 'shuffle', selected: s.shuffle)),
       IconButton(
           tooltip: shortcutLabel('Previous (Ctrl+←)'),
           onPressed: () => s.next(-1),
@@ -499,10 +495,10 @@ class _CompactTransport extends StatelessWidget {
           },
           isSelected: s.repeatMode != QueueRepeat.off,
           onPressed: s.cycleRepeat,
-          icon: PhosphorAssetIcon(
+          icon: ToggleGlyph(
               name:
                   s.repeatMode == QueueRepeat.one ? 'repeat-once' : 'repeat',
-              color: s.repeatMode != QueueRepeat.off ? scheme.primary : null)),
+              selected: s.repeatMode != QueueRepeat.off)),
     ]);
   }
 }
