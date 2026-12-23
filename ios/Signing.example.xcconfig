@@ -1,0 +1,7 @@
+// Copy to ios/Signing.xcconfig (git-ignored) and set your Apple team ID to
+// build for a device. A free Apple ID works; its apps expire after 7 days.
+// Find the ID in Xcode > Settings > Accounts, or in your certificate's OU.
+DEVELOPMENT_TEAM = YOURTEAMID
+CODE_SIGN_STYLE = Automatic
+// A free team cannot register an ID another team already owns; pick your own:
+// PRODUCT_BUNDLE_IDENTIFIER = com.example.stillwave

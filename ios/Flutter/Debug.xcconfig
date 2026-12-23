@@ -1,2 +1,10 @@
 #include? "Pods/Target Support Files/Pods-Runner/Pods-Runner.debug.xcconfig"
 #include "Generated.xcconfig"
+
+// Your own signing team for device and sideload builds (git-ignored; see
+// ios/Signing.example.xcconfig and docs/IOS.md).
+#include? "../Signing.xcconfig"
+
+// The shared Kotlin core has no x86_64 simulator slice (InnerTubeX publishes
+// iosArm64 and iosSimulatorArm64 only), so simulators are Apple Silicon only.
+EXCLUDED_ARCHS[sdk=iphonesimulator*] = x86_64
