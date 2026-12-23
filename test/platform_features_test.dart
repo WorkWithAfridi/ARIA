@@ -82,6 +82,7 @@ const _iosPreview = <Feature>{
   Feature.mpvEngine,
   Feature.systemMediaControls,
   Feature.pooledPreview,
+  Feature.exclusiveAudioOutput,
 };
 
 const _audioFeatures = <Feature>{

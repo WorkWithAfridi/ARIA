@@ -78,12 +78,29 @@ class NativePreviewEngine implements PreviewEngine {
 /// `StillwavePreviewPlayer.kt`. Each prepared clip is opened paused at its
 /// start so a swipe plays it at once, with a fade in and out.
 class MediaKitPreviewEngine implements PreviewEngine {
-  MediaKitPreviewEngine({mk.Player Function()? create})
+  MediaKitPreviewEngine(
+      {mk.Player Function()? create,
+      this.handOverOutput = false,
+      this.liveOutput = ''})
       : _create = create ??
             (() => mk.Player(
                 configuration: const mk.PlayerConfiguration(
                     bufferSize: 8 * 1024 * 1024, title: 'Stillwave preview')));
   final mk.Player Function() _create;
+
+  /// Parks clips on libmpv's `null` output and gives the real one
+  /// ([liveOutput]) to the clip that plays, one player at a time
+  /// ([Feature.exclusiveAudioOutput]). Opening or closing an output on iOS
+  /// reconfigures the shared audio session, and closing one stops every
+  /// other player that is sounding.
+  final bool handOverOutput;
+
+  /// The `ao` value of the playing clip when [handOverOutput] is set; empty
+  /// is libmpv's default for the platform.
+  final String liveOutput;
+
+  /// The clip whose player holds the real output.
+  String? _live;
   final _players = <String, (mk.Player, Duration)>{};
   final _events = StreamController<PreviewEvent>.broadcast();
   String? _current;
@@ -107,6 +124,7 @@ class MediaKitPreviewEngine implements PreviewEngine {
     final player = _create();
     _players[id] = (player, start);
     try {
+      if (handOverOutput) await _setOutput(player, live: false);
       await player.setVolume(0);
       await player
           .open(
@@ -134,7 +152,18 @@ class MediaKitPreviewEngine implements PreviewEngine {
     final entry = _players[id];
     if (entry == null) return;
     for (final other in _players.entries) {
-      if (other.key != id) unawaited(other.value.$1.pause());
+      if (other.key == id) continue;
+      final pausing = other.value.$1.pause();
+      handOverOutput ? await pausing : unawaited(pausing);
+    }
+    if (handOverOutput && _live != id) {
+      // Close the old output before opening the new one: closing deactivates
+      // the session, which must not happen while the new clip sounds.
+      final previous = _players[_live];
+      if (previous != null) await _setOutput(previous.$1, live: false);
+      await _setOutput(entry.$1, live: true);
+      if (!_players.containsKey(id)) return;
+      _live = id;
     }
     _players[id] = (entry.$1, start);
     _current = id;
@@ -204,8 +233,20 @@ class MediaKitPreviewEngine implements PreviewEngine {
     }
   }
 
+  /// Switches [player] between the real output and `null`. A failure leaves
+  /// the clip silent rather than breaking the feed.
+  Future<void> _setOutput(mk.Player player, {required bool live}) async {
+    final native = player.platform;
+    if (native is! mk.NativePlayer) return;
+    try {
+      await native.setProperty('ao', live ? liveOutput : 'null');
+      await native.command(['ao-reload']);
+    } catch (_) {}
+  }
+
   Future<void> _release(String id) async {
     final entry = _players.remove(id);
+    if (id == _live) _live = null;
     if (id == _current) {
       _current = null;
       _ticker?.cancel();

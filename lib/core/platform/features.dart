@@ -57,6 +57,13 @@ enum Feature {
   /// Explore clips through a pool of parked libmpv players (desktop).
   pooledPreview,
 
+  /// Only one libmpv player holds a real audio output at a time (iOS).
+  /// libmpv's iOS output activates the app's single AVAudioSession when it
+  /// opens and deactivates it when it closes, which stops every other player
+  /// that is sounding. Parked Explore clips therefore wait on libmpv's `null`
+  /// output and the playing one takes the real output over (docs/IOS.md).
+  exclusiveAudioOutput,
+
   /// Downloads saved by Dart file I/O and a bundled ffmpeg (desktop).
   desktopDownloads,
 
@@ -240,6 +247,10 @@ const _featureTable = <Feature, Map<TargetPlatform, FeatureStage>>{
     // clips, so Explore skipped every card. libmpv plays them.
     TargetPlatform.macOS: FeatureStage.stable,
     // iOS (docs/IOS.md): AVPlayer cannot play the WebM/Opus clips either.
+    TargetPlatform.iOS: FeatureStage.preview,
+  },
+  Feature.exclusiveAudioOutput: {
+    // iOS (docs/IOS.md): libmpv's audiounit output owns the audio session.
     TargetPlatform.iOS: FeatureStage.preview,
   },
   Feature.desktopDownloads: {

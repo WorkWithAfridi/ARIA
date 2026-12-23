@@ -107,6 +107,16 @@ Flutter UI and view models (unchanged)
 - **mpv disk cache.** media_kit sets `cache-on-disk=yes`; mpv logs "Failed to
   create file cache" in the sandbox and falls back to memory (64 MB). Harmless,
   but worth pointing `cache-dir` at the app's temp directory.
+- **libmpv owns the audio session.** Its iOS `audiounit` output calls
+  `setCategory`/`setMode`/`setActive:YES` when it opens and
+  `setActive:NO` when it closes; deactivating a session with running audio
+  stops all of it. With several parked Explore players, opening or closing
+  one silenced the clip that was playing after 1–2 s. Under
+  `exclusiveAudioOutput` the preview pool parks clips on `ao=null` and hands
+  the real output over (`ao-reload`), closing the old one before opening the
+  new one. The main player is a single libmpv instance and is unaffected,
+  but anything that adds a second sounding libmpv player must follow the
+  same rule.
 - **No PoTokens yet.** The extractor uses clients that need none (`VISIONOS`
   worked in testing). Port the macOS WKWebView BotGuard relay next.
 - **No SABR.** `SabrInputStream` uses `java.io`/`RandomAccessFile`.
@@ -146,10 +156,11 @@ the app entry with `flutter build ios --config-only --debug` (or any
 | `webmAudio` | preview |
 | `systemMediaControls` | preview |
 | `pooledPreview` | preview |
+| `exclusiveAudioOutput` | preview |
 
 Promote to `stable` (and update `test/platform_features_test.dart` in the same
 commit) after the device checks below pass. Until then a release build can opt
-in with `--dart-define=STILLWAVE_FEATURES=+nativeProvider,+mpvEngine,+webmAudio,+systemMediaControls,+pooledPreview`.
+in with `--dart-define=STILLWAVE_FEATURES=+nativeProvider,+mpvEngine,+webmAudio,+systemMediaControls,+pooledPreview,+exclusiveAudioOutput`.
 
 ## Device checks (manual)
 
@@ -170,6 +181,8 @@ in with `--dart-define=STILLWAVE_FEATURES=+nativeProvider,+mpvEngine,+webmAudio,
 | 2026-12-23 | iPad (9th gen), iOS 27.0.1, Wi-Fi | signed debug build | Builds and signs (personal team); wireless install too slow to finish, device run deferred |
 | 2026-12-23 | iPhone 17 Pro simulator | `ios_preview_test.dart` | Pass. Resolved `webm/opus` clip: ready → playing → ended at the 4 s clip length |
 | 2026-12-23 | iPhone (user) | `flutter run --profile` | Playback works; Explore skipped every card (AVPlayer previews), fixed by `pooledPreview` |
+| 2026-12-23 | iPhone 17 Pro simulator | `ios_preview_test.dart` (hand-over) | Pass. 3 parked clips on `null`/no output; playing clip holds the real output (`pcm` in the simulator), the previous one drops to `null` first |
+| 2026-12-23 | iPhone (user) | Explore after `pooledPreview` | Clips stopped after 1–2 s: parked libmpv outputs reconfiguring the shared session; fixed by `exclusiveAudioOutput`, device re-check pending |
 | 2026-12-23 | macOS host | desktop sidecar tests, Android `compileDebugKotlin` | Pass (13/13) after the `CoreRuntime` refactor |
 
 ## Remaining milestones

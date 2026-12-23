@@ -116,7 +116,9 @@ class MusicSession {
                 : Features.current.has(Feature.nativePreview)
                     ? NativePreviewEngine()
                     : Features.current.has(Feature.pooledPreview)
-                        ? MediaKitPreviewEngine()
+                        ? MediaKitPreviewEngine(
+                            handOverOutput: Features.current
+                                .has(Feature.exclusiveAudioOutput))
                         : JustAudioPreviewEngine());
     if (updateInstaller != null) {
       updates = UpdateViewModel(
