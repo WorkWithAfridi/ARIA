@@ -8,6 +8,7 @@
 - `lib/presentation/` contains view models, screens, and reusable widgets. Follow the existing `part`/`part of` structure when editing Dart files.
 - `android/app/src/main/kotlin/com/workwithafridi/stillwave/` contains the Android platform bridge, Media3 service, and SABR data source. `provider/` contains the proof-of-origin token helpers.
 - `native/core` is the shared Kotlin catalog and DSP; `native/desktop` runs it as the JVM sidecar for Windows and macOS. `windows/runner` (C++) and `macos/Runner` (Swift) implement the shared `stillwave/desktop` host channel.
+- `native/ios` compiles `native/core` with Kotlin/Native into `StillwaveCore.xcframework`; `ios/StillwaveIOS` (a local pod) bridges it to `stillwave/catalog` and implements Now Playing and the audio session. JVM-only runtime pieces live in `native/core/src/jvm`, their iOS twins in `native/core/src/ios` (see `docs/IOS.md`).
 - `docs/STREAMING.md` and `docs/ARCHITECTURE.md` describe the streaming integration and layer boundaries. `docs/WINDOWS.md` and `docs/MACOS.md` cover the desktop platforms.
 - `.claude/skills/` holds task guides for macOS (`macos-platform`, `macos-release`) and shared desktop work (`desktop-sidecar`, `desktop-audio`).
 

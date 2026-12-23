@@ -1,0 +1,180 @@
+# iOS
+
+Stillwave on iPhone and iPad, distributed by sideloading (GitHub Releases,
+AltStore/SideStore, Xcode). No App Store or TestFlight.
+
+iOS is a **preview** platform: every iOS row in `lib/core/platform/features.dart`
+is `FeatureStage.preview`, so debug and profile builds get them and release
+builds do not until they are promoted (see [Feature flags](#feature-flags)).
+
+## Status
+
+Legend: **Device** = verified on a physical device · **Sim** = verified in the
+simulator · **Build** = compiles and links · **Impl** = written, not yet
+verified · **—** = not started.
+
+| Area | State | Notes |
+| --- | --- | --- |
+| App builds | Sim, Build (device) | simulator runs; device build signs with a personal team |
+| Shared Kotlin core as XCFramework | Sim | `native/ios`, `iosArm64` + `iosSimulatorArm64` |
+| Search through the core | Sim | 20 results in ~0.7 s |
+| Stream resolution | Sim | `webm/opus` ~165 kbps via the `VISIONOS` client, no PoToken |
+| libmpv decode (Opus in WebM) | Sim | `null` output in the simulator (no `audiounit` there) |
+| Pause, resume, seek, next | Sim | `integration_test/ios_playback_test.dart` |
+| Gapless auto-advance | Sim | libmpv rolls into the pre-resolved item by itself |
+| Audible output (`audiounit`) | — | device only |
+| Background / locked playback | Impl | `audio` background mode + `.playback` session |
+| Lock screen and Control Center | Impl | `MPNowPlayingInfoCenter`, `MPRemoteCommandCenter` |
+| Interruptions, route changes | Impl | calls and unplugged headphones pause through Dart |
+| PoTokens (WKWebView BotGuard) | — | clients that need no token are used meanwhile |
+| SABR | — | JVM-only today (`java.io` streams) |
+| Equalizer | — | libmpv has `equalizer` only (no shelves/limiter) |
+| Downloads | — | |
+| Explore previews | — | `pooledPreview` not enabled yet |
+| Widgets, App Intents, CarPlay | — | |
+| Release IPA in CI | — | |
+
+## Architecture
+
+iOS adds no second catalog and no second player. It reuses:
+
+```text
+Flutter UI and view models (unchanged)
+  ├─ CatalogPlatform ── MethodChannel 'stillwave/catalog' ── CatalogBridge.swift
+  │                                                       └─ StillwaveCore.xcframework
+  │                                                          (native/core, Kotlin/Native, InnerTubeX iOS)
+  ├─ MpvAudioEngine ── media_kit ── libmpv (media_kit_libs_ios_audio, ao=audiounit)
+  └─ WindowsIntegration ── 'stillwave/desktop' (media / button / seek) ── StillwaveHost.swift
+                                                     ├─ NowPlayingController.swift
+                                                     └─ AudioSessionController.swift
+```
+
+- **Catalog.** `native/core` is the same Kotlin the Android app and the desktop
+  sidecar run. The few JVM-only pieces (OkHttp engine, `ConcurrentHashMap`,
+  `UUID`, clock, `Dispatchers.IO`) sit in `CoreRuntime.kt`, one file per
+  runtime: `native/core/src/jvm` and `native/core/src/ios` (Ktor Darwin,
+  `NSRecursiveLock`, `NSUUID`). InnerTubeX publishes `iosArm64` and
+  `iosSimulatorArm64` variants. `native/ios` compiles the core with
+  Kotlin/Native into a static `StillwaveCore.xcframework`; `StillwaveIosCore`
+  takes a method name and JSON arguments and replies with JSON, using the
+  sidecar's value mapping (`JsonValues.kt`), so Dart's `CatalogPlatform` is
+  unchanged and `Feature.nativeProvider` simply turns it on.
+- **Player.** The desktop `MpvAudioEngine` (gapless through libmpv's playlist,
+  pre-resolve, early-end recovery) is used as is. Opus/WebM plays, so
+  `Feature.webmAudio` is on and the resolver may pick Opus.
+- **System integration.** iOS implements the `media` method of the desktop
+  host channel and sends back `button` and `seek`, so the shared
+  `WindowsIntegration` drives the lock screen exactly as it drives the Windows
+  flyout and macOS Now Playing. `NowPlayingController.swift` is the macOS one
+  adapted for UIKit (no `playbackState` on iOS; the rate carries it).
+- **Audio session.** `.playback` category set at launch (does not interrupt
+  other apps), activated on the first play. An interruption that pauses us, or
+  an unplugged headset, is sent to Dart as a `pause` button; a `shouldResume`
+  interruption end sends `play`. Dart remains the single owner of the play
+  state; the native side never pauses or resumes libmpv itself.
+- **Background queue.** The queue advances in Dart. iOS keeps a process with an
+  active `.playback` session running in the background, so pre-resolving and
+  gapless hand-over work while locked. No silent audio or other keep-alive
+  tricks are used.
+
+### iOS-specific code
+
+| Path | What |
+| --- | --- |
+| `native/ios/build.gradle.kts` | Kotlin/Native build, `installIosCore` copies the XCFramework into the pod |
+| `native/core/src/ios/kotlin/.../CoreRuntime.kt` | Darwin runtime pieces for the core |
+| `native/core/src/ios/kotlin/.../IosCore.kt` | `StillwaveIosCore` (Swift entry), `IosPlatform`, player config in `NSUserDefaults` |
+| `ios/StillwaveIOS/` | local CocoaPod: `StillwavePlugin`, `CatalogBridge`, `StillwaveHost`, `NowPlayingController`, `AudioSessionController` |
+| `ios/Runner/AppDelegate.swift` | registers `StillwavePlugin` |
+| `ios/Runner/Info.plist` | `UIBackgroundModes: audio` |
+| `integration_test/ios_playback_test.dart` | the Phase 0 vertical slice |
+
+## Findings and limitations
+
+- **Simulator has no audio output.** media_kit's iOS simulator libmpv slice
+  is built without the `audiounit` driver (`nm` shows only `lavc`, `null`,
+  `pcm`); `mpv` reports "Audio output audiounit not found". The device slice
+  has it. Audible playback, background, lock screen and interruptions can only
+  be verified on hardware.
+- **No Intel simulator.** InnerTubeX has no `iosX64` variant, so `x86_64` is
+  excluded for simulator SDKs (`ios/Flutter/*.xcconfig`, Podfile).
+- **libmpv filters.** The iOS FFmpeg build has decoders for Opus, Vorbis, FLAC
+  (AAC through AudioToolbox), demuxers `matroska,webm` and `mov,mp4,m4a`, the
+  `https` protocol, and only the `equalizer` and `aresample` audio filters.
+  `LibmpvFilters.probe()` finds `{equalizer}` on iOS. The full desktop chain
+  (`desktopDsp`) is therefore not possible with the stock build.
+- **mpv disk cache.** media_kit sets `cache-on-disk=yes`; mpv logs "Failed to
+  create file cache" in the sandbox and falls back to memory (64 MB). Harmless,
+  but worth pointing `cache-dir` at the app's temp directory.
+- **No PoTokens yet.** The extractor uses clients that need none (`VISIONOS`
+  worked in testing). Port the macOS WKWebView BotGuard relay next.
+- **No SABR.** `SabrInputStream` uses `java.io`/`RandomAccessFile`.
+
+## Build
+
+Requirements: Xcode, CocoaPods (`/opt/homebrew/bin/pod`; a stale gem shim
+earlier on `PATH` breaks Flutter's pod step), JDK 17+, Apple Silicon.
+
+```sh
+# 1. The shared core as an XCFramework, copied into ios/StillwaveIOS/Frameworks
+./android/gradlew -p native/ios installIosCore
+# 2. Simulator
+flutter build ios --simulator --debug
+# 3. Device: copy ios/Signing.example.xcconfig to ios/Signing.xcconfig and set
+#    your team ID (git-ignored), then
+flutter run -d <device>              # USB; Wi-Fi needs flutter drive
+# 4. The vertical slice (simulator: null audio output, see above)
+flutter test integration_test/ios_playback_test.dart -d <simulator>
+```
+
+Run step 1 again after any change under `native/core`.
+
+## Feature flags
+
+| Feature | iOS |
+| --- | --- |
+| `nativeProvider` | preview |
+| `mpvEngine` | preview |
+| `webmAudio` | preview |
+| `systemMediaControls` | preview |
+
+Promote to `stable` (and update `test/platform_features_test.dart` in the same
+commit) after the device checks below pass. Until then a release build can opt
+in with `--dart-define=STILLWAVE_FEATURES=+nativeProvider,+mpvEngine,+webmAudio,+systemMediaControls`.
+
+## Device checks (manual)
+
+1. Play, lock the device, wait through two track changes.
+2. Background the app from the player; use Control Center play/pause/next/seek.
+3. Call the device (or start a Siri request) while playing; playback pauses and
+   resumes after the call if iOS says it should.
+4. Unplug wired headphones / disconnect Bluetooth while playing: it pauses.
+5. Silent switch on: music still plays.
+6. Toggle Wi-Fi ↔ cellular mid-song.
+
+## Verification log
+
+| Date | Device | Check | Result |
+| --- | --- | --- | --- |
+| 2026-12-23 | iPhone 17 Pro simulator, iOS 26.5 | `ios_playback_test.dart` | Pass. Search 20 songs (0.65 s); resolve `webm/opus` via `VISIONOS`; first sound 0.3 s after play; pause holds position; seek 45 s; next; gapless auto-advance (1 libmpv transition); output `null`, codec `opus`, format `mkv` |
+| 2026-12-23 | iPhone 17 Pro simulator | libmpv `ao=audiounit` | Fails: "Audio output audiounit not found" (driver absent from the simulator slice) |
+| 2026-12-23 | iPad (9th gen), iOS 27.0.1, Wi-Fi | signed debug build | Builds and signs (personal team); wireless install too slow to finish, device run deferred |
+| 2026-12-23 | macOS host | desktop sidecar tests, Android `compileDebugKotlin` | Pass (13/13) after the `CoreRuntime` refactor |
+
+## Remaining milestones
+
+1. **Playback on hardware**: run the device checks; promote the four flags.
+2. **PoTokens**: WKWebView BotGuard (adapt `macos/Runner/PoTokenWebView.swift`
+   and the desktop BotGuard relay, in process instead of over the sidecar).
+3. **Explore previews**: enable `pooledPreview` (libmpv pool) and check memory.
+4. **SABR**: move `SabrInputStream` off `java.io` (kotlinx-io), serve it to
+   libmpv through a loopback server bound to `127.0.0.1`.
+5. **Equalizer**: expose the peak `equalizer` rendering; a fuller chain needs a
+   custom libmpv/FFmpeg build.
+6. **Downloads**: original-format files in the app container, background
+   `URLSession`; MP3 off on iOS.
+7. **UI**: safe areas, iPad layouts, haptics, Dynamic Type.
+8. **Release**: unsigned IPA from CI, attached to GitHub Releases, AltStore
+   source; promote flags.
+9. **Extras**: WidgetKit, App Intents, CarPlay (entitlements survive
+   re-signing only on paid teams).
