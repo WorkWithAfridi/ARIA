@@ -171,8 +171,10 @@ class MusicSession {
   WidgetSync? _widgetSync;
   WidgetBridge? _widgets;
 
-  /// True when home screen widgets exist on this platform.
-  bool get hasWidgets => _widgets != null;
+  /// True when home screen widgets exist on this platform. The desktop host
+  /// is a widget bridge too (media controls), but has no home screen.
+  bool get hasWidgets =>
+      _widgets != null && Features.current.has(Feature.homeWidgets);
 
   /// Asks the launcher to add a widget (`nowPlaying` or `start`).
   Future<bool> pinWidget(String widget) async =>

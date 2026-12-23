@@ -258,11 +258,15 @@ class _IntroHeader extends StatelessWidget {
                                   borderRadius: BorderRadius.circular(2)))),
                     ],
                   ])))),
-          SizedBox(
-              width: 72,
+          // At least the back button's width keeps the bar centred; the
+          // desktop button padding needs more, so it may grow.
+          ConstrainedBox(
+              constraints: const BoxConstraints(minWidth: 72),
               child: onSkip == null
                   ? null
-                  : TextButton(onPressed: onSkip, child: const Text('Skip'))),
+                  : TextButton(
+                      onPressed: onSkip,
+                      child: const Text('Skip', maxLines: 1, softWrap: false))),
         ]));
   }
 }
@@ -595,7 +599,7 @@ class _IntroTour extends StatelessWidget {
             const SizedBox(width: 8),
             Expanded(
                 child: Text(
-                    'Your listening history and taste stay on this phone. '
+                    'Your listening history and taste stay on this device. '
                     'Stillwave has no servers and no account.',
                     style: theme.textTheme.bodySmall)),
           ]),
@@ -1257,7 +1261,13 @@ class _IntroCollage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final songs = s.availableTracks.take(9).toList();
+    // A fresh install has no catalog yet: fill from the bundled artwork the
+    // backdrop uses, so the wall is never a grid of blank tiles.
+    final tiles = [
+      ...s.availableTracks
+          .where((song) => song.artworkUrl?.isNotEmpty == true),
+      ...songs,
+    ].take(9).toList();
     final fill = Theme.of(context).colorScheme.surfaceContainerHigh;
     return Padding(
         padding: const EdgeInsets.all(12),
@@ -1270,8 +1280,8 @@ class _IntroCollage extends StatelessWidget {
               for (var i = 0; i < 9; i++)
                 ClipRRect(
                     borderRadius: BorderRadius.circular(8),
-                    child: i < songs.length
-                        ? Art(song: songs[i], size: 160)
+                    child: i < tiles.length
+                        ? Art(song: tiles[i], size: 160)
                         : ColoredBox(color: fill)),
             ]));
   }
