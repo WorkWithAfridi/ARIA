@@ -31,7 +31,8 @@ under `android/app/src/main/kotlin/com/workwithafridi/stillwave/`.
   suites (which must stay green) and the sidecar's Gradle tests, and keep the
   build as a 7-day artifact. `ios.yml` runs the platform and Explore tests and
   builds the Kotlin/Native core and the unsigned IPA (`tool/build_ios.sh`) on
-  `macos-15`, also kept for 7 days.
+  `macos-15`, also kept for 7 days; it runs only on pull requests that touch
+  iOS code and by hand, never on pushes to `main`.
 - **Automatic releases** (`.github/workflows/release.yml`) run on every push to `main`:
   1. Read the conventional commits since the last `v*` tag and pick the bump:
      breaking (`type!:` or `BREAKING CHANGE`) → major, `feat` → minor,
@@ -188,7 +189,7 @@ tool/release_ios.sh      # builds, uploads the IPA, updates SHA256SUMS.txt
 
 `tool/release_ios.sh` refuses to run unless `HEAD` is the release tag, the
 tree is clean and the release exists. `ios.yml` still builds the IPA on iOS
-changes as a check.
+pull requests as a check.
 
 - The script builds `StillwaveCore.xcframework` (`native/ios`), then
   `flutter build ios --release --no-codesign`, checks the version, the `audio`

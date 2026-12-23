@@ -3,14 +3,13 @@
 # publishes.
 name: ios
 
-# On main, only pushes that touch iOS code run it: a releasing push already
-# builds the IPA in release.yml, and every macOS arm64 job competes for the
-# same scarce hosted runners (a run was cancelled after 15 minutes queued).
+# Never on pushes to main: macOS arm64 hosted runners are scarce (queued jobs
+# were cancelled after 15 minutes without a runner), and release IPAs are
+# built on a Mac with tool/release_ios.sh. Pull requests that touch iOS code
+# run it, and it can be started by hand.
 on:
-  pull_request:
   workflow_dispatch:
-  push:
-    branches: [main]
+  pull_request:
     paths:
       - 'ios/**'
       - 'native/**'
