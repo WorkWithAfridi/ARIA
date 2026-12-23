@@ -14,6 +14,12 @@ void main() {
     final loader = FontLoader('Inter')
       ..addFont(rootBundle.load('assets/fonts/InterVariable.ttf'));
     await loader.load();
+    for (final font in const {
+      'Manrope': 'assets/fonts/ManropeVariable.ttf',
+      'SpaceGrotesk': 'assets/fonts/SpaceGrotesk-Variable.ttf'
+    }.entries) {
+      await (FontLoader(font.key)..addFont(rootBundle.load(font.value))).load();
+    }
     final icons = FontLoader('MaterialIcons')
       ..addFont(rootBundle.load('fonts/MaterialIcons-Regular.otf'));
     await icons.load();
@@ -88,7 +94,7 @@ void main() {
               debugShowCheckedModeBanner: false,
               theme: stillwaveTheme(dark ? Brightness.dark : Brightness.light),
               home: RepaintBoundary(key: key, child: page.value)));
-          await tester.pumpAndSettle();
+          await settle(tester);
           expect(tester.takeException(), isNull,
               reason: '${page.key} at ${size.key}');
           if (page.key == 'home' && size.value.width >= 900)
@@ -315,6 +321,18 @@ void main() {
     await tester.pumpWidget(const SizedBox());
     s.dispose();
   });
+}
+
+/// Settles a page; onboarding keeps a slow ambient animation running, so a
+/// bounded pump stands in when the frame never goes idle.
+Future<void> settle(WidgetTester tester) async {
+  try {
+    await tester.pumpAndSettle(
+        const Duration(milliseconds: 100), EnginePhase.sendSemanticsUpdate,
+        const Duration(seconds: 5));
+  } on FlutterError {
+    await tester.pump(const Duration(seconds: 1));
+  }
 }
 
 Future<void> captureUi(

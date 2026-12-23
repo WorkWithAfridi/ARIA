@@ -75,7 +75,7 @@ class _ExplorePageState extends State<ExplorePage> {
     if ((page - state.index).abs() == 1 &&
         motionDuration(context) != Duration.zero) {
       _pages.animateToPage(state.index,
-          duration: motionDuration(context, 380), curve: Curves.easeOutCubic);
+          duration: motionDuration(context, StudioMotion.player), curve: StudioMotion.enter);
     } else {
       _pages.jumpToPage(state.index);
     }
@@ -271,7 +271,7 @@ class ExploreBackdrop extends StatelessWidget {
               ColoredBox(color: Theme.of(context).colorScheme.surface),
               if (current != null)
                 AnimatedSwitcher(
-                    duration: motionDuration(context, 420),
+                    duration: motionDuration(context, StudioMotion.player),
                     child: TrackBackdrop(
                         key: ValueKey(current.song.id),
                         song: current.song,
@@ -546,7 +546,7 @@ class _HeartBurst extends StatelessWidget {
     return TweenAnimationBuilder<double>(
         key: ValueKey(count),
         tween: Tween(begin: 0, end: 1),
-        duration: motionDuration(context, 700),
+        duration: motionDuration(context, StudioMotion.player),
         builder: (context, t, _) {
           final scale = t < .3 ? .6 + t / .3 * .5 : 1.1 - (t - .3) * .15;
           final opacity = t < .6 ? 1.0 : (1 - (t - .6) / .4).clamp(0.0, 1.0);
@@ -654,7 +654,7 @@ class _RailButton extends StatelessWidget {
               tooltip: tooltip,
               onPressed: onPressed,
               icon: AnimatedSwitcher(
-                  duration: motionDuration(context, 180),
+                  duration: motionDuration(context, StudioMotion.state),
                   transitionBuilder: (child, animation) =>
                       ScaleTransition(scale: animation, child: child),
                   child: PhosphorAssetIcon(

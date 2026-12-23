@@ -24,14 +24,8 @@ class Art extends StatelessWidget {
                   .round()
                   .clamp(1, 640)
                   .toInt();
-          final fallback = SizedBox(
-              width: logicalSize,
-              height: logicalSize,
-              child: ColoredBox(
-                  color: const Color(0xFF24373B),
-                  child: showFallbackMark
-                      ? const Center(child: WaveMark(size: 26))
-                      : const SizedBox.shrink()));
+          final fallback =
+              ArtworkPlaceholder(size: logicalSize, mark: showFallbackMark);
           final image = song.artworkUrl != null
               ? Image(
                   image: ResizeImage(
@@ -53,13 +47,7 @@ class Art extends StatelessWidget {
                       fit: BoxFit.cover,
                       semanticLabel: '${song.album} artwork');
           return ClipRRect(
-              borderRadius: BorderRadius.circular(DesktopTokens.enabled
-                  ? (logicalSize <= 64
-                      ? 4
-                      : logicalSize <= 240
-                          ? 6
-                          : 8)
-                  : min(artworkCornerRadius, logicalSize * .2)),
+              borderRadius: BorderRadius.circular(artworkRadius(logicalSize)),
               child: image);
         },
       );
@@ -97,15 +85,7 @@ class ArtistProfileStrip extends StatelessWidget {
                 kind: 'Artist',
                 variant: index,
                 child: artist.artworkUrl == null
-                    ? SizedBox(
-                        width: 88,
-                        height: 88,
-                        child: ColoredBox(
-                            color: Color(0xFF24373B),
-                            child: PhosphorAssetIcon.fromMaterialIcon(
-                                Icons.person,
-                                color: Colors.white,
-                                size: 38)))
+                    ? const ArtworkPlaceholder(size: 88, person: true)
                     : Image(
                         image: ResizeImage(artworkImageProvider(sizedArtworkUrl(artist.artworkUrl, (88 * MediaQuery.devicePixelRatioOf(context)).round())!),
                             width: (88 * MediaQuery.devicePixelRatioOf(context))
@@ -116,15 +96,8 @@ class ArtistProfileStrip extends StatelessWidget {
                         width: 88,
                         height: 88,
                         fit: BoxFit.cover,
-                        errorBuilder: (_, __, ___) => SizedBox(
-                            width: 88,
-                            height: 88,
-                            child: ColoredBox(
-                                color: Color(0xFF24373B),
-                                child: PhosphorAssetIcon.fromMaterialIcon(
-                                    Icons.person,
-                                    color: Colors.white,
-                                    size: 38)))),
+                        errorBuilder: (_, __, ___) =>
+                            const ArtworkPlaceholder(size: 88, person: true)),
               ),
               const SizedBox(height: 8),
               Text(artist.title,
@@ -186,9 +159,9 @@ class HomePage extends StatelessWidget {
                         generated: true,
                         kind: 'Mix'),
                     slide: false)),
-            const SizedBox(height: 2),
+            const SizedBox(height: Space.s4),
             QuickPickGrid(s: s, tracks: feed.quickPicks),
-            const SizedBox(height: 24),
+            const SizedBox(height: Space.s32),
           ]);
         }
 
@@ -207,9 +180,9 @@ class HomePage extends StatelessWidget {
                         generated: true,
                         kind: 'Mix'),
                     slide: false)),
-            const SizedBox(height: 2),
+            const SizedBox(height: Space.s4),
             HomeTrackStrip(s: s, tracks: shelf.tracks.take(8).toList()),
-            const SizedBox(height: 24),
+            const SizedBox(height: Space.s32),
           ]);
           if (index == quickPickIndex) addQuickPicks();
         }
@@ -284,7 +257,7 @@ class HomePage extends StatelessWidget {
                           else if (feed.mix.isNotEmpty) ...[
                             ...compactQuickPicks,
                             _CuratedPlaylistCarousel(s: s, feed: feed),
-                            const SizedBox(height: 24),
+                            const SizedBox(height: Space.s32),
                             ...shelfWidgets,
                           ] else if (!s.catalog.state.loading || s.offline)
                             EmptyView(
@@ -312,7 +285,7 @@ class HomePage extends StatelessWidget {
                                 s: s,
                                 items: feed.artists,
                                 slideNavigation: false),
-                            const SizedBox(height: 24),
+                            const SizedBox(height: Space.s32),
                           ],
                           if (!chipSelected && feed.collections.isNotEmpty) ...[
                             const SectionTitle('Albums & playlists'),
@@ -531,16 +504,16 @@ class _CuratedPlaylistCard extends StatelessWidget {
     return FutureBuilder<Color?>(
         future: _ArtworkColorCache.forSong(cover),
         builder: (context, snapshot) {
+          // A quiet wash of the artwork colour over the surface: the art
+          // leads, the text keeps the theme's foreground contrast.
+          final studio = context.studio;
           final coverColor = Color.lerp(snapshot.data ?? cover.color,
-                  theme.colorScheme.surfaceContainerHigh, .28) ??
-              theme.colorScheme.surfaceContainerHigh;
-          final foreground = ThemeData.estimateBrightnessForColor(coverColor) ==
-                  Brightness.dark
-              ? Colors.white
-              : Colors.black;
+                  studio.surface, .8) ??
+              studio.surface;
+          final foreground = studio.foreground;
           return Material(
               color: coverColor,
-              borderRadius: BorderRadius.circular(20),
+              borderRadius: BorderRadius.circular(Radii.card),
               clipBehavior: Clip.antiAlias,
               child: InkWell(
                   onTap: () => openScreen(
@@ -584,35 +557,25 @@ class _CuratedPlaylistCard extends StatelessWidget {
                             child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  Text('PERSONALIZED',
+                                  Text('Made for you',
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
-                                      style: theme.textTheme.labelSmall
-                                          ?.copyWith(
-                                              letterSpacing: .7,
-                                              color: foreground.withValues(
-                                                  alpha: .72))),
+                                      style: theme.textTheme.labelMedium),
                                   const SizedBox(height: 4),
                                   Text(shelf.title,
                                       maxLines: 2,
                                       overflow: TextOverflow.ellipsis,
-                                      style: theme.textTheme.titleSmall
-                                          ?.copyWith(
-                                              color: foreground,
-                                              fontWeight: FontWeight.w700)),
+                                      style: theme.textTheme.titleLarge
+                                          ?.copyWith(color: foreground)),
                                   Expanded(
                                       child: Align(
                                           alignment: Alignment.topLeft,
                                           child: Text(shelf.hint,
                                               maxLines: 2,
                                               overflow: TextOverflow.ellipsis,
-                                              style: theme.textTheme.bodySmall
-                                                  ?.copyWith(
-                                                      color:
-                                                          foreground.withValues(
-                                                              alpha: .78))))),
+                                              style: theme.textTheme.bodySmall))),
                                   Row(children: [
-                                    IconButton.filledTonal(
+                                    IconButton.filled(
                                         tooltip: 'Play ${shelf.title}',
                                         visualDensity: VisualDensity.compact,
                                         onPressed: () => s.playFromCollection(
@@ -620,7 +583,7 @@ class _CuratedPlaylistCard extends StatelessWidget {
                                             source: QueueSource(
                                                 'Home', shelf.title)),
                                         icon: const PhosphorAssetIcon(
-                                            name: 'play')),
+                                            name: 'play-fill', size: 20)),
                                     IconButton(
                                         tooltip: 'Save as a playlist',
                                         visualDensity: VisualDensity.compact,
@@ -834,52 +797,42 @@ class _QuickPickTile extends StatelessWidget {
   final Song song;
   final List<Song> collection;
 
+  /// A flat surface tile: the artwork carries the colour, the shell stays
+  /// monochrome.
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return FutureBuilder<Color?>(
-        future: _ArtworkColorCache.forSong(song),
-        builder: (context, snapshot) {
-          final background = Color.lerp(snapshot.data ?? song.color,
-              theme.colorScheme.surfaceContainerHighest, .42)!;
-          final foreground = ThemeData.estimateBrightnessForColor(background) ==
-                  Brightness.dark
-              ? Colors.white
-              : Colors.black;
-          return Material(
-              color: background,
-              borderRadius: BorderRadius.circular(16),
-              clipBehavior: Clip.antiAlias,
-              child: InkWell(
-                  onTap: () => s.playFromCollection(song, collection,
-                      source: const QueueSource('Home', 'Quick picks')),
-                  child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 8),
-                      child: Row(children: [
-                        Art(song: song, size: 44),
-                        const SizedBox(width: 9),
-                        Expanded(
-                            child: Column(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                              Text(song.title,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: theme.textTheme.bodyMedium?.copyWith(
-                                      fontWeight: FontWeight.w600,
-                                      color: foreground)),
-                              Text(song.artist,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: theme.textTheme.bodySmall?.copyWith(
-                                      color: foreground.withValues(alpha: .72)))
-                            ])),
-                        const SizedBox(width: 4),
-                        PhosphorAssetIcon(
-                            name: 'play', size: 20, color: foreground)
-                      ]))));
-        });
+    final studio = context.studio;
+    return Material(
+        color: studio.surface,
+        borderRadius: BorderRadius.circular(Radii.control),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+            onTap: () => s.playFromCollection(song, collection,
+                source: const QueueSource('Home', 'Quick picks')),
+            child: Padding(
+                padding: const EdgeInsets.all(Space.s8),
+                child: Row(children: [
+                  Art(song: song, size: 44),
+                  const SizedBox(width: Space.s12),
+                  Expanded(
+                      child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                        Text(song.title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.titleSmall),
+                        Text(song.artist,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.bodySmall)
+                      ])),
+                  const SizedBox(width: Space.s4),
+                  PhosphorAssetIcon(
+                      name: 'play-fill', size: 18, color: studio.foreground)
+                ]))));
   }
 }
 
@@ -929,13 +882,12 @@ class SectionHeading extends StatelessWidget {
             child: Text(title,
                 style: _compact
                     ? Theme.of(context).textTheme.titleMedium
-                    : Theme.of(context)
-                        .textTheme
-                        .titleLarge
-                        ?.copyWith(fontSize: 18))),
+                    : Theme.of(context).textTheme.titleLarge)),
         TextButton(
             onPressed: onAction,
-            child: Text(_compact && action == 'View all' ? 'Show all' : action,
-                style: const TextStyle(fontSize: 12)))
+            style: TextButton.styleFrom(
+                foregroundColor: context.studio.foregroundSecondary,
+                textStyle: Theme.of(context).textTheme.labelLarge),
+            child: Text(_compact && action == 'View all' ? 'Show all' : action))
       ]);
 }

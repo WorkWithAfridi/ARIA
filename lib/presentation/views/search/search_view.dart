@@ -319,7 +319,7 @@ class _SearchPageState extends State<SearchPage> {
                       ChipWrap(spacing: 16, children: [
                         for (final song in s.topArtistSongs())
                           InkWell(
-                              borderRadius: BorderRadius.circular(40),
+                              customBorder: const CircleBorder(),
                               onTap: () => openArtist(context, s, song),
                               child: SizedBox(
                                   width: 80,
@@ -626,7 +626,7 @@ class _SearchPageState extends State<SearchPage> {
         ChipWrap(spacing: 16, children: [
           for (final hit in artists.take(artistCap))
             InkWell(
-                borderRadius: BorderRadius.circular(40),
+                customBorder: const CircleBorder(),
                 onTap: () => _openHit(context, s, hit),
                 child: SizedBox(
                     width: 80,
@@ -731,12 +731,7 @@ QueueSource _searchSource(MusicSession s) {
 
 Widget _hitImage(BuildContext context, SearchHit hit, double size) {
   final url = hit.artworkUrl;
-  const placeholderColor = Color(0xFF24373B);
-  if (url == null) {
-    return ColoredBox(
-        color: placeholderColor,
-        child: Center(child: WaveMark(size: size / 2)));
-  }
+  if (url == null) return ArtworkPlaceholder(size: size);
   final pixels = (size * MediaQuery.devicePixelRatioOf(context)).round();
   return Image(
       image: ResizeImage(artworkImageProvider(sizedArtworkUrl(url, pixels)!),
@@ -744,9 +739,7 @@ Widget _hitImage(BuildContext context, SearchHit hit, double size) {
       width: size,
       height: size,
       fit: BoxFit.cover,
-      errorBuilder: (_, __, ___) => ColoredBox(
-          color: placeholderColor,
-          child: Center(child: WaveMark(size: size / 2))));
+      errorBuilder: (_, __, ___) => ArtworkPlaceholder(size: size));
 }
 
 Widget _searchHitTile(BuildContext context, SearchHit hit,
@@ -854,12 +847,7 @@ List<Widget> _libraryMatchesBlock(
             variant: collectionArtworkVariant(item.id),
             child: item.tracks.isNotEmpty
                 ? Art(song: item.tracks.first, size: 48)
-                : const SizedBox(
-                    width: 48,
-                    height: 48,
-                    child: ColoredBox(
-                        color: Color(0xFF24373B),
-                        child: Center(child: WaveMark(size: 24))))),
+                : const ArtworkPlaceholder(size: 48)),
         title: Text(item.title, maxLines: 1, overflow: TextOverflow.ellipsis),
         subtitle: Text(
             item.hint.trim().isEmpty
@@ -877,7 +865,7 @@ final _cardButton = FilledButton.styleFrom(
     minimumSize: const Size(0, 40),
     padding: const EdgeInsets.symmetric(horizontal: 14),
     textStyle: const TextStyle(
-        fontFamily: 'Manrope', fontSize: 14, fontWeight: FontWeight.w600));
+        fontFamily: StudioFonts.body, fontSize: 14, fontWeight: FontWeight.w600));
 
 /// The best match for the query: large artwork, its kind, and quick actions.
 /// Flat, like [TrackRow]; only the buttons carry fill.
@@ -921,9 +909,7 @@ class _TopResultCard extends StatelessWidget {
                 kind: artist ? 'Artist' : kindLabel,
                 variant: collectionArtworkVariant(hit.id),
                 child: hit.artworkUrl == null
-                    ? const ColoredBox(
-                        color: Color(0xFF24373B),
-                        child: Center(child: WaveMark(size: 32)))
+                    ? ArtworkPlaceholder(person: artist)
                     : Image(
                         image: ResizeImage(
                             artworkImageProvider(
@@ -938,11 +924,11 @@ class _TopResultCard extends StatelessWidget {
     // Flat like TrackRow: no filled card over the shared artwork backdrop.
     return Material(
         color: Colors.transparent,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(Radii.control),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
             key: const ValueKey('top-result'),
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: BorderRadius.circular(Radii.control),
             onTap: open,
             child: Padding(
                 padding: const EdgeInsets.all(8),
@@ -1050,35 +1036,48 @@ class _MoodBrowseState extends State<_MoodBrowse> {
               padding: EdgeInsets.symmetric(vertical: 8),
               child: LinearProgressIndicator(minHeight: 2));
     }
+    // Neutral surface tiles; the provider's colour survives as a small
+    // marker so moods stay recognisable without tinting the shell.
     Widget tile(String title, VoidCallback onTap, {int? color}) {
-      final base = color != null
-          ? Color(color | 0xFF000000)
-          : Theme.of(context).colorScheme.secondaryContainer;
+      final studio = context.studio;
+      final radius = BorderRadius.circular(_compact ? 8 : Radii.control);
+      final label = Text(title,
+          maxLines: _compact ? 2 : 1,
+          overflow: TextOverflow.ellipsis,
+          style: Theme.of(context).textTheme.titleSmall);
       return Material(
-          color: base.withValues(alpha: .35),
-          borderRadius: BorderRadius.circular(_compact ? 8 : 14),
+          color: studio.surface,
+          borderRadius: radius,
           child: InkWell(
-              borderRadius: BorderRadius.circular(_compact ? 8 : 14),
+              borderRadius: radius,
               onTap: onTap,
               child: Padding(
                   padding: _compact
                       ? const EdgeInsets.all(12)
-                      : const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-                  child: _compact
-                      ? SizedBox(
-                          height: 48,
-                          child: Align(
-                              alignment: Alignment.topLeft,
-                              child: Text(title,
-                                  maxLines: 2,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
-                                      fontSize: 14,
-                                      fontWeight: FontWeight.w700))))
-                      : Text(title,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(fontWeight: FontWeight.w600)))));
+                      : const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+                  child: Row(
+                      crossAxisAlignment: _compact
+                          ? CrossAxisAlignment.start
+                          : CrossAxisAlignment.center,
+                      children: [
+                        Container(
+                            width: 4,
+                            height: _compact ? 40 : 20,
+                            decoration: BoxDecoration(
+                                color: color != null
+                                    ? Color(color | 0xFF000000)
+                                    : studio.borderStrong,
+                                borderRadius: BorderRadius.circular(2))),
+                        const SizedBox(width: Space.s12),
+                        Expanded(
+                            child: _compact
+                                ? SizedBox(
+                                    height: 48,
+                                    child: Align(
+                                        alignment: Alignment.topLeft,
+                                        child: label))
+                                : label),
+                      ]))));
     }
 
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

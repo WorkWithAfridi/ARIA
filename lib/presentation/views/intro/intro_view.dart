@@ -34,9 +34,9 @@ class _EntryPageState extends State<EntryPage> {
           builder: (context, state) {
             _maybeShowWhatsNew(state);
             return AnimatedSwitcher(
-                duration: motionDuration(context, 320),
-                switchInCurve: Curves.easeOutCubic,
-                switchOutCurve: Curves.easeInCubic,
+                duration: motionDuration(context, StudioMotion.player),
+                switchInCurve: StudioMotion.enter,
+                switchOutCurve: StudioMotion.exit,
                 layoutBuilder: (current, previous) =>
                     Stack(fit: StackFit.expand, children: [
                       for (final child in previous) IgnorePointer(child: child),
@@ -152,9 +152,9 @@ class _IntroFlowState extends State<IntroFlow> {
         final twoColumn = _compact && desktopCard &&
             MediaQuery.sizeOf(context).width >= 1000;
         final step = AnimatedSwitcher(
-            duration: motionDuration(context, 280),
-            switchInCurve: Curves.easeOutCubic,
-            switchOutCurve: Curves.easeInCubic,
+            duration: motionDuration(context, StudioMotion.navigation),
+            switchInCurve: StudioMotion.enter,
+            switchOutCurve: StudioMotion.exit,
             transitionBuilder: (child, animation) {
               final incoming = child.key == content.key ? 1.0 : -1.0;
               return FadeTransition(
@@ -249,7 +249,7 @@ class _IntroHeader extends StatelessWidget {
                       if (i > 0) const SizedBox(width: 6),
                       Expanded(
                           child: AnimatedContainer(
-                              duration: motionDuration(context, 240),
+                              duration: motionDuration(context, StudioMotion.state),
                               height: 4,
                               decoration: BoxDecoration(
                                   color: i <= page
@@ -333,8 +333,8 @@ class _IntroBackdropState extends State<_IntroBackdrop>
         ClipRect(
             child: TweenAnimationBuilder<double>(
                 tween: Tween(end: widget.sharp ? 3 : 30),
-                duration: motionDuration(context, 420),
-                curve: Curves.easeOutCubic,
+                duration: motionDuration(context, StudioMotion.player),
+                curve: StudioMotion.enter,
                 builder: (context, sigma, child) => ImageFiltered(
                     imageFilter:
                         ui.ImageFilter.blur(sigmaX: sigma, sigmaY: sigma),
@@ -452,9 +452,7 @@ class _FeatureRow extends StatelessWidget {
                       child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                        Text(title,
-                            style: theme.textTheme.bodyLarge?.copyWith(
-                                fontSize: 15, fontWeight: FontWeight.w600)),
+                        Text(title, style: theme.textTheme.titleMedium),
                         if (subtitle != null) ...[
                           const SizedBox(height: 2),
                           Text(subtitle!,
@@ -900,7 +898,7 @@ class _ArtistTile extends StatelessWidget {
                   child: Stack(children: [
                     Positioned.fill(
                         child: AnimatedContainer(
-                            duration: motionDuration(context, 180),
+                            duration: motionDuration(context, StudioMotion.state),
                             padding: EdgeInsets.all(picked ? 3 : 0),
                             decoration: BoxDecoration(
                                 shape: BoxShape.circle,
@@ -942,6 +940,7 @@ class _ArtistTile extends StatelessWidget {
                   ? '?'
                   : artist.title.trim().characters.first.toUpperCase(),
               style: TextStyle(
+                  fontFamily: StudioFonts.display,
                   fontSize: 20,
                   fontWeight: FontWeight.w700,
                   color: scheme.onSecondaryContainer))));
@@ -1244,8 +1243,7 @@ Widget _onboardingScope(BuildContext context, Widget child) {
                   minimumSize: const Size(0, 44),
                   padding: padding,
                   shape: shape,
-                  textStyle: theme.textTheme.labelLarge
-                      ?.copyWith(fontSize: 14, fontWeight: FontWeight.w600))),
+                  textStyle: theme.textTheme.labelLarge)),
           textButtonTheme: TextButtonThemeData(
               style: TextButton.styleFrom(
                   minimumSize: const Size(0, 44), padding: padding))),

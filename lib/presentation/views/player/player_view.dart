@@ -171,8 +171,9 @@ class _NowPlayingState extends State<NowPlaying> {
                                   tooltip: 'Close player',
                                   onPressed: () =>
                                       Navigator.of(context).maybePop(),
-                                  icon: PhosphorAssetIcon.fromMaterialIcon(
-                                      Icons.expand_more)),
+                                  icon: PhosphorAssetIcon(
+                                      name: 'caret-down',
+                                      color: context.studio.foreground)),
                               title: Text(
                                   _compact
                                       ? 'Playing from ${s.playback.state.source?.label ?? 'your music'}'
@@ -181,13 +182,12 @@ class _NowPlayingState extends State<NowPlaying> {
                                       ? Theme.of(context).textTheme.bodySmall
                                       : null),
                               centerTitle: true,
-                              foregroundColor: Colors.white,
                               backgroundColor: Colors.transparent,
                               surfaceTintColor: Colors.transparent,
                               forceMaterialTransparency: true,
                               elevation: 0,
                               scrolledUnderElevation: 0,
-                              systemOverlayStyle: SystemUiOverlayStyle.light,
+                              systemOverlayStyle: studioOverlayStyle(context),
                               flexibleSpace: const _PlayerDismissSwipe(
                                   child: SizedBox.expand()),
                               actions: [
@@ -195,13 +195,16 @@ class _NowPlayingState extends State<NowPlaying> {
                                     tooltip:
                                         s.liked ? 'Unlike track' : 'Like track',
                                     onPressed: () => s.like(s.current),
-                                    icon: PhosphorAssetIcon.fromMaterialIcon(s.liked
-                                        ? Icons.favorite
-                                        : Icons.favorite_border)),
+                                    isSelected: s.liked,
+                                    icon: PhosphorAssetIcon(
+                                        name: s.liked ? 'heart-fill' : 'heart',
+                                        color: context.studio.foreground)),
                                 IconButton(
                                     tooltip: 'Player options',
                                     onPressed: _showPlayerOptions,
-                                    icon: PhosphorAssetIcon.fromMaterialIcon(Icons.more_horiz)),
+                                    icon: PhosphorAssetIcon(
+                                        name: 'dots-three',
+                                        color: context.studio.foreground)),
                               ]),
                           if (_lyricsMode) ...[
                             SliverFillRemaining(
@@ -360,16 +363,17 @@ class _PlayerCoverImageState extends State<_PlayerCoverImage> {
             fit: BoxFit.cover,
             errorBuilder: (_, __, ___) => placeholder);
     if (widget.pixels == null) {
-      return MotionSwitcher(duration: 300, slide: widget.slide, child: child);
+      return MotionSwitcher(
+          duration: StudioMotion.player, slide: widget.slide, child: child);
     }
     return AnimatedSwitcher(
-        duration: motionDuration(context, 560),
+        duration: motionDuration(context, StudioMotion.player),
         layoutBuilder: (current, previous) =>
             Stack(fit: StackFit.expand, children: [
               ...previous,
               if (current != null) current,
             ]),
-        switchInCurve: Curves.easeOutCubic,
+        switchInCurve: StudioMotion.enter,
         child: child);
   }
 }
@@ -392,7 +396,8 @@ class _CoverPlayerContent extends StatelessWidget {
         ? (_compact
             ? (screen.height - 360).clamp(240.0, 440.0).toDouble()
             : min(width * .4, 340.0))
-        : min(width * .64, 250.0).clamp(190.0, 250.0).toDouble();
+        // The flagship: the cover leads the screen.
+        : min(width * .86, 340.0).clamp(200.0, 340.0).toDouble();
     final theme = Theme.of(context);
     final art = Center(
         child: Semantics(
@@ -418,19 +423,22 @@ class _CoverPlayerContent extends StatelessWidget {
                                     slide: s.playback.state.trackSlide *
                                         .18))))))));
     final titles = [
-      Text(s.current.title,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          textAlign: TextAlign.center,
-          style: theme.textTheme.headlineSmall?.copyWith(
-              fontWeight: _compact ? FontWeight.w700 : FontWeight.w600,
-              fontSize: _compact ? 24 : null)),
-      const SizedBox(height: 2),
+      MotionSwitcher(
+          duration: StudioMotion.state,
+          child: Text(s.current.title,
+              key: ValueKey(s.current.id),
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.center,
+              style: _compact
+                  ? theme.textTheme.headlineMedium?.copyWith(fontSize: 24)
+                  : theme.textTheme.displaySmall)),
+      const SizedBox(height: Space.s4),
       Center(
           child: _PlayerArtistLink(
               session: s,
               song: s.current,
-              style: theme.textTheme.titleSmall,
+              style: theme.textTheme.bodyLarge,
               centered: true)),
     ];
     final lyricsPreview = SizedBox(
@@ -577,9 +585,9 @@ class _PlayerLyricsPreview extends StatelessWidget {
                         height: 56,
                         child: Center(
                             child: AnimatedSwitcher(
-                                duration: motionDuration(context, 300),
-                                switchInCurve: Curves.easeOutCubic,
-                                switchOutCurve: Curves.easeInCubic,
+                                duration: motionDuration(context, StudioMotion.player),
+                                switchInCurve: StudioMotion.enter,
+                                switchOutCurve: StudioMotion.exit,
                                 transitionBuilder: (child, animation) =>
                                     FadeTransition(
                                         opacity: animation,
@@ -657,9 +665,8 @@ class MiniPlaybackDock extends StatelessWidget {
           session: s,
           aspects: const [SessionAspect.progress],
           builder: (context) {
-            final scheme = Theme.of(context).colorScheme;
             return Material(
-                color: scheme.surfaceContainer,
+                color: context.studio.surfaceElevated,
                 child: Padding(
                     padding: const EdgeInsets.fromLTRB(20, 8, 20, 6),
                     child: Column(mainAxisSize: MainAxisSize.min, children: [
@@ -667,9 +674,7 @@ class MiniPlaybackDock extends StatelessWidget {
                           value: s.busy
                               ? null
                               : (s.position / s.duration).clamp(0, 1),
-                          minHeight: 2,
-                          color: scheme.primary,
-                          backgroundColor: scheme.outlineVariant),
+                          minHeight: 2),
                       const SizedBox(height: 10),
                       Row(children: [
                         Expanded(
@@ -689,7 +694,7 @@ class MiniPlaybackDock extends StatelessWidget {
                         IconButton(
                             tooltip: 'Previous',
                             onPressed: () => s.next(-1),
-                            icon: PhosphorAssetIcon.fromMaterialIcon(Icons.skip_previous)),
+                            icon: const PhosphorAssetIcon(name: 'skip-back')),
                         IconButton.filled(
                             tooltip: s.playing ? 'Pause' : 'Play',
                             onPressed: s.busy ? null : s.toggle,
@@ -697,7 +702,7 @@ class MiniPlaybackDock extends StatelessWidget {
                         IconButton(
                             tooltip: 'Next',
                             onPressed: () => s.next(),
-                            icon: PhosphorAssetIcon.fromMaterialIcon(Icons.skip_next)),
+                            icon: const PhosphorAssetIcon(name: 'skip-forward')),
                       ]),
                     ])));
           }));
@@ -816,7 +821,7 @@ class _SyncedLyricsListState extends State<_SyncedLyricsList> {
       _controller.position.ensureVisible(line,
           alignment: .5,
           duration: motionDuration(context, milliseconds),
-          curve: Curves.easeInOutCubicEmphasized);
+          curve: StudioMotion.standard);
     });
   }
 
@@ -848,32 +853,32 @@ class _SyncedLyricsListState extends State<_SyncedLyricsList> {
                 padding: const EdgeInsets.symmetric(vertical: 18),
                 child: AnimatedSlide(
                     offset: Offset(0, slideY),
-                    duration: motionDuration(context, 440),
-                    curve: Curves.easeInOutCubicEmphasized,
+                    duration: motionDuration(context, StudioMotion.player),
+                    curve: StudioMotion.standard,
                     child: AnimatedScale(
                         scale: scale,
                         alignment: Alignment.center,
-                        duration: motionDuration(context, 440),
-                        curve: Curves.easeInOutCubicEmphasized,
+                        duration: motionDuration(context, StudioMotion.player),
+                        curve: StudioMotion.standard,
                         child: AnimatedOpacity(
                             opacity: opacity,
-                            duration: motionDuration(context, 360),
-                            curve: Curves.easeOutCubic,
+                            duration: motionDuration(context, StudioMotion.player),
+                            curve: StudioMotion.enter,
                             child: Center(
                                 child: AnimatedDefaultTextStyle(
-                                    duration: motionDuration(context, 440),
-                                    curve: Curves.easeInOutCubicEmphasized,
+                                    duration: motionDuration(context, StudioMotion.player),
+                                    curve: StudioMotion.standard,
                                     textAlign: TextAlign.center,
                                     style: Theme.of(context)
                                         .textTheme
-                                        .titleLarge!
+                                        .headlineMedium!
                                         .copyWith(
-                                            fontSize: 25,
+                                            fontSize: 24,
                                             fontWeight: focused
                                                 ? FontWeight.w700
-                                                : FontWeight.w500,
+                                                : FontWeight.w600,
                                             color: color,
-                                            height: 1.18),
+                                            height: 32 / 24),
                                     child: Text(widget.lines[index].text)))))));
           })
       ])));
@@ -953,8 +958,9 @@ class _PlaybackControlsState extends State<PlaybackControls> {
                         decoration: BoxDecoration(
                             borderRadius: BorderRadius.circular(8),
                             border: Border.all(
+                                width: 2,
                                 color: ring
-                                    ? Theme.of(context).colorScheme.primary
+                                    ? context.studio.foreground
                                     : Colors.transparent)),
                         child: bar),
                     if (_hoverX != null && canScrub && width > 0)
@@ -1052,14 +1058,14 @@ class _PlaybackControlsState extends State<PlaybackControls> {
                                     progress: progress,
                                     playedColor: theme.colorScheme.primary,
                                     unplayedColor: theme.colorScheme.onSurface
-                                        .withValues(alpha: .78)))))));
+                                        .withValues(alpha: .24)))))));
               });
             }),
             Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
               Text(fmt((_scrubPosition ?? s.position.toDouble()).round()),
-                  style: Theme.of(context).textTheme.bodySmall),
+                  style: Theme.of(context).textTheme.labelSmall),
               Text(fmt(s.duration),
-                  style: Theme.of(context).textTheme.bodySmall)
+                  style: Theme.of(context).textTheme.labelSmall)
             ]),
             const SizedBox(height: 8),
             Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
@@ -1069,14 +1075,12 @@ class _PlaybackControlsState extends State<PlaybackControls> {
                   onPressed: () {
                     s.setShuffle(!s.shuffle);
                   },
-                  icon: PhosphorAssetIcon.fromMaterialIcon(Icons.shuffle,
-                      color: s.shuffle
-                          ? Theme.of(context).colorScheme.secondary
-                          : null)),
+                  icon: ToggleGlyph(name: 'shuffle', selected: s.shuffle)),
               IconButton(
                   tooltip: _hint('Previous', 'Ctrl+←'),
                   onPressed: () => s.next(-1),
-                  icon: PhosphorAssetIcon.fromMaterialIcon(Icons.skip_previous)),
+                  icon: PhosphorAssetIcon(
+                      name: 'skip-back', size: 28, color: context.studio.foreground)),
               IconButton.filled(
                   tooltip: s.busy
                       ? 'Loading'
@@ -1097,20 +1101,17 @@ class _PlaybackControlsState extends State<PlaybackControls> {
                                           .onPrimary))))
                       : TransportIcon(playing: s.playing),
                   style: IconButton.styleFrom(
-                      minimumSize: Size.square(_compact ? 48 : 68),
-                      maximumSize: Size.square(_compact ? 48 : 68),
-                      backgroundColor: _compact
-                          ? Theme.of(context).colorScheme.onSurface
-                          : null,
-                      foregroundColor: _compact
-                          ? Theme.of(context).colorScheme.surface
-                          : null,
+                      minimumSize: Size.square(_compact ? 48 : 72),
+                      maximumSize: Size.square(_compact ? 48 : 72),
                       shape: const CircleBorder()),
                   iconSize: _compact ? 24 : 32),
               IconButton(
                   tooltip: _hint('Next', 'Ctrl+→'),
                   onPressed: () => s.next(),
-                  icon: PhosphorAssetIcon.fromMaterialIcon(Icons.skip_next)),
+                  icon: PhosphorAssetIcon(
+                      name: 'skip-forward',
+                      size: 28,
+                      color: context.studio.foreground)),
               IconButton(
                   tooltip: _hint(switch (s.repeatMode) {
                     QueueRepeat.off => 'Repeat queue',
@@ -1119,13 +1120,11 @@ class _PlaybackControlsState extends State<PlaybackControls> {
                   }, 'Ctrl+R'),
                   isSelected: s.repeatMode != QueueRepeat.off,
                   onPressed: s.cycleRepeat,
-                  icon: PhosphorAssetIcon.fromMaterialIcon(
-                      s.repeatMode == QueueRepeat.one
-                          ? Icons.repeat_one
-                          : Icons.repeat,
-                      color: s.repeatMode != QueueRepeat.off
-                          ? Theme.of(context).colorScheme.secondary
-                          : null))
+                  icon: ToggleGlyph(
+                      name: s.repeatMode == QueueRepeat.one
+                          ? 'repeat-once'
+                          : 'repeat',
+                      selected: s.repeatMode != QueueRepeat.off))
             ])
           ]));
 }

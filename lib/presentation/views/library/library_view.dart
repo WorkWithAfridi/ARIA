@@ -1558,8 +1558,14 @@ class _CollectionPageState extends State<CollectionPage> {
                           padding: EdgeInsets.all(20),
                           child: Center(child: CircularProgressIndicator())),
                   ]);
+        // Albums and playlists wash their own cover behind the header;
+        // artists and lists stay on the canvas.
+        final backdrop = kind == 'Album' || kind == 'Playlist' || kind == 'Mix'
+            ? cover ?? list.firstOrNull
+            : null;
         return DetailFrame(
             s: s,
+            backdropSong: backdrop,
             showTitle: groups || (kind == 'Favorites' && !_compact) || downloads,
             section: groups || (kind == 'Favorites' && !_compact),
             title: kind == 'Mix'
@@ -1905,10 +1911,9 @@ class _AddTracksSheetState extends State<_AddTracksSheet> {
           Padding(
               padding: const EdgeInsets.fromLTRB(16, 0, 8, 8),
               child: Row(children: [
-                const Expanded(
+                Expanded(
                     child: Text('Add tracks',
-                        style: TextStyle(
-                            fontSize: 18, fontWeight: FontWeight.w600))),
+                        style: Theme.of(context).textTheme.titleLarge)),
                 TextButton(
                     onPressed: () => Navigator.pop(c),
                     child: const Text('Done')),
@@ -2179,15 +2184,16 @@ class CollectionHeader extends StatelessWidget {
                 coverTrack: coverTrack));
         final details =
             Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(kind == 'Mix' ? 'PLAYLIST' : kind.toUpperCase(),
-              style: theme.textTheme.labelSmall?.copyWith(
-                  letterSpacing: 1.6,
-                  color: theme.colorScheme.onSurfaceVariant)),
-          const SizedBox(height: 6),
+          Text(kind == 'Mix' ? 'Playlist' : kind,
+              style: theme.textTheme.labelLarge
+                  ?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
+          const SizedBox(height: Space.s4),
           Text(title,
               maxLines: 3,
               overflow: TextOverflow.ellipsis,
-              style: theme.textTheme.headlineLarge),
+              style: wide
+                  ? theme.textTheme.displayMedium
+                  : theme.textTheme.headlineLarge),
           if (subtitle.trim().isNotEmpty &&
               subtitle.toLowerCase() != kind.toLowerCase()) ...[
             const SizedBox(height: 10),
@@ -2220,12 +2226,27 @@ class CollectionHeader extends StatelessWidget {
         CollectionDescription(text: description),
         const SizedBox(height: 12),
       ],
-      if (onAddTracks != null ||
+      if (onPlay != null ||
+          onAddTracks != null ||
           (onSave != null && !isSaved) ||
           (onDelete != null && isSaved) ||
           onCopy != null ||
           onDownload != null)
-        Row(spacing: 12, children: [
+        Wrap(
+            spacing: Space.s8,
+            runSpacing: Space.s8,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+          if (onPlay != null)
+            FilledButton.icon(
+                onPressed: tracks.isEmpty ? null : onPlay,
+                icon: const PhosphorAssetIcon(name: 'play-fill', size: 20),
+                label: const Text('Play')),
+          if (onShuffle != null)
+            FilledButton.tonalIcon(
+                onPressed: tracks.isEmpty ? null : onShuffle,
+                icon: const PhosphorAssetIcon(name: 'shuffle', size: 20),
+                label: const Text('Shuffle')),
           if (onAddTracks != null)
             TextButton.icon(
                 onPressed: onAddTracks,
@@ -2234,21 +2255,13 @@ class CollectionHeader extends StatelessWidget {
           if (onSave != null && !isSaved)
             FilledButton.tonalIcon(
                 onPressed: onSave,
-                style: FilledButton.styleFrom(
-                    shape: RoundedRectangleBorder(
-                        borderRadius:
-                            BorderRadius.circular(artworkCornerRadius))),
-                icon: PhosphorAssetIcon.fromMaterialIcon(
-                    Icons.bookmark_add_outlined),
+                icon: const PhosphorAssetIcon(name: 'bookmark-simple', size: 20),
                 label: Text(artist ? 'Follow' : 'Save')),
           if (onDelete != null && isSaved)
             FilledButton.tonalIcon(
                 onPressed: onDelete,
-                style: FilledButton.styleFrom(
-                    shape: RoundedRectangleBorder(
-                        borderRadius:
-                            BorderRadius.circular(artworkCornerRadius))),
-                icon: PhosphorAssetIcon.fromMaterialIcon(Icons.check),
+                icon: const PhosphorAssetIcon(
+                    name: 'bookmark-simple-fill', size: 20),
                 label: Text(artist ? 'Following' : 'Added to library')),
           if (onCopy != null)
             TextButton.icon(
@@ -2256,12 +2269,9 @@ class CollectionHeader extends StatelessWidget {
                 icon:
                     PhosphorAssetIcon.fromMaterialIcon(Icons.copy_all_outlined),
                 label: const Text('Save a copy')),
-          if (onDownload != null) ...[
-            const Spacer(),
-            _downloadButton(),
-          ],
+          if (onDownload != null) _downloadButton(),
         ]),
-      const SizedBox(height: 24),
+      const SizedBox(height: Space.s24),
     ]);
   }
 }
