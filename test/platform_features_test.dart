@@ -81,6 +81,7 @@ const _iosPreview = <Feature>{
   Feature.webmAudio,
   Feature.mpvEngine,
   Feature.systemMediaControls,
+  Feature.pooledPreview,
 };
 
 const _audioFeatures = <Feature>{

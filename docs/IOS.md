@@ -30,7 +30,7 @@ verified · **—** = not started.
 | SABR | — | JVM-only today (`java.io` streams) |
 | Equalizer | — | libmpv has `equalizer` only (no shelves/limiter) |
 | Downloads | — | |
-| Explore previews | — | `pooledPreview` not enabled yet |
+| Explore previews | Sim | `pooledPreview`: libmpv pool; AVPlayer skipped every WebM/Opus card |
 | Widgets, App Intents, CarPlay | — | |
 | Release IPA in CI | — | |
 
@@ -88,6 +88,7 @@ Flutter UI and view models (unchanged)
 | `ios/Runner/AppDelegate.swift` | registers `StillwavePlugin` |
 | `ios/Runner/Info.plist` | `UIBackgroundModes: audio` |
 | `integration_test/ios_playback_test.dart` | the Phase 0 vertical slice |
+| `integration_test/ios_preview_test.dart` | Explore's pooled libmpv previews |
 
 ## Findings and limitations
 
@@ -137,10 +138,11 @@ Run step 1 again after any change under `native/core`.
 | `mpvEngine` | preview |
 | `webmAudio` | preview |
 | `systemMediaControls` | preview |
+| `pooledPreview` | preview |
 
 Promote to `stable` (and update `test/platform_features_test.dart` in the same
 commit) after the device checks below pass. Until then a release build can opt
-in with `--dart-define=STILLWAVE_FEATURES=+nativeProvider,+mpvEngine,+webmAudio,+systemMediaControls`.
+in with `--dart-define=STILLWAVE_FEATURES=+nativeProvider,+mpvEngine,+webmAudio,+systemMediaControls,+pooledPreview`.
 
 ## Device checks (manual)
 
@@ -159,6 +161,8 @@ in with `--dart-define=STILLWAVE_FEATURES=+nativeProvider,+mpvEngine,+webmAudio,
 | 2026-12-23 | iPhone 17 Pro simulator, iOS 26.5 | `ios_playback_test.dart` | Pass. Search 20 songs (0.65 s); resolve `webm/opus` via `VISIONOS`; first sound 0.3 s after play; pause holds position; seek 45 s; next; gapless auto-advance (1 libmpv transition); output `null`, codec `opus`, format `mkv` |
 | 2026-12-23 | iPhone 17 Pro simulator | libmpv `ao=audiounit` | Fails: "Audio output audiounit not found" (driver absent from the simulator slice) |
 | 2026-12-23 | iPad (9th gen), iOS 27.0.1, Wi-Fi | signed debug build | Builds and signs (personal team); wireless install too slow to finish, device run deferred |
+| 2026-12-23 | iPhone 17 Pro simulator | `ios_preview_test.dart` | Pass. Resolved `webm/opus` clip: ready → playing → ended at the 4 s clip length |
+| 2026-12-23 | iPhone (user) | `flutter run --profile` | Playback works; Explore skipped every card (AVPlayer previews), fixed by `pooledPreview` |
 | 2026-12-23 | macOS host | desktop sidecar tests, Android `compileDebugKotlin` | Pass (13/13) after the `CoreRuntime` refactor |
 
 ## Remaining milestones
@@ -166,7 +170,7 @@ in with `--dart-define=STILLWAVE_FEATURES=+nativeProvider,+mpvEngine,+webmAudio,
 1. **Playback on hardware**: run the device checks; promote the four flags.
 2. **PoTokens**: WKWebView BotGuard (adapt `macos/Runner/PoTokenWebView.swift`
    and the desktop BotGuard relay, in process instead of over the sidecar).
-3. **Explore previews**: enable `pooledPreview` (libmpv pool) and check memory.
+3. **Explore previews**: check the libmpv pool (3 players) for memory on a device.
 4. **SABR**: move `SabrInputStream` off `java.io` (kotlinx-io), serve it to
    libmpv through a loopback server bound to `127.0.0.1`.
 5. **Equalizer**: expose the peak `equalizer` rendering; a fuller chain needs a
