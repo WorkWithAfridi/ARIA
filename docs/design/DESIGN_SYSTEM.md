@@ -1,227 +1,274 @@
-# Stillwave design system
+# Stillwave Studio — design system
 
-The rules every screen follows. This documents what the app already does
-(audited from `lib/core/theme/app_theme.dart`, `lib/core/motion/app_motion.dart`
-and `lib/presentation/widgets/common_widgets.dart`) and fixes the decisions an
-agent must not re-open. If a rule here conflicts with a screen, fix the screen.
-If a screen needs something new, add it here and to the theme first, then use it.
+Stillwave's visual language is **Stillwave Studio**: the [Afridi Studio](#afridi-studio-baseline)
+signature system adapted for a music product. It is the default for every
+current and future screen. If a rule here conflicts with a screen, fix the
+screen. If a screen needs something new, add it here and to the tokens first,
+then use it.
 
-**Read this before any UI change.** `.github/agents/flutter-ui.agent.md` links here.
+**Read this before any UI change.** The companion files in this folder:
+
+| File | What it holds |
+| --- | --- |
+| [DESIGN_TOKENS.json](DESIGN_TOKENS.json) | Canonical Studio tokens plus Stillwave's documented overrides |
+| [COMPONENT_CATALOG.md](COMPONENT_CATALOG.md) | Every shared widget, its contract and states. Reuse before creating |
+| [SCREEN_INVENTORY.md](SCREEN_INVENTORY.md) | Every screen, sheet and overlay with source location and migration status |
+| [SCREEN_SPECIFICATIONS.md](SCREEN_SPECIFICATIONS.md) | Per-screen layout, states, responsiveness and acceptance checks |
+| [MOTION_SYSTEM.md](MOTION_SYSTEM.md) | Durations, curves, primitives and reduced motion |
+| [PLATFORM_ADAPTATIONS.md](PLATFORM_ADAPTATIONS.md) | Phone, desktop compact, wide/TV, macOS specifics |
+| [ACCESSIBILITY.md](ACCESSIBILITY.md) | Contrast table, targets, semantics, text scaling |
+| [DESIGN_DECISIONS.md](DESIGN_DECISIONS.md) | Dated decisions and every override of the Studio baseline |
+| [MIGRATION_STATUS.md](MIGRATION_STATUS.md) | What was migrated, how it was verified, what is deferred |
+
+Code: `lib/core/theme/studio_tokens.dart` (raw values, `StudioColors`,
+`Space`, `Radii`, `StudioMotion`, `StudioFonts`), `lib/core/theme/app_theme.dart`
+(the `ThemeData` adapter), `lib/core/theme/desktop_tokens.dart` (compact
+desktop scale), `lib/core/motion/app_motion.dart` (motion primitives),
+`lib/presentation/widgets/common_widgets.dart` (shared widgets).
 
 ## 1. Principles
 
-1. **Flat and artwork-led.** The blurred current-track artwork is the
-   background. Content sits directly on it: no filled cards, no card groups,
-   no borders around lists or sections. Structure comes from spacing, type
-   weight and artwork, not from boxes. (Settings, Library, track rows and
-   collection headers all follow this.)
-2. **Fill is for actions.** The only filled shapes are buttons, the play
-   button on a row, chips, and inputs. If a block of content wants a container,
-   it probably wants a heading instead.
-3. **One shape language.** Rounded rectangles for controls, expressive
-   silhouettes for collection art, circles only for artists and play buttons.
-   No stadium/pill outlined buttons.
-4. **Use the theme, never a literal.** Colors come from `ColorScheme`, text from
-   `TextTheme`, shapes and sizes from the tokens below. Palette adapts to the
-   current track, so hard-coded colors break theming.
-5. **Calm motion, always skippable.** Short eased transitions that vanish under
-   reduced motion.
-6. **Handle incomplete data.** Missing artwork, subtitle, duration or id must
-   still render a tidy row (placeholder art, kind as subtitle), never a blank
-   gap or a dangling separator like `Artist ·`.
-7. **Accessible by default.** 44 to 48 dp touch targets, tooltips on icon-only
-   buttons, readable at large text, no meaning carried by color alone.
+1. **Monochrome shell, artwork-led colour.** Black dominates Obsidian,
+   near-white dominates Ivory. Album artwork supplies nearly all of the
+   colour. The tab shell (Home, Search, Library, Settings, lists, tools) sits
+   on the plain canvas; only the player, album and playlist headers and the
+   Explore feed carry artwork ambience.
+2. **Fill is for actions.** Filled shapes are buttons, chips, inputs and a
+   few quiet surfaces (Quick picks tiles, status strips, the mini player).
+   No card around every block, no nested containers, no card per track row.
+3. **One geometry.** 8 compact, 12 controls, 16 cards and artwork, 24 sheets
+   and dialogs, circles for artists and round transport buttons. Not every
+   control is a pill.
+4. **Tokens, never literals.** Colours come from `ColorScheme` and
+   `context.studio`, type from `TextTheme`, sizes from `Space`, `Radii`,
+   `DesktopTokens`. The only raw values live in `studio_tokens.dart` and
+   `app_theme.dart` (see §8 for documented content exceptions).
+5. **Purposeful motion.** 100/180/250/350 ms, eased, skippable under reduced
+   motion. Nothing waits on an animation.
+6. **Handle incomplete data.** Missing artwork, subtitle, duration or id
+   renders a tidy row (`ArtworkPlaceholder`, kind as subtitle), never a gap.
+7. **Accessible by default.** WCAG 2.2 AA contrast, 48 dp targets (44 minimum
+   inside dense rows), tooltips on icon-only buttons, state never carried by
+   colour alone.
 
 ## 2. Foundations
 
-### Color
-- Seed: `defaultThemeSeedColor` (`0xFFC4F000`) through
-  `ColorScheme.fromSeed(..., DynamicSchemeVariant.expressive)`. With Dynamic
-  theme on (default) the seed follows the current artwork; dark is the default.
-- Use roles, not shades: `onSurface` (text), `onSurfaceVariant` (secondary text,
-  icons), `primary` (accent, selected state), `secondaryContainer` (tonal
-  fills), `surfaceContainerHigh` (inputs, chips), `outline` (dividers).
-- The only allowed literal color is the artwork placeholder `0xFF24373B`
-  with a `WaveMark` on it. Mood tiles may use the provider's own tile color.
-- Text over artwork relies on the backdrop gradient (`TrackBackdrop`), so never
-  place text on raw artwork without a scrim.
+### Colour
+
+Two independently designed themes. Use roles, not shades.
+
+| Role | Obsidian (dark) | Ivory (light) | Access |
+| --- | --- | --- | --- |
+| Canvas | `#080808` | `#F3F4F2` | `scheme.surface`, `studio.canvas` |
+| Surface | `#121212` | `#FFFFFF` | `scheme.surfaceContainerLow`, `studio.surface` |
+| Surface elevated | `#181818` | `#FAFAFA` | `scheme.surfaceContainer`, `studio.surfaceElevated` |
+| Surface interactive | `#242424` | `#E9EBE8` | `scheme.surfaceContainerHigh`, `secondaryContainer`, `studio.surfaceInteractive` |
+| Foreground | `#F5F5F5` | `#161616` | `scheme.onSurface`, `studio.foreground` |
+| Secondary foreground | `#A3A3A3` | `#545B55` | `scheme.onSurfaceVariant`, `studio.foregroundSecondary` |
+| Muted foreground | `#8A8A8A` | `#616760` | `studio.foregroundMuted` |
+| Subtle border | `#292929` | `#D8DBD6` | `scheme.outlineVariant`, `studio.border` |
+| Strong border | `#737373` | `#828981` | `scheme.outline`, `studio.borderStrong` |
+| Primary action | `#F5F5F5` | `#161616` | `scheme.primary`, `studio.action` |
+| On primary action | `#080808` | `#FFFFFF` | `scheme.onPrimary`, `studio.onAction` |
+| Negative (text-safe) | `#F08A82` | `#B8352E` | `scheme.error`, `studio.negative` |
+| Positive / warning / info | `#70D991` / `#E8B04F` / `#8FB3D9` | `#1A7F45` / `#8A5B00` / `#3B5B7E` | `studio.positive` … |
+
+- `scheme.primary` is ink/paper, never a hue. Selected, playing and liked
+  states use the foreground plus a shape change (filled glyph, dot, weight,
+  surface fill).
+- `scheme.secondary` is the secondary foreground (grey). Never use it as a
+  "selected" accent.
+- **Artwork ambience** (`studio.artworkAmbience`, the *Artwork ambience*
+  preference, persisted as `dynamicTheme`): when on, `TrackBackdrop` washes a
+  blurred cover behind the player and album/playlist headers under a heavy
+  canvas gradient. Off, every surface is canvas. Artwork never reseeds
+  `ColorScheme`. `studio.ambient` carries the extracted colour for subtle
+  washes such as the curated card (mixed 80 % toward the surface).
+- The brand green `StudioPalette.brand` (`#C4F000`) stays in the logo asset
+  and as the Android widget's fallback seed. It is not an interface accent.
+- Text over artwork always sits on a scrim or the backdrop gradient.
 
 ### Typography
-- Body and UI: **Manrope**. Wordmark only (`Brand`): **Space Grotesk**.
-- Theme styles: `headlineLarge` 28/700 (page titles via `Page`), `titleLarge`
-  20/700, `bodyLarge` 16, `bodyMedium` 14 (line height 1.35), `bodySmall` 12
-  (secondary color).
-- Section headings use `SectionTitle` (`titleLarge` at 18). Row title 15 (600
-  when active), row subtitle 12 or 13 in `onSurfaceVariant`.
-- Do not introduce other sizes. Allowed: 12, 13, 14, 15, 16, 18, 20, 28.
+
+Manrope for editorial headings, Inter for everything else, Space Grotesk for
+the wordmark only (`Brand`). All three are bundled in `assets/fonts/` under
+the SIL OFL (`THIRD_PARTY_NOTICES.md`); no runtime downloads. Fallbacks
+(`StudioFonts.fallback`): Noto Sans, Noto Sans Bengali, Roboto, SF Pro Text,
+Segoe UI, so non-Latin scripts render with platform faces.
+
+| Role | Size / line | Family | Theme slot | Typical use |
+| --- | --- | --- | --- | --- |
+| Display | 48/56 | Manrope 700 | `displayLarge` | Reserved for hero moments |
+| H1 | 36/44 | Manrope 700 | `displayMedium` | Wide collection titles |
+| H2 | 28/36 | Manrope 700 | `displaySmall`, `headlineLarge` | Page titles, Now Playing title |
+| H3 | 22/30 | Manrope 700 | `headlineMedium`, `headlineSmall` | Dialog titles, lyrics |
+| Title | 18/26 | Manrope 700 | `titleLarge` | Section headings (`SectionTitle`), card titles |
+| Body | 16/24 | Inter 400 | `bodyLarge` | Body copy, artist line on the player |
+| Row | 15/22 | Inter 500 (600 current) | `bodyLarge` at 15 | Song row titles |
+| Secondary | 14/20 | Inter 400 | `bodyMedium` | Supporting text |
+| Row subtitle | 13/18 | Inter 400 | `listTileTheme.subtitleTextStyle` | Row subtitles |
+| Label | 12/16 | Inter 500–600 | `labelMedium`, `labelSmall`, `bodySmall` | Metadata, nav labels |
+| Strong UI | 14–16 | Inter 600 | `titleSmall`, `titleMedium`, `labelLarge` | Buttons, row titles in tiles |
+
+- `labelSmall` uses tabular figures: timestamps, durations, counts.
+- Do not shrink text to fit; use `maxLines` + ellipsis and let rows grow.
+- Compact desktop sizes come from `DesktopTokens` (§9); families are the same.
 
 ### Spacing and layout
-- Page gutter 16 (`pagePadding` = 16, 8, 16, 16). Page header padding 16/12.
-- Vertical rhythm: 8 between a heading and its content, 16 between sections,
-  24 after a page's last block. Gaps inside a row 12, between buttons 8.
-- Content is centered with a 1120 max width (`contentWidth`). Wide layout
-  (navigation rail, two-column settings) starts at 760.
-- Never nest scrollables without a bounded height. Horizontal strips use a
-  fixed height (112 for avatar strips).
+
+- Four-unit rhythm: `Space.s4 … s96` (4, 8, 12, 16, 20, 24, 32, 40, 48, 64,
+  80, 96).
+- Page gutter 16 on phones (`pagePadding`), 24 on the compact desktop.
+- Vertical rhythm: 4–8 heading → content, 32 between Home sections, 16–24
+  between settings groups, 24 after the last block.
+- Content max width 1120 (`contentWidth`); wide layout (rail, two columns)
+  from 760.
+- Horizontal strips have a fixed height; never nest unbounded scrollables.
 
 ### Shape
+
 | Use | Radius |
 | --- | --- |
-| Buttons, chips | 12 (theme default, do not override) |
-| Collection action buttons | `artworkCornerRadius` 14 |
-| Track and list row press area | 16 |
-| Text inputs | 16 |
-| Bottom sheets | 24 (top corners) |
-| Song artwork | `artworkCornerRadius` 14 |
-| Collection artwork | `collectionArtworkFrame` silhouette (below) |
-| Artist avatar | circle (`ClipOval`) |
+| Compact: small row art (≤ 56), tooltips, tags | `Radii.compact` 8 |
+| Controls: buttons, inputs, chips, menus, row press areas, mid art (≤ 120) | `Radii.control` 12 |
+| Cards and artwork (> 120), curated card, mini player | `Radii.card` 16 |
+| Bottom sheets, phone dialogs | `Radii.sheet` 24 |
+| Artists, round transport buttons, row play button | circle |
 
-Collection art (albums, playlists, mixes, artists) is clipped by
-`collectionArtworkFrame(kind:, variant:)`. The variant is derived from the id
-with `collectionArtworkVariant`, so the same item always has the same shape.
-Songs always use the rounded square.
+Artwork radius follows size through `artworkRadius(size)`. Collection art is
+clipped by `collectionArtworkFrame`: artists are circles, everything else a
+rounded square.
 
 ### Iconography
-- Phosphor **light** SVGs in `assets/icons/phosphor/light/`, drawn through
-  `PhosphorAssetIcon` (or `PhosphorAssetIcon.fromMaterialIcon` which maps a
-  Material `Icons.*` to its Phosphor file; add the mapping when you add an icon).
-- Never use `Icon(Icons.x)` directly. Sizes: 24 default, 20 inside buttons,
-  18 for inline remove/close, 36 for empty states.
+
+- Phosphor **light** SVGs in `assets/icons/phosphor/light/`, drawn by
+  `PhosphorAssetIcon` (or `.fromMaterialIcon`, which maps a Material icon to
+  a Phosphor file). Never `Icon(Icons.x)` directly.
+- Filled glyphs mark selection and the primary playback actions:
+  `house-fill`, `magnifying-glass-bold`, `music-notes-fill`, `sparkle-fill`
+  for the selected tab, `heart-fill`, `bookmark-simple-fill`, `play-fill`,
+  `pause-fill`.
+- Sizes: 24 default, 20 inside buttons, 16–18 inline, 36 empty states.
 - Icon-only buttons always set `tooltip`.
 
 ### Elevation
-None. `shadowColor` is transparent and surface tint is off everywhere. Depth is
-the blurred backdrop plus opacity. Never add `elevation` or `BoxShadow`.
+
+Flat. No `elevation`, no `BoxShadow`. Depth comes from the surface ladder
+(canvas → surface → elevated → interactive) and the 1 px subtle border on
+floating surfaces (mini player, menus, status strips). No backdrop blur on
+chrome.
 
 ## 3. Components
 
-Use these; do not build parallel versions.
+The full contracts are in [COMPONENT_CATALOG.md](COMPONENT_CATALOG.md).
 
 ### Buttons
-| Role | Widget | Notes |
+| Role | Widget | Look |
 | --- | --- | --- |
-| Primary action on a screen or block | `FilledButton.icon` | Play, Open, Create. One per group. |
-| Secondary action beside it | `FilledButton.tonalIcon` | Shuffle, Queue, Follow, Following, Save. |
-| Tertiary or inline | `TextButton.icon` / `TextButton` | See all, Add tracks, Clear history, Retry. |
-| Icon only | `IconButton` | 48 dp; `IconButton.filledTonal` with `CircleBorder` for a row's play button. |
-| Destructive confirm | `FilledButton` inside the dialog | Label names the action ("Delete", "Remove all"). |
+| Primary action of a group | `FilledButton.icon` / `IconButton.filled` | Ink (Ivory) or paper (Obsidian), on-action glyph |
+| Secondary beside it | `FilledButton.tonalIcon` / `IconButton.filledTonal` | Interactive surface, foreground text |
+| Tertiary / inline | `TextButton(.icon)` | Foreground text, no fill |
+| Icon only | `IconButton` | 48 dp, secondary glyph, tooltip |
+| Destructive confirm | `FilledButton` in an `AppDialog` | Label names the action |
 
-Rules:
-- **No `OutlinedButton`.** Outlined stadium buttons do not exist in this app.
-- Buttons are the theme's rounded rectangle. Do not pass a `shape` unless it is
-  `artworkCornerRadius` in a collection header.
-- Every button that has an icon uses the `.icon` constructor with a Phosphor
-  icon at size 20. Labels are sentence case, one or two words.
-- State toggles keep the same button and swap icon and label: Follow (bookmark)
-  becomes Following (check), both `tonalIcon`. Never swap to a different style.
-- Inside a compact block (for example the Search top result) use the shared
-  compact variant: minimum height 40, horizontal padding 14, 14/600 text
-  (`_cardButton` in `search_view.dart`). Everywhere else keep the theme size
-  (min 48 x 44).
+- One primary per group. No `OutlinedButton` in new code (the theme keeps a
+  quiet bordered fallback).
+- Do not pass a `shape` or colours to theme buttons; use the theme.
+- State toggles keep the same button and swap icon and label (Follow →
+  Following with `bookmark-simple-fill`).
+- Inside a compact block use `_cardButton` (40 high, 14 padding).
 
 ### Lists and rows
-- **Song row:** `TrackRow` (64 artwork, title, "By artist", optional download,
-  round tonal play button). Long-press opens track actions. Use it for every
-  list of songs, including search, queue, library and playlists.
-- **Collection row** (album, artist, playlist, mix): `ListTile` with
-  `contentPadding: EdgeInsets.zero`, 48 artwork in `collectionArtworkFrame`,
-  one-line title, one-line subtitle `Kind · detail` (just `Kind` when there is
-  no detail), optional trailing `IconButton`.
-- **Artwork card** (grids and shelves): `ArtworkCard`; avatars in strips are
-  72 circles with a one-line 12px label, 80 wide.
-- Dividers are the theme divider, used sparingly. Prefer spacing.
+- **Song row:** `TrackRow` — 56 art (`Radii.compact`), title 15/22, "By
+  artist" 13/18, optional download, `_RowPlayButton`. The current song gets a
+  surface fill, a waveform glyph and a 600 title; the playing song's button
+  becomes an ink pause. Long-press opens track actions.
+- **Collection row:** `ListTile` with 48 art in `collectionArtworkFrame`,
+  `Kind · detail` subtitle.
+- **Artwork card:** `ArtworkCard` (grids and shelves); title `titleSmall`
+  500, subtitle 13 secondary.
+- **Quick pick tile:** neutral `studio.surface`, 12 radius, 44 art.
 
 ### Sections
-- A section is `SectionTitle` plus its content plus 16 of space. A section that
-  can show more has a trailing `TextButton('See all')` on the title row.
-- Previews cap their length (songs 5, rows 4, avatars 8) and link to the full
-  list instead of growing the page.
-- Order a page by relevance to the user, not by data source: the thing they
-  asked for first, supporting material after, owned or recent items last unless
-  that is the page's purpose.
+`SectionTitle` (or `SectionHeading` with a View all action) + content + 32.
+Previews cap their length and link to the full list.
 
 ### Chips and filters
-`ChoiceChip` for a single selected filter, `ActionChip` for one-shot actions
-(More, suggestions). Theme gives them a 12 radius, no border, and a tinted fill
-when selected. Selected chips show a check; keep that.
+`ChoiceChip` for single selection, `ActionChip` for one-shot actions. A
+selected chip inverts to the action colour and shows a check.
 
 ### Inputs
-`TextField` with the theme decoration (filled, 16 radius, accent border on
-focus). Leading Phosphor icon, trailing clear button when non-empty.
+Theme `TextField`: interactive fill, 12 radius, 1.5 px foreground border on
+focus, negative border on error, leading Phosphor icon, clear button when
+non-empty.
 
 ### Page frame
-- Tab pages use `Page(title:, child:)`. Pushed pages use `DetailFrame`
-  (transparent app bar, backdrop, mini-player and navigation kept). Both give
-  the standard header with the wordmark; do not build your own.
-- Wrap tab content in `SessionView(aspects: ...)` with only the aspects the
-  screen displays.
-- Empty, loading and error states: `EmptyView(title:, message:, icon:, action:)`,
-  a centered `CircularProgressIndicator`, and an error `EmptyView` with a Retry
-  `TextButton`. Never leave a blank screen.
-- Transient feedback: `SnackBar`. Confirmations of destructive actions:
-  `AlertDialog`. Choices and pickers: modal bottom sheet (24 top radius, drag
-  handle).
+- Tab pages: `Page(title:, child:)`. Pushed pages: `DetailFrame` (pass
+  `backdropSong` only for album/playlist headers). Settings-style pages use
+  `section`/`narrow`.
+- `SessionView(aspects: ...)` with only the aspects shown.
+- States: `EmptyView`, centred `CircularProgressIndicator`, error `EmptyView`
+  or `StatePanel` with a recovery action. Inline notices use `Surface`.
+- Feedback: floating `SnackBar` (ink on canvas). Destructive confirmation:
+  `AppDialog`. Pickers: modal bottom sheet (24 radius, drag handle).
 
 ### Featured block ("Top result")
-A flat, artwork-led row: 96 artwork (rounded square for songs, collection
-silhouette for albums and playlists, circle for artists), `titleLarge` title,
-`Kind · detail` subtitle, then compact buttons: primary `FilledButton.icon`
-(Play for a song, Open otherwise) plus at most one `FilledButton.tonalIcon`
-(Queue, Follow or Following). No surface fill and no border; the whole row is
-tappable with a 16 radius press area. Use this shape for any single hero
-result, never a boxed card.
+Flat artwork-led row: 96 art, `titleLarge` title, `Kind · detail`, compact
+primary + at most one tonal button. No fill, no border.
 
 ## 4. Motion
-- Durations come from `motionDuration(context, ms)`, which returns zero under
-  reduced motion. Entrances 220 to 340, press 100, switchers 180 to 240, tab
-  stack 320.
-- Curves: `easeOutCubic` in, `easeInCubic` out, `easeInOutCubicEmphasized` for
-  tab and route moves.
-- Primitives: `Entrance` (fade and 8 dp rise), `MotionSwitcher`, press scale
-  .965 on artwork cards, `TransportIcon`, `WaveMark`.
-- Do not animate per playback tick or per list row beyond `Entrance`.
+See [MOTION_SYSTEM.md](MOTION_SYSTEM.md). Durations come from
+`motionDuration(context, StudioMotion.x)`: `press` 100, `state` 180,
+`navigation` 250, `player` 350. Curves: `StudioMotion.enter`, `.exit`,
+`.standard`. Primitives: `Entrance`, `MotionSwitcher`, `TransportIcon`,
+`AnimatedTabStack`, `_PressMotion`, `ToggleGlyph`.
 
 ## 5. Interaction and accessibility
-- Minimum target 44 dp (theme buttons 48 x 44, icon buttons 48).
-- Selected, followed, liked and playing states are conveyed by icon or label
-  change as well as color.
-- Long-press is a shortcut, never the only path to an action.
-- Swipe actions (remove) always offer Undo.
-- Respect large text: rows use `Expanded` and one-line ellipsis, buttons wrap
-  with `Wrap`, never fixed-width labels.
-- Offline mode is a first-class state: say so, and still show what is owned.
+See [ACCESSIBILITY.md](ACCESSIBILITY.md). Targets 48 dp (44 minimum in dense
+rows); selected, liked, playing and toggled states change shape as well as
+colour; long-press is never the only path; swipe removals offer Undo; large
+text reflows (`Wrap`, `Expanded`, ellipsis); offline is a first-class state.
 
 ## 6. Voice
-Short, plain, sentence case. Name the object ("Remove from recently opened"),
-not "Are you sure". Counts read `51 songs`, `3 tracks`. No exclamation marks.
+Short, plain, sentence case. Name the object ("Remove from recently
+opened"). Counts read `51 songs`. No exclamation marks. No uppercase badges.
 
 ## 7. Checklist before you finish a UI change
-- [ ] Reused `TrackRow`, `ArtworkCard`, `SectionTitle`, `EmptyView`, `Page` or
-      `DetailFrame` instead of rebuilding them.
-- [ ] Buttons follow section 3 (no `OutlinedButton`, tonal for secondary).
-- [ ] Only theme colors, text styles and the radius table; icons through
-      `PhosphorAssetIcon` with tooltips.
-- [ ] No filled card behind content; no elevation.
-- [ ] Missing artwork, subtitle and id render cleanly.
-- [ ] Loading, empty, error and offline states exist.
-- [ ] Reduced motion and large text still work; widget test added or updated.
+- [ ] Reused `TrackRow`, `ArtworkCard`, `SectionTitle`, `EmptyView`, `Page`,
+      `DetailFrame`, `ArtworkPlaceholder`, `ToggleGlyph`.
+- [ ] Only theme roles, `Space`, `Radii`, `StudioMotion`; no raw colours or
+      font sizes in feature code.
+- [ ] One primary button per group; tonal for the rest.
+- [ ] Both themes checked (`build/ui-review/{dark,light}`), phone and desktop.
+- [ ] State not carried by colour alone; tooltips on icon buttons.
+- [ ] Missing data, loading, empty, error and offline states render.
+- [ ] Reduced motion and large text still work; tests updated.
+- [ ] New decision or override logged in DESIGN_DECISIONS.md.
 
-### Brand icon
-The app icon is `assets/brand/stillwave-icon.png` (source of every launcher icon).
-In the UI always use `BrandIcon` (rounded corners, 22.5% radius) for the splash,
-onboarding and branding; `WaveMark` (bars only) is just the artwork placeholder.
+### Brand
+`assets/brand/stillwave-icon.png` is the source of every launcher icon. In
+the UI use `BrandIcon` (22.5 % radius) for splash, onboarding and branding,
+`Brand` for the wordmark. `WaveMark` is the artwork placeholder glyph.
 
-## 8. Known deviations (clean up when touching these files)
-- Literal `Color(0xFF24373B)` is repeated in several files; it should become one
-  shared constant next to `WaveMark`.
-- Raw `fontSize`/`TextStyle` in `TrackRow` and `ArtworkCard` instead of theme
-  styles.
-- `HomeView` and others call `Icons.*` through `fromMaterialIcon`; direct
-  Phosphor names are preferred for new icons.
+## 8. Documented exceptions
+- Raw colours in `studio_tokens.dart` / `app_theme.dart` only.
+- Content-driven colour: artwork, provider mood colours (shown only as a
+  4 px marker on Search genre tiles), the extracted artwork colour on the
+  curated card wash, the white-on-scrim glyph over artwork in compact rows.
+- Domain `Song.color` defaults (`0xFF24373B`) live in the data layer as data,
+  not UI.
+- Equalizer import/export fields use the platform monospace face.
 
 ## 9. Desktop scale
-The Windows shell uses a compact scale (smaller type, 8 radius controls, 16 px
-icons, 32 px targets, icon-only rail, track tables). It is defined in
-[DESKTOP_COMPACT.md](DESKTOP_COMPACT.md) and applied through `DesktopTokens`
-only under `Feature.desktopCompact`. Everything above stays the default and is
-what Android ships.
+The Windows/macOS shell uses a compact scale (smaller type, 8 radius
+controls, 16 px icons, 32 px targets, icon-only rail, track tables) defined in
+[DESKTOP_COMPACT.md](../DESKTOP_COMPACT.md) and applied through
+`DesktopTokens` only under `Feature.desktopCompact`. Colours, families and
+motion are the same Studio tokens.
+
+## Afridi Studio baseline
+The upstream system lives in Afridi's `StudioDesignSkill` (skill
+`afridi-studio`, v1.0.0, `DESIGN_SYSTEM.md` + `tokens.json`). Stillwave keeps
+the Manrope/Inter pairing, type scale, spacing, radii and motion unchanged and
+overrides only the palette (Obsidian/Ivory) and focus colour; every override
+is logged in [DESIGN_DECISIONS.md](DESIGN_DECISIONS.md).

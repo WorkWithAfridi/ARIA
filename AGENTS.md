@@ -24,6 +24,12 @@
 - Keep generated output (`build/`, `.dart_tool/`, Gradle caches, and platform build products) out of commits. Do not commit credentials, tokens, or local machine configuration.
 - Update the relevant documentation when a provider contract, platform requirement, or supported feature changes.
 
+## Design
+
+- The UI follows Stillwave Studio, the Afridi Studio design system adapted for Stillwave. Read `docs/design/DESIGN_SYSTEM.md` before any UI change and keep `docs/design/` (catalog, inventory, decisions, migration status) current.
+- Use theme roles (`context.studio`, `colorScheme`, `textTheme`) and tokens (`Space`, `Radii`, `StudioMotion`); no raw colours, font sizes or durations in screens. Artwork colour appears only on Now Playing, album/playlist/mix headers and Explore. The brand green is not a UI accent.
+- Design skills: `.agents/skills/{design-system,flutter-ui,motion-design,accessibility,design-qa}`.
+
 ## Useful commands
 
 ```sh

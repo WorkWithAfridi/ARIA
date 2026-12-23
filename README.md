@@ -235,7 +235,7 @@ flowchart LR
 
 Views read their view models through `SessionScope` and rebuild with selectors. The deep dives are in [docs/](docs/ARCHITECTURE.md):
 
-[Architecture](docs/ARCHITECTURE.md) · [Design system](docs/DESIGN_SYSTEM.md) · [Streaming](docs/STREAMING.md) · [Home recommendations](docs/HOME_RECOMMENDATIONS.md) · [Search & library](docs/SEARCH_LIBRARY.md) · [Player & queue](docs/PLAYER_QUEUE.md) · [Explore](docs/EXPLORE.md) · [Onboarding](docs/ONBOARDING.md) · [Widgets](docs/WIDGETS.md) · [Navigation](docs/NAVIGATION_SETTINGS.md) · [Release](docs/RELEASE.md)
+[Architecture](docs/ARCHITECTURE.md) · [Design system](docs/design/DESIGN_SYSTEM.md) · [Streaming](docs/STREAMING.md) · [Home recommendations](docs/HOME_RECOMMENDATIONS.md) · [Search & library](docs/SEARCH_LIBRARY.md) · [Player & queue](docs/PLAYER_QUEUE.md) · [Explore](docs/EXPLORE.md) · [Onboarding](docs/ONBOARDING.md) · [Widgets](docs/WIDGETS.md) · [Navigation](docs/NAVIGATION_SETTINGS.md) · [Release](docs/RELEASE.md)
 
 ## 🧪 Testing
 
@@ -251,7 +251,7 @@ flutter test integration_test/streaming_device_test.dart -d <device-id>   # real
 Ideas, bug reports and pull requests are all welcome.
 
 1. Skim [AGENTS.md](AGENTS.md) and the doc for the area you're changing.
-2. UI changes follow the [design system](docs/DESIGN_SYSTEM.md): flat and artwork-led, with no cards for the sake of cards.
+2. UI changes follow the [design system](docs/design/DESIGN_SYSTEM.md): flat and artwork-led, with no cards for the sake of cards.
 3. Write commits as `type(scope): summary`, for example `feat(player): …` or `fix(search): …`. They decide the next version and become the release notes, so write them for listeners.
 4. Run `flutter analyze` and the tests before opening a PR.
 

@@ -9,7 +9,7 @@ The long-form docs are the source of truth. Read the relevant one before a non-t
 - `docs/STREAMING.md`: provider strategy, playback boundaries, EQ, background playback, pagination, Android downloads.
 - `docs/RESEARCH.md`: background research notes.
 - `docs/HOME_RECOMMENDATIONS.md`: how Home ranking works today, known weaknesses, and the phased improvement plan. Read it before touching `home_feed.dart` or discovery.
-- `docs/DESIGN_SYSTEM.md`: the visual rules (flat artwork-led layout, color/type/shape tokens, button roles, rows, sections, motion, checklist). **Read it before any UI change** and follow it.
+- `docs/design/DESIGN_SYSTEM.md`: Stillwave Studio, the visual rules (Afridi Studio baseline: monochrome Obsidian/Ivory roles, Manrope + Inter, spacing/radius tokens, button roles, rows, sections, motion, checklist). **Read it before any UI change** and follow it. Companions in `docs/design/`: `DESIGN_TOKENS.json`, `COMPONENT_CATALOG.md`, `SCREEN_INVENTORY.md`, `SCREEN_SPECIFICATIONS.md`, `MOTION_SYSTEM.md`, `PLATFORM_ADAPTATIONS.md`, `ACCESSIBILITY.md`, `DESIGN_DECISIONS.md` (product overrides D1–D12), `MIGRATION_STATUS.md` (verification log).
 - `docs/SEARCH_LIBRARY.md`: how Search and Library work today, their gaps, and the phased plan (S1–S2, L1–L3). Read it before changing the search or library views, view models or `library_feed.dart`.
 - `docs/PLAYER_QUEUE.md`: how the player, queue, transitions and equalizer work today, their gaps, and the phased plan (Q1–Q5: endless autoplay queue, queue UI, gapless, loudness/EQ). Read it before touching `playback_view_model.dart`, `player_view.dart`, the streaming controller or the EQ.
 - `docs/WIDGETS.md`: Android home screen widget research and the phased plan (W1 plumbing + Now Playing, W2 Start listening, W3 polish). Read it before adding widget code, the `stillwave/widgets` channel or `ACTION_PREPARE`.
@@ -26,7 +26,7 @@ The long-form docs are the source of truth. Read the relevant one before a non-t
 - `docs/UPDATES.md`: in-app updates from GitHub Releases (U0–U5: `update.json` release manifest, update check and notice, Android `PackageInstaller` updates, Windows silent Inno update, signed manifest). Read it before touching the release workflow, `installer/stillwave.iss` or any update code.
 - `docs/ONBOARDING.md`: the intro/onboarding audit and the phased plan (O1–O4: welcome and feature tour, artist taste picker, setup and building, What's new). Read it before touching `intro_view.dart`, `IntroViewModel` or `seedHomeFromSong`.
 - `.github/agents/*.agent.md`: focused guardrails for playback, discovery/catalog and Flutter UI work. Follow the one that matches the task.
-- `.claude/skills/`: `macos-platform`, `macos-release`, `desktop-sidecar`, `desktop-audio`. Load the matching one for macOS and shared desktop work.
+- `.claude/skills/`: `macos-platform`, `macos-release`, `desktop-sidecar`, `desktop-audio`. Load the matching one for macOS and shared desktop work. Design skills live in `.agents/skills/` (linked into `.claude/skills/`): `design-system`, `flutter-ui`, `motion-design`, `accessibility`, `design-qa`. Load them for any UI work.
 
 ## Non-obvious structure (read this first)
 
@@ -52,7 +52,7 @@ The long-form docs are the source of truth. Read the relevant one before a non-t
 | SABR | `android/.../stillwave/sabr/` |
 | Play request lifecycle | `lib/app/playback/streaming_controller.dart` |
 | Home / Library projections | `lib/app/session/home_feed.dart` (pure ranking), `lib/app/session/listening_profile.dart` (decayed taste scores), `lib/app/session/library_feed.dart`; `MusicSession.homeFeed` memoises Home |
-| Theme / motion | `lib/core/theme/app_theme.dart` (Manrope body text, SpaceGrotesk wordmark), `lib/core/motion/app_motion.dart` |
+| Theme / motion | `lib/core/theme/studio_tokens.dart` (Studio palette, `StudioColors`, `Space`, `Radii`, `StudioMotion`), `lib/core/theme/app_theme.dart` (`stillwaveTheme` adapter; Manrope headings, Inter UI, SpaceGrotesk wordmark), `lib/core/motion/app_motion.dart` |
 | Shared widgets | `lib/presentation/widgets/common_widgets.dart` (TrackRow, ArtworkCard, MiniPlayer, PhosphorAssetIcon…) |
 
 The biggest files are `common_widgets.dart`, `player_view.dart`, `library_view.dart`, `music_session.dart` and `home_view.dart`. For these, read targeted ranges instead of the whole file.

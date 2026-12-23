@@ -9,7 +9,7 @@ those places, says what the mouse and keyboard version should be, and plans
 the work in phases (U0–U7).
 
 Read with [WINDOWS.md](WINDOWS.md) §4 (shell, size classes, shortcuts),
-[DESIGN_SYSTEM.md](DESIGN_SYSTEM.md) (tokens and component rules) and
+[DESIGN_SYSTEM.md](design/DESIGN_SYSTEM.md) (tokens and component rules) and
 [PLATFORM_FEATURES.md](PLATFORM_FEATURES.md) (flags). Where this document
 and WINDOWS.md §4.3 disagree, this one is newer.
 

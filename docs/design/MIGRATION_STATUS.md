@@ -1,0 +1,60 @@
+# Studio migration status
+
+Status of the move to Stillwave Studio (Afridi Studio baseline). Update this
+file when a screen changes state or a check is run.
+
+Last updated: 2026-12-23, branch `feat/macos`.
+
+## Summary
+
+| Area | Status |
+| --- | --- |
+| Tokens, theme adapter, fonts (Inter bundled) | Done |
+| Shared components | Done (see [COMPONENT_CATALOG.md](COMPONENT_CATALOG.md)) |
+| Screens | All inventoried screens migrated or inheriting the theme (see [SCREEN_INVENTORY.md](SCREEN_INVENTORY.md)) |
+| Motion tokens | Done; all literals mapped |
+| Desktop compact | Colours/fonts/states migrated; sizes unchanged (D12) |
+| Governance docs | Done (this folder, `.agents/skills/`) |
+| Device runtime verification | **Not done** (see below) |
+
+## Verification log (2026-12-23)
+
+| Check | Result |
+| --- | --- |
+| `flutter analyze lib` | No issues |
+| `dart format` on changed files | Clean |
+| `flutter test` (full suite) | 459 pass, 3 skipped, 57 fail. 41 failures are identical to the pre-migration baseline at `8779326`; the other 16 are `screen_audit_test.dart`, which failed at baseline in `setUpAll` (Inter asset missing) and now runs but trips the same "Timer still pending after dispose" invariant it hits on the baseline commit once fonts are registered. No new overflow or exception was reported. |
+| Screen audit captures (`--dart-define=CAPTURE_UI=true`) | Generated for six sizes × two themes; phone and desktop captures reviewed against before captures from the baseline commit |
+| Contrast | Computed for every token pair ([ACCESSIBILITY.md](ACCESSIBILITY.md)) |
+| Android build / device | Not run |
+| macOS / Windows build or runtime | Not run |
+| Integration tests (`integration_test/`) | Not run (need a device) |
+
+### Pre-existing failures (unchanged by the migration)
+
+At baseline `8779326` and now: `accessibility_test` (3), `collection_design_test`
+(3), `cubit_motion_test` (1), `eq_pipeline_test` automatic headroom (1),
+`equalizer_test` (1), `home_browse_test` (2), `home_personalization_test` (2),
+`library_test` (2), `mini_player_gestures_test` (6), `playback_dock_test` (12),
+`quick_picks_test` (2), `remote_artwork_test` (2), `state_test` (2),
+`widget_test` (2). Most share the pending-timer invariant in demo mode.
+
+## Runtime verification
+
+"Audit" in the inventory means rendered by the widget-test harness at
+device sizes, which uses the real widgets, theme and fonts but test image
+loading (remote artwork may appear as placeholders in captures). It is not a
+device run. No screen is marked as verified on a real device.
+
+## Deferred
+
+- Fix the demo-mode pending-timer invariant so the screen audit and the
+  baseline failures pass.
+- Run on an Android device (both themes, TalkBack, 200 % text, reduced
+  motion) and record results here.
+- macOS/Windows runtime check of the compact desktop with Studio colours.
+- Automated contrast test over `StudioColors`.
+- Explore and the equalizer painters use theme roles but were not redesigned.
+- Android home screen widget layouts (native XML) still use their own
+  colours.
+- `UpdatesPage` is not in the screen audit (needs an update service).

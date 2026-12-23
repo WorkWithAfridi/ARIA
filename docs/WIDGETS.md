@@ -13,7 +13,7 @@ It also covers the plumbing both need, each widget's sizes and the content at
 each size, and the order to build them in.
 
 Read with `docs/STREAMING.md` (the Media3 service and bridges),
-`docs/ARCHITECTURE.md` (who owns which state), `docs/DESIGN_SYSTEM.md` (look
+`docs/ARCHITECTURE.md` (who owns which state), `docs/design/DESIGN_SYSTEM.md` (look
 and feel) and `docs/HOME_RECOMMENDATIONS.md` (where the picks come from).
 
 ## 1. Starting point

@@ -4,7 +4,7 @@ This plan covers the first-run flow: what a new listener sees before Home, how
 it explains Stillwave, how it learns their taste, and the setup it offers. It
 also covers what people who already use the app see after an update.
 
-Read [DESIGN_SYSTEM.md](DESIGN_SYSTEM.md) first; every screen here follows it.
+Read [DESIGN_SYSTEM.md](design/DESIGN_SYSTEM.md) first; every screen here follows it.
 Taste seeding feeds [HOME_RECOMMENDATIONS.md](HOME_RECOMMENDATIONS.md) and
 [EXPLORE.md](EXPLORE.md).
 

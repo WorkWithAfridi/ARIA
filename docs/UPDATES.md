@@ -224,7 +224,7 @@ readyToInstall → installing`. Also `upToDate`, `failed(reason)`, and
   partial file is still there. Downloads go to a private cache folder, and both sides delete old
   update files after a successful update or a version change.
 
-### 3.4 UI (follow docs/DESIGN_SYSTEM.md)
+### 3.4 UI (follow docs/design/DESIGN_SYSTEM.md)
 
 - **Home notice.** The same Surface notice as `exploreHint`: "Stillwave 1.3.0 is available ·
   Update · Later".

@@ -6,7 +6,7 @@ music in the same vibe for as long as you like, with no gaps, no dead ends and
 sound that is consistent from track to track.
 
 Read with `docs/STREAMING.md` (playback boundaries), `docs/ARCHITECTURE.md`
-(ViewModel ownership) and `docs/DESIGN_SYSTEM.md` (UI rules).
+(ViewModel ownership) and `docs/design/DESIGN_SYSTEM.md` (UI rules).
 
 ## Status (December 2026)
 

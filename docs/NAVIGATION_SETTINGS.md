@@ -8,7 +8,7 @@ This plan covers:
    **Hidden from Home** and **Home screen widgets**.
 
 Explore itself (the swipe feed and its engine) is planned in
-[EXPLORE.md](EXPLORE.md). Read [DESIGN_SYSTEM.md](DESIGN_SYSTEM.md) before any
+[EXPLORE.md](EXPLORE.md). Read [DESIGN_SYSTEM.md](design/DESIGN_SYSTEM.md) before any
 of this; every screen below follows it.
 
 ## Status (as built)

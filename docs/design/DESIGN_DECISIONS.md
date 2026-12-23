@@ -1,0 +1,88 @@
+# Design decisions
+
+Product-level choices layered on the Afridi Studio baseline
+(`/Users/afridi/Developer/StudioDesignSkill`). Each records what, why and
+the consequence. New overrides get the next number and a line in
+[DESIGN_TOKENS.json](DESIGN_TOKENS.json) `overrides`.
+
+## D1 — Adopt Afridi Studio as the design system (2026-12)
+
+Stillwave moves from the expressive "monochrome glass" style (artwork-seeded
+Material colour, neon green accent, blur, expressive silhouettes) to Studio:
+monochrome semantic tokens, Manrope + Inter, 4-unit spacing, 8/12/16/24
+radii, 100–350 ms motion. **Why:** consistency across screens and platforms,
+predictable contrast, quieter shell that lets artwork lead. **Consequence:**
+one theme adapter (`stillwaveTheme`) and `StudioColors`; screens use roles,
+never raw colours.
+
+## D2 — Studio Obsidian / Studio Ivory palettes
+
+Dark canvas #080808 (true near-black for OLED and artwork contrast) and light
+canvas #F3F4F2 with a surface ladder per [DESIGN_SYSTEM.md](DESIGN_SYSTEM.md)
+§2. Dark `borderStrong` lifted to #737373 so it reaches 3:1 on interactive
+surfaces. **Why:** music listening is dark-first; Ivory keeps the warm
+neutral of the canonical light theme.
+
+## D3 — Focus colour is foreground, not forest
+
+The canonical Studio focus is forest green. Stillwave uses the theme's
+foreground with a 2 dp ring. **Why:** the shell is strictly monochrome and
+artwork supplies colour; foreground reaches ≥14:1 everywhere.
+
+## D4 — Artwork never reseeds the colour scheme; "Artwork ambience" preference
+
+The `ColorScheme` is always monochrome. The artwork palette only feeds
+`StudioColors.ambient` and `TrackBackdrop`, shown in Now Playing,
+album/playlist/mix headers (from the collection's own cover) and Explore. The
+setting formerly called "Dynamic track colors" is now **Artwork ambience**; it
+keeps the persisted `dynamicTheme` key so old snapshots still load. When off,
+these surfaces render on canvas. **Why:** controls keep stable, predictable
+colour and contrast; artwork stays the hero.
+
+## D5 — Shell is monochrome; backdrop policy
+
+Tabs (Home, Search, Library, Settings) render on canvas, not on a blurred
+artwork backdrop. The Home curated card blends 20 % artwork colour into the
+surface. Quick picks and genre tiles are neutral surfaces (genre tiles keep a
+4 dp provider-colour marker for recognition). **Why:** artwork-tinted shells
+made contrast unpredictable and every screen look like the player.
+
+## D6 — Neon green is brand-only
+
+#C4F000 stays in the bitmap brand assets (launcher icon, logo artwork) and as
+the Android widget seed (`defaultThemeSeedColor`, `StudioPalette.brand`). It is never an interactive accent.
+Primary actions are ink (foreground fill, canvas label).
+
+## D7 — Retire expressive silhouettes
+
+Collection artwork uses rounded squares (8/12/16 by size) and circles for
+artists. The previous scalloped/blob clippers are removed.
+
+## D8 — Mini player is a solid surface
+
+No glass blur or artwork backdrop: elevated surface, 16 radius, subtle
+border, ink play button. **Why:** blur over scrolling content is costly on
+Android and reduced legibility.
+
+## D9 — Pressed veil only on touch
+
+Pointer platforms get hover/focus overlays and no pressed veil (a click flash
+reads as lag); touch keeps a 10 % pressed veil and press scale.
+
+## D10 — Filled selected navigation glyphs
+
+Phosphor light is the base set; selected navigation and toggled states use the
+fill variant (`house-fill`, `music-notes-fill`, `bookmark-simple-fill`,
+`sparkle-fill`) or bold (`magnifying-glass-bold`) so selection is not colour
+alone. SVGs are Phosphor core 2.1.1 in `assets/icons/phosphor/light/`.
+
+## D11 — Tab transitions at navigation speed
+
+`AnimatedTabStack` uses 250 ms (navigation), not the 350 ms player duration,
+to keep tab switches responsive.
+
+## D12 — Desktop compact scale stays
+
+The `desktopCompact` scale (DESKTOP_COMPACT.md) keeps its sizes and radii;
+Studio supplies its colours, fonts and states. **Why:** a density change on
+desktop is a separate product decision.

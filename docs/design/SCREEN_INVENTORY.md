@@ -1,0 +1,58 @@
+# Screen inventory
+
+Every screen, sheet and overlay found by source inspection (`grep "^class \|^Future\|^void show"` over
+`lib/presentation`) and runtime capture (`test/screen_audit_test.dart`).
+"Verified" names the evidence: **Audit** = rendered without exceptions or
+overflow at small-phone 320×568, phone 390×844, foldable, tablet, desktop
+1440×900 and TV 1920×1080 in both themes, with phone and desktop captures
+reviewed (`flutter test test/screen_audit_test.dart --dart-define=CAPTURE_UI=true`);
+**Tests** = covered by its widget tests; **Source** = reviewed in code only
+(no runtime capture in this environment).
+
+| Screen / component | Source | Before | Studio changes | Status | Verified |
+| --- | --- | --- | --- | --- | --- |
+| Splash | `intro/intro_view.dart` `SplashPage` | Artwork backdrop, wordmark | Theme type, monochrome surfaces | Migrated | Audit |
+| Onboarding welcome / tour / taste / setup / building | `intro_view.dart` `IntroFlow` + steps | Accent icons and progress | Foreground icons and progress, Inter/Manrope roles, Artwork ambience copy | Migrated | Audit (welcome), Tests (`onboarding_test`) |
+| What's new | `intro_view.dart` `showWhatsNew` | Sheet | Sheet theme | Migrated | Source |
+| Explore hint | `intro_view.dart` `ExploreHint` | Accent sparkle | Foreground | Inherits | Source |
+| Shell (tabs, bar, rail) | `app/app.dart` `Shell`, `AppNavigation` | Blurred artwork behind every tab, accent indicator | Canvas shell, filled selected glyphs, ink indicator | Migrated | Audit |
+| Home | `home/home_view.dart` `HomePage` | Artwork-coloured tiles and card, pink accents | Neutral quick picks, quiet curated wash, ink actions, 32 rhythm | Migrated | Audit, Tests |
+| Home chips / chip content | `home_view.dart` `_HomeChipRow` | Accent fill | Inverting chips | Migrated | Audit |
+| Search (empty, recent, results, top result) | `search/search_view.dart` `SearchPage` | Accent chips, tinted tiles | Theme chips, flat top result, neutral genre tiles with marker | Migrated | Audit (`search`, `search-results`, `search-empty`) |
+| Mood / genre page | `search_view.dart` `MoodPage` | Accent | Inherits frame | Inherits | Tests |
+| Library | `library/library_view.dart` `LibraryPage` | Accent chips | Theme chips, canvas | Migrated | Audit |
+| Playlists list | `library_view.dart` `PlaylistList` | — | Theme | Inherits | Audit |
+| Collection: Album / Playlist / Mix | `library_view.dart` `CollectionPage`, `CollectionHeader` | Current-track backdrop, uppercase badge, no phone Play | Own cover ambience, sentence-case kind, ink Play + tonal Shuffle, Wrap actions | Migrated | Audit |
+| Collection: Artist | same | Silhouette art | Circle, canvas | Migrated | Audit |
+| Collection: Albums / Artists grids | same (`groups`) | — | Theme | Inherits | Audit |
+| Favorites (Liked Songs), Recently played | same | Accent buttons | Theme buttons | Migrated | Audit, Tests |
+| Downloads / Offline library | same | — | Theme, empty states | Inherits | Audit |
+| Add tracks sheet | `library_view.dart` `_AddTracksSheet` | Raw 18 px title | `titleLarge` | Migrated | Source |
+| Now Playing | `player/player_view.dart` `NowPlaying` | 250 art, pink play, white icons in light theme | 340 art, H2 title, monochrome waveform, ToggleGlyph, 72 ink play, theme icons | Migrated | Audit (+ `playback-failed`) |
+| Lyrics mode | `player_view.dart` `LyricsPanel` | Titles 25 | Manrope 24/32 | Migrated | Source, Tests (`lyrics_position_test`) |
+| Queue | `player_view.dart` `QueuePage` | Accent | Tonal actions, theme rows | Migrated | Audit |
+| Player options / sleep timer sheets | `player_view.dart` | Sheet | Sheet theme | Inherits | Source |
+| Mini player | `common_widgets.dart` `MiniPlayer` | Glass blur + artwork | Solid elevated surface, ink play | Migrated | Tests (`mini_player_gestures_test`) |
+| Lyrics dock | `player_view.dart` `MiniPlaybackDock` | Container fill, accent progress | Elevated surface, theme progress | Migrated | Source |
+| Track actions sheet / menu | `common_widgets.dart` `showTrackActions`, `showActionMenu` | Sheet/menu | Elevated surface, border | Migrated (theme) | Audit (`track-menu`) |
+| Playlist name dialog / picker | `common_widgets.dart` | Dialog | Dialog theme | Migrated (theme) | Tests |
+| Settings | `settings/settings_view.dart` `SettingsPage` | Accent icons | Theme rows | Migrated | Audit |
+| Appearance | `settings_view.dart` `AppearancePage` | "Dynamic track colors" | Theme then Artwork, Studio names | Migrated | Audit, Tests |
+| Playback preferences | `settings_view.dart` `PlaybackPreferences` | — | Theme | Inherits | Audit |
+| Home screen widgets | `settings_view.dart` `WidgetsPage` | Accent containers in previews | Monochrome previews | Migrated | Audit |
+| Hidden music | `settings_view.dart` `HiddenRecommendationsPage` | — | Theme | Inherits | Audit |
+| Library backup | `settings_view.dart` `LibraryBackupPage` | — | Theme | Inherits | Audit |
+| Status / system state | `settings_view.dart` `StatusPage`, `SystemStatePage`, `StatePanel` | — | Theme | Inherits | Audit (`no-internet`, `unsupported-audio`) |
+| About & updates | `settings/update_view.dart` `UpdatesPage`, `UpdateSheet`, `UpdateNotice` | Accent | Foreground | Inherits | Tests (`update_test`) — needs an update service, not in demo |
+| Equalizer | `audio/audio_view.dart` `EqualizerPage`, `eq_editor.dart` | Accent curves | Foreground curve, theme chips/sliders | Migrated (theme) | Audit |
+| EQ presets / devices | `audio_view.dart` `PresetsPage`, `DevicesPage` | — | Theme | Inherits | Audit |
+| Desktop EQ | `audio/eq_desktop.dart` | — | Compact | Compact | Tests (`eq_editor_test`) |
+| AutoEQ search, import/export dialogs | `eq_editor.dart` | Dialogs | Dialog theme | Inherits | Source |
+| Explore | `explore/explore_view.dart` `ExplorePage` | Artwork feed | Unchanged artwork feed, theme chips/rail | Migrated (theme) | Audit, Tests |
+| Explore actions sheet | `explore_view.dart` `_showExploreActions` | Sheet | Sheet theme | Inherits | Source |
+| Desktop top bar, rail, panel, bar | `presentation/desktop/*` | Black circles, muted accents | Interactive circles, foreground states, ToggleGlyph | Compact | Tests (`desktop_*_test`) |
+| Desktop dialogs (presets, playlist picker, output, shortcuts) | `compact_shell.dart`, `output_picker.dart`, `desktop_shortcuts.dart` | — | Dialog theme | Compact | Tests |
+| macOS title band | `app/app.dart` → `MacTitleBand` | — | Unchanged | Compact | Not runtime-verified here |
+
+Screens added to the audit during this migration: Settings, Widgets, Hidden
+music, Backup.

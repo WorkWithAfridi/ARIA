@@ -1,0 +1,133 @@
+# Component catalog
+
+Every shared component, what it is for, the states it must support and its
+Studio migration status. **Reuse before creating**; prefer a parameter on an
+existing component over a sibling. Check the live list with
+`grep -n "^class [A-Z]" lib/presentation/widgets lib/core/motion lib/presentation/desktop`.
+
+Status: **Migrated** = restyled on Studio tokens and verified in both themes
+(screen audit captures); **Inherits** = no own styling, follows the theme
+adapter and was visually checked; **Compact** = desktop scale, inherits Studio
+colour/type, layout governed by DESKTOP_COMPACT.md.
+
+## Foundations (`lib/core/theme/`)
+
+| Component | Contract | Status |
+| --- | --- | --- |
+| `stillwaveTheme(brightness, {seedColor, ambience, pointer, compact, touch})` | The only `ThemeData` factory. Monochrome `ColorScheme`, Studio `TextTheme`, component themes, `StudioColors` and (compact) `DesktopTokens` extensions | Migrated |
+| `studioColorScheme(brightness)` | Studio roles → Material slots (primary = ink/paper, secondary = grey, containers = surface ladder) | Migrated |
+| `StudioColors` / `context.studio` | Canvas, surface ladder, foreground ladder, borders, action, semantic hues, scrim, placeholder, `ambient`, `artworkAmbience` | Migrated |
+| `Space`, `Radii`, `StudioMotion`, `StudioFonts`, `studioMinTarget` | Token constants | Migrated |
+| `studioOverlayStyle(context)` | Transparent system bars with icons matching the theme | Migrated |
+| `DesktopTokens` | Compact desktop sizes; `phone` set on phones | Compact |
+
+## Buttons and controls
+
+| Component | Use | States | Status |
+| --- | --- | --- | --- |
+| `FilledButton(.icon)` | Primary action, one per group | default, hover/focus (pointer), pressed veil (touch), disabled | Migrated (theme) |
+| `FilledButton.tonal(Icon)` | Secondary action | same | Migrated (theme) |
+| `TextButton(.icon)` | Tertiary, "View all", Retry | same, focus ring on pointer | Migrated (theme) |
+| `IconButton` / `.filled` / `.filledTonal` | Icon actions; `.filled` = ink transport | selected via `isSelected` + glyph swap | Migrated (theme) |
+| `_RowPlayButton` | End of a song row | idle glyph; ink pause while playing | Migrated |
+| `ToggleGlyph(name, selected)` | Shuffle, repeat, any on/off icon | off = secondary glyph; on = foreground + dot | Migrated |
+| `TransportIcon(playing)` | Morphing play/pause glyph | animated 250 ms, reduced motion snaps | Migrated |
+| `SegmentedTabs<T>` | Desktop segmented choice | selected inverted | Compact |
+| `SelectButton`, `selectItem` | Desktop select menus | open/closed, selected check | Compact |
+| `CompactSwitch`, `Switch`, `SwitchListTile` | Toggles | selected = action track | Migrated (theme) |
+| `Slider` | Seek (desktop), EQ bands | foreground active track, 18 % inactive | Migrated (theme) |
+| `ChoiceChip`, `ActionChip`, `ChipWrap` | Filters, suggestions | selected inverts + check | Migrated (theme) |
+| `SettingsButton` | Header gear | tooltip | Inherits |
+
+## Inputs
+
+| Component | Use | Status |
+| --- | --- | --- |
+| Theme `TextField` | Search, filters, dialogs: interactive fill, 12 radius, focus border, error border | Migrated (theme) |
+| `GlobalSearchField` | Desktop top bar search | Compact |
+| `_EqNumberField` | Parametric EQ numbers | Compact |
+
+## Media
+
+| Component | Contract | Status |
+| --- | --- | --- |
+| `Art(song, size)` | Song artwork with `artworkRadius(size)`, decode-sized, `ArtworkPlaceholder` fallback | Migrated |
+| `ArtworkPlaceholder({size, person, mark})` | Neutral tile + wave mark or person glyph | Migrated (new) |
+| `collectionArtworkFrame(kind, child)` / `artworkRadius(size)` | Artists circle, others rounded square 8/12/16 | Migrated |
+| `CollectionArtwork` | Collection cover / mosaic / chosen cover | Migrated (via frame) |
+| `ArtworkCard` | Grid/shelf card: art, title, subtitle, hover play (desktop) | Migrated |
+| `_QuickPickTile`, `_CompactQuickPick` | Quick picks | Migrated / Compact |
+| `_CuratedPlaylistCard` | Home hero card: artwork + 20 % ambient wash, ink play | Migrated |
+| `CollectionPreviewGrid` | Artists / albums & playlists grid | Inherits |
+| `ArtistProfileStrip` | Avatar strip | Migrated (placeholder) |
+| `TrackBackdrop(song)` | Ambient blurred cover under a canvas gradient; canvas when ambience off | Migrated |
+| `ExploreBackdrop` | Full-bleed Explore artwork | Inherits |
+| `BrandIcon`, `Brand`, `WaveMark` | Logo, wordmark, placeholder glyph (`color` param) | Migrated |
+| `SpinningRecordIcon` | Player slot in the nav bar | Inherits |
+
+## Lists and rows
+
+| Component | Contract | Status |
+| --- | --- | --- |
+| `TrackRow` | Phone: 56 art, title 15/22, subtitle 13/18, download, play; current = surface fill + waveform + 600. Compact: table row (number, art, title, album, like, time, more) | Migrated / Compact |
+| `TrackTableHeader` | Column titles, sortable | Compact |
+| `QueueSongRow`, `_QueueStatusRow` | Queue rows with drag handle and more | Inherits |
+| `PlaylistRow`, `_CollectionRows` | Library list rows | Inherits |
+| `SettingsRow`, `_SettingSwitch`, `_FlatSettingsSection` | Settings rows and groups | Inherits |
+| `SectionTitle`, `SectionHeading` | Manrope 18/26 heading; heading + secondary "View all" | Migrated |
+
+## Navigation and frames
+
+| Component | Contract | Status |
+| --- | --- | --- |
+| `AppNavigation` | Phone bar (5 slots, filled selected glyph, ink indicator, record slot); rail on wide | Migrated |
+| `CompactRail`, `_NavRailButton`, `_PinnedRail` | Desktop icon rail | Compact |
+| `Page` | Tab page header (H2 title, action, gear/wordmark) | Migrated (theme) |
+| `DetailFrame` | Pushed page frame; canvas unless `backdropSong` (album/playlist) | Migrated |
+| `DesktopTopBar`, `_TopBarCircle` | Desktop top bar | Compact |
+| `AnimatedTabStack` | Tab transitions (250 ms) | Migrated |
+| `MiniPlayer` | Solid elevated surface, 16 radius, ink play, 2 px progress, swipe gestures, 76 px | Migrated |
+| `MiniPlaybackDock` | Lyrics mode dock | Migrated |
+| `NowPlayingBar`, `_CompactTransport`, `_BarSeek` | Desktop playback bar | Compact (toggles migrated) |
+| `NowPlayingPanel`, `PlayerSidePanel`, `_PanelCard` | Desktop side panel | Compact |
+
+## Playback
+
+| Component | Contract | Status |
+| --- | --- | --- |
+| `PlaybackControls` | Waveform seek (foreground played / 24 % unplayed), tabular times, shuffle/repeat `ToggleGlyph`, 72 ink play | Migrated |
+| `_TrackWaveformPainter` | Deterministic per-track bars | Migrated (colours) |
+| `LyricsPanel`, `_SyncedLyricsList`, `_PlayerLyricsPreview` | Manrope 24/32 lines, focused 700 foreground, others 600 secondary | Migrated |
+| `_UpNextPreview` | Next tracks under the player | Inherits |
+| `showSleepTimerSheet` | Sleep timer sheet | Inherits (sheet theme) |
+
+## Feedback and overlays
+
+| Component | Contract | Status |
+| --- | --- | --- |
+| `EmptyView` | Icon, Title (Manrope), message, action | Inherits |
+| `StatePanel`, `SystemStatePage` | Error/offline/unsupported panels | Inherits |
+| `Surface` | Inline status strip: surface + subtle border, 12 radius | Migrated |
+| `UpdateNotice`, `UpdateSheet` | Update availability | Inherits |
+| `ExploreHint` | One-time hint | Inherits |
+| `SnackBar` | Floating ink-on-canvas, 12 radius | Migrated (theme) |
+| `AlertDialog`, `AppDialog`, `DesktopDialog` | Elevated surface, 24 (phone) / 12 (compact) radius, scrim | Migrated (theme) |
+| Bottom sheets (`showModalBottomSheet`, `showAdaptiveSheet`) | Elevated surface, 24 top radius, drag handle | Migrated (theme) |
+| `showActionMenu`, `ActionMenuArea`, `_TrackMenuAnchor`, `PopupMenuButton`, `MenuAnchor` | Elevated surface, subtle border, 12 radius | Migrated (theme) |
+| `Tooltip` | Ink with canvas text, 8 radius | Migrated (theme) |
+| `LinearProgressIndicator`, `CircularProgressIndicator` | Foreground on 14 % track | Migrated (theme) |
+| `playlistNameDialog`, `showPlaylistPicker`, `confirmBackupRestore` | Dialog/sheet flows | Inherits |
+
+## Motion primitives (`lib/core/motion/app_motion.dart`)
+
+`motionDuration`, `Entrance`, `MotionSwitcher`, `TransportIcon`,
+`_artworkHero`, `_PressMotion`, `AnimatedTabStack` — see MOTION_SYSTEM.md.
+
+## Adding a component
+
+1. Confirm nothing above fits.
+2. Stateless where possible, tokens only, `modifier`-style optional params.
+3. Support both themes, 48 dp targets, semantics/tooltips, reduced motion,
+   large text.
+4. Add it to this catalog and, if it is a screen-level pattern, to
+   DESIGN_SYSTEM.md §3.

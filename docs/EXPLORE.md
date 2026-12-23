@@ -10,7 +10,7 @@ song previews picked for your listening, one song per screen, without end.
 Read with [HOME_RECOMMENDATIONS.md](HOME_RECOMMENDATIONS.md) (the listening
 profile this builds on), [PLAYER_QUEUE.md](PLAYER_QUEUE.md) and
 [STREAMING.md](STREAMING.md) (stream resolution and Media3),
-[DESIGN_SYSTEM.md](DESIGN_SYSTEM.md) and
+[DESIGN_SYSTEM.md](design/DESIGN_SYSTEM.md) and
 [NAVIGATION_SETTINGS.md](NAVIGATION_SETTINGS.md) (where the tab goes).
 
 ## Status (as built)

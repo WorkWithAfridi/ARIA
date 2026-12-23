@@ -10,5 +10,5 @@
 
 - [ ] Commit messages follow `type(scope): summary` (they become the changelog)
 - [ ] `flutter analyze` is clean and `dart format` was run on changed files
-- [ ] UI follows `docs/DESIGN_SYSTEM.md`
+- [ ] UI follows `docs/design/DESIGN_SYSTEM.md`
 - [ ] Docs updated if behaviour or a platform contract changed

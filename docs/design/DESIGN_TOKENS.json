@@ -1,0 +1,105 @@
+{
+  "name": "Stillwave Studio",
+  "extends": "Afridi Studio 1.0.0",
+  "version": "1.0.0",
+  "unit": "logical",
+  "source": "lib/core/theme/studio_tokens.dart",
+  "typography": {
+    "heading": { "family": "Manrope", "weight": 700 },
+    "body": { "family": "Inter", "weight": 400 },
+    "label": { "family": "Inter", "weight": 600 },
+    "wordmark": { "family": "SpaceGrotesk", "weight": 700, "use": "Brand wordmark only" },
+    "fallback": ["Noto Sans", "Noto Sans Bengali", "Roboto", "SF Pro Text", "Segoe UI"],
+    "tabularFigures": ["labelSmall", "timestamps", "durations", "counts"],
+    "scale": {
+      "display": [48, 56],
+      "h1": [36, 44],
+      "h2": [28, 36],
+      "h3": [22, 30],
+      "title": [18, 26],
+      "body": [16, 24],
+      "row": [15, 22],
+      "secondary": [14, 20],
+      "rowSubtitle": [13, 18],
+      "label": [12, 16]
+    }
+  },
+  "spacing": [0, 4, 8, 12, 16, 20, 24, 32, 40, 48, 64, 80, 96],
+  "radius": { "none": 0, "compact": 8, "control": 12, "card": 16, "modal": 24, "pill": 999 },
+  "layout": {
+    "mobileInset": 16,
+    "wideInset": 24,
+    "contentMax": 1120,
+    "wideBreakpoint": 760,
+    "touchTarget": 48,
+    "denseTouchTarget": 44,
+    "focusOutline": 2
+  },
+  "motion": {
+    "pressMs": 100,
+    "stateMs": 180,
+    "navigationMs": 250,
+    "largeMs": 350,
+    "enter": [0.0, 0.0, 0.2, 1.0],
+    "exit": [0.4, 0.0, 1.0, 1.0],
+    "standard": [0.4, 0.0, 0.2, 1.0]
+  },
+  "themes": {
+    "dark": {
+      "label": "Studio Obsidian",
+      "canvas": "#080808",
+      "surface": "#121212",
+      "surfaceElevated": "#181818",
+      "surfaceInteractive": "#242424",
+      "surfaceInteractiveHigh": "#2E2E2E",
+      "text": "#F5F5F5",
+      "textSecondary": "#A3A3A3",
+      "textMuted": "#8A8A8A",
+      "borderSubtle": "#292929",
+      "borderStrong": "#737373",
+      "primary": "#F5F5F5",
+      "onPrimary": "#080808",
+      "focus": "#F5F5F5",
+      "positiveText": "#70D991",
+      "negativeText": "#F08A82",
+      "warningText": "#E8B04F",
+      "infoText": "#8FB3D9",
+      "placeholder": "#1E1E1E",
+      "scrim": "#0000009E"
+    },
+    "light": {
+      "label": "Studio Ivory",
+      "canvas": "#F3F4F2",
+      "surface": "#FFFFFF",
+      "surfaceElevated": "#FAFAFA",
+      "surfaceInteractive": "#E9EBE8",
+      "surfaceInteractiveHigh": "#DDE0DC",
+      "text": "#161616",
+      "textSecondary": "#545B55",
+      "textMuted": "#616760",
+      "borderSubtle": "#D8DBD6",
+      "borderStrong": "#828981",
+      "primary": "#161616",
+      "onPrimary": "#FFFFFF",
+      "focus": "#161616",
+      "positiveText": "#1A7F45",
+      "negativeText": "#B8352E",
+      "warningText": "#8A5B00",
+      "infoText": "#3B5B7E",
+      "placeholder": "#DDE0DC",
+      "scrim": "#16161666"
+    }
+  },
+  "brand": {
+    "accent": "#C4F000",
+    "use": "Logo artwork and the Android widget's fallback seed only; never an interface accent"
+  },
+  "overrides": [
+    { "token": "themes.dark.*", "upstream": "#101110 canvas, #1C1E1C surface, #F2F4F1 text", "stillwave": "Studio Obsidian neutral blacks", "reason": "Music: black-dominant, artwork-led; see DESIGN_DECISIONS.md D2" },
+    { "token": "themes.light.surfaceElevated/surfaceInteractive", "upstream": "surfaceSubtle #E9EBE8", "stillwave": "#FAFAFA elevated, #E9EBE8 interactive", "reason": "Separate elevated and interactive steps for sheets vs fills" },
+    { "token": "themes.*.focus", "upstream": "#345B46 / #A1C9AA (forest)", "stillwave": "foreground", "reason": "Monochrome shell; focus ring is 2 px foreground with canvas gap" },
+    { "token": "themes.dark.borderStrong", "upstream": "#778078", "stillwave": "#737373", "reason": "Neutral; 3.3:1 on interactive, 4.0:1 on surface" },
+    { "token": "layout.contentMax", "upstream": 1280, "stillwave": 1120, "reason": "Existing Stillwave content width kept" },
+    { "token": "typography.scale.row/rowSubtitle", "upstream": "not defined", "stillwave": "15/22, 13/18", "reason": "Dense song rows between body and secondary" }
+  ]
+}

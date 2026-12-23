@@ -101,7 +101,7 @@ Queue fields (all optional): `repeatMode` (the old `repeat` bool is still writte
 
 ## UI and motion
 
-The visual rules live in `docs/DESIGN_SYSTEM.md`; read it before any UI change.
+The visual rules live in `docs/design/DESIGN_SYSTEM.md`; read it before any UI change.
 
 - Material 3 Expressive palettes adapt to current-track artwork; Manrope typography (Space Grotesk wordmark), Phosphor light icons and shared compact components retain Stillwave's visual identity.
 - All app bars use transparent backgrounds, zero scrolled-under elevation and no surface tint; shared detail headers force material transparency so scrolling never adds an opaque/tinted band. The player shares Home’s blurred current-artwork backdrop in cover and lyrics modes, with a transparent pinned header and transport controls pinned in lyrics mode.

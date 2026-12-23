@@ -12,7 +12,7 @@ Read with [PLATFORM_FEATURES.md](PLATFORM_FEATURES.md) (how platforms stay
 apart), [STREAMING.md](STREAMING.md) (provider and playback boundaries),
 [PLAYER_QUEUE.md](PLAYER_QUEUE.md) (engine contracts, gapless, EQ),
 [EXPLORE.md](EXPLORE.md) (preview engine), [WIDGETS.md](WIDGETS.md) (what the
-Android widgets do), [DESIGN_SYSTEM.md](DESIGN_SYSTEM.md) and
+Android widgets do), [DESIGN_SYSTEM.md](design/DESIGN_SYSTEM.md) and
 [RELEASE.md](RELEASE.md).
 
 Contents: Status · 1 Today · 2 Research · 3 Architecture · 4 Desktop layout
@@ -337,7 +337,7 @@ screen captures do not change.
 Principles:
 
 - Same screens, same view models, same design tokens
-  ([DESIGN_SYSTEM.md](DESIGN_SYSTEM.md)). The desktop shell adds a frame around
+  ([DESIGN_SYSTEM.md](design/DESIGN_SYSTEM.md)). The desktop shell adds a frame around
   the existing pages; it never forks a page.
 - Playback is always visible. On a phone you swipe to the player; on desktop
   the transport is on screen all the time.

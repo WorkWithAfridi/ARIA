@@ -7,7 +7,7 @@ space and make the app look like a stretched phone. This document sets a
 **compact desktop scale**, similar in density to the Spotify and YouTube Music
 desktop apps, and plans how each page adopts it (phases C0–C7).
 
-Read with [DESIGN_SYSTEM.md](DESIGN_SYSTEM.md) (the rules this extends),
+Read with [DESIGN_SYSTEM.md](design/DESIGN_SYSTEM.md) (the rules this extends),
 [DESKTOP_UI.md](DESKTOP_UI.md) (mouse and keyboard input, which is built) and
 [PLATFORM_FEATURES.md](PLATFORM_FEATURES.md) (flags). Where this document and
 DESKTOP_UI.md §4.6 (Density) disagree, this one is newer.
