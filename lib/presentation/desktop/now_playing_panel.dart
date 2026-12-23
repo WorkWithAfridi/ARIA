@@ -114,8 +114,8 @@ class _NowPlayingPanelState extends State<NowPlayingPanel> {
         if (_scroll.hasClients) {
           animate
               ? _scroll.animateTo(0,
-                  duration: motionDuration(context, 240),
-                  curve: Curves.easeOutCubic)
+                  duration: motionDuration(context, StudioMotion.navigation),
+                  curve: StudioMotion.enter)
               : _scroll.jumpTo(0);
         }
         return;
@@ -130,8 +130,8 @@ class _NowPlayingPanelState extends State<NowPlayingPanel> {
       final target = key.currentContext;
       if (!mounted || target == null) return;
       Scrollable.ensureVisible(target,
-          duration: animate ? motionDuration(context, 240) : Duration.zero,
-          curve: Curves.easeOutCubic);
+          duration: animate ? motionDuration(context, StudioMotion.navigation) : Duration.zero,
+          curve: StudioMotion.enter);
     });
   }
 

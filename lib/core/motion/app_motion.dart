@@ -1,6 +1,8 @@
 part of '../../app/app.dart';
 
-Duration motionDuration(BuildContext context, [int milliseconds = 220]) =>
+/// A Studio duration ([StudioMotion]), or zero under reduced motion.
+Duration motionDuration(BuildContext context,
+        [int milliseconds = StudioMotion.navigation]) =>
     MediaQuery.maybeOf(context)?.disableAnimations == true
         ? Duration.zero
         : Duration(milliseconds: milliseconds);
@@ -17,8 +19,9 @@ class Entrance extends StatelessWidget {
     if (motionDuration(context) == Duration.zero) return child;
     return TweenAnimationBuilder<double>(
         tween: Tween(begin: 0, end: 1),
-        duration: motionDuration(context, 220 + (order % 5) * 24),
-        curve: Curves.easeOutCubic,
+        duration: motionDuration(
+            context, StudioMotion.state + (order % 5) * 20),
+        curve: StudioMotion.enter,
         child: child,
         builder: (context, value, child) => Opacity(
             opacity: value,
@@ -39,8 +42,8 @@ class MotionSwitcher extends StatelessWidget {
     return AnimatedSwitcher(
         duration: motionDuration(context, duration),
         reverseDuration: motionDuration(context, duration),
-        switchInCurve: Curves.easeOutCubic,
-        switchOutCurve: Curves.easeInCubic,
+        switchInCurve: StudioMotion.enter,
+        switchOutCurve: StudioMotion.exit,
         transitionBuilder: (child, animation) => FadeTransition(
             opacity: animation,
             child: slide == 0
@@ -74,8 +77,8 @@ class TransportIcon extends StatelessWidget {
     final color = (theme.color ?? Theme.of(context).colorScheme.onSurface);
     return TweenAnimationBuilder<double>(
         tween: Tween(end: playing ? 1.0 : 0.0),
-        duration: motionDuration(context, 260),
-        curve: Curves.easeInOutCubic,
+        duration: motionDuration(context, StudioMotion.navigation),
+        curve: StudioMotion.standard,
         builder: (_, value, __) => SizedBox.square(
             dimension: extent,
             child: CustomPaint(painter: _TransportPainter(value, color))));
@@ -167,7 +170,7 @@ class _PressMotionState extends State<_PressMotion> {
               ? .965
               : 1,
           duration: motionDuration(context, _pressed ? 100 : 220),
-          curve: Curves.easeOutCubic,
+          curve: StudioMotion.enter,
           child: widget.child));
 }
 
@@ -187,13 +190,15 @@ class AnimatedTabStack extends StatefulWidget {
 class _AnimatedTabStackState extends State<AnimatedTabStack>
     with SingleTickerProviderStateMixin {
   late final AnimationController _controller = AnimationController(
-      vsync: this, duration: const Duration(milliseconds: 320), value: 1);
+      vsync: this,
+      duration: const Duration(milliseconds: StudioMotion.player),
+      value: 1);
   late int _previousIndex = widget.index;
   double _direction = 1;
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    _controller.duration = motionDuration(context, 320);
+    _controller.duration = motionDuration(context, StudioMotion.player);
   }
 
   @override
@@ -224,7 +229,7 @@ class _AnimatedTabStackState extends State<AnimatedTabStack>
           child: AnimatedBuilder(
               animation: _controller,
               builder: (context, _) {
-                final progress = Curves.easeInOutCubicEmphasized
+                final progress = StudioMotion.standard
                     .transform(_controller.value);
                 final transitioning =
                     _previousIndex != widget.index && progress < 1;
@@ -279,9 +284,13 @@ class BrandIcon extends StatelessWidget {
 }
 
 class WaveMark extends StatelessWidget {
-  const WaveMark({super.key, this.size = 24, this.animated = false});
+  const WaveMark(
+      {super.key, this.size = 24, this.animated = false, this.color});
   final double size;
   final bool animated;
+
+  /// Defaults to the foreground colour.
+  final Color? color;
   Widget _bars(BuildContext context, double growth) => Semantics(
       label: 'Stillwave',
       image: true,
@@ -290,12 +299,12 @@ class WaveMark extends StatelessWidget {
           height: size,
           child: CustomPaint(
               painter: _WaveMarkPainter(
-                  Theme.of(context).colorScheme.onSurface, growth))));
+                  color ?? Theme.of(context).colorScheme.onSurface, growth))));
   @override
   Widget build(BuildContext context) => animated
       ? TweenAnimationBuilder<double>(
           tween: Tween(begin: 0, end: 1),
-          duration: motionDuration(context, 360),
+          duration: motionDuration(context, StudioMotion.player),
           curve: Curves.linear,
           builder: (context, value, _) => _bars(context, value))
       : _bars(context, 1);
@@ -314,7 +323,7 @@ class _WaveMarkPainter extends CustomPainter {
       final delay = (i - 2).abs() * .12;
       final progress = ((growth - delay) / (1 - delay)).clamp(0.0, 1.0);
       final h =
-          size.height * ratios[i] * Curves.easeOutCubic.transform(progress);
+          size.height * ratios[i] * StudioMotion.enter.transform(progress);
       final x = size.width * (.235 + i * .115);
       final w = size.width * .065;
       final rect = Rect.fromLTWH(x, (size.height - h) / 2, w, h);

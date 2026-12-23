@@ -527,15 +527,21 @@ class _SaveEqualizerPresetDialogState
           ]);
 }
 
+/// An inline status strip (offline, catalog error, notices): a quiet
+/// surface block, the only filled container allowed around content.
 class Surface extends StatelessWidget {
   const Surface({super.key, required this.child});
   final Widget child;
   @override
   Widget build(BuildContext context) => Material(
-      color: Theme.of(context).colorScheme.surfaceContainerHighest,
-      borderRadius: BorderRadius.circular(16),
+      color: context.studio.surface,
+      shape: RoundedRectangleBorder(
+          side: BorderSide(color: context.studio.border),
+          borderRadius: BorderRadius.circular(Radii.control)),
       clipBehavior: Clip.antiAlias,
-      child: Padding(padding: const EdgeInsets.all(8), child: child));
+      child: Padding(
+          padding: const EdgeInsets.fromLTRB(Space.s12, Space.s4, Space.s4, Space.s4),
+          child: child));
 }
 
 class PresetsPage extends StatelessWidget {

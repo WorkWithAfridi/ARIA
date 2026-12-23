@@ -134,8 +134,8 @@ class _ShelfScrollerState extends State<ShelfScroller> {
     unawaited(_controller.animateTo(
         (position.pixels + direction * step)
             .clamp(position.minScrollExtent, position.maxScrollExtent),
-        duration: motionDuration(context, 260),
-        curve: Curves.easeOutCubic));
+        duration: motionDuration(context, StudioMotion.navigation),
+        curve: StudioMotion.enter));
   }
 
   @override

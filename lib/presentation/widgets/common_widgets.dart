@@ -2,7 +2,8 @@ part of '../../app/app.dart';
 
 const pagePadding = EdgeInsets.fromLTRB(16, 8, 16, 16);
 const contentWidth = 1120.0;
-const artworkCornerRadius = 14.0;
+/// Hero and card artwork radius (Studio card radius).
+const artworkCornerRadius = Radii.card;
 
 Widget collectionArtworkFrame(
         {required String kind, required Widget child, int variant = 0}) =>
@@ -13,6 +14,9 @@ Widget collectionArtworkFrame(
 int collectionArtworkVariant(String value) =>
     value.codeUnits.fold(0, (hash, unit) => (hash * 31 + unit) & 0x7fffffff);
 
+/// Studio artwork geometry: artists are circles, every other collection a
+/// rounded square whose radius follows its size ([artworkRadius]). The
+/// [variant] is kept for callers but no longer changes the shape.
 class _CollectionArtworkClipper extends CustomClipper<Path> {
   const _CollectionArtworkClipper({required this.kind, required this.variant});
   final String kind;
@@ -20,97 +24,66 @@ class _CollectionArtworkClipper extends CustomClipper<Path> {
 
   @override
   Path getClip(Size size) {
-    final w = size.width;
-    final h = size.height;
-    final path = Path();
-    final offset = switch (kind) {
-      'Artist' => 4,
-      'Playlist' || 'Mix' => 2,
-      _ => 0,
-    };
-    switch ((variant.abs() + offset) % 6) {
-      case 0: // M3 rounded / squircle family
-        final r = w * .23;
-        path
-          ..moveTo(r, 0)
-          ..lineTo(w - r, 0)
-          ..cubicTo(w - r * .25, 0, w, r * .25, w, r)
-          ..lineTo(w, h - r)
-          ..cubicTo(w, h - r * .25, w - r * .25, h, w - r, h)
-          ..lineTo(r, h)
-          ..cubicTo(r * .25, h, 0, h - r * .25, 0, h - r)
-          ..lineTo(0, r)
-          ..cubicTo(0, r * .25, r * .25, 0, r, 0)
-          ..close();
-        break;
-      case 1: // Circle
-        path.addOval(Offset.zero & size);
-        break;
-      case 2: // Soft diamond
-        path
-          ..moveTo(w * .5, 0)
-          ..cubicTo(w * .68, h * .04, w * .94, h * .32, w, h * .5)
-          ..cubicTo(w * .94, h * .68, w * .68, h * .96, w * .5, h)
-          ..cubicTo(w * .32, h * .96, w * .06, h * .68, 0, h * .5)
-          ..cubicTo(w * .06, h * .32, w * .32, h * .04, w * .5, 0)
-          ..close();
-        break;
-      case 3: // Irregular portrait blob
-        final shift = (variant % 3) * .035;
-        path
-          ..moveTo(w * (.47 + shift), 0)
-          ..cubicTo(w * .74, h * .02, w * .96, h * .10, w, h * .39)
-          ..cubicTo(w * 1.04, h * .67, w * .85, h * .91, w * .58, h)
-          ..cubicTo(w * .31, h * 1.04, w * .05, h * .86, 0, h * .59)
-          ..cubicTo(w * -.06, h * .31, w * .16, h * .03, w * (.47 + shift), 0)
-          ..close();
-        break;
-      case 4: // Soft burst, a recognizable expressive M3 silhouette
-        const points = <Offset>[
-          Offset(.5, 0),
-          Offset(.62, .30),
-          Offset(.85, .15),
-          Offset(.72, .42),
-          Offset(1, .5),
-          Offset(.72, .58),
-          Offset(.85, .85),
-          Offset(.62, .70),
-          Offset(.5, 1),
-          Offset(.38, .70),
-          Offset(.15, .85),
-          Offset(.28, .58),
-          Offset(0, .5),
-          Offset(.28, .42),
-          Offset(.15, .15),
-          Offset(.38, .30),
-        ];
-        final last = points.last;
-        final first = points.first;
-        path.moveTo((last.dx + first.dx) * w / 2, (last.dy + first.dy) * h / 2);
-        for (var i = 0; i < points.length; i++) {
-          final point = points[i];
-          final next = points[(i + 1) % points.length];
-          path.quadraticBezierTo(point.dx * w, point.dy * h,
-              (point.dx + next.dx) * w / 2, (point.dy + next.dy) * h / 2);
-        }
-        path.close();
-        break;
-      default: // Four-petal clover
-        path
-          ..moveTo(w * .5, 0)
-          ..cubicTo(w * .72, 0, w * .70, h * .22, w, h * .5)
-          ..cubicTo(w, h * .72, w * .78, h * .70, w * .5, h)
-          ..cubicTo(w * .28, h, w * .30, h * .78, 0, h * .5)
-          ..cubicTo(0, h * .28, w * .22, h * .30, w * .5, 0)
-          ..close();
-        break;
-    }
-    return path;
+    final rect = Offset.zero & size;
+    if (kind == 'Artist') return Path()..addOval(rect);
+    return Path()
+      ..addRRect(RRect.fromRectAndRadius(
+          rect, Radius.circular(artworkRadius(size.shortestSide))));
   }
 
   @override
   bool shouldReclip(covariant _CollectionArtworkClipper oldClipper) =>
-      oldClipper.kind != kind || oldClipper.variant != variant;
+      oldClipper.kind != kind;
+}
+
+/// The corner radius for artwork of [size]: compact (8) in dense rows,
+/// control (12) for mid tiles, card (16) for cards and heroes. The compact
+/// desktop scale keeps its own smaller radii.
+double artworkRadius(double size) {
+  if (DesktopTokens.enabled) {
+    return size <= 64
+        ? 4
+        : size <= 240
+            ? 6
+            : 8;
+  }
+  return size <= 56
+      ? Radii.compact
+      : size <= 120
+          ? Radii.control
+          : Radii.card;
+}
+
+/// Missing artwork: a neutral tile with the wave mark (or a person for an
+/// artist). Never a blank gap and never a borrowed album photo.
+class ArtworkPlaceholder extends StatelessWidget {
+  const ArtworkPlaceholder(
+      {super.key, this.size, this.person = false, this.mark = true});
+  final double? size;
+  final bool person, mark;
+
+  @override
+  Widget build(BuildContext context) {
+    final studio = context.studio;
+    Widget glyph(double extent) => person
+        ? PhosphorAssetIcon(
+            name: 'user',
+            size: extent * .42,
+            fixed: true,
+            color: studio.foregroundMuted)
+        : WaveMark(size: extent * .42, color: studio.foregroundMuted);
+    final fill = LayoutBuilder(
+        builder: (context, box) => ColoredBox(
+            color: studio.placeholder,
+            child: mark
+                ? Center(
+                    child: glyph(size ??
+                        (box.biggest.shortestSide.isFinite
+                            ? box.biggest.shortestSide
+                            : 64)))
+                : const SizedBox.expand()));
+    return size == null ? fill : SizedBox.square(dimension: size, child: fill);
+  }
 }
 
 Future<void> openScreen(BuildContext context, Widget screen,
@@ -118,8 +91,8 @@ Future<void> openScreen(BuildContext context, Widget screen,
     Navigator.of(context).push(_DetailRoute(
         screen: screen,
         slide: slide,
-        duration: motionDuration(context, 240),
-        reverseDuration: motionDuration(context, 180)));
+        duration: motionDuration(context, StudioMotion.navigation),
+        reverseDuration: motionDuration(context, StudioMotion.state)));
 
 class _DetailRoute extends PageRouteBuilder<void> {
   _DetailRoute(
@@ -134,7 +107,7 @@ class _DetailRoute extends PageRouteBuilder<void> {
             transitionsBuilder: (context, animation, secondary, child) =>
                 FadeTransition(
                     opacity: CurvedAnimation(
-                        parent: animation, curve: Curves.easeOutCubic),
+                        parent: animation, curve: StudioMotion.enter),
                     child: slide
                         ? SlideTransition(
                             position: Tween<Offset>(
@@ -142,7 +115,7 @@ class _DetailRoute extends PageRouteBuilder<void> {
                                     end: Offset.zero)
                                 .animate(CurvedAnimation(
                                     parent: animation,
-                                    curve: Curves.easeOutCubic)),
+                                    curve: StudioMotion.enter)),
                             child: child)
                         : child));
 
@@ -162,20 +135,20 @@ Future<void> openPlayer(BuildContext context, MusicSession s,
         {Object? artworkTag}) =>
     Navigator.of(context).push(PageRouteBuilder<void>(
         pageBuilder: (_, __, ___) => NowPlaying(s: s, artworkTag: artworkTag),
-        transitionDuration: motionDuration(context, 420),
-        reverseTransitionDuration: motionDuration(context, 340),
+        transitionDuration: motionDuration(context, StudioMotion.player),
+        reverseTransitionDuration: motionDuration(context, StudioMotion.player),
         transitionsBuilder: (context, animation, _, child) =>
             // A window fades the player in; a phone slides it up like a sheet.
             Features.current.has(Feature.desktopPlayer)
                 ? FadeTransition(
                     opacity: CurvedAnimation(
-                        parent: animation, curve: Curves.easeOutCubic),
+                        parent: animation, curve: StudioMotion.enter),
                     child: child)
                 : SlideTransition(
                     position: Tween<Offset>(
                             begin: const Offset(0, 1), end: Offset.zero)
                         .animate(CurvedAnimation(
-                            parent: animation, curve: Curves.easeOutCubic)),
+                            parent: animation, curve: StudioMotion.enter)),
                     child: child)));
 void openAlbum(BuildContext context, MusicSession s, Song song,
         {Object? artworkTag}) =>
@@ -323,6 +296,10 @@ class TrackBackdrop extends StatelessWidget {
   Widget build(BuildContext context) =>
       LayoutBuilder(builder: (context, constraints) {
         final surface = surfaceColor ?? Theme.of(context).colorScheme.surface;
+        // Track colours off: a pure monochrome canvas.
+        if (!context.studio.artworkAmbience) {
+          return ColoredBox(color: surface);
+        }
         // A phone fades the cover into a solid page 58% of the way down. A
         // wide window is mostly short and wide, so that band reads as a hard
         // edge: there the cover runs the full height and only the very
@@ -353,17 +330,19 @@ class TrackBackdrop extends StatelessWidget {
                           stops: extendCover
                               ? const [0, .48, .82, 1]
                               : const [0, .18, .42, .58, 1],
+                          // Studio: the artwork is an ambient wash, never a
+                          // loud field behind text.
                           colors: extendCover
                               ? [
-                                  surface.withValues(alpha: .28),
-                                  surface.withValues(alpha: .38),
-                                  surface.withValues(alpha: .64),
+                                  surface.withValues(alpha: .46),
+                                  surface.withValues(alpha: .58),
+                                  surface.withValues(alpha: .8),
                                   surface,
                                 ]
                               : [
-                                  surface.withValues(alpha: .4),
-                                  surface.withValues(alpha: .52),
-                                  surface.withValues(alpha: .82),
+                                  surface.withValues(alpha: .5),
+                                  surface.withValues(alpha: .64),
+                                  surface.withValues(alpha: .88),
                                   surface,
                                   surface,
                                 ])))),
@@ -380,10 +359,7 @@ class SectionTitle extends StatelessWidget {
       child: Text(text,
           style: _compact
               ? Theme.of(context).textTheme.titleMedium
-              : Theme.of(context)
-                  .textTheme
-                  .titleLarge
-                  ?.copyWith(fontSize: 18)));
+              : Theme.of(context).textTheme.titleLarge));
 }
 
 class EmptyView extends StatelessWidget {
@@ -516,10 +492,17 @@ class AppNavigation extends StatelessWidget {
     _selectTab(c, _slotTabs[slot]);
   }
 
-  Widget _icon(int tab, {bool selected = false}) => PhosphorAssetIcon(
-      name: tab == NavigationViewModel.explore && selected
-          ? 'sparkle-fill'
-          : icons[tab]);
+  /// Selected tabs draw the filled glyph, so the state is shape as well as
+  /// colour.
+  static const selectedIcons = [
+    'house-fill',
+    'magnifying-glass-bold',
+    'music-notes-fill',
+    'sparkle-fill'
+  ];
+
+  Widget _icon(int tab, {bool selected = false}) =>
+      PhosphorAssetIcon(name: selected ? selectedIcons[tab] : icons[tab]);
 
   Widget _record(BuildContext context) => Opacity(
       opacity: s.hasCurrent ? 1 : .38,
@@ -587,7 +570,8 @@ class AppNavigation extends StatelessWidget {
                   // Explore is full-bleed: the bar floats over the feed.
                   backgroundColor: explore ? Colors.transparent : null,
                   labelBehavior: NavigationDestinationLabelBehavior.alwaysHide,
-                  animationDuration: motionDuration(context, 260),
+                  animationDuration:
+                      motionDuration(context, StudioMotion.navigation),
                   selectedIndex: slot,
                   onDestinationSelected: (i) => _selectSlot(context, i),
                   destinations: [
@@ -605,8 +589,8 @@ class AppNavigation extends StatelessWidget {
                   ]),
               IgnorePointer(
                   child: AnimatedAlign(
-                      duration: motionDuration(context, 300),
-                      curve: Curves.easeInOutCubicEmphasized,
+                      duration: motionDuration(context, StudioMotion.navigation),
+                      curve: StudioMotion.standard,
                       alignment: AlignmentDirectional(
                           (2 * slot + 1 - slots) / (slots - 1), 1),
                       child: FractionallySizedBox(
@@ -614,11 +598,11 @@ class AppNavigation extends StatelessWidget {
                           child: Center(
                               heightFactor: 1,
                               child: Container(
-                                  width: 22,
-                                  height: 2,
+                                  width: 16,
+                                  height: 3,
+                                  margin: const EdgeInsets.only(bottom: 6),
                                   decoration: BoxDecoration(
-                                      color:
-                                          Theme.of(context).colorScheme.primary,
+                                      color: context.studio.foreground,
                                       borderRadius:
                                           BorderRadius.circular(2))))))),
             ])));
@@ -710,6 +694,42 @@ class _SpinningRecordIconState extends State<SpinningRecordIcon>
           ),
         ),
       );
+}
+
+/// A toggle's icon (shuffle, repeat, filters): full foreground with a dot
+/// beneath when on, muted when off. The dot keeps the state readable
+/// without colour.
+class ToggleGlyph extends StatelessWidget {
+  const ToggleGlyph(
+      {super.key, required this.name, required this.selected, this.size});
+  final String name;
+  final bool selected;
+  final double? size;
+
+  @override
+  Widget build(BuildContext context) {
+    final studio = context.studio;
+    final extent = PhosphorAssetIcon.resolve(size);
+    return SizedBox(
+        width: extent,
+        height: extent + 8,
+        child: Stack(alignment: Alignment.topCenter, clipBehavior: Clip.none, children: [
+          PhosphorAssetIcon(
+              name: name,
+              size: size,
+              color: selected ? studio.foreground : studio.foregroundSecondary),
+          Positioned(
+              bottom: 0,
+              child: AnimatedOpacity(
+                  opacity: selected ? 1 : 0,
+                  duration: motionDuration(context, StudioMotion.state),
+                  child: Container(
+                      width: 4,
+                      height: 4,
+                      decoration: BoxDecoration(
+                          color: studio.foreground, shape: BoxShape.circle)))),
+        ]));
+  }
 }
 
 class PhosphorAssetIcon extends StatelessWidget {
@@ -848,10 +868,15 @@ class DetailFrame extends StatelessWidget {
       this.section = false,
       this.showTitle = true,
       this.narrow = false,
-      this.railMark});
+      this.railMark,
+      this.backdropSong});
   final MusicSession s;
   final String title;
   final Widget child;
+
+  /// The artwork behind an album or playlist header. Null pages (lists,
+  /// settings, tools) sit on the monochrome canvas.
+  final Song? backdropSong;
   final List<Widget> actions;
   final bool transport;
   final bool section;
@@ -882,13 +907,13 @@ class DetailFrame extends StatelessWidget {
       Features.current.has(Feature.desktopShell) &&
       MediaQuery.sizeOf(context).width >= desktopRailWidth;
 
-  AppBar _appBar() => AppBar(
+  AppBar _appBar(BuildContext context) => AppBar(
       backgroundColor: Colors.transparent,
       surfaceTintColor: Colors.transparent,
       forceMaterialTransparency: true,
       elevation: 0,
       scrolledUnderElevation: 0,
-      systemOverlayStyle: SystemUiOverlayStyle.light,
+      systemOverlayStyle: studioOverlayStyle(context),
       title: Row(children: [
         Expanded(
             child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis)),
@@ -907,7 +932,7 @@ class DetailFrame extends StatelessWidget {
         if (_compact)
           DesktopTopBar(s: s, actions: actions)
         else
-          SizedBox(height: kToolbarHeight, child: _appBar()),
+          SizedBox(height: kToolbarHeight, child: _appBar(context)),
       if (_barInContent(context) && _compact && showTitle && !section)
         Align(
             alignment: Alignment.centerLeft,
@@ -1000,21 +1025,17 @@ class DetailFrame extends StatelessWidget {
       session: s,
       aspects: const [SessionAspect.navigation, SessionAspect.track],
       builder: (context) => AnnotatedRegion<SystemUiOverlayStyle>(
-          value: SystemUiOverlayStyle.light.copyWith(
-              statusBarColor: Colors.transparent,
-              systemNavigationBarColor: Colors.transparent,
-              systemNavigationBarDividerColor: Colors.transparent,
-              systemNavigationBarContrastEnforced: false),
+          value: studioOverlayStyle(context),
           child: Scaffold(
               extendBodyBehindAppBar: !section,
               backgroundColor: Colors.transparent,
-              appBar: section || _barInContent(context) ? null : _appBar(),
+              appBar: section || _barInContent(context) ? null : _appBar(context),
               body: Stack(children: [
                 Positioned.fill(
-                    child: _compact && (narrow || !transport)
-                        // Tool pages read better on a plain surface.
-                        ? ColoredBox(color: Theme.of(context).colorScheme.surface)
-                        : TrackBackdrop(song: s.current)),
+                    child: backdropSong == null || section
+                        // Lists, settings and tools sit on the canvas.
+                        ? ColoredBox(color: context.studio.canvas)
+                        : TrackBackdrop(song: backdropSong!)),
                 SafeArea(
                   top: false,
                   child: Padding(
@@ -1268,29 +1289,136 @@ class TrackRow extends StatelessWidget {
         ]));
   }
 
+  /// The phone row: 56 art, title and artist, optional download, and a
+  /// play control. The current song gets a surface fill, a waveform glyph
+  /// and a heavier title, so the state never rests on colour alone.
+  Widget _phoneRow(BuildContext context,
+      {required bool hovered,
+      required bool active,
+      required bool current,
+      required double? progress}) {
+    final theme = Theme.of(context);
+    final studio = context.studio;
+    final downloaded = s.downloaded.contains(song.id);
+    final subtitle = progress != null
+        ? '${switch (s.downloads.state.stages[song.id]) {
+            'converting' => 'Converting to MP3',
+            'saving' => 'Saving',
+            _ => 'Downloading'
+          }} ${(progress * 100).round()}%'
+        : s.downloads.state.errors[song.id] ?? 'By ${song.artist}';
+    final error = progress == null && s.downloads.state.errors[song.id] != null;
+    return Padding(
+        padding: const EdgeInsets.symmetric(horizontal: Space.s8, vertical: Space.s8),
+        child: Row(children: [
+          SizedBox.square(dimension: 56, child: Art(song: song, size: 56)),
+          const SizedBox(width: Space.s12),
+          Expanded(
+              flex: columns ? 3 : 1,
+              child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(children: [
+                      if (current) ...[
+                        PhosphorAssetIcon(
+                            name: 'waveform',
+                            size: 16,
+                            fixed: true,
+                            color: studio.foreground),
+                        const SizedBox(width: Space.s4),
+                      ],
+                      Expanded(
+                          child: Text(song.title,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.textTheme.bodyLarge?.copyWith(
+                                  fontSize: 15,
+                                  height: 22 / 15,
+                                  fontWeight: current
+                                      ? FontWeight.w600
+                                      : FontWeight.w500))),
+                    ]),
+                    const SizedBox(height: 2),
+                    Text(subtitle,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                            fontSize: 13,
+                            height: 18 / 13,
+                            color: error
+                                ? studio.negative
+                                : studio.foregroundSecondary)),
+                    if (progress != null) ...[
+                      const SizedBox(height: Space.s4),
+                      LinearProgressIndicator(value: progress, minHeight: 2),
+                    ],
+                  ])),
+          if (columns) ...[
+            Expanded(
+                flex: 2,
+                child: Text(song.album,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.bodyMedium
+                        ?.copyWith(color: studio.foregroundSecondary))),
+            SizedBox(
+                width: TrackTableHeader.timeWidth,
+                child: hovered
+                    ? Row(
+                        mainAxisAlignment: MainAxisAlignment.end,
+                        children: _hoverButtons(context))
+                    : Align(
+                        alignment: Alignment.centerRight,
+                        child: Padding(
+                            padding: const EdgeInsets.only(right: Space.s8),
+                            child: Text(formatSongDuration(song.duration),
+                                style: theme.textTheme.labelSmall)))),
+          ] else if (hovered)
+            ..._hoverButtons(context),
+          if (showDownload)
+            IconButton(
+                tooltip: progress != null
+                    ? 'Cancel download'
+                    : downloaded
+                        ? 'Delete downloaded file'
+                        : 'Download ${song.title}',
+                constraints: const BoxConstraints.tightFor(width: 44, height: 44),
+                padding: EdgeInsets.zero,
+                icon: _DownloadMotionIcon(
+                    downloaded: downloaded,
+                    progress: progress,
+                    showCancel: true),
+                onPressed: () => requestTrackDownload(context, s, song)),
+          _RowPlayButton(
+              label: song.title,
+              active: active,
+              onPressed: onPlay ?? () => s.play(song)),
+        ]));
+  }
+
   @override
   Widget build(BuildContext context) => SessionView(
       session: s,
       aspects: const [SessionAspect.track, SessionAspect.downloads],
       builder: (context) {
-        final active = s.current.id == song.id && s.playing;
+        final current = s.current.id == song.id;
+        final active = current && s.playing;
         final progress = s.downloading[song.id];
+        final radius = BorderRadius.circular(_compact ? 6 : Radii.control);
         return DraggableSong(
             song: song,
             child: AnimatedContainer(
-                duration: motionDuration(context, 160),
+                duration: motionDuration(context, StudioMotion.state),
+                curve: StudioMotion.standard,
                 decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(_compact ? 6 : 16),
-                    border: Border.all(
-                        color: active && !_compact
-                            ? Theme.of(context)
-                                .colorScheme
-                                .secondary
-                                .withValues(alpha: .35)
-                            : Colors.transparent)),
+                    borderRadius: radius,
+                    color: current && !_compact
+                        ? context.studio.surface
+                        : Colors.transparent),
                 child: Material(
                     color: Colors.transparent,
-                    borderRadius: BorderRadius.circular(_compact ? 6 : 16),
+                    borderRadius: radius,
                     clipBehavior: Clip.antiAlias,
                     child: HoverBuilder(
                         builder: (context, hovered, pointer) => ActionMenuArea(
@@ -1306,8 +1434,7 @@ class TrackRow extends StatelessWidget {
                                         () => _copyTrack(context, song),
                                 },
                                 child: InkWell(
-                                    borderRadius: BorderRadius.circular(
-                                        _compact ? 6 : 16),
+                                    borderRadius: radius,
                                     onTap: () {
                                       final keys = HardwareKeyboard.instance;
                                       if (onSelect != null &&
@@ -1330,169 +1457,44 @@ class TrackRow extends StatelessWidget {
                                             pointer: pointer,
                                             active: active,
                                             progress: progress)
-                                        : Padding(
-                                            padding: const EdgeInsets.symmetric(
-                                                horizontal: 8, vertical: 8),
-                                            child: Row(children: [
-                                              SizedBox.square(
-                                                  dimension: 64,
-                                                  child: Art(
-                                                      song: song, size: 64)),
-                                              const SizedBox(width: 12),
-                                              Expanded(
-                                                  flex: columns ? 3 : 1,
-                                                  child: Column(
-                                                      mainAxisSize:
-                                                          MainAxisSize.min,
-                                                      crossAxisAlignment:
-                                                          CrossAxisAlignment
-                                                              .start,
-                                                      children: [
-                                                        Text(song.title,
-                                                            maxLines: 1,
-                                                            overflow:
-                                                                TextOverflow
-                                                                    .ellipsis,
-                                                            style: TextStyle(
-                                                                fontSize: 15,
-                                                                fontWeight: active
-                                                                    ? FontWeight
-                                                                        .w600
-                                                                    : FontWeight
-                                                                        .w400)),
-                                                        const SizedBox(
-                                                            height: 3),
-                                                        if (progress !=
-                                                            null) ...[
-                                                          Text(
-                                                              '${switch (s.downloads.state.stages[song.id]) {
-                                                                'converting' =>
-                                                                  'Converting to MP3',
-                                                                'saving' =>
-                                                                  'Saving',
-                                                                _ =>
-                                                                  'Downloading'
-                                                              }} ${(progress * 100).round()}%',
-                                                              maxLines: 1,
-                                                              overflow:
-                                                                  TextOverflow
-                                                                      .ellipsis,
-                                                              style:
-                                                                  const TextStyle(
-                                                                      fontSize:
-                                                                          12)),
-                                                          const SizedBox(
-                                                              height: 4),
-                                                          LinearProgressIndicator(
-                                                              value: progress,
-                                                              color: Theme.of(
-                                                                      context)
-                                                                  .colorScheme
-                                                                  .primary)
-                                                        ] else
-                                                          Text(
-                                                              s.downloads.state
-                                                                          .errors[
-                                                                      song
-                                                                          .id] ??
-                                                                  'By ${song.artist}',
-                                                              maxLines: 1,
-                                                              overflow:
-                                                                  TextOverflow
-                                                                      .ellipsis,
-                                                              style:
-                                                                  const TextStyle(
-                                                                      fontSize:
-                                                                          12)),
-                                                      ])),
-                                              if (columns) ...[
-                                                Expanded(
-                                                    flex: 2,
-                                                    child: Text(song.album,
-                                                        maxLines: 1,
-                                                        overflow: TextOverflow
-                                                            .ellipsis,
-                                                        style: Theme.of(context)
-                                                            .textTheme
-                                                            .bodyMedium
-                                                            ?.copyWith(
-                                                                color: Theme.of(
-                                                                        context)
-                                                                    .colorScheme
-                                                                    .onSurfaceVariant))),
-                                                SizedBox(
-                                                    width: TrackTableHeader
-                                                        .timeWidth,
-                                                    child: hovered
-                                                        ? Row(
-                                                            mainAxisAlignment:
-                                                                MainAxisAlignment
-                                                                    .end,
-                                                            children:
-                                                                _hoverButtons(
-                                                                    context))
-                                                        : Align(
-                                                            alignment: Alignment
-                                                                .centerRight,
-                                                            child: Padding(
-                                                                padding:
-                                                                    const EdgeInsets.only(
-                                                                        right:
-                                                                            8),
-                                                                child: Text(
-                                                                    formatSongDuration(song
-                                                                        .duration),
-                                                                    style: Theme.of(
-                                                                            context)
-                                                                        .textTheme
-                                                                        .bodySmall)))),
-                                              ] else if (hovered)
-                                                ..._hoverButtons(context),
-                                              if (showDownload)
-                                                IconButton(
-                                                    tooltip: progress != null
-                                                        ? 'Cancel download'
-                                                        : s.downloaded.contains(
-                                                                song.id)
-                                                            ? 'Delete downloaded file'
-                                                            : 'Download ${song.title}',
-                                                    constraints:
-                                                        const BoxConstraints
-                                                            .tightFor(
-                                                            width: 44,
-                                                            height: 44),
-                                                    padding: EdgeInsets.zero,
-                                                    icon: _DownloadMotionIcon(
-                                                        downloaded: s.downloaded
-                                                            .contains(song.id),
-                                                        progress: progress,
-                                                        showCancel: true),
-                                                    onPressed: () =>
-                                                        requestTrackDownload(
-                                                            context, s, song)),
-                                              IconButton.filledTonal(
-                                                  tooltip: active && s.playing
-                                                      ? 'Pause ${song.title}'
-                                                      : 'Play ${song.title}',
-                                                  constraints:
-                                                      const BoxConstraints
-                                                          .tightFor(
-                                                          width: 48,
-                                                          height: 48),
-                                                  padding: EdgeInsets.zero,
-                                                  style: IconButton.styleFrom(
-                                                      shape:
-                                                          const CircleBorder()),
-                                                  onPressed: onPlay ??
-                                                      () => s.play(song),
-                                                  icon: PhosphorAssetIcon
-                                                      .fromMaterialIcon(active &&
-                                                              s.playing
-                                                          ? Icons.pause
-                                                          : Icons
-                                                              .play_arrow_rounded))
-                                            ])))))))));
+                                        : _phoneRow(context,
+                                            hovered: hovered,
+                                            active: active,
+                                            current: current,
+                                            progress: progress))))))));
       });
+}
+
+/// The play control at the end of a song row: a quiet glyph, and an ink
+/// pause button while that song plays.
+class _RowPlayButton extends StatelessWidget {
+  const _RowPlayButton(
+      {required this.label, required this.active, required this.onPressed});
+  final String label;
+  final bool active;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final studio = context.studio;
+    return IconButton(
+        tooltip: active ? 'Pause $label' : 'Play $label',
+        constraints: const BoxConstraints.tightFor(width: 48, height: 48),
+        padding: EdgeInsets.zero,
+        isSelected: active,
+        style: IconButton.styleFrom(
+            shape: const CircleBorder(),
+            backgroundColor: active ? studio.action : Colors.transparent,
+            foregroundColor: active ? studio.onAction : studio.foreground),
+        onPressed: onPressed,
+        icon: AnimatedSwitcher(
+            duration: motionDuration(context, StudioMotion.state),
+            child: PhosphorAssetIcon(
+                key: ValueKey(active),
+                name: active ? 'pause-fill' : 'play-fill',
+                size: 20,
+                color: active ? studio.onAction : studio.foreground)));
+  }
 }
 
 /// "m:ss" for a song length in seconds; empty when unknown.
@@ -1634,7 +1636,7 @@ class _DownloadMotionIcon extends StatelessWidget {
               : TweenAnimationBuilder<double>(
                   key: const ValueKey('progress'),
                   tween: Tween(end: progress!.clamp(0.0, 1.0)),
-                  duration: motionDuration(context, 170),
+                  duration: motionDuration(context, StudioMotion.state),
                   builder: (context, value, _) => Stack(
                           fit: StackFit.expand,
                           alignment: Alignment.center,
@@ -2188,11 +2190,11 @@ class ArtworkCard extends StatelessWidget {
                                           : IconButton.filled(
                                               tooltip: 'Play',
                                               onPressed: onPlay,
-                                              icon: PhosphorAssetIcon
-                                                  .fromMaterialIcon(Icons
-                                                      .play_arrow_rounded))),
+                                              icon: const PhosphorAssetIcon(
+                                                  name: 'play-fill',
+                                                  size: 20))),
                               ])),
-                          SizedBox(height: _compact ? 8 : 6),
+                          SizedBox(height: _compact ? Space.s8 : 6),
                           Text(title ?? (artist ? song.artist : song.album),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
@@ -2203,8 +2205,10 @@ class ArtworkCard extends StatelessWidget {
                                       ?.copyWith(
                                           fontSize: 13,
                                           fontWeight: FontWeight.w600)
-                                  : const TextStyle(fontSize: 15)),
-                          const SizedBox(height: 2),
+                                  : Theme.of(context)
+                                      .textTheme
+                                      .titleSmall
+                                      ?.copyWith(fontWeight: FontWeight.w500)),
                           Text(artist ? 'Artist' : subtitle ?? song.artist,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
@@ -2214,9 +2218,10 @@ class ArtworkCard extends StatelessWidget {
                                       .textTheme
                                       .bodyMedium
                                       ?.copyWith(
-                                          color: Theme.of(context)
-                                              .colorScheme
-                                              .onSurfaceVariant))
+                                          fontSize: 13,
+                                          height: 18 / 13,
+                                          color: context
+                                              .studio.foregroundSecondary))
                         ]))))));
     return animateEntrance ? Entrance(order: order, child: card) : card;
   }
@@ -2278,128 +2283,112 @@ class _MiniPlayerState extends State<MiniPlayer> {
         if (!s.hasCurrent) return const SizedBox.shrink();
 
         final theme = Theme.of(context);
+        final studio = context.studio;
         final song = s.current;
         final slide = s.playback.state.trackSlide;
-        const radius = BorderRadius.all(Radius.circular(22));
-        return ClipRRect(
-          borderRadius: radius,
-          child: Stack(children: [
-            Positioned.fill(
-              child: Opacity(
-                opacity: .6,
-                child: TrackBackdrop(song: song, extendCover: true),
-              ),
-            ),
-            BackdropFilter(
-              filter: ui.ImageFilter.blur(sigmaX: 14, sigmaY: 14),
-              child: Material(
-                color: theme.colorScheme.surfaceContainerHighest
-                    .withValues(alpha: .32),
-                shape: RoundedRectangleBorder(
-                  borderRadius: radius,
-                  side: BorderSide(
-                    color:
-                        theme.colorScheme.outlineVariant.withValues(alpha: .65),
-                  ),
-                ),
-                clipBehavior: Clip.antiAlias,
-                child: GestureDetector(
-                  onPanStart: (_) => _drag = Offset.zero,
-                  onPanUpdate: (details) => _drag += details.delta,
-                  onPanEnd: _finishSwipe,
-                  onPanCancel: () => _drag = Offset.zero,
-                  child: InkWell(
-                    onTap: _open,
-                    child: Column(mainAxisSize: MainAxisSize.min, children: [
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(10, 12, 6, 13),
-                        child: Row(children: [
-                          _artworkHero(
-                            context,
-                            null,
-                            SizedBox.square(
-                              dimension: 48,
-                              child: MotionSwitcher(
-                                duration: 300,
-                                slide: slide * .18,
-                                child: Art(
-                                  key: ValueKey(song.id),
-                                  song: song,
-                                  size: double.infinity,
-                                  showFallbackMark: false,
-                                ),
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: ClipRect(
-                              child: MotionSwitcher(
-                                duration: 300,
-                                slide: slide * .10,
-                                child: Column(
-                                  key: ValueKey(song.id),
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(song.title,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: const TextStyle(fontSize: 15)),
-                                    Text(
-                                        s.playbackError
-                                            ? 'Playback failed'
-                                            : song.artist,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          ),
-                          IconButton(
-                            tooltip: s.busy
-                                ? 'Loading'
-                                : s.playing
-                                    ? 'Pause'
-                                    : 'Play',
-                            onPressed: s.busy ? null : s.toggle,
-                            icon: TransportIcon(playing: s.playing),
-                          ),
-                          if (MediaQuery.sizeOf(context).width > 600)
-                            IconButton(
-                              tooltip: 'Next track',
-                              onPressed: () => s.next(),
-                              icon: PhosphorAssetIcon.fromMaterialIcon(
-                                  Icons.skip_next),
-                            ),
-                        ]),
-                      ),
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 8),
-                        child: BlocSelector<PlaybackViewModel, PlaybackState,
-                            double?>(
-                          bloc: s.playback,
-                          selector: (state) => state.busy
-                              ? null
-                              : state.duration <= 0
-                                  ? 0.0
-                                  : (state.position / state.duration)
-                                      .clamp(0.0, 1.0),
-                          builder: (context, progress) =>
-                              LinearProgressIndicator(
-                            value: progress,
-                            minHeight: 3,
-                            color: theme.colorScheme.primary,
-                            backgroundColor: theme.dividerColor,
+        const radius = BorderRadius.all(Radius.circular(Radii.card));
+        // A solid elevated surface: no blur layer behind it, so scrolling
+        // under the mini player stays cheap and the text stays legible.
+        return Material(
+          color: studio.surfaceElevated,
+          shape: RoundedRectangleBorder(
+              borderRadius: radius, side: BorderSide(color: studio.border)),
+          clipBehavior: Clip.antiAlias,
+          child: GestureDetector(
+            onPanStart: (_) => _drag = Offset.zero,
+            onPanUpdate: (details) => _drag += details.delta,
+            onPanEnd: _finishSwipe,
+            onPanCancel: () => _drag = Offset.zero,
+            child: InkWell(
+              onTap: _open,
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                // 76 px tall in all: a comfortable swipe area.
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                      Space.s8, Space.s12, Space.s8, 14),
+                  child: Row(children: [
+                    _artworkHero(
+                      context,
+                      null,
+                      SizedBox.square(
+                        dimension: 48,
+                        child: MotionSwitcher(
+                          duration: StudioMotion.player,
+                          slide: slide * .18,
+                          child: Art(
+                            key: ValueKey(song.id),
+                            song: song,
+                            size: 48,
+                            showFallbackMark: false,
                           ),
                         ),
                       ),
-                    ]),
+                    ),
+                    const SizedBox(width: Space.s12),
+                    Expanded(
+                      child: ClipRect(
+                        child: MotionSwitcher(
+                          duration: StudioMotion.player,
+                          slide: slide * .10,
+                          child: Column(
+                            key: ValueKey(song.id),
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(song.title,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: theme.textTheme.titleSmall),
+                              Text(
+                                  s.playbackError
+                                      ? 'Playback failed'
+                                      : song.artist,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: theme.textTheme.bodySmall?.copyWith(
+                                      color: s.playbackError
+                                          ? studio.negative
+                                          : null)),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: Space.s4),
+                    IconButton.filled(
+                      tooltip: s.busy
+                          ? 'Loading'
+                          : s.playing
+                              ? 'Pause'
+                              : 'Play',
+                      onPressed: s.busy ? null : s.toggle,
+                      style: IconButton.styleFrom(
+                          minimumSize: const Size.square(44),
+                          maximumSize: const Size.square(44)),
+                      icon: TransportIcon(playing: s.playing, size: 22),
+                    ),
+                    if (MediaQuery.sizeOf(context).width > 600)
+                      IconButton(
+                        tooltip: 'Next track',
+                        onPressed: () => s.next(),
+                        icon: const PhosphorAssetIcon(name: 'skip-forward'),
+                      ),
+                  ]),
+                ),
+                BlocSelector<PlaybackViewModel, PlaybackState, double?>(
+                  bloc: s.playback,
+                  selector: (state) => state.busy
+                      ? null
+                      : state.duration <= 0
+                          ? 0.0
+                          : (state.position / state.duration).clamp(0.0, 1.0),
+                  builder: (context, progress) => LinearProgressIndicator(
+                    value: progress,
+                    minHeight: 2,
                   ),
                 ),
-              ),
+              ]),
             ),
-          ]),
+          ),
         );
       });
 }
