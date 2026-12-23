@@ -66,6 +66,15 @@ It looks like a modern streaming app, with big artwork, colours that follow the 
   <a href="docs/screenshots/macos/library.png"><img src="docs/screenshots/macos/library.png" width="48%" alt="macOS Library with filters, collections and mixes"></a>
 </p>
 
+### iOS
+
+<p align="center">
+  <img src="docs/screenshots/ios/home.jpg" width="23%" alt="iPhone Home with Curated and trending, Jump back in and Quick picks">
+  <img src="docs/screenshots/ios/player.jpg" width="23%" alt="iPhone Now playing with artwork colours and synced lyrics">
+  <img src="docs/screenshots/ios/explore.jpg" width="23%" alt="iPhone Explore swipe feed with Like, Follow and Play full song">
+  <img src="docs/screenshots/ios/library.jpg" width="23%" alt="iPhone Library with albums and artists in your collections">
+</p>
+
 ### Android
 
 <p align="center">
@@ -170,11 +179,24 @@ On macOS 14 or older you can instead right-click Stillwave in Applications and c
 
 ### iPhone and iPad
 
-iOS releases include an unsigned IPA under the same tag, for sideloading (there is no App Store build). Install it with [AltStore](https://altstore.io), [SideStore](https://sidestore.io) or [Sideloadly](https://sideloadly.io), which sign it with your own Apple ID. With a free Apple ID the app has to be refreshed every 7 days. Build it from source with [Build on iOS](#build-on-ios).
+iOS releases include an unsigned IPA under the same tag, for sideloading. There is no App Store build. A sideloading tool signs the IPA with your own Apple ID when it installs it; [AltStore](https://altstore.io), [SideStore](https://sidestore.io) and [Sideloadly](https://sideloadly.io) all work. Build it from source with [Build on iOS](#build-on-ios).
 
 | File | How to use it |
 | --- | --- |
-| `Stillwave-X.Y.Z-ios.ipa` | Open it in AltStore, SideStore or Sideloadly and install it to your device. |
+| `Stillwave-X.Y.Z-ios.ipa` | Install it with AltStore, SideStore or Sideloadly (steps below). |
+
+#### Sideload with AltStore
+
+You need a Mac or a Windows PC, a USB cable, and a free Apple ID.
+
+1. **Install AltServer** on your computer from [altstore.io](https://altstore.io). It runs in the menu bar on macOS and in the system tray on Windows (Windows also needs iTunes and iCloud from Apple's website, not the Microsoft Store).
+2. **Install AltStore on your iPhone.** Connect the iPhone by USB, unlock it and tap **Trust**. Click the AltServer icon, choose **Install AltStore**, pick your iPhone and sign in with your Apple ID.
+3. **Trust your Apple ID on the iPhone.** Go to **Settings → General → VPN & Device Management**, tap your Apple ID and tap **Trust**.
+4. **Turn on Developer Mode** (iOS 16 and later): **Settings → Privacy & Security → Developer Mode**, turn it on and restart when asked.
+5. **Download the IPA on your iPhone.** Open the [latest release](https://github.com/WorkWithAfridi/Stillwave/releases/latest) in Safari and download `Stillwave-X.Y.Z-ios.ipa`. It goes to **Files → Downloads**.
+6. **Install Stillwave.** Open AltStore, go to **My Apps**, tap **+** and choose the IPA. AltStore signs it and installs it on your Home Screen.
+
+With a free Apple ID, sideloaded apps expire after 7 days, and you can have 3 active at once (AltStore counts as one). AltStore refreshes them for you in the background when your iPhone and the computer running AltServer are on the same Wi-Fi; you can also open **My Apps** and tap **Refresh All**. To update Stillwave, download the new IPA and install it the same way; with the same Apple ID your library and settings are kept.
 
 ## 🛠️ Getting started
 
