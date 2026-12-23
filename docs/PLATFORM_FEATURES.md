@@ -68,15 +68,16 @@ any name).
 
 ## macOS rollout (docs/MACOS.md)
 
-macOS has these at `preview` only (debug and profile builds), and release
-builds ship nothing new until each phase is checked: `providerSidecar`,
-`webmAudio`, `mpvEngine`, `pooledPreview` (Explore clips on libmpv; AVPlayer
-cannot play WebM/Opus), `systemMediaControls`, `trayPlayback`,
-`windowChrome`, the desktop UI flags (`desktopShell`, `desktopInput`,
-`desktopMenus`, `desktopExplore`, `desktopPlayer`, `desktopLayouts`,
-`desktopCompact`), and two macOS-only flags: `nativeTitleBar` (keeps the top
-28 px clear for the traffic lights) and `commandKeyShortcuts` (⌘ instead of
-Ctrl). The test pins this set and an empty macOS release set.
+macOS ships these as `stable` (release builds too, promoted 2026-12-23):
+`providerSidecar`, `webmAudio`, `mpvEngine`, `pooledPreview` (Explore clips
+on libmpv; AVPlayer cannot play WebM/Opus), `systemMediaControls`,
+`trayPlayback`, `windowChrome`, the desktop UI flags (`desktopShell`,
+`desktopInput`, `desktopMenus`, `desktopExplore`, `desktopPlayer`,
+`desktopLayouts`, `desktopCompact`), and two macOS-only flags:
+`nativeTitleBar` (keeps the top 28 px clear for the traffic lights) and
+`commandKeyShortcuts` (⌘ instead of Ctrl). The test pins this as macOS'
+shipped set. Packaging (docs/MACOS.md M12) is not done yet, so a release app
+still needs the development sidecar on the machine to stream.
 
 ## Audio rollout (docs/AUDIO.md)
 

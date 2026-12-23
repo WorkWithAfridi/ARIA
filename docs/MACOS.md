@@ -38,9 +38,14 @@ the table wins.
 | M7 Desktop UI | Implemented, build verified, Flutter captures checked: desktop flags at preview, title band (D7), ⌘ shortcuts and menu bar (D6). Menu clicks and full-screen switching not yet checked by hand |
 | M8–M13 | Not started |
 
-Flags on macOS (all `preview`: on in debug and profile builds, off in
-release): `providerSidecar`, `webmAudio`, `mpvEngine`, `systemMediaControls`,
-`trayPlayback`, `windowChrome`.
+Flags on macOS (all `stable` since 2026-12-23, promoted on request ahead of
+M12, so release builds have them too): `providerSidecar`, `webmAudio`,
+`mpvEngine`, `pooledPreview`, `systemMediaControls`, `trayPlayback`,
+`windowChrome`, the desktop UI flags and `nativeTitleBar`,
+`commandKeyShortcuts`. Until M12 bundles the JVM runtime and sidecar jars
+in `Contents/Resources/core`, a release build finds the sidecar only as a
+development build does (Gradle output in the repository and a system Java),
+so a release app copied to another Mac has no catalog or streaming.
 
 The README label stays "🍳 Cooking" until macOS passes the M12 release
 checklist.
@@ -318,8 +323,10 @@ window buttons are drawn.
 | M12 Packaging | jlink runtime, re-sign, DMG/ZIP, notarization path, notices | Packaged app plays with no developer tools installed |
 | M13 CI and updates | `macos.yml`, release job behind a preview channel, update notice | Green CI; preview release artifacts |
 
-Flags move from `preview` to `stable` on macOS only after their phase's exit
-check passes on the Mac mini and, for M12+, from the packaged app.
+Flags were meant to move from `preview` to `stable` only after their phase's
+exit check passed. On 2026-12-23 all macOS flags were promoted to `stable`
+at the owner's request, before M8–M13; those phases still gate the README
+label and any published macOS build.
 
 ## 7. Verification log
 
