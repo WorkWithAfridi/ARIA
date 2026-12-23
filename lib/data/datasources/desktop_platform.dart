@@ -1,19 +1,22 @@
 part of '../../app/app.dart';
 
-/// The Windows runner's side of the app: system media controls, the tray
-/// icon, the title bar and launch arguments from a second instance.
-/// Channel `stillwave/windows`, implemented in `windows/runner`.
+/// The desktop runner's side of the app: system media controls, the tray or
+/// Dock menu, the title bar, file dialogs, the hidden PoToken browser and
+/// launch commands. Channel `stillwave/desktop`, implemented by
+/// `windows/runner` (C++) and `macos/Runner` (Swift) with the same methods;
+/// a method a runner lacks is ignored.
 ///
-/// It is also the [WidgetBridge] on Windows: a launch like
-/// `stillwave.exe --command=shuffleLiked` becomes the same [WidgetCommand]
-/// that an Android widget tap produces, so the handling code is shared.
-class WindowsPlatform implements WidgetBridge {
-  WindowsPlatform({MethodChannel? channel})
-      : _channel = channel ?? const MethodChannel('stillwave/windows') {
+/// It is also the [WidgetBridge] on desktop: a launch like
+/// `stillwave.exe --command=shuffleLiked` (or a Dock menu item on macOS)
+/// becomes the same [WidgetCommand] that an Android widget tap produces, so
+/// the handling code is shared.
+class DesktopPlatform implements WidgetBridge {
+  DesktopPlatform({MethodChannel? channel})
+      : _channel = channel ?? const MethodChannel('stillwave/desktop') {
     _channel.setMethodCallHandler(_onCall);
   }
 
-  static final instance = WindowsPlatform();
+  static final instance = DesktopPlatform();
 
   final MethodChannel _channel;
   final _buttons = StreamController<String>.broadcast();
@@ -101,11 +104,13 @@ class WindowsPlatform implements WidgetBridge {
   Stream<Map<String, Object?>> get webviewEvents => _webview.stream;
 
   /// Drives that WebView2: `load` (html), `eval` (script) or `close`.
-  Future<void> webview(String op, [Map<String, Object?> arguments = const {}]) =>
+  Future<void> webview(String op,
+          [Map<String, Object?> arguments = const {}]) =>
       _invoke('potoken', {'op': op, ...arguments});
 
   /// Taskbar jump list tasks (play mix, shuffle liked, search...).
-  Future<void> jumpList(bool enabled) => _invoke('jumpList', {'enabled': enabled});
+  Future<void> jumpList(bool enabled) =>
+      _invoke('jumpList', {'enabled': enabled});
 
   Future<void> quit() => _invoke('quit', const {});
 
@@ -126,4 +131,38 @@ class WindowsPlatform implements WidgetBridge {
 
   @override
   Future<bool> pin(String widget) async => false;
+}
+
+/// Per-user folders on desktop, from the environment the OS provides. The
+/// conventional folder that exists decides, not a platform check:
+/// `%LOCALAPPDATA%` on Windows, `~/Library/Application Support` on macOS,
+/// the XDG data folder elsewhere.
+class DesktopPaths {
+  const DesktopPaths._();
+
+  static String home([Map<String, String>? environment]) {
+    final env = environment ?? io.Platform.environment;
+    return env['USERPROFILE'] ?? env['HOME'] ?? '.';
+  }
+
+  /// Rebuildable app data (sidecar cache, update downloads).
+  static String appData(
+      [Map<String, String>? environment,
+      bool Function(String path)? directoryExists]) {
+    final env = environment ?? io.Platform.environment;
+    final exists = directoryExists ?? (path) => io.Directory(path).existsSync();
+    final sep = io.Platform.pathSeparator;
+    final local = env['LOCALAPPDATA'];
+    if (local != null && local.isNotEmpty) return '$local${sep}Stillwave';
+    final user = env['HOME'];
+    if (user != null && user.isNotEmpty) {
+      final support = '$user${sep}Library${sep}Application Support';
+      if (exists(support)) return '$support${sep}Stillwave';
+      final xdg = env['XDG_DATA_HOME'];
+      return xdg != null && xdg.isNotEmpty
+          ? '$xdg${sep}stillwave'
+          : '$user$sep.local${sep}share${sep}stillwave';
+    }
+    return '${env['TEMP'] ?? '.'}${sep}Stillwave';
+  }
 }

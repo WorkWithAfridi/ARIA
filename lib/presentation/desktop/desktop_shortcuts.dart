@@ -88,7 +88,7 @@ class DesktopShortcuts extends StatelessWidget {
           if (Features.current.has(Feature.desktopPlayer))
             const SingleActivator(LogicalKeyboardKey.f11,
                     includeRepeats: false):
-                () => unawaited(WindowsPlatform.instance.toggleFullscreen()),
+                () => unawaited(DesktopPlatform.instance.toggleFullscreen()),
           const SingleActivator(LogicalKeyboardKey.f5): _refresh,
           const SingleActivator(LogicalKeyboardKey.keyR,
               control: true, shift: true): _refresh,

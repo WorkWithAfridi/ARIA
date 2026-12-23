@@ -185,7 +185,7 @@ Flutter (Dart: shared views + view models; desktop frame behind Feature.desktopS
  ├─ DownloadsViewModel ──same transport idea── stillwave/downloads → StillwaveDownloads.kt | core + ffmpeg.exe
  ├─ MpvAudioEngine (media_kit / libmpv)  ← https:// or http://127.0.0.1:<port>/s/<secret>/… from the core
  ├─ MediaKitPreviewEngine (Explore, pool of 3)
- └─ C++ runner (channel stillwave/windows): SMTC, audio endpoints, taskbar/jump list, single instance,
+ └─ C++ runner (channel stillwave/desktop): SMTC, audio endpoints, taskbar/jump list, single instance,
                                              window state, tray, WebView2 PoToken
 ```
 
@@ -262,7 +262,7 @@ Pure Dart pieces with unit tests, no libmpv needed: `buildAfChain(settings,
 loudnessDb)`, `outputKindFor(enumerator, formFactor)`, and the playlist
 state machine that turns `playlist-pos` changes into `autoTransitions`.
 
-### 3.5 System integration (C++ in `windows/runner`, channel `stillwave/windows`)
+### 3.5 System integration (C++ in `windows/runner`, channel `stillwave/desktop`)
 
 - **SMTC** (the Windows media flyout, hardware media keys, the lock screen,
   and Bluetooth headset buttons) through C++/WinRT
@@ -450,7 +450,7 @@ tests, extended to the shell.
 
 ### 4.5 Window behaviour
 
-- Remembered size, position and maximized state (`stillwave/windows`
+- Remembered size, position and maximized state (`stillwave/desktop`
   `windowState` get/set; restored only on a connected monitor).
 - Per-monitor DPI v2 (the template manifest already opts in); verify at 100%,
   150% and 200%.
@@ -543,7 +543,7 @@ Where every Windows piece lives. Everything Dart is a `part` of
 lib/
   core/platform/features.dart              flags (only place that reads the platform)
   data/datasources/provider_transport.dart  ProviderTransport, CoreProcessTransport (built)
-  data/datasources/windows_platform.dart    stillwave/windows channel client (D3)
+  data/datasources/desktop_platform.dart    stillwave/desktop channel client (D3)
   data/audio/mpv_audio_engine.dart          MpvAudioEngine (D2, from media_kit_audio_engine.dart)
   data/audio/af_chain.dart                  pure af-string builder (D2)
   data/audio/media_kit_preview_engine.dart  Explore pool (D4)
@@ -702,7 +702,7 @@ D0 ──► D1 ──► D2 ──► D3 ──► D4 ──► D5 ──► D6
 
 ### D3. System integration (5–7 days)
 - [ ] Runner restructure: `windows/runner/stillwave/*`, channel
-  `stillwave/windows`, Dart client `windows_platform.dart`.
+  `stillwave/desktop`, Dart client `desktop_platform.dart`.
 - [ ] SMTC + media keys + RemoteTransport (`systemMediaControls`).
 - [ ] Output device detection + in-app picker + per-device EQ presets
   (OutputAware).

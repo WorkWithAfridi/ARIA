@@ -2,17 +2,16 @@ part of '../../app/app.dart';
 
 /// Saves and opens library backup files through the system file picker.
 /// Android (channel `stillwave/backup`) and Windows (native file dialogs on
-/// `stillwave/windows`, files read and written here); elsewhere the backup page falls
+/// `stillwave/desktop`, files read and written here); elsewhere the backup page falls
 /// back to copy and paste.
 class BackupFiles {
   const BackupFiles._();
   static const _channel = MethodChannel('stillwave/backup');
-  static const _desktop = MethodChannel('stillwave/windows');
+  static const _desktop = MethodChannel('stillwave/desktop');
 
   static bool get available =>
       Features.current.has(Feature.backupFiles) || _desktopFiles;
-  static bool get _desktopFiles =>
-      Features.current.has(Feature.desktopBackup);
+  static bool get _desktopFiles => Features.current.has(Feature.desktopBackup);
 
   /// Asks where to save [text]. True once written, false if cancelled.
   static Future<bool> save(String name, String text) async {

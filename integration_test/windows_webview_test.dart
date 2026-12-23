@@ -11,12 +11,13 @@ void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
   initializePlatformRuntime();
   testWidgets('hidden WebView2 runs a script and reports back', (tester) async {
-    final platform = WindowsPlatform.instance;
+    final platform = DesktopPlatform.instance;
     await tester.pumpWidget(const MaterialApp(home: SizedBox()));
     await tester.runAsync(() async {
       final events = <Map<String, Object?>>[];
       final sub = platform.webviewEvents.listen(events.add);
-      Future<Map<String, Object?>> next(bool Function(Map<String, Object?>) test) async {
+      Future<Map<String, Object?>> next(
+          bool Function(Map<String, Object?>) test) async {
         final end = DateTime.now().add(const Duration(seconds: 20));
         while (DateTime.now().isBefore(end)) {
           final hit = events.where(test);

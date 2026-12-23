@@ -209,7 +209,7 @@ class WindowsUpdateInstaller implements UpdateInstaller {
         _start = start ??
             ((path, args) => io.Process.start(path, args,
                 mode: io.ProcessStartMode.detached)),
-        _quit = quit ?? WindowsPlatform.instance.quit,
+        _quit = quit ?? DesktopPlatform.instance.quit,
         _executable = executable ?? io.File(io.Platform.resolvedExecutable),
         _packageInfo = packageInfo ?? PackageInfo.fromPlatform;
   final http.Client _client;

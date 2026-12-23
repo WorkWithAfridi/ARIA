@@ -384,7 +384,7 @@ change), and a Windows run of the affected flows.
 ### U4. Desktop full player (3–4 days)
 
 - Fade route, Esc, F11 full screen (native: `SetWindowLong` plus monitor
-  rect, through `stillwave/windows`).
+  rect, through `stillwave/desktop`).
 - Two-column layout at ≥1000.
 - Scrub hover label, keyboard and wheel; player options as a menu.
 - Tests: Esc closes the player, and the scrubber responds to the arrow keys

@@ -11,7 +11,7 @@ void main() {
   testWidgets('open dialog cancels to null', (tester) async {
     await tester.runAsync(() async {
       final watch = Stopwatch()..start();
-      final path = await const MethodChannel('stillwave/windows')
+      final path = await const MethodChannel('stillwave/desktop')
           .invokeMethod<String>('pickFile', {'save': false});
       // ignore: avoid_print
       print('dialog returned after ${watch.elapsedMilliseconds} ms');

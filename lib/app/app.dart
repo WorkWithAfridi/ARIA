@@ -47,7 +47,7 @@ part '../data/datasources/permissions_platform.dart';
 part '../data/datasources/release_feed.dart';
 part '../data/datasources/update_platform.dart';
 part '../data/datasources/provider_transport.dart';
-part '../data/datasources/windows_platform.dart';
+part '../data/datasources/desktop_platform.dart';
 part '../data/datasources/widget_platform.dart';
 part '../data/datasources/youtube_music_discovery.dart';
 part '../data/repositories/mock_music_repository.dart';
@@ -146,7 +146,7 @@ void main([List<String> arguments = const []]) {
   const demo = bool.fromEnvironment('STILLWAVE_DEMO');
   if (!demo) {
     initializePlatformRuntime();
-    WindowsPlatform.instance.setLaunchArguments(arguments);
+    DesktopPlatform.instance.setLaunchArguments(arguments);
   }
   runApp(StillwaveApp(session: demo ? MusicSession() : MusicSession.live()));
 }

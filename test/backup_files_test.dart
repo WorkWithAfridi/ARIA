@@ -14,7 +14,7 @@ void main() {
     dir = Directory.systemTemp.createTempSync('stillwave_backup');
     asked.clear();
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-        .setMockMethodCallHandler(const MethodChannel('stillwave/windows'),
+        .setMockMethodCallHandler(const MethodChannel('stillwave/desktop'),
             (call) async {
       asked.add({'method': call.method, ...(call.arguments as Map)});
       return answer;
@@ -25,7 +25,8 @@ void main() {
   tearDown(() {
     Features.debugUse(null);
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-        .setMockMethodCallHandler(const MethodChannel('stillwave/windows'), null);
+        .setMockMethodCallHandler(
+            const MethodChannel('stillwave/desktop'), null);
     dir.deleteSync(recursive: true);
   });
 

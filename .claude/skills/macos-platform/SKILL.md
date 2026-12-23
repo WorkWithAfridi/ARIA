@@ -19,7 +19,7 @@ implementation; macOS reuses it wherever it is not Windows-specific.
   `_shipped` in `test/platform_features_test.dart` in the same commit when a
   flag becomes `stable`.
 - The host channel is `stillwave/desktop` (shared with Windows). Dart client:
-  `DesktopPlatform` (`lib/data/datasources/windows_platform.dart`). Swift
+  `DesktopPlatform` (`lib/data/datasources/desktop_platform.dart`). Swift
   side: `macos/Runner/StillwaveHost.swift`. Keep the method names and JSON
   identical to `windows/runner/stillwave_host.cpp`.
 - Do not fork screens or view models for macOS. Desktop layout comes from

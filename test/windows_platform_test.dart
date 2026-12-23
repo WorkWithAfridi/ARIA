@@ -3,21 +3,21 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:stillwave/main.dart';
 
-const _name = 'stillwave/windows';
+const _name = 'stillwave/desktop';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   tearDown(() => Features.debugUse(null));
 
   test('launch arguments become widget commands', () {
-    final commands = WindowsPlatform.parseLaunchArguments(
+    final commands = DesktopPlatform.parseLaunchArguments(
         ['--open=search', '--command=shuffleLiked', '--other', '--open=']);
     expect(commands.map((c) => c.type), ['open', 'shuffleLiked']);
     expect(commands.first.args['target'], 'search');
   });
 
   test('the first launch arguments are handed out once', () async {
-    final platform = WindowsPlatform(channel: const MethodChannel('x/test'));
+    final platform = DesktopPlatform(channel: const MethodChannel('x/test'));
     platform.setLaunchArguments(['--open=downloads']);
     expect((await platform.takePending()).single.args['target'], 'downloads');
     expect(await platform.takePending(), isEmpty);
@@ -34,8 +34,7 @@ void main() {
         calls.add(call);
         return null;
       });
-      Features.debugUse(
-          Features.only({
+      Features.debugUse(Features.only({
         Feature.systemMediaControls,
         Feature.trayPlayback,
         Feature.jumpList
@@ -56,7 +55,7 @@ void main() {
 
     test('sends the song once per change, not per tick', () async {
       final s = MusicSession(persist: false);
-      final platform = WindowsPlatform();
+      final platform = DesktopPlatform();
       final integration = WindowsIntegration(s, platform)..start();
       await Future<void>.delayed(Duration.zero);
       final startup = calls.where((c) => c.method == 'media').length;
@@ -84,7 +83,7 @@ void main() {
 
     test('media keys and the tray drive playback', () async {
       final s = MusicSession(persist: false);
-      final platform = WindowsPlatform();
+      final platform = DesktopPlatform();
       final integration = WindowsIntegration(s, platform)..start();
       final first = s.current.id;
       await fromNative('button', 'next');

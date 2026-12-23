@@ -14,7 +14,7 @@ void main() {
     final view = View.of(tester.element(find.byType(MaterialApp)));
     final original = view.physicalSize;
     final monitor = view.display.size;
-    const channel = MethodChannel('stillwave/windows');
+    const channel = MethodChannel('stillwave/desktop');
 
     Future<void> waitForSize(bool Function(Size) matches) async {
       for (var attempt = 0; attempt < 30; attempt++) {

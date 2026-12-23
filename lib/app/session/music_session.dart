@@ -245,7 +245,7 @@ class MusicSession {
       widgets: AndroidWidgetBridge.available
           ? AndroidWidgetBridge()
           : Features.current.has(Feature.systemMediaControls)
-              ? WindowsPlatform.instance
+              ? DesktopPlatform.instance
               : null,
       audioEngine: Features.current.has(Feature.nativePlayback)
           ? NativeMedia3AudioEngine()

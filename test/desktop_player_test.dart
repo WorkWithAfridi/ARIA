@@ -56,7 +56,7 @@ void main() {
   });
 
   testWidgets('F11 toggles the runner full-screen mode', (tester) async {
-    const channel = MethodChannel('stillwave/windows');
+    const channel = MethodChannel('stillwave/desktop');
     final calls = <String>[];
     final messenger =
         TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;

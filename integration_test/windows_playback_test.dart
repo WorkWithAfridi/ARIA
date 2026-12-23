@@ -44,7 +44,7 @@ void main() {
         expect(s.current.id, first.id);
 
         // System media controls (media flyout, media keys).
-        final integration = WindowsIntegration(s, WindowsPlatform.instance)
+        final integration = WindowsIntegration(s, DesktopPlatform.instance)
           ..start();
         await Future<void>.delayed(const Duration(seconds: 6));
         s.selectPreset('Bass');

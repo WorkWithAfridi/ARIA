@@ -78,7 +78,7 @@ std::wstring PlacementFile() {
 StillwaveHost::StillwaveHost(HWND window, flutter::BinaryMessenger* messenger)
     : window_(window) {
   channel_ = std::make_unique<flutter::MethodChannel<Value>>(
-      messenger, "stillwave/windows",
+      messenger, "stillwave/desktop",
       &flutter::StandardMethodCodec::GetInstance());
   channel_->SetMethodCallHandler(
       [this](const flutter::MethodCall<Value>& call,

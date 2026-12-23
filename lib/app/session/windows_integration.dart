@@ -7,7 +7,7 @@ part of '../app.dart';
 class WindowsIntegration {
   WindowsIntegration(this._s, this._platform);
   final MusicSession _s;
-  final WindowsPlatform _platform;
+  final DesktopPlatform _platform;
   final _subscriptions = <StreamSubscription<Object?>>[];
   Object? _lastKey;
   int _lastPosition = 0;
@@ -139,7 +139,7 @@ class WindowsIntegrationHost extends StatefulWidget {
 
 class _WindowsIntegrationHostState extends State<WindowsIntegrationHost> {
   late final WindowsIntegration _integration =
-      WindowsIntegration(widget.s, WindowsPlatform.instance);
+      WindowsIntegration(widget.s, DesktopPlatform.instance);
   Brightness? _brightness;
 
   @override
@@ -157,7 +157,7 @@ class _WindowsIntegrationHostState extends State<WindowsIntegrationHost> {
     final brightness = Theme.of(context).brightness;
     if (brightness == _brightness) return;
     _brightness = brightness;
-    unawaited(WindowsPlatform.instance
+    unawaited(DesktopPlatform.instance
         .setDarkTitleBar(brightness == Brightness.dark));
   }
 

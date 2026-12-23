@@ -214,47 +214,106 @@ class _IoCoreProcess implements CoreProcessHandle {
 }
 
 /// Where the sidecar lives and where it keeps its cache, or null when it is
-/// not installed. Looks at `STILLWAVE_CORE` first, then the bundled runtime
-/// (`core/runtime` + `core/lib`) beside the app, then `core/bin`, then the
-/// local Gradle output used during development.
-({String executable, List<String> arguments})? locateCoreCommand() {
-  final env = io.Platform.environment;
+/// not installed. In order:
+///
+/// 1. `STILLWAVE_CORE` (a launcher script).
+/// 2. The bundled runtime and jars: `core/runtime` + `core/lib` beside the
+///    exe (Windows) or in `Contents/Resources` (macOS app bundle).
+/// 3. `core/bin/stillwave-core.bat` beside the exe (older Windows layout).
+/// 4. Development: a JDK plus the Gradle `installDist` jars, found by walking
+///    up from the executable to the repository (macOS and Linux).
+/// 5. The Gradle launcher relative to the working directory (Windows).
+///
+/// Which one applies is decided by which files exist, never by asking which
+/// OS this is, so each platform's order is unchanged by the others.
+({String executable, List<String> arguments})? locateCoreCommand({
+  Map<String, String>? environment,
+  String? executable,
+  bool Function(String path)? fileExists,
+  bool Function(String path)? directoryExists,
+}) {
+  final env = environment ?? io.Platform.environment;
   final sep = io.Platform.pathSeparator;
-  final appDir = io.File(io.Platform.resolvedExecutable).parent.path;
-  final data = env['LOCALAPPDATA'] ?? env['TEMP'] ?? '.';
-  final dataArgument = '--data-dir=$data${sep}Stillwave${sep}core';
+  final isFile = fileExists ?? (path) => io.File(path).existsSync();
+  final isDirectory =
+      directoryExists ?? (path) => io.Directory(path).existsSync();
+  final appDir =
+      io.File(executable ?? io.Platform.resolvedExecutable).parent.path;
+  final dataArgument =
+      '--data-dir=${DesktopPaths.appData(env, isDirectory)}${sep}core';
 
-  // Packaged: javaw.exe never opens a console window.
-  final javaw =
-      io.File('$appDir${sep}core${sep}runtime${sep}bin${sep}javaw.exe');
-  final lib = io.Directory('$appDir${sep}core${sep}lib');
-  if (env['STILLWAVE_CORE'] == null && javaw.existsSync() && lib.existsSync()) {
-    return (
-      executable: javaw.path,
-      arguments: [
+  List<String> jvm(String lib) => [
         '-Xmx256m',
         '-XX:+UseSerialGC',
         '-XX:TieredStopAtLevel=1',
+        // No Dock icon or AWT on macOS; the sidecar never draws anything.
+        '-Djava.awt.headless=true',
         '-cp',
-        '${lib.path}$sep*',
+        '$lib$sep*',
         'com.workwithafridi.stillwave.desktop.MainKt',
         dataArgument,
-      ],
-    );
+      ];
+
+  final override = env['STILLWAVE_CORE'];
+  if (override == null || override.isEmpty) {
+    // Packaged. javaw.exe never opens a console window on Windows.
+    for (final core in [
+      '$appDir${sep}core',
+      '$appDir$sep..${sep}Resources${sep}core',
+    ]) {
+      final lib = '$core${sep}lib';
+      if (!isDirectory(lib)) continue;
+      for (final name in ['javaw.exe', 'java']) {
+        final java = '$core${sep}runtime${sep}bin$sep$name';
+        if (isFile(java)) return (executable: java, arguments: jvm(lib));
+      }
+    }
   }
   final candidates = [
-    env['STILLWAVE_CORE'],
+    override,
     '$appDir${sep}core${sep}bin${sep}stillwave-core.bat',
-    'native/desktop/build/install/stillwave-core/bin/stillwave-core.bat',
   ];
   for (final path in candidates) {
-    if (path != null && path.isNotEmpty && io.File(path).existsSync()) {
+    if (path != null && path.isNotEmpty && isFile(path)) {
       return (
         // cmd.exe reads `/` in a relative path as a switch; hand it a full path.
         executable: io.File(path).absolute.path,
         arguments: [dataArgument],
       );
     }
+  }
+  // Development on macOS/Linux: the debug app sits under the repository's
+  // build folder, so the Gradle output is a few levels up.
+  final java = [
+    if (env['JAVA_HOME'] case final home? when home.isNotEmpty)
+      '$home${sep}bin${sep}java',
+    '/usr/bin/java',
+  ].where(isFile).firstOrNull;
+  if (java != null) {
+    var dir = io.Directory(appDir);
+    for (var i = 0; i < 10; i++) {
+      final lib = [
+        dir.path,
+        'native',
+        'desktop',
+        'build',
+        'install',
+        'stillwave-core',
+        'lib'
+      ].join(sep);
+      if (isDirectory(lib)) return (executable: java, arguments: jvm(lib));
+      final parent = dir.parent;
+      if (parent.path == dir.path) break;
+      dir = parent;
+    }
+  }
+  const relative =
+      'native/desktop/build/install/stillwave-core/bin/stillwave-core.bat';
+  if (isFile(relative)) {
+    return (
+      executable: io.File(relative).absolute.path,
+      arguments: [dataArgument],
+    );
   }
   return null;
 }
@@ -272,7 +331,7 @@ CoreProcessTransport? installProviderSidecar() {
   });
   // PoTokens: BotGuard runs in a hidden WebView2 owned by the Windows runner,
   // driven by the core through this relay.
-  final platform = WindowsPlatform.instance;
+  final platform = DesktopPlatform.instance;
   transport.onHost = (request) {
     switch (request['op']) {
       case 'load':
@@ -283,8 +342,8 @@ CoreProcessTransport? installProviderSidecar() {
         unawaited(platform.webview('close'));
     }
   };
-  platform.webviewEvents.listen((event) => unawaited(
-      transport.sendHostEvent(event).catchError((Object _) {})));
+  platform.webviewEvents.listen((event) =>
+      unawaited(transport.sendHostEvent(event).catchError((Object _) {})));
   CatalogPlatform.useTransport(transport);
   return transport;
 }

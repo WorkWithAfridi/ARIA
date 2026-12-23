@@ -20,7 +20,7 @@ constexpr wchar_t kWindowTitle[] = L"Stillwave";
 // Windows-only integration owned by the runner: system media controls,
 // tray icon and close-to-tray, window placement, a minimum size and launch
 // arguments forwarded by a second instance. Dart talks to it over the
-// `stillwave/windows` channel. Nothing here runs on other platforms.
+// `stillwave/desktop` channel. Nothing here runs on other platforms.
 class StillwaveHost {
  public:
   StillwaveHost(HWND window, flutter::BinaryMessenger* messenger);

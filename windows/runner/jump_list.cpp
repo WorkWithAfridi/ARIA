@@ -21,7 +21,7 @@ struct Task {
   const wchar_t* description;
 };
 
-// Same flags the Dart side reads in WindowsPlatform.parseLaunchArguments.
+// Same flags the Dart side reads in DesktopPlatform.parseLaunchArguments.
 const Task kTasks[] = {
     {L"Play your mix", L"--command=playMix", L"Start your mix"},
     {L"Shuffle liked songs", L"--command=shuffleLiked",
