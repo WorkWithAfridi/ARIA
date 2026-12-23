@@ -180,6 +180,8 @@ class LibmpvFilters {
         'libmpv-2.dll',
         // macOS app bundle: the FFmpeg filters live in libavfilter.
         '..${sep}Frameworks${sep}Avfilter.framework${sep}Avfilter',
+        // iOS app bundle: Frameworks sits next to the executable.
+        'Frameworks${sep}Avfilter.framework${sep}Avfilter',
         'libmpv.2.dylib',
         'libmpv.so.2',
       ]) {

@@ -11,7 +11,8 @@ part of '../../app/app.dart';
 /// `kIsWeb`.
 enum Feature {
   /// Search, Home, collections and stream resolution through the shared
-  /// Kotlin core (Android channel `stillwave/catalog`; Windows sidecar).
+  /// Kotlin core over the `stillwave/catalog` channel (Android in-process,
+  /// iOS as a Kotlin/Native framework; Windows uses [providerSidecar]).
   nativeProvider,
 
   /// The same provider logic as [nativeProvider], run as a sidecar process
@@ -174,6 +175,8 @@ enum FeatureStage {
 const _featureTable = <Feature, Map<TargetPlatform, FeatureStage>>{
   Feature.nativeProvider: {
     TargetPlatform.android: FeatureStage.stable,
+    // iOS (docs/IOS.md): the same core, compiled with Kotlin/Native.
+    TargetPlatform.iOS: FeatureStage.preview,
   },
   Feature.providerSidecar: {
     TargetPlatform.windows: FeatureStage.stable,
@@ -209,6 +212,8 @@ const _featureTable = <Feature, Map<TargetPlatform, FeatureStage>>{
     TargetPlatform.fuchsia: FeatureStage.stable,
     // macOS (docs/MACOS.md).
     TargetPlatform.macOS: FeatureStage.stable,
+    // iOS (docs/IOS.md): libmpv plays Opus/WebM where AVPlayer cannot.
+    TargetPlatform.iOS: FeatureStage.preview,
   },
   Feature.justAudioMediaKit: {
     TargetPlatform.linux: FeatureStage.stable,
@@ -221,6 +226,8 @@ const _featureTable = <Feature, Map<TargetPlatform, FeatureStage>>{
     TargetPlatform.windows: FeatureStage.stable,
     // macOS (docs/MACOS.md).
     TargetPlatform.macOS: FeatureStage.stable,
+    // iOS (docs/IOS.md): media_kit_libs_ios_audio.
+    TargetPlatform.iOS: FeatureStage.preview,
   },
   Feature.desktopShell: {
     TargetPlatform.windows: FeatureStage.stable,
@@ -240,6 +247,8 @@ const _featureTable = <Feature, Map<TargetPlatform, FeatureStage>>{
     TargetPlatform.windows: FeatureStage.stable,
     // macOS (docs/MACOS.md).
     TargetPlatform.macOS: FeatureStage.stable,
+    // iOS (docs/IOS.md): lock screen and Control Center.
+    TargetPlatform.iOS: FeatureStage.preview,
   },
   Feature.trayPlayback: {
     TargetPlatform.windows: FeatureStage.stable,

@@ -75,6 +75,14 @@ const _shipped = <TargetPlatform, Set<Feature>>{
   TargetPlatform.fuchsia: {Feature.webmAudio},
 };
 
+/// What iOS gets in debug and profile builds (docs/IOS.md).
+const _iosPreview = <Feature>{
+  Feature.nativeProvider,
+  Feature.webmAudio,
+  Feature.mpvEngine,
+  Feature.systemMediaControls,
+};
+
 const _audioFeatures = <Feature>{
   Feature.dspEngine,
   Feature.parametricEq,
@@ -151,13 +159,26 @@ void main() {
           Features.resolve(TargetPlatform.windows, preview: false).has(feature),
           isTrue,
           reason: feature.name);
-      // macOS ships its own set (pinned in _shipped).
+      // macOS ships its own set (pinned in _shipped). iOS previews the
+      // libmpv engine and the Now Playing host (pinned below).
       for (final other in TargetPlatform.values.where(
           (p) => p != TargetPlatform.windows && p != TargetPlatform.macOS)) {
+        if (other == TargetPlatform.iOS && _iosPreview.contains(feature)) {
+          continue;
+        }
         expect(Features.resolve(other, preview: true).has(feature), isFalse,
             reason: '${feature.name} on ${other.name}');
       }
     }
+  });
+
+  test('iOS previews the shared core, libmpv and Now Playing (docs/IOS.md)',
+      () {
+    expect(Features.resolve(TargetPlatform.iOS, preview: true).enabled,
+        _iosPreview);
+    // Nothing reaches a release build until the device checks pass.
+    expect(
+        Features.resolve(TargetPlatform.iOS, preview: false).enabled, isEmpty);
   });
 
   test('macOS ships its desktop features in release builds (docs/MACOS.md)',
