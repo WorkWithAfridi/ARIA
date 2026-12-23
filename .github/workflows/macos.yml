@@ -4,6 +4,7 @@ name: macos
 
 on:
   pull_request:
+  workflow_dispatch:
   push:
     branches: [main]
 
@@ -49,7 +50,11 @@ jobs:
       - run: ./android/gradlew -p native/desktop test installDist
 
   macos:
-    # Apple Silicon runner: the bundled Java runtime is arm64.
+    # Apple Silicon runner: the bundled Java runtime is arm64. Not on pushes
+    # to main: hosted macOS arm64 runners are scarce (queued jobs were
+    # cancelled after 15 minutes without one) and release.yml packages macOS
+    # for every release. Pull requests and manual runs still build it.
+    if: github.event_name != 'push'
     runs-on: macos-15
     needs: [dart, core]
     timeout-minutes: 60

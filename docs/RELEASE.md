@@ -27,7 +27,8 @@ under `android/app/src/main/kotlin/com/workwithafridi/stillwave/`.
   blocking yet because the suite has known failures).
 - **Platform checks** run on the same triggers and never sign or publish:
   `windows.yml` builds the Windows app, `macos.yml` builds the packaged macOS
-  app and DMG on an Apple Silicon runner. Both run the platform and desktop test
+  app and DMG on an Apple Silicon runner (pull requests and manual runs only;
+  on pushes to `main` it runs just the Dart and sidecar checks). Both run the platform and desktop test
   suites (which must stay green) and the sidecar's Gradle tests, and keep the
   build as a 7-day artifact. `ios.yml` runs the platform and Explore tests and
   builds the Kotlin/Native core and the unsigned IPA (`tool/build_ios.sh`) on
