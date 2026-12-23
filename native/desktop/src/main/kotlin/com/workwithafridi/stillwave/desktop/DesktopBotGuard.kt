@@ -11,6 +11,7 @@ import com.metrolist.innertubex.extraction.potoken.stringToU8
 import com.metrolist.innertubex.extraction.potoken.u8ToBase64
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
@@ -68,8 +69,10 @@ internal class DesktopBotGuard private constructor(
 
     private suspend fun start() {
         val ready = CompletableDeferred<String>()
-        listener = scope.launch {
-            launch {
+        // Subscribe before load(): the flows have no replay, and a browser
+        // can fail synchronously inside load() (no WebView2).
+        listener = scope.launch(start = CoroutineStart.UNDISPATCHED) {
+            launch(start = CoroutineStart.UNDISPATCHED) {
                 browser.events.collect { event ->
                     when (event) {
                         is BrowserEvent.Ready -> ready.complete(event.userAgent)
