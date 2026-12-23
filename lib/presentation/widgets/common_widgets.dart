@@ -1055,7 +1055,7 @@ class TrackRow extends StatelessWidget {
   /// column shows it, a play glyph on hover, and bars on the current song.
   final int? index;
 
-  /// Ctrl+click (false) or Shift+click (true) picks the row instead of
+  /// Ctrl+click (⌘-click on macOS, false) or Shift+click (true) picks the row instead of
   /// playing it, for lists that support picking several songs.
   final void Function(bool range)? onSelect;
 
@@ -1301,9 +1301,8 @@ class TrackRow extends StatelessWidget {
                                 bindings: {
                                   if (Features.current
                                       .has(Feature.desktopInput))
-                                    const SingleActivator(
-                                            LogicalKeyboardKey.keyC,
-                                            control: true):
+                                    primaryShortcut(
+                                            LogicalKeyboardKey.keyC):
                                         () => _copyTrack(context, song),
                                 },
                                 child: InkWell(
@@ -1312,7 +1311,7 @@ class TrackRow extends StatelessWidget {
                                     onTap: () {
                                       final keys = HardwareKeyboard.instance;
                                       if (onSelect != null &&
-                                          (keys.isControlPressed ||
+                                          (primaryModifierPressed ||
                                               keys.isShiftPressed)) {
                                         onSelect!(keys.isShiftPressed);
                                       } else {

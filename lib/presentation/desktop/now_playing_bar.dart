@@ -114,13 +114,13 @@ class _TransportButtons extends StatelessWidget {
         child: Row(mainAxisSize: MainAxisSize.min, children: [
           if (extras)
             IconButton(
-                tooltip: 'Shuffle (Ctrl+S)',
+                tooltip: shortcutLabel('Shuffle (Ctrl+S)'),
                 isSelected: s.shuffle,
                 onPressed: () => s.setShuffle(!s.shuffle),
                 icon: PhosphorAssetIcon.fromMaterialIcon(Icons.shuffle,
                     color: s.shuffle ? scheme.secondary : null)),
           IconButton(
-              tooltip: 'Previous (Ctrl+←)',
+              tooltip: shortcutLabel('Previous (Ctrl+←)'),
               onPressed: () => s.next(-1),
               icon: PhosphorAssetIcon.fromMaterialIcon(Icons.skip_previous)),
           IconButton.filled(
@@ -141,15 +141,15 @@ class _TransportButtons extends StatelessWidget {
                   maximumSize: Size.square(size),
                   shape: const CircleBorder())),
           IconButton(
-              tooltip: 'Next (Ctrl+→)',
+              tooltip: shortcutLabel('Next (Ctrl+→)'),
               onPressed: () => s.next(),
               icon: PhosphorAssetIcon.fromMaterialIcon(Icons.skip_next)),
           if (extras)
             IconButton(
                 tooltip: switch (s.repeatMode) {
-                  QueueRepeat.off => 'Repeat queue (Ctrl+R)',
-                  QueueRepeat.all => 'Repeat track (Ctrl+R)',
-                  QueueRepeat.one => 'Turn repeat off (Ctrl+R)',
+                  QueueRepeat.off => shortcutLabel('Repeat queue (Ctrl+R)'),
+                  QueueRepeat.all => shortcutLabel('Repeat track (Ctrl+R)'),
+                  QueueRepeat.one => shortcutLabel('Turn repeat off (Ctrl+R)'),
                 },
                 isSelected: s.repeatMode != QueueRepeat.off,
                 onPressed: s.cycleRepeat,
@@ -322,13 +322,13 @@ class _BarActions extends StatelessWidget {
                             tapTargetSize: MaterialTapTargetSize.shrinkWrap)),
                     child: Row(mainAxisSize: MainAxisSize.min, children: [
                   IconButton(
-                      tooltip: s.liked ? 'Unlike (Ctrl+L)' : 'Like (Ctrl+L)',
+                      tooltip: s.liked ? shortcutLabel('Unlike (Ctrl+L)') : shortcutLabel('Like (Ctrl+L)'),
                       onPressed: () => s.like(s.current),
                       icon: PhosphorAssetIcon.fromMaterialIcon(
                           s.liked ? Icons.favorite : Icons.favorite_border,
                           color: s.liked ? scheme.secondary : null)),
                   IconButton(
-                      tooltip: 'Queue (Ctrl+Q)',
+                      tooltip: shortcutLabel('Queue (Ctrl+Q)'),
                       isSelected: desktop.panelOpen &&
                           desktop.panel == DesktopPanel.queue,
                       onPressed: () => desktop.togglePanel(DesktopPanel.queue),
@@ -432,7 +432,7 @@ class _CompactBarTrack extends StatelessWidget {
           ])),
       const SizedBox(width: 4),
       IconButton(
-          tooltip: s.liked ? 'Unlike (Ctrl+L)' : 'Like (Ctrl+L)',
+          tooltip: s.liked ? shortcutLabel('Unlike (Ctrl+L)') : shortcutLabel('Like (Ctrl+L)'),
           onPressed: () => s.like(s.current),
           icon: PhosphorAssetIcon(
               name: s.liked ? 'heart-fill' : 'heart',
@@ -452,13 +452,13 @@ class _CompactTransport extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     return Row(mainAxisSize: MainAxisSize.min, children: [
       IconButton(
-          tooltip: 'Shuffle (Ctrl+S)',
+          tooltip: shortcutLabel('Shuffle (Ctrl+S)'),
           isSelected: s.shuffle,
           onPressed: () => s.setShuffle(!s.shuffle),
           icon: PhosphorAssetIcon(
               name: 'shuffle', color: s.shuffle ? scheme.primary : null)),
       IconButton(
-          tooltip: 'Previous (Ctrl+←)',
+          tooltip: shortcutLabel('Previous (Ctrl+←)'),
           onPressed: () => s.next(-1),
           icon: const PhosphorAssetIcon(name: 'skip-back', size: 20, fixed: true)),
       const SizedBox(width: 4),
@@ -488,14 +488,14 @@ class _CompactTransport extends StatelessWidget {
                   color: scheme.surface)),
       const SizedBox(width: 4),
       IconButton(
-          tooltip: 'Next (Ctrl+→)',
+          tooltip: shortcutLabel('Next (Ctrl+→)'),
           onPressed: () => s.next(),
           icon: const PhosphorAssetIcon(name: 'skip-forward', size: 20, fixed: true)),
       IconButton(
           tooltip: switch (s.repeatMode) {
-            QueueRepeat.off => 'Repeat queue (Ctrl+R)',
-            QueueRepeat.all => 'Repeat track (Ctrl+R)',
-            QueueRepeat.one => 'Turn repeat off (Ctrl+R)',
+            QueueRepeat.off => shortcutLabel('Repeat queue (Ctrl+R)'),
+            QueueRepeat.all => shortcutLabel('Repeat track (Ctrl+R)'),
+            QueueRepeat.one => shortcutLabel('Turn repeat off (Ctrl+R)'),
           },
           isSelected: s.repeatMode != QueueRepeat.off,
           onPressed: s.cycleRepeat,
@@ -529,8 +529,8 @@ extension on _BarActions {
                 fit: BoxFit.scaleDown,
                 alignment: Alignment.centerRight,
                 child: Row(mainAxisSize: MainAxisSize.min, children: [
-                  panelButton('queue', 'Queue (Ctrl+Q)', DesktopPanel.queue),
-                  panelButton('text-aa', 'Lyrics (Ctrl+Y)', DesktopPanel.lyrics),
+                  panelButton('queue', shortcutLabel('Queue (Ctrl+Q)'), DesktopPanel.queue),
+                  panelButton('text-aa', shortcutLabel('Lyrics (Ctrl+Y)'), DesktopPanel.lyrics),
                   if (desktop.devices.length > 1)
                     IconButton(
                         tooltip: 'Audio output',

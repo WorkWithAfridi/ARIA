@@ -230,7 +230,7 @@ class _PanelTitle extends StatelessWidget {
                     .copyWith(color: scheme.onSurfaceVariant))),
       ])),
       IconButton(
-          tooltip: s.liked ? 'Unlike (Ctrl+L)' : 'Like (Ctrl+L)',
+          tooltip: s.liked ? shortcutLabel('Unlike (Ctrl+L)') : shortcutLabel('Like (Ctrl+L)'),
           onPressed: () => s.like(song),
           icon: PhosphorAssetIcon.fromMaterialIcon(
               s.liked ? Icons.favorite : Icons.favorite_border,

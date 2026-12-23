@@ -1020,7 +1020,7 @@ class _CollectionPageState extends State<CollectionPage> {
           s: s,
           columns: table && _table(context),
           index: _compact && table && _table(context) ? index : null,
-          // Ctrl+click or Shift+click starts picking several songs.
+          // Ctrl+click (⌘-click on macOS) or Shift+click starts picking several songs.
           onSelect: Features.current.has(Feature.desktopInput)
               ? (range) => _pick(list, song, range: range)
               : null,

@@ -894,7 +894,8 @@ class _PlaybackControlsState extends State<PlaybackControls> {
 
   /// A tooltip with its shortcut where the desktop player is on.
   String _hint(String text, String shortcut) =>
-      Features.current.has(Feature.desktopPlayer) ? '$text ($shortcut)' : text;
+      Features.current.has(Feature.desktopPlayer) ? '$text (${shortcutLabel(shortcut)})'
+          : text;
 
   Widget _scrubBar(double width, bool canScrub, Widget bar) =>
       Features.current.has(Feature.desktopPlayer)
@@ -1312,7 +1313,7 @@ class QueueSongRow extends StatelessWidget {
               onTap: () {
                 final keys = HardwareKeyboard.instance;
                 if (onSelect != null &&
-                    (keys.isControlPressed || keys.isShiftPressed)) {
+                    (primaryModifierPressed || keys.isShiftPressed)) {
                   onSelect!(keys.isShiftPressed);
                 } else {
                   s.play(song);

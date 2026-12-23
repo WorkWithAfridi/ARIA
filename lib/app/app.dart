@@ -282,9 +282,9 @@ class _StillwaveAppState extends State<StillwaveApp> {
                     themeAnimationCurve: Curves.easeInOutCubicEmphasized,
                     builder: (context, child) => CallbackShortcuts(
                             bindings: {
-                              const SingleActivator(LogicalKeyboardKey.space, control: true): state.toggle,
-                              const SingleActivator(LogicalKeyboardKey.arrowRight, control: true): () => state.next(),
-                              const SingleActivator(LogicalKeyboardKey.arrowLeft, control: true): () => state.next(-1)
+                              primaryShortcut(LogicalKeyboardKey.space): state.toggle,
+                              primaryShortcut(LogicalKeyboardKey.arrowRight): () => state.next(),
+                              primaryShortcut(LogicalKeyboardKey.arrowLeft): () => state.next(-1)
                             },
                             child: Shortcuts(
                                 shortcuts: const {SingleActivator(LogicalKeyboardKey.select): ActivateIntent()},

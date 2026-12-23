@@ -263,7 +263,7 @@ class _GlobalSearchFieldState extends State<GlobalSearchField> {
                             padding: const EdgeInsets.only(right: 10),
                             child: Center(
                                 widthFactor: 1,
-                                child: Text('Ctrl F',
+                                child: Text(shortcutLabel('Ctrl F'),
                                     style: theme.textTheme.labelSmall)))
                         : IconButton(
                             tooltip: 'Clear search',
@@ -348,11 +348,11 @@ class CompactRail extends StatelessWidget {
   /// "equalizer" or "settings" while that tool page is showing.
   final String? mark;
 
-  static const _tooltips = [
-    'Home  Ctrl+1',
-    'Search  Ctrl+2',
-    'Library  Ctrl+3',
-    'Explore  Ctrl+4'
+  static List<String> get _tooltips => [
+    shortcutLabel('Home  Ctrl+1'),
+    shortcutLabel('Search  Ctrl+2'),
+    shortcutLabel('Library  Ctrl+3'),
+    shortcutLabel('Explore  Ctrl+4')
   ];
 
   @override
@@ -368,7 +368,7 @@ class CompactRail extends StatelessWidget {
               return Column(children: [
                 const SizedBox(height: 10),
                 Tooltip(
-                    message: 'Player  Ctrl+P',
+                    message: shortcutLabel('Player  Ctrl+P'),
                     child: InkResponse(
                         key: const ValueKey('rail-player'),
                         onTap:

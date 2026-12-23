@@ -29,6 +29,7 @@
 		5A11C0DE0000000000000002 /* StillwaveHost.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A11C0DE0000000000000001 /* StillwaveHost.swift */; };
 		5A11C0DE0000000000000004 /* NowPlayingController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A11C0DE0000000000000003 /* NowPlayingController.swift */; };
 		5A11C0DE0000000000000006 /* PoTokenWebView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A11C0DE0000000000000005 /* PoTokenWebView.swift */; };
+		5A11C0DE0000000000000008 /* StillwaveMenu.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A11C0DE0000000000000007 /* StillwaveMenu.swift */; };
 		33CC11132044BFA00003C045 /* MainFlutterWindow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 33CC11122044BFA00003C045 /* MainFlutterWindow.swift */; };
 		78A318202AECB46A00862997 /* FlutterGeneratedPluginSwiftPackage in Frameworks */ = {isa = PBXBuildFile; productRef = 78A3181F2AECB46A00862997 /* FlutterGeneratedPluginSwiftPackage */; };
 		AF10ADCE6BA1D964C0408ADC /* Pods_Runner.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = BBCAB4C27E182B140EA93795 /* Pods_Runner.framework */; };
@@ -80,6 +81,7 @@
 		5A11C0DE0000000000000001 /* StillwaveHost.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StillwaveHost.swift; sourceTree = "<group>"; };
 		5A11C0DE0000000000000003 /* NowPlayingController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NowPlayingController.swift; sourceTree = "<group>"; };
 		5A11C0DE0000000000000005 /* PoTokenWebView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PoTokenWebView.swift; sourceTree = "<group>"; };
+		5A11C0DE0000000000000007 /* StillwaveMenu.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StillwaveMenu.swift; sourceTree = "<group>"; };
 		33CC11122044BFA00003C045 /* MainFlutterWindow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MainFlutterWindow.swift; sourceTree = "<group>"; };
 		33CEB47222A05771004F2AC0 /* Flutter-Debug.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = "Flutter-Debug.xcconfig"; sourceTree = "<group>"; };
 		33CEB47422A05771004F2AC0 /* Flutter-Release.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = "Flutter-Release.xcconfig"; sourceTree = "<group>"; };
@@ -190,6 +192,7 @@
 				5A11C0DE0000000000000005 /* PoTokenWebView.swift */,
 				5A11C0DE0000000000000003 /* NowPlayingController.swift */,
 				5A11C0DE0000000000000001 /* StillwaveHost.swift */,
+				5A11C0DE0000000000000007 /* StillwaveMenu.swift */,
 				33E51913231747F40026EE4D /* DebugProfile.entitlements */,
 				33E51914231749380026EE4D /* Release.entitlements */,
 				33CC11242044D66E0003C045 /* Resources */,
@@ -461,6 +464,7 @@
 				5A11C0DE0000000000000006 /* PoTokenWebView.swift in Sources */,
 				5A11C0DE0000000000000004 /* NowPlayingController.swift in Sources */,
 				5A11C0DE0000000000000002 /* StillwaveHost.swift in Sources */,
+				5A11C0DE0000000000000008 /* StillwaveMenu.swift in Sources */,
 				335BBD1B22A9A15E00E9071D /* GeneratedPluginRegistrant.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

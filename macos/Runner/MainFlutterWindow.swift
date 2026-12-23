@@ -33,6 +33,8 @@ class MainFlutterWindow: NSWindow, NSWindowDelegate {
     host = StillwaveHost(messenger: flutterViewController.engine.binaryMessenger, window: self)
 
     super.awakeFromNib()
+    // After the nib's own menu bar is in place.
+    DispatchQueue.main.async { StillwaveMenu.install() }
   }
 
   /// The title bar disappears in full screen; the app drops its title band.

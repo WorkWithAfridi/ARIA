@@ -7,13 +7,14 @@ import 'package:stillwave/main.dart';
 final _navigatorKey = GlobalKey<NavigatorState>();
 
 Future<MusicSession> _pump(WidgetTester tester, Size size,
-    {required bool desktop}) async {
+    {required bool desktop, Set<Feature> extra = const {}}) async {
   SharedPreferences.setMockInitialValues({});
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.resetPhysicalSize);
   addTearDown(tester.view.resetDevicePixelRatio);
-  Features.debugUse(Features.only(desktop ? {Feature.desktopShell} : {}));
+  Features.debugUse(
+      Features.only(desktop ? {Feature.desktopShell, ...extra} : {}));
   final s = MusicSession(persist: false);
   await tester.pumpWidget(SessionScope(
       session: s,
@@ -121,5 +122,54 @@ void main() {
     await tester.pump();
     expect(s.shuffle, !shuffle);
     await _finish(tester, s);
+  });
+
+  testWidgets('macOS uses ⌘ and leaves ⌘Q to the system (D6)', (tester) async {
+    final s = await _pump(tester, const Size(1440, 900),
+        desktop: true, extra: {Feature.commandKeyShortcuts});
+    final shuffle = s.shuffle;
+    // Ctrl+S does nothing on macOS…
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyS);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+    await tester.pump();
+    expect(s.shuffle, shuffle);
+    // …⌘S toggles shuffle.
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyS);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
+    await tester.pump();
+    expect(s.shuffle, !shuffle);
+    // ⌘Q is not the queue; ⌥⌘U is.
+    final desktop = DesktopController.instance;
+    (DesktopPanel, bool) panelState() => (desktop.panel, desktop.panelOpen);
+    final panel = panelState();
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
+    final quit = await tester.sendKeyEvent(LogicalKeyboardKey.keyQ);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
+    await tester.pump();
+    expect(quit, isFalse, reason: '⌘Q must reach the menu bar');
+    expect(panelState(), panel);
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.altLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyU);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.altLeft);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
+    await tester.pump();
+    expect(panelState(), isNot(panel));
+    await _finish(tester, s);
+  });
+
+  test('shortcut labels follow the platform', () {
+    Features.debugUse(Features.only({}));
+    expect(shortcutLabel('Queue (Ctrl+Q)'), 'Queue (Ctrl+Q)');
+    Features.debugUse(Features.only({Feature.commandKeyShortcuts}));
+    expect(shortcutLabel('Queue (Ctrl+Q)'), 'Queue (⌥⌘U)');
+    expect(shortcutLabel('Ctrl+→ / Ctrl+←'), '⌘→ / ⌘←');
+    expect(shortcutLabel('Alt+← / Esc'), '⌘[ / Esc');
+    expect(shortcutLabel('F11'), '⌃⌘F');
+    expect(shortcutLabel('Ctrl F'), '⌘F');
+    expect(desktopShortcutHelp.map((row) => row.$1).join(' '),
+        isNot(contains('Ctrl')));
   });
 }

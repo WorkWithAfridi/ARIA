@@ -1,8 +1,47 @@
 part of '../../app/app.dart';
 
+/// True when desktop shortcuts use ⌘ rather than Ctrl
+/// ([Feature.commandKeyShortcuts], macOS).
+bool get commandKeyShortcuts =>
+    Features.current.has(Feature.commandKeyShortcuts);
+
+/// [key] with the primary shortcut modifier: ⌘ on macOS, Ctrl elsewhere.
+SingleActivator primaryShortcut(LogicalKeyboardKey key,
+        {bool shift = false, bool alt = false}) =>
+    SingleActivator(key,
+        control: !commandKeyShortcuts,
+        meta: commandKeyShortcuts,
+        shift: shift,
+        alt: alt);
+
+/// Whether the primary modifier is held, e.g. to pick several rows with a
+/// click (on macOS Ctrl+click is a right click, so ⌘ picks instead).
+bool get primaryModifierPressed {
+  final keyboard = HardwareKeyboard.instance;
+  return commandKeyShortcuts
+      ? keyboard.isMetaPressed
+      : keyboard.isControlPressed;
+}
+
+/// A shortcut label written for Windows (`Ctrl+S`, `Alt+←`, `F11`) in the
+/// platform's notation: `⌘S`, `⌥←`, `⌃⌘F` on macOS.
+String shortcutLabel(String label) {
+  if (!commandKeyShortcuts) return label;
+  return label
+      .replaceAll('Ctrl+Shift+R', '⇧⌘R')
+      .replaceAll('Ctrl+Q', '⌥⌘U')
+      .replaceAll('Alt+←', '⌘[')
+      .replaceAll('F11', '⌃⌘F')
+      .replaceAll('Ctrl+', '⌘')
+      .replaceAll('Ctrl ', '⌘')
+      .replaceAll('Shift+', '⇧');
+}
+
 /// Keyboard control for the desktop shell. Bindings without a modifier are
 /// ignored while a text field has focus, so typing never triggers playback.
-class DesktopShortcuts extends StatelessWidget {
+/// On macOS the same actions are in the menu bar; a menu click arrives as a
+/// [DesktopPlatform.menuCommands] name and runs the matching action here.
+class DesktopShortcuts extends StatefulWidget {
   const DesktopShortcuts(
       {super.key,
       required this.s,
@@ -12,7 +51,32 @@ class DesktopShortcuts extends StatelessWidget {
   final GlobalKey<NavigatorState> navigatorKey;
   final Widget child;
 
+  @override
+  State<DesktopShortcuts> createState() => _DesktopShortcutsState();
+}
+
+class _DesktopShortcutsState extends State<DesktopShortcuts> {
+  StreamSubscription<String>? _menu;
+
+  MusicSession get s => widget.s;
+  GlobalKey<NavigatorState> get navigatorKey => widget.navigatorKey;
+
   static bool get _typing => isTextFieldFocused;
+
+  @override
+  void initState() {
+    super.initState();
+    if (Features.current.has(Feature.nativeTitleBar)) {
+      _menu = DesktopPlatform.instance.menuCommands
+          .listen((name) => _actions()[name]?.call());
+    }
+  }
+
+  @override
+  void dispose() {
+    unawaited(_menu?.cancel());
+    super.dispose();
+  }
 
   void _showHelp() {
     final context = navigatorKey.currentContext;
@@ -47,57 +111,81 @@ class DesktopShortcuts extends StatelessWidget {
     }
   }
 
+  /// Every modified-key action by name; the names are the macOS menu's.
+  Map<String, VoidCallback> _actions() {
+    final desktop = DesktopController.instance;
+    return {
+      'playPause': () {
+        if (!s.busy) s.toggle();
+      },
+      'next': () => s.next(),
+      'previous': () => s.next(-1),
+      'volumeUp': () => desktop.nudgeVolume(.05),
+      'volumeDown': () => desktop.nudgeVolume(-.05),
+      'shuffle': () => s.setShuffle(!s.shuffle),
+      'repeat': s.cycleRepeat,
+      'like': () {
+        if (s.hasCurrent) s.like(s.current);
+      },
+      'home': () => _tab(NavigationViewModel.home),
+      'search': () {
+        _tab(NavigationViewModel.search);
+        if (_compact) DesktopSearch.instance.requestFocus();
+      },
+      'library': () => _tab(NavigationViewModel.library),
+      'explore': () => _tab(NavigationViewModel.explore),
+      'player': _togglePlayer,
+      'queue': () => desktop.togglePanel(DesktopPanel.queue),
+      'lyrics': () => desktop.togglePanel(DesktopPanel.lyrics),
+      'shortcuts': _showHelp,
+      'back': () => navigatorKey.currentState?.maybePop(),
+      'refresh': _refresh,
+    };
+  }
+
   @override
   Widget build(BuildContext context) {
-    final desktop = DesktopController.instance;
+    final a = _actions();
+    final mac = commandKeyShortcuts;
     return CallbackShortcuts(
         bindings: {
-          const SingleActivator(LogicalKeyboardKey.arrowUp, control: true):
-              () => desktop.nudgeVolume(.05),
-          const SingleActivator(LogicalKeyboardKey.arrowDown, control: true):
-              () => desktop.nudgeVolume(-.05),
-          const SingleActivator(LogicalKeyboardKey.keyS, control: true): () =>
-              s.setShuffle(!s.shuffle),
-          const SingleActivator(LogicalKeyboardKey.keyR, control: true):
-              s.cycleRepeat,
-          const SingleActivator(LogicalKeyboardKey.keyL, control: true): () {
-            if (s.hasCurrent) s.like(s.current);
-          },
-          const SingleActivator(LogicalKeyboardKey.digit1, control: true): () =>
-              _tab(NavigationViewModel.home),
-          const SingleActivator(LogicalKeyboardKey.digit2, control: true): () =>
+          primaryShortcut(LogicalKeyboardKey.arrowUp): a['volumeUp']!,
+          primaryShortcut(LogicalKeyboardKey.arrowDown): a['volumeDown']!,
+          primaryShortcut(LogicalKeyboardKey.keyS): a['shuffle']!,
+          primaryShortcut(LogicalKeyboardKey.keyR): a['repeat']!,
+          primaryShortcut(LogicalKeyboardKey.keyL): a['like']!,
+          primaryShortcut(LogicalKeyboardKey.digit1): a['home']!,
+          primaryShortcut(LogicalKeyboardKey.digit2): () =>
               _tab(NavigationViewModel.search),
-          const SingleActivator(LogicalKeyboardKey.digit3, control: true): () =>
-              _tab(NavigationViewModel.library),
-          const SingleActivator(LogicalKeyboardKey.digit4, control: true): () =>
-              _tab(NavigationViewModel.explore),
-          const SingleActivator(LogicalKeyboardKey.keyF, control: true): () {
-            _tab(NavigationViewModel.search);
-            if (_compact) DesktopSearch.instance.requestFocus();
-          },
-          const SingleActivator(LogicalKeyboardKey.keyP, control: true):
-              _togglePlayer,
-          const SingleActivator(LogicalKeyboardKey.keyQ, control: true): () =>
-              desktop.togglePanel(DesktopPanel.queue),
-          const SingleActivator(LogicalKeyboardKey.keyY, control: true): () =>
-              desktop.togglePanel(DesktopPanel.lyrics),
-          const SingleActivator(LogicalKeyboardKey.slash, control: true): () =>
-              _showHelp(),
-          const SingleActivator(LogicalKeyboardKey.arrowLeft, alt: true): () =>
-              navigatorKey.currentState?.maybePop(),
-          if (Features.current.has(Feature.desktopPlayer))
+          primaryShortcut(LogicalKeyboardKey.digit3): a['library']!,
+          primaryShortcut(LogicalKeyboardKey.digit4): a['explore']!,
+          primaryShortcut(LogicalKeyboardKey.keyF): a['search']!,
+          primaryShortcut(LogicalKeyboardKey.keyP): a['player']!,
+          // ⌘Q quits on macOS, so the queue moves to ⌥⌘U (as in Music).
+          if (mac)
+            primaryShortcut(LogicalKeyboardKey.keyU, alt: true): a['queue']!
+          else
+            primaryShortcut(LogicalKeyboardKey.keyQ): a['queue']!,
+          primaryShortcut(LogicalKeyboardKey.keyY): a['lyrics']!,
+          primaryShortcut(LogicalKeyboardKey.slash): a['shortcuts']!,
+          if (mac)
+            primaryShortcut(LogicalKeyboardKey.bracketLeft): a['back']!
+          else
+            const SingleActivator(LogicalKeyboardKey.arrowLeft, alt: true):
+                a['back']!,
+          // macOS has ⌃⌘F in the View menu; the system handles it.
+          if (Features.current.has(Feature.desktopPlayer) && !mac)
             const SingleActivator(LogicalKeyboardKey.f11,
                     includeRepeats: false):
                 () => unawaited(DesktopPlatform.instance.toggleFullscreen()),
           const SingleActivator(LogicalKeyboardKey.f5): _refresh,
-          const SingleActivator(LogicalKeyboardKey.keyR,
-              control: true, shift: true): _refresh,
+          primaryShortcut(LogicalKeyboardKey.keyR, shift: true): _refresh,
         },
         child: Focus(
             canRequestFocus: false,
             skipTraversal: true,
             onKeyEvent: _plainKey,
-            child: child));
+            child: widget.child));
   }
 
   /// True while Explore is the page in front.
@@ -179,7 +267,7 @@ class DesktopShortcuts extends StatelessWidget {
 }
 
 /// Key label and what it does, for the help dialog and the docs.
-const desktopShortcutHelp = <(String, String)>[
+const _shortcutHelp = <(String, String)>[
   ('Space', 'Play or pause'),
   ('Ctrl+→ / Ctrl+←', 'Next / previous song'),
   ('Shift+→ / Shift+←', 'Seek 5 seconds'),
@@ -199,6 +287,11 @@ const desktopShortcutHelp = <(String, String)>[
   ('Space (in Explore)', 'Play or pause the clip'),
   ('? or Ctrl+/', 'This list'),
 ];
+
+/// Key label and what it does, in the platform's notation.
+List<(String, String)> get desktopShortcutHelp => [
+      for (final (keys, action) in _shortcutHelp) (shortcutLabel(keys), action),
+    ];
 
 /// Keeps the volume and side panel state in step with the session.
 class DesktopHost extends StatefulWidget {
@@ -290,7 +383,7 @@ class DesktopSettingsSection extends StatelessWidget {
                     leading: const PhosphorAssetIcon(name: 'list-plus'),
                     title: const Text('Keyboard shortcuts'),
                     subtitle:
-                        const Text('Space, Ctrl+arrows, Ctrl+1–4 and more'),
+                        Text(shortcutLabel('Space, Ctrl+arrows, Ctrl+1–4 and more')),
                     onTap: () => showShortcutHelp(context)),
             ]));
   }
