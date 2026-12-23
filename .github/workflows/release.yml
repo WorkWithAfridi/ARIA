@@ -4,7 +4,8 @@ name: Release
 #   feat -> minor, fix/perf/ui/style/refactor -> patch, "!" or BREAKING CHANGE -> major.
 # docs/ci/test/chore-only pushes are skipped. The bot commits the version bump and
 # CHANGELOG.md back to main ("chore(release): vX.Y.Z") and tags it once the
-# signed Android packages and Windows packages are ready to publish together.
+# signed Android packages, Windows packages and macOS packages are ready to
+# publish together.
 # Pushing a v*.*.* tag by hand (scripts/release.sh) still works.
 
 on:
@@ -121,6 +122,8 @@ jobs:
           TAG: ${{ steps.plan.outputs.tag }}
           VERSION: ${{ steps.plan.outputs.version }}
           BUILD: ${{ steps.plan.outputs.build }}
+          # Same condition as the macos job's notarization step.
+          MACOS_NOTARIZED: ${{ secrets.MACOS_CERT_P12_BASE64 != '' && secrets.MACOS_SIGN_IDENTITY != '' && secrets.APPLE_ID != '' && secrets.APPLE_TEAM_ID != '' && secrets.APPLE_APP_PASSWORD != '' }}
         run: |
           git-cliff --config cliff.toml --latest --strip header --output RELEASE_NOTES.md
           {
@@ -130,6 +133,10 @@ jobs:
             echo "- Android: \`stillwave-$TAG-arm64-v8a.apk\` for most phones, or \`stillwave-$TAG-universal.apk\`."
             echo "- Google Play: \`stillwave-$TAG.aab\` (build $BUILD)."
             echo "- Windows x64: run \`Stillwave-$VERSION-windows-x64-setup.exe\`, or extract \`Stillwave-$VERSION-windows-x64.zip\` and run \`stillwave.exe\`."
+            echo "- macOS (Apple Silicon): open \`Stillwave-$VERSION-macos-arm64.dmg\` and drag Stillwave to Applications, or unzip \`Stillwave-$VERSION-macos-arm64.zip\`."
+            if [[ "$MACOS_NOTARIZED" != true ]]; then
+              echo "  This build is not notarized yet: the first time, right-click Stillwave and choose Open."
+            fi
             echo "- Verify downloads with \`SHA256SUMS.txt\`."
             echo
             echo "**Full changelog:** [CHANGELOG.md]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/blob/$TAG/CHANGELOG.md)"
@@ -245,8 +252,87 @@ jobs:
           if-no-files-found: error
           overwrite: true
 
+  macos:
+    needs: plan
+    if: needs.plan.outputs.mode != 'skip'
+    # Apple Silicon runner: the jlink runtime inside the app is arm64.
+    runs-on: macos-15
+    timeout-minutes: 60
+    env:
+      MACOS_CERT_P12_BASE64: ${{ secrets.MACOS_CERT_P12_BASE64 }}
+      MACOS_CERT_PASSWORD: ${{ secrets.MACOS_CERT_PASSWORD }}
+      MACOS_SIGN_IDENTITY: ${{ secrets.MACOS_SIGN_IDENTITY }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-metadata
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.50.2
+          cache: true
+
+      # Developer ID signing only when the secrets exist; without them the
+      # packages are ad-hoc signed and the release notes say so.
+      - name: Import the signing certificate
+        if: env.MACOS_CERT_P12_BASE64 != '' && env.MACOS_SIGN_IDENTITY != ''
+        run: |
+          set -euo pipefail
+          keychain="$RUNNER_TEMP/stillwave-signing.keychain-db"
+          password=$(openssl rand -hex 16)
+          echo "$MACOS_CERT_P12_BASE64" | base64 --decode > "$RUNNER_TEMP/stillwave-cert.p12"
+          security create-keychain -p "$password" "$keychain"
+          security set-keychain-settings -lut 21600 "$keychain"
+          security unlock-keychain -p "$password" "$keychain"
+          security import "$RUNNER_TEMP/stillwave-cert.p12" -k "$keychain" -P "$MACOS_CERT_PASSWORD" \
+            -T /usr/bin/codesign -T /usr/bin/security
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$password" "$keychain"
+          security list-keychains -d user -s "$keychain" $(security list-keychains -d user | tr -d '"')
+          rm -f "$RUNNER_TEMP/stillwave-cert.p12"
+          echo "SIGNED=true" >> "$GITHUB_ENV"
+
+      - name: Build and verify macOS packages
+        env:
+          VERSION: ${{ needs.plan.outputs.version }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
+        run: |
+          set -euo pipefail
+          # Without the certificate the script signs ad-hoc.
+          [[ "${SIGNED:-}" == true ]] || unset MACOS_SIGN_IDENTITY
+          tool/build_macos.sh --dmg --zip
+          for package in "build/installer/Stillwave-$VERSION-macos-arm64.dmg" \
+                         "build/installer/Stillwave-$VERSION-macos-arm64.zip"; do
+            [[ -s "$package" ]] || { echo "::error::Empty or missing macOS package: $package"; exit 1; }
+          done
+          app=build/macos/Build/Products/Release/Stillwave.app
+          test -x "$app/Contents/Resources/core/runtime/bin/java"
+          codesign --verify --deep --strict "$app"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-package-macos
+          path: |
+            build/installer/*.dmg
+            build/installer/*.zip
+          if-no-files-found: error
+          overwrite: true
+
+      - name: Clean up signing files
+        if: always()
+        run: |
+          security delete-keychain "$RUNNER_TEMP/stillwave-signing.keychain-db" 2>/dev/null || true
+          rm -f "$RUNNER_TEMP/stillwave-cert.p12"
+
   publish:
-    needs: [plan, android, windows]
+    needs: [plan, android, windows, macos]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -279,6 +365,8 @@ jobs:
           cp "$packages/release-package-android/stillwave-$TAG.aab" "$assets/"
           cp "$packages/release-package-windows/Stillwave-$VERSION-windows-x64-setup.exe" "$assets/"
           cp "$packages/release-package-windows/Stillwave-$VERSION-windows-x64.zip" "$assets/"
+          cp "$packages/release-package-macos/Stillwave-$VERSION-macos-arm64.dmg" "$assets/"
+          cp "$packages/release-package-macos/Stillwave-$VERSION-macos-arm64.zip" "$assets/"
           (cd "$assets" && sha256sum * > SHA256SUMS.txt)
           # The app's update manifest (docs/UPDATES.md): checksums and sizes
           # of the packages above, signed with the update key.

@@ -48,12 +48,15 @@ jq -n \
   --argjson x64 "$(asset "stillwave-$tag-x86_64.apk" "$((4000 + build))")" \
   --argjson installer "$(asset "Stillwave-$version-windows-x64-setup.exe")" \
   --argjson portable "$(asset "Stillwave-$version-windows-x64.zip")" \
+  --argjson macDmg "$(asset "Stillwave-$version-macos-arm64.dmg")" \
+  --argjson macZip "$(asset "Stillwave-$version-macos-arm64.zip")" \
   '{
     schema: 1, version: $version, build: $build, tag: $tag, publishedAt: $published,
     notesUrl: $notesUrl, notes: $notes, rollout: $rollout,
     minSupported: (if $minSupported == "" then null else $minSupported end),
     android: {variants: {universal: $universal, "arm64-v8a": $arm64, "armeabi-v7a": $arm32, "x86_64": $x64}},
-    windows: {installer: $installer, portable: $portable}
+    windows: {installer: $installer, portable: $portable},
+    macos: {dmg: $macDmg, zip: $macZip}
   }' > "$dir/update.json"
 
 if [[ -n "${UPDATE_SIGNING_KEY:-}" ]]; then

@@ -1,0 +1,81 @@
+# macOS checks (docs/MACOS.md M13), the counterpart of windows.yml. Builds the
+# packaged app on Apple Silicon; nothing here signs or publishes.
+name: macos
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: macos-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  dart:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.50.2
+          cache: true
+      - run: flutter pub get
+      - run: flutter analyze
+      # Stale tests are tracked in docs/MACOS.md; the platform and desktop
+      # suites below must stay green.
+      - run: >
+          flutter test --dart-define=STILLWAVE_DEMO=true
+          test/platform_features_test.dart test/platform_guard_test.dart
+          test/af_chain_test.dart test/desktop_shell_test.dart
+          test/desktop_paths_test.dart test/desktop_now_playing_panel_test.dart
+          test/desktop_explore_test.dart test/mpv_early_end_test.dart
+          test/gapless_test.dart test/prepare_exit_test.dart
+          test/provider_transport_test.dart
+
+  core:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v4
+      - run: ./android/gradlew -p native/desktop test installDist
+
+  macos:
+    # Apple Silicon runner: the bundled Java runtime is arm64.
+    runs-on: macos-15
+    needs: [dart, core]
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.50.2
+          cache: true
+      - run: flutter pub get
+      - name: Build the packaged app (ad-hoc signed)
+        run: tool/build_macos.sh --dmg
+      - name: Check the bundled sidecar
+        run: |
+          app=build/macos/Build/Products/Release/Stillwave.app
+          test -x "$app/Contents/Resources/core/runtime/bin/java"
+          ls "$app/Contents/Resources/core/lib/"*.jar > /dev/null
+          "$app/Contents/Resources/core/runtime/bin/java" -version
+          codesign --verify --deep --strict "$app"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: stillwave-macos
+          path: build/installer/*.dmg
+          retention-days: 7
