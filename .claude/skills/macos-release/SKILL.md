@@ -33,7 +33,8 @@ Stillwave.app/Contents/
 - Never claim notarization without a `notarytool` "Accepted" result and a
   stapled ticket (`xcrun stapler validate`).
 - Without credentials, ship ad-hoc signed (`codesign -s -`) and say so in the
-  release notes; Gatekeeper then needs right-click → Open.
+  release notes; Gatekeeper then needs System Settings → Privacy & Security →
+  Open Anyway (macOS 15+) or right-click → Open (macOS 14 and older).
 - Intel: do not claim support until an x86_64 (or universal) build has been
   launched and played audio on Intel or under Rosetta.
 - Licences: libmpv/FFmpeg are LGPL/GPL, Temurin is GPLv2+CE, InnerTubeX is

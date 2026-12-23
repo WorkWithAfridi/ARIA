@@ -72,8 +72,9 @@ under `android/app/src/main/kotlin/com/workwithafridi/stillwave/`.
 The workflows write the Android keystore to a temporary `STILLWAVE_SIGNING_DIR` and delete it after
 the build. Without it, CI APKs are debug-signed and the release workflow fails on purpose.
 The macOS secrets are optional: without them the macOS packages are ad-hoc signed and not
-notarized, the release still publishes, and the release notes tell users to right-click → Open
-the first time. The certificate goes into a temporary keychain that the job deletes.
+notarized, the release still publishes, and the release notes tell users how to allow the first
+launch (System Settings → Privacy & Security → Open Anyway on macOS 15+, right-click → Open on
+older versions). The certificate goes into a temporary keychain that the job deletes.
 
 ## Build
 
@@ -151,7 +152,9 @@ tool/build_macos.sh --dmg --zip
   timestamp (`macos/Runner/Distribution.entitlements` for the app,
   `Sidecar.entitlements` for `java`); `APPLE_ID`, `APPLE_TEAM_ID` and
   `APPLE_APP_PASSWORD` also notarize and staple the DMG and the app. Without an
-  identity everything is ad-hoc signed and Gatekeeper asks for right-click → Open.
+  identity everything is ad-hoc signed and Gatekeeper blocks the first launch
+  until the user clicks Open Anyway in System Settings → Privacy & Security
+  (macOS 15+; right-click → Open on 14 and older).
 - No App Sandbox (docs/MACOS.md D5). FFmpeg is not bundled: downloads are not
   a macOS feature yet.
 - Check before a release: open the DMG on a Mac without Java or Homebrew,

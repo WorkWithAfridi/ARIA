@@ -155,7 +155,13 @@ macOS releases include a DMG and a ZIP of the app under the same tag. They need 
 | `Stillwave-X.Y.Z-macos-arm64.dmg` | Open it and drag Stillwave to Applications. |
 | `Stillwave-X.Y.Z-macos-arm64.zip` | Unzip it and move `Stillwave.app` to Applications. |
 
-If the release notes say the build isn't notarized, right-click Stillwave and choose **Open** the first time.
+Builds aren't notarized by Apple yet, so macOS blocks the first launch with "Stillwave Not Opened". To allow it once:
+
+1. Open Stillwave and click **Done** on the warning.
+2. Go to **System Settings → Privacy & Security**, scroll down and click **Open Anyway** next to Stillwave.
+3. Confirm with your password or Touch ID. After that, Stillwave opens normally.
+
+On macOS 14 or older you can instead right-click Stillwave in Applications and choose **Open**. If you prefer the terminal, `xattr -dr com.apple.quarantine /Applications/Stillwave.app` does the same.
 
 ## 🛠️ Getting started
 

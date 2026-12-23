@@ -447,6 +447,18 @@ Newest last. Each entry: what, how, result, status level.
    its own runtime and a check first. `macos.yml` and the `release.yml`
    job are not yet run on GitHub; Developer ID signing and notarization
    are wired but untested without credentials.
+14. **Gatekeeper on a downloaded build** (2026-12-23, Mac mini M4, macOS
+   27.2.1): the ad-hoc `Stillwave-1.4.0-macos-arm64.zip` with a Safari
+   quarantine flag, unzipped with every file inside quarantined. `spctl`
+   rejects it and `open` shows "Stillwave Not Opened" (Move to Trash /
+   Done, no Open button). After approval (the bundle's quarantine flag
+   marked user-approved, which is what Open Anyway records; the files
+   inside stay quarantined) the app runs under App Translocation, starts
+   the bundled `runtime/bin/java` with no further prompt, loads Home and
+   lyrics through the sidecar, streams, and quits with no crash report.
+   The Open Anyway click itself in System Settings was not driven (it needs
+   the user's password). README, release notes and RELEASE.md now give the
+   Open Anyway steps instead of right-click → Open.
 
 Pre-existing failing tests (baseline, not caused by macOS work):
 `test/accessibility_test.dart` (3), `collection_design_test.dart` (3),
