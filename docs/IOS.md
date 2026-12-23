@@ -3,9 +3,9 @@
 Stillwave on iPhone and iPad, distributed by sideloading (GitHub Releases,
 AltStore/SideStore, Xcode). No App Store or TestFlight.
 
-iOS is a **preview** platform: every iOS row in `lib/core/platform/features.dart`
-is `FeatureStage.preview`, so debug and profile builds get them and release
-builds do not until they are promoted (see [Feature flags](#feature-flags)).
+iOS is **release ready**: its rows in `lib/core/platform/features.dart` are
+`FeatureStage.stable` (see [Feature flags](#feature-flags)). There is no IPA in
+the release workflow yet; build and sideload from source.
 
 ## Status
 
@@ -22,7 +22,7 @@ verified · **—** = not started.
 | libmpv decode (Opus in WebM) | Sim | `null` output in the simulator (no `audiounit` there) |
 | Pause, resume, seek, next | Sim | `integration_test/ios_playback_test.dart` |
 | Gapless auto-advance | Sim | libmpv rolls into the pre-resolved item by itself |
-| Audible output (`audiounit`) | — | device only |
+| Audible output (`audiounit`) | Device | iPhone, `flutter run --profile` |
 | Background / locked playback | Impl | `audio` background mode + `.playback` session |
 | Lock screen and Control Center | Impl | `MPNowPlayingInfoCenter`, `MPRemoteCommandCenter` |
 | Interruptions, route changes | Impl | calls and unplugged headphones pause through Dart |
@@ -30,7 +30,7 @@ verified · **—** = not started.
 | SABR | — | JVM-only today (`java.io` streams) |
 | Equalizer | — | libmpv has `equalizer` only (no shelves/limiter) |
 | Downloads | — | |
-| Explore previews | Sim | `pooledPreview`: libmpv pool; AVPlayer skipped every WebM/Opus card |
+| Explore previews | Device | `pooledPreview` + `exclusiveAudioOutput`: libmpv pool, one output at a time |
 | Widgets, App Intents, CarPlay | — | |
 | Release IPA in CI | — | |
 
@@ -151,16 +151,15 @@ the app entry with `flutter build ios --config-only --debug` (or any
 
 | Feature | iOS |
 | --- | --- |
-| `nativeProvider` | preview |
-| `mpvEngine` | preview |
-| `webmAudio` | preview |
-| `systemMediaControls` | preview |
-| `pooledPreview` | preview |
-| `exclusiveAudioOutput` | preview |
+| `nativeProvider` | stable |
+| `mpvEngine` | stable |
+| `webmAudio` | stable |
+| `systemMediaControls` | stable |
+| `pooledPreview` | stable |
+| `exclusiveAudioOutput` | stable |
 
-Promote to `stable` (and update `test/platform_features_test.dart` in the same
-commit) after the device checks below pass. Until then a release build can opt
-in with `--dart-define=STILLWAVE_FEATURES=+nativeProvider,+mpvEngine,+webmAudio,+systemMediaControls,+pooledPreview,+exclusiveAudioOutput`.
+Promoted to `stable` on 2026-12-23 after playback and Explore were checked on
+an iPhone; `test/platform_features_test.dart` pins the iOS set.
 
 ## Device checks (manual)
 
@@ -183,11 +182,13 @@ in with `--dart-define=STILLWAVE_FEATURES=+nativeProvider,+mpvEngine,+webmAudio,
 | 2026-12-23 | iPhone (user) | `flutter run --profile` | Playback works; Explore skipped every card (AVPlayer previews), fixed by `pooledPreview` |
 | 2026-12-23 | iPhone 17 Pro simulator | `ios_preview_test.dart` (hand-over) | Pass. 3 parked clips on `null`/no output; playing clip holds the real output (`pcm` in the simulator), the previous one drops to `null` first |
 | 2026-12-23 | iPhone (user) | Explore after `pooledPreview` | Clips stopped after 1–2 s: parked libmpv outputs reconfiguring the shared session; fixed by `exclusiveAudioOutput`, device re-check pending |
+| 2026-12-23 | iPhone (user) | playback and Explore after `exclusiveAudioOutput` | Working; iOS flags promoted to `stable` |
 | 2026-12-23 | macOS host | desktop sidecar tests, Android `compileDebugKotlin` | Pass (13/13) after the `CoreRuntime` refactor |
 
 ## Remaining milestones
 
-1. **Playback on hardware**: run the device checks; promote the four flags.
+1. **Playback on hardware**: finish the device checks list above (locked
+   track changes, interruptions, route changes, network changes).
 2. **PoTokens**: WKWebView BotGuard (adapt `macos/Runner/PoTokenWebView.swift`
    and the desktop BotGuard relay, in process instead of over the sidecar).
 3. **Explore previews**: check the libmpv pool (3 players) for memory on a device.
@@ -199,6 +200,6 @@ in with `--dart-define=STILLWAVE_FEATURES=+nativeProvider,+mpvEngine,+webmAudio,
    `URLSession`; MP3 off on iOS.
 7. **UI**: safe areas, iPad layouts, haptics, Dynamic Type.
 8. **Release**: unsigned IPA from CI, attached to GitHub Releases, AltStore
-   source; promote flags.
+   source.
 9. **Extras**: WidgetKit, App Intents, CarPlay (entitlements survive
    re-signing only on paid teams).
