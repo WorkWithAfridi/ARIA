@@ -54,7 +54,24 @@ const _shipped = <TargetPlatform, Set<Feature>>{
   },
   TargetPlatform.linux: {Feature.webmAudio, Feature.justAudioMediaKit},
   TargetPlatform.iOS: <Feature>{},
-  TargetPlatform.macOS: <Feature>{},
+  TargetPlatform.macOS: {
+    Feature.providerSidecar,
+    Feature.webmAudio,
+    Feature.mpvEngine,
+    Feature.pooledPreview,
+    Feature.systemMediaControls,
+    Feature.trayPlayback,
+    Feature.windowChrome,
+    Feature.desktopShell,
+    Feature.desktopInput,
+    Feature.desktopMenus,
+    Feature.desktopExplore,
+    Feature.desktopPlayer,
+    Feature.desktopLayouts,
+    Feature.desktopCompact,
+    Feature.nativeTitleBar,
+    Feature.commandKeyShortcuts,
+  },
   TargetPlatform.fuchsia: {Feature.webmAudio},
 };
 
@@ -134,45 +151,29 @@ void main() {
           Features.resolve(TargetPlatform.windows, preview: false).has(feature),
           isTrue,
           reason: feature.name);
-      // macOS gets desktop features at preview only (pinned below).
-      for (final other in TargetPlatform.values.where((p) =>
-          p != TargetPlatform.windows && p != TargetPlatform.macOS)) {
+      // macOS ships its own set (pinned in _shipped).
+      for (final other in TargetPlatform.values.where(
+          (p) => p != TargetPlatform.windows && p != TargetPlatform.macOS)) {
         expect(Features.resolve(other, preview: true).has(feature), isFalse,
             reason: '${feature.name} on ${other.name}');
       }
     }
   });
 
-  test('macOS has its desktop features at preview only (docs/MACOS.md)', () {
-    // Release builds ship nothing new on macOS until a phase check passes;
-    // `_shipped[macOS]` above stays empty until then.
-    expect(Features.resolve(TargetPlatform.macOS, preview: false).enabled,
-        isEmpty);
-    expect(Features.resolve(TargetPlatform.macOS, preview: true).enabled, {
-      Feature.providerSidecar,
-      Feature.webmAudio,
-      Feature.mpvEngine,
-      Feature.pooledPreview,
-      Feature.systemMediaControls,
-      Feature.trayPlayback,
-      Feature.windowChrome,
-      Feature.desktopShell,
-      Feature.desktopInput,
-      Feature.desktopMenus,
-      Feature.desktopExplore,
-      Feature.desktopPlayer,
-      Feature.desktopLayouts,
-      Feature.desktopCompact,
-      Feature.nativeTitleBar,
-      Feature.commandKeyShortcuts,
-    });
+  test('macOS ships its desktop features in release builds (docs/MACOS.md)',
+      () {
+    final release = Features.resolve(TargetPlatform.macOS, preview: false);
+    expect(release.enabled, _shipped[TargetPlatform.macOS]);
+    expect(Features.resolve(TargetPlatform.macOS, preview: true).enabled,
+        release.enabled);
   });
 
   test('the title band and ⌘ shortcuts are macOS only', () {
     for (final platform in TargetPlatform.values) {
       if (platform == TargetPlatform.macOS) continue;
       final features = Features.resolve(platform, preview: true);
-      expect(features.has(Feature.nativeTitleBar), isFalse, reason: '$platform');
+      expect(features.has(Feature.nativeTitleBar), isFalse,
+          reason: '$platform');
       expect(features.has(Feature.commandKeyShortcuts), isFalse,
           reason: '$platform');
     }

@@ -177,8 +177,8 @@ const _featureTable = <Feature, Map<TargetPlatform, FeatureStage>>{
   },
   Feature.providerSidecar: {
     TargetPlatform.windows: FeatureStage.stable,
-    // macOS (docs/MACOS.md): preview until its phase check passes.
-    TargetPlatform.macOS: FeatureStage.preview,
+    // macOS (docs/MACOS.md).
+    TargetPlatform.macOS: FeatureStage.stable,
   },
   Feature.nativePlayback: {
     TargetPlatform.android: FeatureStage.stable,
@@ -207,8 +207,8 @@ const _featureTable = <Feature, Map<TargetPlatform, FeatureStage>>{
     TargetPlatform.linux: FeatureStage.stable,
     TargetPlatform.windows: FeatureStage.stable,
     TargetPlatform.fuchsia: FeatureStage.stable,
-    // macOS (docs/MACOS.md): preview until its phase check passes.
-    TargetPlatform.macOS: FeatureStage.preview,
+    // macOS (docs/MACOS.md).
+    TargetPlatform.macOS: FeatureStage.stable,
   },
   Feature.justAudioMediaKit: {
     TargetPlatform.linux: FeatureStage.stable,
@@ -219,37 +219,37 @@ const _featureTable = <Feature, Map<TargetPlatform, FeatureStage>>{
   },
   Feature.mpvEngine: {
     TargetPlatform.windows: FeatureStage.stable,
-    // macOS (docs/MACOS.md): preview until its phase check passes.
-    TargetPlatform.macOS: FeatureStage.preview,
+    // macOS (docs/MACOS.md).
+    TargetPlatform.macOS: FeatureStage.stable,
   },
   Feature.desktopShell: {
     TargetPlatform.windows: FeatureStage.stable,
-    // macOS (docs/MACOS.md): preview until its phase check passes.
-    TargetPlatform.macOS: FeatureStage.preview,
+    // macOS (docs/MACOS.md).
+    TargetPlatform.macOS: FeatureStage.stable,
   },
   Feature.pooledPreview: {
     TargetPlatform.windows: FeatureStage.stable,
     // macOS: just_audio is AVPlayer there, which cannot play the WebM/Opus
     // clips, so Explore skipped every card. libmpv plays them.
-    TargetPlatform.macOS: FeatureStage.preview,
+    TargetPlatform.macOS: FeatureStage.stable,
   },
   Feature.desktopDownloads: {
     TargetPlatform.windows: FeatureStage.stable,
   },
   Feature.systemMediaControls: {
     TargetPlatform.windows: FeatureStage.stable,
-    // macOS (docs/MACOS.md): preview until its phase check passes.
-    TargetPlatform.macOS: FeatureStage.preview,
+    // macOS (docs/MACOS.md).
+    TargetPlatform.macOS: FeatureStage.stable,
   },
   Feature.trayPlayback: {
     TargetPlatform.windows: FeatureStage.stable,
-    // macOS (docs/MACOS.md): preview until its phase check passes.
-    TargetPlatform.macOS: FeatureStage.preview,
+    // macOS (docs/MACOS.md).
+    TargetPlatform.macOS: FeatureStage.stable,
   },
   Feature.windowChrome: {
     TargetPlatform.windows: FeatureStage.stable,
-    // macOS (docs/MACOS.md): preview until its phase check passes.
-    TargetPlatform.macOS: FeatureStage.preview,
+    // macOS (docs/MACOS.md).
+    TargetPlatform.macOS: FeatureStage.stable,
   },
   Feature.jumpList: {
     TargetPlatform.windows: FeatureStage.stable,
@@ -259,41 +259,41 @@ const _featureTable = <Feature, Map<TargetPlatform, FeatureStage>>{
   },
   Feature.desktopInput: {
     TargetPlatform.windows: FeatureStage.stable,
-    // macOS (docs/MACOS.md): preview until its phase check passes.
-    TargetPlatform.macOS: FeatureStage.preview,
+    // macOS (docs/MACOS.md).
+    TargetPlatform.macOS: FeatureStage.stable,
   },
   Feature.desktopMenus: {
     TargetPlatform.windows: FeatureStage.stable,
-    // macOS (docs/MACOS.md): preview until its phase check passes.
-    TargetPlatform.macOS: FeatureStage.preview,
+    // macOS (docs/MACOS.md).
+    TargetPlatform.macOS: FeatureStage.stable,
   },
   Feature.desktopExplore: {
     TargetPlatform.windows: FeatureStage.stable,
-    // macOS (docs/MACOS.md): preview until its phase check passes.
-    TargetPlatform.macOS: FeatureStage.preview,
+    // macOS (docs/MACOS.md).
+    TargetPlatform.macOS: FeatureStage.stable,
   },
   Feature.desktopPlayer: {
     TargetPlatform.windows: FeatureStage.stable,
-    // macOS (docs/MACOS.md): preview until its phase check passes.
-    TargetPlatform.macOS: FeatureStage.preview,
+    // macOS (docs/MACOS.md).
+    TargetPlatform.macOS: FeatureStage.stable,
   },
   Feature.desktopLayouts: {
     TargetPlatform.windows: FeatureStage.stable,
-    // macOS (docs/MACOS.md): preview until its phase check passes.
-    TargetPlatform.macOS: FeatureStage.preview,
+    // macOS (docs/MACOS.md).
+    TargetPlatform.macOS: FeatureStage.stable,
   },
   // Shipped on Windows after the manual pass (docs/DESKTOP_COMPACT.md).
   Feature.desktopCompact: {
     TargetPlatform.windows: FeatureStage.stable,
-    // macOS (docs/MACOS.md): preview until its phase check passes.
-    TargetPlatform.macOS: FeatureStage.preview,
+    // macOS (docs/MACOS.md).
+    TargetPlatform.macOS: FeatureStage.stable,
   },
   // macOS window and keyboard conventions (docs/MACOS.md).
   Feature.nativeTitleBar: {
-    TargetPlatform.macOS: FeatureStage.preview,
+    TargetPlatform.macOS: FeatureStage.stable,
   },
   Feature.commandKeyShortcuts: {
-    TargetPlatform.macOS: FeatureStage.preview,
+    TargetPlatform.macOS: FeatureStage.stable,
   },
   // Audio rollout (docs/AUDIO.md).
   Feature.dspEngine: {
