@@ -2,6 +2,38 @@
 
 All notable changes to ARIA. Generated from commit messages by [git-cliff](https://git-cliff.org).
 
+## [1.7.0] - 2026-12-24
+
+### Features
+
+- **taste:** Learn song embeddings on device and rank Home with them ([04a9e79](https://github.com/WorkWithAfridi/ARIA/commit/04a9e7945de613250f6618983e16ec8ee86090e0))
+- **import:** Import YouTube and YouTube Music playlists into the library ([616888f](https://github.com/WorkWithAfridi/ARIA/commit/616888f5607096398fee1575b67c25969a8b6c27))
+- **import:** Import Spotify playlists and pasted song lists ([1eb2ef4](https://github.com/WorkWithAfridi/ARIA/commit/1eb2ef4406c3931726fcc54d00bf737ae629cd88))
+- **taste:** Learn Home ranking from listening and rank autoplay by taste ([9f80cbc](https://github.com/WorkWithAfridi/ARIA/commit/9f80cbcff0a7ef093f167ae1efe1443af558ad4d))
+- **discord:** Show what's playing on the listener's Discord profile ([b29e18b](https://github.com/WorkWithAfridi/ARIA/commit/b29e18be297ed22f9ae43e637f1b327d5321832b))
+- **discord:** Build in the ARIA Discord application id ([8313143](https://github.com/WorkWithAfridi/ARIA/commit/8313143211bbc5d2e0e3d075852060272fd91d00))
+- **discord:** Ship Rich Presence on Windows, macOS and Linux ([6f06f64](https://github.com/WorkWithAfridi/ARIA/commit/6f06f64ee673370c6c589e4ceac9eccf9257ebf6))
+
+### Bug fixes
+
+- **branding:** Title the Linux window ARIA ([140bc43](https://github.com/WorkWithAfridi/ARIA/commit/140bc437575d97ca9010b762ca1bb3b2fa23b250))
+
+### Documentation
+
+- **discord:** Add the ARIA art assets for Rich Presence ([afe3576](https://github.com/WorkWithAfridi/ARIA/commit/afe3576b0db66223e2ed4e1a54177f15b0d366fd))
+- **readme:** Show the ARIA social posts in place of per-platform screenshots ([b5af025](https://github.com/WorkWithAfridi/ARIA/commit/b5af0254a9db799c7593fe67ddb5403fae6d0764))
+
+### Build and CI
+
+- **ios:** Stop running the iOS check on pushes to main ([20933fe](https://github.com/WorkWithAfridi/ARIA/commit/20933fe84372c5c810199fae48b4fc5ab564b769))
+- **macos:** Skip the packaged macOS build on pushes to main ([b6a0188](https://github.com/WorkWithAfridi/ARIA/commit/b6a0188baa15648b1c5ee08b52152f67058e05b0))
+- **release:** Fail the Android release unless APKs carry the ARIA key ([f493562](https://github.com/WorkWithAfridi/ARIA/commit/f4935626f81144a52b0fc0609d55f80e6b63ca97))
+- **release:** Publish Android and Windows when no macOS runner is free ([03fafb7](https://github.com/WorkWithAfridi/ARIA/commit/03fafb7a631496b4c425d4efe741251c1f0ece54))
+
+### Maintenance
+
+- **branding:** Rename Stillwave to ARIA with a black-and-white identity ([1605f17](https://github.com/WorkWithAfridi/ARIA/commit/1605f17781359d6f26b03cb3192e3b1af6234e95))
+
 ## [1.6.0] - 2026-12-23
 
 ### Features
@@ -75,7 +107,7 @@ All notable changes to ARIA. Generated from commit messages by [git-cliff](https
 
 - **macos:** Audit, parity matrix and plan for the macOS port ([1d8cc7f](https://github.com/WorkWithAfridi/ARIA/commit/1d8cc7f7f6be86f0ea9fa43289c5ffe262fdc3b1))
 - **macos:** Log PoTokens and the desktop UI, add decision D7 ([9a86168](https://github.com/WorkWithAfridi/ARIA/commit/9a861689cccdbb610486f2861ab4451d2e11747c))
-- **design:** ARIA Studio design system, governance docs and skills ([1589c9e](https://github.com/WorkWithAfridi/ARIA/commit/1589c9ed446e7aaaa74d109881d9fd0c58003020))
+- **design:** Stillwave Studio design system, governance docs and skills ([1589c9e](https://github.com/WorkWithAfridi/ARIA/commit/1589c9ed446e7aaaa74d109881d9fd0c58003020))
 - **macos:** Record the stable promotion ahead of packaging ([cf347ab](https://github.com/WorkWithAfridi/ARIA/commit/cf347ab6c3edc5cdc78fb95a863103b626eadecd))
 - **readme:** Refresh the Android screenshots from a release build ([7c70a7b](https://github.com/WorkWithAfridi/ARIA/commit/7c70a7be1ba70d88cc839ebe6363539f9b294350))
 - **readme:** Add macOS screenshots from the release build ([7313280](https://github.com/WorkWithAfridi/ARIA/commit/7313280636d695047f86ed9d31fb527e5c8b3ced))
@@ -99,7 +131,7 @@ All notable changes to ARIA. Generated from commit messages by [git-cliff](https
 
 - **updates:** Check GitHub releases and offer the update in the app ([0ce5438](https://github.com/WorkWithAfridi/ARIA/commit/0ce5438764f425e275b455eb78b9570699c7bc45))
 - **android:** Download and install updates with PackageInstaller ([7dfb80a](https://github.com/WorkWithAfridi/ARIA/commit/7dfb80a30d1ca581628d733bd1072d508e0dc777))
-- **windows:** Start ARIA again after a silent update ([6a0e609](https://github.com/WorkWithAfridi/ARIA/commit/6a0e609d1b39584295b0900a3aa8c466c7d591b1))
+- **windows:** Start Stillwave again after a silent update ([6a0e609](https://github.com/WorkWithAfridi/ARIA/commit/6a0e609d1b39584295b0900a3aa8c466c7d591b1))
 
 ### Documentation
 
@@ -175,7 +207,7 @@ All notable changes to ARIA. Generated from commit messages by [git-cliff](https
 - **desktop:** Spotify-style Now playing panel beside the page ([e39029b](https://github.com/WorkWithAfridi/ARIA/commit/e39029bcc6817eb216840e17c9074a9eb6588700))
 - **desktop:** One Now playing side menu with lyrics, queue and credits ([6e9d93b](https://github.com/WorkWithAfridi/ARIA/commit/6e9d93b79b2b19f1b0407919af3349a965da61df))
 - **audio:** Shared EQ pipeline model, true response and audio feature flags ([37c811f](https://github.com/WorkWithAfridi/ARIA/commit/37c811f29d43145a47bed3f2dffa43133718dea1))
-- **audio:** ARIA DSP in the Media3 sink behind dspEngine ([173bbdf](https://github.com/WorkWithAfridi/ARIA/commit/173bbdf9007868e9ba7b13a27ccdeebb8f52d541))
+- **audio:** Stillwave DSP in the Media3 sink behind dspEngine ([173bbdf](https://github.com/WorkWithAfridi/ARIA/commit/173bbdf9007868e9ba7b13a27ccdeebb8f52d541))
 - **eq:** Parametric, 15/31-band, tone, stereo and correction state ([66bb3fd](https://github.com/WorkWithAfridi/ARIA/commit/66bb3fdc633cbf8f7b71722ee004ece1df29a797))
 - **desktop:** AfChain v2 renders the parametric pipeline for libmpv ([0b6f2ba](https://github.com/WorkWithAfridi/ARIA/commit/0b6f2ba3154a6b5464247ed399b11473bf5ec83c))
 - **eq:** AutoEQ headphone correction search and profiles ([9fd55e1](https://github.com/WorkWithAfridi/ARIA/commit/9fd55e13862ee78ea1377835d3a7d63137bf81f1))
@@ -247,7 +279,7 @@ All notable changes to ARIA. Generated from commit messages by [git-cliff](https
 
 ### Features
 
-- Establish ARIA with immutable feature Cubits ([0b9a156](https://github.com/WorkWithAfridi/ARIA/commit/0b9a15645783ed0188309253fcf788fcd660dfbd))
+- Establish Stillwave with immutable feature Cubits ([0b9a156](https://github.com/WorkWithAfridi/ARIA/commit/0b9a15645783ed0188309253fcf788fcd660dfbd))
 - Add accessible app motion and animated intro flow ([c6040af](https://github.com/WorkWithAfridi/ARIA/commit/c6040af6224881d1b532ed9970e2ce5bee0aa740))
 - Integrate YouTube streaming and personalized home ([5dca440](https://github.com/WorkWithAfridi/ARIA/commit/5dca440c5b57390c7df7d674b83865a220900532))
 - Populate home with YouTube Music discovery shelves ([603957a](https://github.com/WorkWithAfridi/ARIA/commit/603957a60a2c91d95fe8cfcc0d0116ed93de1ee3))
@@ -360,7 +392,7 @@ All notable changes to ARIA. Generated from commit messages by [git-cliff](https
 - **player:** Enlarge record cover ([66fc638](https://github.com/WorkWithAfridi/ARIA/commit/66fc63816b1b58c6a94c9e1dc65ecf7f4e39c595))
 - **player:** Use down caret to close player ([89cc5e3](https://github.com/WorkWithAfridi/ARIA/commit/89cc5e38c43e2252302cdc5bf7332173355f7519))
 - **player:** Increase record center cover ([acb6649](https://github.com/WorkWithAfridi/ARIA/commit/acb664933048120b63efed2c48b184d115e8c756))
-- **branding:** Use Allura for ARIA wordmark ([8cb8f50](https://github.com/WorkWithAfridi/ARIA/commit/8cb8f50cb730d2b27fd5643d5f23ff1ccaab9904))
+- **branding:** Use Allura for Stillwave wordmark ([8cb8f50](https://github.com/WorkWithAfridi/ARIA/commit/8cb8f50cb730d2b27fd5643d5f23ff1ccaab9904))
 - **branding:** Switch wordmark to Space Grotesk ([c6354b1](https://github.com/WorkWithAfridi/ARIA/commit/c6354b14208373b3bdedad01778e409960f87926))
 - **collections:** Vary artwork frames by material shape ([1466cbf](https://github.com/WorkWithAfridi/ARIA/commit/1466cbf2851530c062cac9c270cbfdb3ab1a45ae))
 - **navigation:** Slide between main tabs ([078481e](https://github.com/WorkWithAfridi/ARIA/commit/078481e72b2e951ea4b7aac5670c23c2f35e5cf5))
@@ -414,10 +446,10 @@ All notable changes to ARIA. Generated from commit messages by [git-cliff](https
 
 ### Maintenance
 
-- Refresh ARIA app icon assets ([0015c1d](https://github.com/WorkWithAfridi/ARIA/commit/0015c1d4a37801dc704a6f560b07f1a4e3fdbe82))
+- Refresh Stillwave app icon assets ([0015c1d](https://github.com/WorkWithAfridi/ARIA/commit/0015c1d4a37801dc704a6f560b07f1a4e3fdbe82))
 - **branding:** Clean font license whitespace ([e85d9bb](https://github.com/WorkWithAfridi/ARIA/commit/e85d9bb928cf818fbf9ec624ac31e7710df151ea))
 - **branding:** Clean font license whitespace ([0255aaf](https://github.com/WorkWithAfridi/ARIA/commit/0255aafc4c4b0750e357feb5b956607fb6225a14))
 - **branding:** Use the new app icon everywhere and show it rounded in the app ([2258f9a](https://github.com/WorkWithAfridi/ARIA/commit/2258f9a59e3bd8d6c74ec473441aa81eb80881e6))
-- **license:** License ARIA under GPL-3.0 and credit third-party work ([c0c495e](https://github.com/WorkWithAfridi/ARIA/commit/c0c495ed0d25c272abe0112ec34429f083266585))
+- **license:** License Stillwave under GPL-3.0 and credit third-party work ([c0c495e](https://github.com/WorkWithAfridi/ARIA/commit/c0c495ed0d25c272abe0112ec34429f083266585))
 
 
