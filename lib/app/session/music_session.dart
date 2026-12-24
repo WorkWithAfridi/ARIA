@@ -25,6 +25,7 @@ class MusicSession {
       PreviewEngine Function()? previewEngine,
       UpdateInstaller? updateInstaller,
       ReleaseFeed? releaseFeed,
+      DiscordPresence? discord,
       DateTime Function()? clock})
       : _clock = clock ?? DateTime.now {
     catalog = CatalogViewModel(repository);
@@ -137,6 +138,12 @@ class MusicSession {
       final sync = _widgetSync = WidgetSync(this, widgets);
       unawaited(ready.then((_) => sync.start()));
     }
+    if (discord != null) {
+      final sync = _discordSync = DiscordSync(this, discord);
+      unawaited(ready.then((_) {
+        if (!_closed) sync.start();
+      }));
+    }
     if (persist) {
       for (final stream in <Stream<Object?>>[
         playback.stream,
@@ -174,6 +181,15 @@ class MusicSession {
   final bool persist;
   final DateTime Function() _clock;
   WidgetSync? _widgetSync;
+  DiscordSync? _discordSync;
+
+  /// The Discord presence, when this build and platform have one
+  /// (docs/DISCORD_PRESENCE.md).
+  DiscordPresence? get discordPresence => _discordSync?.presence;
+  void setDiscordPresence(bool value) =>
+      preferences.setDiscordPresence(value);
+  void setDiscordHideTitles(bool value) =>
+      preferences.setDiscordHideTitles(value);
   WidgetBridge? _widgets;
 
   /// True when home screen widgets exist on this platform. The desktop host
@@ -249,6 +265,10 @@ class MusicSession {
       updateInstaller: installer,
       persist: persist,
       repository: YoutubeMusicRepository(),
+      discord: features.has(Feature.discordPresence) &&
+              DiscordPresence.configuredClientId.isNotEmpty
+          ? DiscordPresence(clientId: DiscordPresence.configuredClientId)
+          : null,
       widgets: AndroidWidgetBridge.available
           ? AndroidWidgetBridge()
           : Features.current.has(Feature.systemMediaControls)
@@ -1627,6 +1647,8 @@ class MusicSession {
         'streamQuality': streamQuality.name,
         'wifiOnly': wifiOnly,
         'offline': offline,
+        'discordPresence': preferences.state.discordPresence,
+        'discordHideTitles': preferences.state.discordHideTitles,
         'shuffle': shuffle,
         'repeat': repeat,
         ...playback.persistedQueue,
@@ -1763,6 +1785,9 @@ class MusicSession {
     await _widgetSync?.close();
     // Stop periodic callbacks synchronously before awaiting stream teardown.
     playback.stopClock();
+    // Clearing the Discord profile is best effort; quitting closes the pipe,
+    // which clears it too.
+    unawaited(_discordSync?.close());
     for (final subscription in _subscriptions) {
       await subscription.cancel();
     }

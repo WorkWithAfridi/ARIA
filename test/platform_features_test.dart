@@ -195,7 +195,31 @@ void main() {
     final release = Features.resolve(TargetPlatform.macOS, preview: false);
     expect(release.enabled, _shipped[TargetPlatform.macOS]);
     expect(Features.resolve(TargetPlatform.macOS, preview: true).enabled,
-        release.enabled);
+        {...release.enabled, Feature.discordPresence});
+  });
+
+  test('Discord presence is a desktop preview (docs/DISCORD_PRESENCE.md)', () {
+    const desktop = {
+      TargetPlatform.windows,
+      TargetPlatform.macOS,
+      TargetPlatform.linux
+    };
+    for (final platform in TargetPlatform.values) {
+      expect(
+          Features.resolve(platform, preview: true)
+              .has(Feature.discordPresence),
+          desktop.contains(platform),
+          reason: platform.name);
+      expect(
+          Features.resolve(platform, preview: false)
+              .has(Feature.discordPresence),
+          isFalse,
+          reason: platform.name);
+    }
+    expect(
+        Features.resolve(TargetPlatform.windows, isWeb: true, preview: true)
+            .has(Feature.discordPresence),
+        isFalse);
   });
 
   test('the title band and ⌘ shortcuts are macOS only', () {

@@ -75,6 +75,11 @@ enum Feature {
   /// music playing.
   trayPlayback,
 
+  /// "Listening to Stillwave" on the listener's Discord profile, through
+  /// the Discord desktop app's local IPC (docs/DISCORD_PRESENCE.md). Needs a
+  /// Discord application id at build time (`STILLWAVE_DISCORD_CLIENT_ID`).
+  discordPresence,
+
   /// Window chrome that follows the app theme (dark title bar).
   windowChrome,
 
@@ -272,6 +277,12 @@ const _featureTable = <Feature, Map<TargetPlatform, FeatureStage>>{
     TargetPlatform.windows: FeatureStage.stable,
     // macOS (docs/MACOS.md).
     TargetPlatform.macOS: FeatureStage.stable,
+  },
+  Feature.discordPresence: {
+    // docs/DISCORD_PRESENCE.md: preview until checked against real Discord.
+    TargetPlatform.windows: FeatureStage.preview,
+    TargetPlatform.macOS: FeatureStage.preview,
+    TargetPlatform.linux: FeatureStage.preview,
   },
   Feature.windowChrome: {
     TargetPlatform.windows: FeatureStage.stable,

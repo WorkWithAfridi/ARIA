@@ -12,18 +12,29 @@ class PreferencesState {
   final bool offline;
   final bool dynamicTheme;
   final StreamQuality streamQuality;
+
+  /// Show the current song on the listener's Discord profile (desktop, off
+  /// by default; docs/DISCORD_PRESENCE.md).
+  final bool discordPresence;
+
+  /// Discord shows only "Listening to Stillwave", never the song.
+  final bool discordHideTitles;
   PreferencesState(
       {ThemeMode? theme,
       bool? quality,
       bool? wifiOnly,
       bool? offline,
       bool? dynamicTheme,
-      StreamQuality? streamQuality})
+      StreamQuality? streamQuality,
+      bool? discordPresence,
+      bool? discordHideTitles})
       : theme = theme ?? ThemeMode.dark,
         quality = quality ?? true,
         wifiOnly = wifiOnly ?? true,
         offline = offline ?? false,
         dynamicTheme = dynamicTheme ?? true,
+        discordPresence = discordPresence ?? false,
+        discordHideTitles = discordHideTitles ?? false,
         streamQuality = streamQuality ??
             (quality == false ? StreamQuality.dataSaver : StreamQuality.auto);
   PreferencesState copyWith(
@@ -32,13 +43,17 @@ class PreferencesState {
           bool? wifiOnly,
           bool? offline,
           bool? dynamicTheme,
-          StreamQuality? streamQuality}) =>
+          StreamQuality? streamQuality,
+          bool? discordPresence,
+          bool? discordHideTitles}) =>
       PreferencesState(
           theme: theme ?? this.theme,
           quality: quality ?? this.quality,
           wifiOnly: wifiOnly ?? this.wifiOnly,
           offline: offline ?? this.offline,
           dynamicTheme: dynamicTheme ?? this.dynamicTheme,
+          discordPresence: discordPresence ?? this.discordPresence,
+          discordHideTitles: discordHideTitles ?? this.discordHideTitles,
           streamQuality: streamQuality ??
               (quality == null
                   ? this.streamQuality
@@ -56,6 +71,10 @@ class PreferencesViewModel extends Cubit<PreferencesState> {
   void setStreamQuality(StreamQuality value) => emit(state.copyWith(
       streamQuality: value, quality: value != StreamQuality.dataSaver));
   void setWifiOnly(bool value) => emit(state.copyWith(wifiOnly: value));
+  void setDiscordPresence(bool value) =>
+      emit(state.copyWith(discordPresence: value));
+  void setDiscordHideTitles(bool value) =>
+      emit(state.copyWith(discordHideTitles: value));
   void restore(Map<String, dynamic> data) => emit(state.copyWith(
       // Pre-dynamic-theme installs persisted the old light default. Start those
       // installs in the new dark Expressive design once, while preserving a
@@ -67,6 +86,8 @@ class PreferencesViewModel extends Cubit<PreferencesState> {
       quality: data['quality'] as bool?,
       wifiOnly: data['wifiOnly'] as bool?,
       dynamicTheme: data['dynamicTheme'] as bool?,
+      discordPresence: data['discordPresence'] as bool?,
+      discordHideTitles: data['discordHideTitles'] as bool?,
       streamQuality: _streamQuality(data)));
 
   static StreamQuality? _streamQuality(Map<String, dynamic> data) {

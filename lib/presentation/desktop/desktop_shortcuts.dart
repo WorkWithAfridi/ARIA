@@ -342,7 +342,10 @@ void showShortcutHelp(BuildContext context) => showDialog<void>(
 
 /// Settings that only exist on desktop.
 class DesktopSettingsSection extends StatelessWidget {
-  const DesktopSettingsSection({super.key});
+  const DesktopSettingsSection({super.key, this.s});
+
+  /// The session, for settings it owns (Discord presence).
+  final MusicSession? s;
 
   @override
   Widget build(BuildContext context) {
@@ -378,6 +381,8 @@ class DesktopSettingsSection extends StatelessWidget {
                         'Send audio straight to the device, skipping the Windows mixer. Other apps go silent while Stillwave plays.'),
                     value: desktop.exclusiveAudio,
                     onChanged: desktop.setExclusiveAudio),
+              if (s?.discordPresence case final DiscordPresence presence)
+                ..._discordSettings(s!, presence),
               if (Features.current.has(Feature.desktopShell))
                 ListTile(
                     leading: const PhosphorAssetIcon(name: 'list-plus'),
@@ -387,4 +392,34 @@ class DesktopSettingsSection extends StatelessWidget {
                     onTap: () => showShortcutHelp(context)),
             ]));
   }
+}
+
+/// "Show on Discord" and its privacy option (docs/DISCORD_PRESENCE.md).
+List<Widget> _discordSettings(MusicSession s, DiscordPresence presence) {
+  final prefs = s.preferences.state;
+  return [
+    ValueListenableBuilder(
+        valueListenable: presence.status,
+        builder: (context, status, _) => _SettingSwitch(
+            secondary: const PhosphorAssetIcon(name: 'radio'),
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Show what I\'m listening to on Discord'),
+            subtitle: Text(switch (status) {
+              DiscordPresenceStatus.connected => 'Connected to Discord',
+              DiscordPresenceStatus.waiting =>
+                'Waiting for the Discord desktop app',
+              DiscordPresenceStatus.off =>
+                'Your Discord profile shows the song you\'re playing',
+            }),
+            value: prefs.discordPresence,
+            onChanged: s.setDiscordPresence)),
+    if (prefs.discordPresence)
+      _SettingSwitch(
+          secondary: const PhosphorAssetIcon(name: 'eye-slash'),
+          contentPadding: EdgeInsets.zero,
+          title: const Text('Hide song titles on Discord'),
+          subtitle: const Text('Show only "Listening to Stillwave"'),
+          value: prefs.discordHideTitles,
+          onChanged: s.setDiscordHideTitles),
+  ];
 }

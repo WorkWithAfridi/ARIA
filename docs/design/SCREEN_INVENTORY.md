@@ -37,7 +37,7 @@ reviewed (`flutter test test/screen_audit_test.dart --dart-define=CAPTURE_UI=tru
 | Lyrics dock | `player_view.dart` `MiniPlaybackDock` | Container fill, accent progress | Elevated surface, theme progress | Migrated | Source |
 | Track actions sheet / menu | `common_widgets.dart` `showTrackActions`, `showActionMenu` | Sheet/menu | Elevated surface, border | Migrated (theme) | Audit (`track-menu`) |
 | Playlist name dialog / picker | `common_widgets.dart` | Dialog | Dialog theme | Migrated (theme) | Tests |
-| Settings | `settings/settings_view.dart` `SettingsPage` | Accent icons | Theme rows | Migrated | Audit |
+| Settings | `settings/settings_view.dart` `SettingsPage` | Accent icons | Theme rows; Desktop group adds *Show what I'm listening to on Discord* (status subtitle) and *Hide song titles on Discord* when a Discord presence exists (`desktop_shortcuts.dart` `_discordSettings`) | Migrated | Audit, Tests (`discord_presence_test`) |
 | Appearance | `settings_view.dart` `AppearancePage` | "Dynamic track colors" | Theme then Artwork, Studio names | Migrated | Audit, Tests |
 | Playback preferences | `settings_view.dart` `PlaybackPreferences` | — | Theme | Inherits | Audit |
 | Home screen widgets | `settings_view.dart` `WidgetsPage` | Accent containers in previews | Monochrome previews | Migrated | Audit |

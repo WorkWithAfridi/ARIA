@@ -97,6 +97,18 @@ platforms. The feature tests pin their platform availability.
 On Windows, the available libmpv filters determine which effects run. The
 stock library uses the 31-band fallback described in [AUDIO.md](AUDIO.md#81-findings-so-far).
 
+## Discord presence (docs/DISCORD_PRESENCE.md)
+
+| Flag | Android | iOS | Windows | macOS | Linux | Web |
+| --- | --- | --- | --- | --- | --- | --- |
+| `discordPresence` | — | — | preview | preview | preview | — |
+
+It talks to the Discord desktop app over its local IPC (a named pipe on
+Windows, a Unix socket on macOS and Linux) from shared Dart. It needs a
+Discord application id at build time (`STILLWAVE_DISCORD_CLIENT_ID`); without
+one the session creates no presence and Settings shows nothing. Phones have no
+local IPC, and the browser can't reach it.
+
 ## Playlist import (docs/TASTE_ENGINE.md)
 
 | Flag | Android | iOS | Windows | macOS | Linux | Web |

@@ -171,8 +171,9 @@ class SettingsPage extends StatelessWidget {
                                 'Library backup')),
                       ]);
             final desktopSection = Features.current.has(Feature.trayPlayback) ||
-                    Features.current.has(Feature.desktopShell)
-                ? const DesktopSettingsSection()
+                    Features.current.has(Feature.desktopShell) ||
+                    s.discordPresence != null
+                ? DesktopSettingsSection(s: s)
                 : null;
             final tileTheme = ListTileThemeData(
                 contentPadding: EdgeInsets.symmetric(
