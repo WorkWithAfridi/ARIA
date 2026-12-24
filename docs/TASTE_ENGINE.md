@@ -1,0 +1,306 @@
+# Taste engine and playlist import: research and plan
+
+Status: written 2026-12-24. **T1 is implemented** (see "Implemented"). Everything
+else is a plan.
+
+Read with [HOME_RECOMMENDATIONS.md](HOME_RECOMMENDATIONS.md) (the signals and
+Home ranking this builds on), [EXPLORE.md](EXPLORE.md) (the bandit and the
+Explore sources), [PLATFORM_FEATURES.md](PLATFORM_FEATURES.md) and
+[SEARCH_LIBRARY.md](SEARCH_LIBRARY.md).
+
+Two goals:
+
+1. **A polished, smart recommendation engine** that learns on the device, works
+   the same on every platform, and keeps getting better with use.
+2. **Playlist import** from Spotify, YouTube and YouTube Music into local
+   playlists, where each imported playlist becomes a "vibe" the engine can
+   recommend from.
+
+The engine comes first, because import only pays off when the engine can use
+a playlist as a taste signal.
+
+## Implemented (T1: learned song embeddings)
+
+- `lib/app/session/taste_model.dart`: `TasteModel.train` builds weighted song
+  pairs from three kinds of co-occurrence and learns a 24-dimension vector per
+  song with skip-gram and negative sampling (the word2vec method applied to
+  songs, often called item2vec). Pure Dart, seeded, deterministic, bounded
+  (at most 40 000 pairs, 4 epochs).
+  - **Listening sessions**: qualified, non-skipped events less than 30 minutes
+    apart, window 3.
+  - **Local playlists** (and later imported ones): neighbours within 4 places,
+    plus a few seeded random pairs, because a playlist is a set as much as a
+    sequence.
+  - **Provider related lists**: seed to each related song (weight falls with
+    rank) and neighbours in the list. This is YouTube's own collaborative
+    filtering, distilled into our vectors.
+- `TasteVector`: a weighted, normalised centroid. `MusicSession.tasteModel`
+  memoises the model on (events, playlists, related version), so it retrains
+  only when those change, never on progress ticks.
+- Home (`_computeHomeFeed`):
+  - `tasteFit(song)` is the cosine between a song and the listener's taste
+    vector: 70% long-term (decayed top songs) and 30% the last session.
+    Discovery and shelf relevance add up to 24 and 20 points for a close fit,
+    the same scale as the related-artist boosts.
+  - New shelf **Sounds like _playlist_**: for up to two local playlists with at
+    least four songs the model knows, unplayed songs closest to the playlist's
+    centroid (cosine at least 0.35, at least four songs).
+  - Related warming adds one seed from the most recently changed local
+    playlist, so a playlist's neighbourhood gets candidates even before it is
+    played.
+- Tests: `test/taste_model_test.dart`.
+
+## 1. What exists today
+
+Home and Explore already have a solid hand-tuned base (see
+HOME_RECOMMENDATIONS.md and EXPLORE.md):
+
+- An event log with qualified plays, partial listens and skips; decayed scores
+  (14-day half-life); daypart boosts; rotation; hides; and skip pressure.
+- Provider candidates: radios, Related pages, charts, chips and moods.
+- In Explore, a Thompson-sampling bandit over candidate sources.
+
+What it lacks:
+
+1. **No notion of similarity between songs.** A song is "related" only if the
+   provider listed it next to a seed. Two songs the listener always plays
+   together, or that sit in the same playlist, are strangers to the ranker.
+2. **Fixed weights.** Every score is a hand-picked constant (+16, ×3, −4). The
+   feed never learns which signals predict a good listen *for this listener*.
+3. **One taste.** Everything a listener plays is mixed into one affinity map.
+   Someone with a gym playlist and a sleep playlist gets the average of the two.
+4. **No vibes.** Playlists are containers. They teach the engine nothing.
+
+## 2. Options for "on-device AI"
+
+| Option | Platforms | Verdict |
+| --- | --- | --- |
+| **Own model in pure Dart**: song embeddings learned from co-occurrence (item2vec), an online-learned ranker, bandits | Every platform, including web; no native code, no download | **Chosen as the core.** Small, fast, private, testable in demo mode, and it learns from exactly the signals we have |
+| Audio-content embeddings (CLAP, MusiCNN, Essentia models on TFLite or ONNX) | Needs decoded PCM and a native runtime on each platform | **Rejected for now.** Models are tens of MB. They need the audio, which we stream and often never decode where Dart can see it, and they cost battery. YouTube's own co-listening data (radios, Related) is a stronger signal for "what goes with what" than timbre |
+| OS language models: Gemini Nano (ML Kit GenAI, Android 14+ on supported phones), Apple Foundation Models (iOS/macOS 26+), Phi Silica (Copilot+ PCs only) | Some devices on three platforms, none on Linux or web | **Optional extra, later (T6).** Good for words, not for ranking: naming a mix, turning "rainy night drive" into seeds or a chip. Must sit behind feature flags and never be required |
+| Cloud LLM or recommender | All | **Rejected.** Sends listening history off the device, costs money, and needs an account system we don't have |
+| A bundled pretrained model (for example artist embeddings trained offline on public playlist datasets) | All (ships as an asset) | **Maybe later.** It would help the cold start. Training data licensing and size need a separate check. The pure-Dart runtime from T1 could load such vectors as a prior |
+
+So "our own model" is the answer: a small learned system made of three parts.
+Each part is simple, and the strength comes from combining them.
+
+## 3. Engine architecture
+
+```text
+Signals ─────────────► Song graph ─────► Embeddings (T1)
+ events, sessions,       weighted pairs     24-d vector per song
+ playlists, likes,                                │
+ related lists,                                   ▼
+ Explore swipes                          Taste vectors (T1, T3)
+                                          long-term, session, daypart,
+                                          one per playlist "vibe"
+                                                  │
+Candidates ─────────────────────────────────────►│
+ familiar, radios, Related, charts,               ▼
+ chips, nearest neighbours (T3)          Ranker (T2): features → score
+                                          prior weights = today's constants,
+                                          then online logistic regression
+                                                  │
+                                                  ▼
+                                         Re-rank (T2): MMR diversity,
+                                          artist caps, rotation, bandit
+                                          exploration share
+                                                  │
+                                                  ▼
+                                 Home, Explore, autoplay, mixes, vibes
+```
+
+Rules:
+
+- **Pure and deterministic.** Training takes plain data and a seed. The same
+  inputs always give the same feed, so tests stay golden in demo mode.
+- **Bounded.** Pair caps, epoch caps, vector size 24. Training runs only when
+  its inputs change, and is memoised like `homeFeed`. If it ever passes about
+  30 ms on a mid phone, move it to `compute()` and use the previous model until
+  the new one is ready. (`compute` runs inline on web, which is fine at this
+  size.)
+- **No telemetry.** Everything stays in the `stillwave` blob or memory.
+- **Honest explanations.** A shelf names the real evidence: a playlist, a seed
+  or a time window. "Because it sounds like X" is only allowed where the
+  vectors actually say so.
+- **The platform split still applies.** The engine is shared Dart with no
+  platform reads. Optional OS models (T6) go behind new `Feature` flags.
+
+## 4. Engine phases
+
+### T1. Song embeddings and taste vectors (done)
+
+See "Implemented".
+
+### T2. Learned ranker and impression log
+
+1. **Impression log.** When Home or autoplay puts a song in front of the
+   listener (Quick picks, the first eight of a shelf, an autoplay pick), store
+   `{songId, surface, features[], shownAt}` (the newest 300). When a
+   `ListeningEvent` for that song follows within a day, its outcome is the
+   label: completed = 1, partial = 0.6, skipped = 0. Shown but never played
+   counts as a weak 0.2 after a day, only for Quick picks. Add `source` to
+   `ListeningEvent` here (HOME_RECOMMENDATIONS Phase 1 left it out).
+2. **Features** (about 12, all in 0..1): taste fit, session fit, playlist-vibe
+   fit, related score, similar-artist flag, artist affinity, skip pressure,
+   daypart match, shown penalty, freshness (chart or new), familiar flag, and
+   whether the provider listed it.
+3. **Ranker.** Logistic regression with L2 regularisation, trained online with
+   SGD. The prior weights reproduce today's constants, so a new install ranks
+   exactly as now and the weights drift only as labels arrive. Store the
+   weights with a version number, and reset them when the feature list
+   changes.
+4. **Re-rank.** Maximal marginal relevance (MMR) with embedding similarity
+   (λ = 0.75) on top of the artist cap, so a shelf is not ten songs that sound
+   alike. A Thompson-sampled exploration share decides how many slots go to
+   low-evidence candidates, reusing `ExploreArmStats`.
+5. **Diagnostics.** A debug page shows the weights, the label count and the
+   acceptance rate per surface (HOME_RECOMMENDATIONS Phase 5).
+
+### T3. Vibes and mixes
+
+1. **Playlist vibes.** Each local playlist gets a vibe: a centroid plus a
+   spread. A playlist that covers several moods gets up to three centroids
+   (k-means on its vectors). "Sounds like _playlist_" moves from T1's simple
+   centroid to these.
+2. **Vibe radio.** The playlist page gets a "Play its vibe" action, an endless
+   generated playlist. It draws candidates from the radios of several playlist
+   seeds and ranks them by vibe fit. It runs through `GeneratedPlaylistViewModel`.
+3. **Daily mixes.** Cluster the listener's top songs in embedding space
+   (k-means, k from 2 to 4, chosen by silhouette score). Each cluster is a mix
+   of about half familiar songs and half neighbours, named after its top two
+   artists. This replaces the carousel that repeats shelves
+   (HOME_RECOMMENDATIONS Phase 4.2).
+4. **Nearest-neighbour candidates.** Songs the model knows (from any related
+   list it has seen) become candidates by vector closeness. This is no longer
+   limited to the radios of the current top seeds.
+
+### T4. The engine everywhere
+
+- **Autoplay** (`AutoplayViewModel`): rank the next songs by session fit
+  rather than radio order, so an endless queue stays in the mood.
+- **Explore**: add taste fit and session fit as score terms (EXPLORE.md §4.4),
+  and treat a like in Explore as a session-vector update.
+- **Search**: a small boost for top results close to the listener's taste.
+- **Chips**: rank chip pages by taste fit (`_computeChipPage`'s `fit`).
+
+### T5. Cold start
+
+- Imported playlists (I1–I2) are the best cold start: one import gives
+  hundreds of songs, their pairs and their artists.
+- Onboarding artist picks (ONBOARDING.md O2) seed the vectors through their
+  Related pages.
+- Optionally, a bundled table of artist vectors (see section 2) acts as a
+  prior.
+
+### T6. Optional on-device language models
+
+Two new flags, `deviceLanguageModel` (Android: ML Kit GenAI, iOS/macOS:
+Foundation Models). They are used only for:
+
+- naming mixes and vibes in natural words, and
+- a "Describe a vibe" prompt that maps free text to chips, moods and seeds.
+
+Nothing ranks through the model, and every surface works without it.
+
+## 5. Playlist import
+
+### Sources
+
+| Source | How | Auth | Limits |
+| --- | --- | --- | --- |
+| YouTube Music / YouTube playlist URL (`list=…`, `music.youtube.com/playlist`, `youtube.com/playlist`, `youtu.be/…?list=`, `VL…` ids) | Existing `ProviderCollectionRepository.loadProviderCollection('Playlist', id)` with `nextPageToken` paging | None, public and unlisted only | Private playlists and auto-generated mixes (`RD…`) can't be loaded, so say so |
+| YouTube Music album URL (`OLAK5uy…`, `MPREb…`) | Same call with `Album` | None | — |
+| Spotify playlist or album URL / URI (`open.spotify.com/playlist/<id>`, `spotify:playlist:<id>`) | Read the public **embed page** (`open.spotify.com/embed/playlist/<id>`) and parse its embedded JSON: titles, artists, durations | None | **Needs a spike (I0)**: the embed may cap at 100 songs and its markup can change. Web builds are blocked by CORS (flag off) |
+| Spotify fallback | Paste a CSV export (Exportify: title, artists, album, duration, ISRC) or plain "Artist – Title" lines | None | Covers long and private playlists |
+
+The Spotify Web API is not used. It needs a registered app and a client secret
+we can't keep secret in an open-source client, and Spotify's 2024–2025 changes
+restrict new apps.
+
+### Matching (Spotify and text only)
+
+YouTube sources are already YouTube songs. Spotify rows have to be found on
+YouTube Music:
+
+1. Normalise: lower-case, strip accents, remove bracketed tags
+   (`(Remastered 2011)`, `- Radio Edit`, `feat. X`), and split artists on
+   `,`, `&`, `x` and `feat`.
+2. Search YouTube Music songs for `"<title> <first artist>"`, through
+   `CategorizedMusicSearchRepository.searchCategory(query, 'songs')`.
+3. Score each candidate: title token overlap (Jaccard) 0.5, artist overlap
+   0.35, duration closeness 0.15 (full marks within 3 s, zero past 20 s).
+   Penalise "live", "cover", "karaoke", "8D", "sped up" and "slowed" unless
+   the source title has them too.
+4. A score of at least 0.72 matches automatically. From 0.5 to 0.72 the
+   listener confirms in a review list. Anything lower is unmatched, with a
+   manual search button.
+5. Run at most three searches at a time, each with a timeout. The import can
+   be cancelled and shows progress. It keeps working if the screen is left
+   (the view model is owned by `MusicSession`).
+
+### Result
+
+- A local playlist created through `LibraryViewModel.createPlaylist` plus
+  `addPlaylistTracks`. Matched songs go through `catalog.register` so they
+  persist.
+- `PlaylistMeta` gains an optional `source {kind, url, importedAt, total,
+  matched}`. Older snapshots have no field.
+- The playlist is a vibe immediately: its pairs train the model (T1). Related
+  warming seeds from it (T1) and T3 builds its vibe radio.
+- **Re-sync** (I4): import the same URL again and add only the new songs.
+  Songs the listener removed stay removed.
+
+### UI (follows docs/design)
+
+- Library → "Import playlist" (next to "New playlist") opens a sheet (a dialog
+  on desktop with `desktopMenus`). It has a URL field that detects the source
+  as you type, and a "Paste a list instead" option.
+- A progress row: _matched / total_, with cancel.
+- A review screen for uncertain and missing songs: accept, pick another match,
+  or skip.
+- The finished playlist opens with a "Play its vibe" action (T3).
+
+### Platforms
+
+| | Android | iOS | macOS | Windows | Linux | Web |
+| --- | --- | --- | --- | --- | --- | --- |
+| YouTube import | ✓ (catalog bridge) | ✓ | ✓ (sidecar) | ✓ (sidecar) | demo only | — |
+| Spotify embed | ✓ | ✓ | ✓ | ✓ | ✓ | ✗ (CORS) |
+| CSV / text | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+
+A new flag, `playlistImport`, starts at `preview` per platform, as
+PLATFORM_FEATURES.md requires. Its URL fetch uses `package:http` in Dart, so
+no native code is needed.
+
+### Import phases
+
+- **I0. Spike**: check the Spotify embed JSON shape and its track cap, and
+  check YouTube playlist paging through the bridge and sidecar for 500+
+  songs. Record the results here.
+- **I1. YouTube and YouTube Music import**: URL parser, paging, playlist
+  creation, `PlaylistMeta.source`, the import sheet and progress.
+- **I2. Spotify import**: embed parser, the matcher with unit tests on tricky
+  titles, the CSV and text paste, and the review screen.
+- **I3. Vibe tie-in**: Play its vibe (T3.2) and a "Sounds like" shelf for the
+  newest import.
+- **I4. Re-sync and polish**: re-import the same URL, desktop dialog and
+  drag-and-drop of a URL, and Settings → Imported playlists.
+
+## 6. Order
+
+| Step | Size | Depends on |
+| --- | --- | --- |
+| T1 embeddings + taste fit + Sounds like | Medium | — (done) |
+| I0 spike | Small | — |
+| I1 YouTube import | Medium | — |
+| T2 impression log + learned ranker + MMR | Medium–large | T1 |
+| I2 Spotify import + matcher | Medium | I1 |
+| T3 vibes, vibe radio, daily mixes | Medium | T1, ideally I1 |
+| T4 autoplay / Explore / search / chips | Medium | T2 |
+| I3–I4 | Small–medium | T3, I2 |
+| T5 cold start | Small | I1, onboarding |
+| T6 device language models | Medium, optional | flags |
+
+Each step is its own commit (`feat(taste): …`, `feat(import): …`) and keeps
+`flutter test` green for the tests it touches, in demo mode.

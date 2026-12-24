@@ -99,6 +99,19 @@ class CatalogViewModel extends Cubit<CatalogState> {
         query: state.query));
   }
 
+  /// Re-emits the same data so projections keyed on this state (Home)
+  /// recompute, for example after the taste model finishes training.
+  void refreshProjections() {
+    if (isClosed) return;
+    emit(CatalogState(
+        tracks: state.tracks,
+        sections: state.sections,
+        discoveryItems: state.discoveryItems,
+        loading: state.loading,
+        error: state.error,
+        query: state.query));
+  }
+
   void register(Iterable<Song> tracks) {
     final all = {for (final song in state.tracks) song.id: song};
     for (final song in tracks) {

@@ -2,6 +2,14 @@
 
 Status: written 2026-12-19. **Phases 1, 2 and most of 3 are implemented** (see "Implemented" below). Sections 1 and 2 describe the code *before* those phases; Phases 3–5 are still a plan.
 
+## Next: the learned taste engine
+
+[TASTE_ENGINE.md](TASTE_ENGINE.md) adds an on-device model on top of this
+ranking. T1 is built: song embeddings learned from sessions, playlists and
+related lists, a taste fit term in discovery and shelf relevance, and the
+*Sounds like _playlist_* shelf. Later phases cover a learned ranker, vibes,
+daily mixes and playlist import.
+
 ## Implemented (Phase 3: provider recommendations, Android)
 
 Checked against the pinned InnerTubeX (`1956379e…`): it provides `home(params)` with `BrowsePage.chips`, `charts()`, `browsePage(id)` and a `WatchQueue.relatedBrowseId`. It has no dedicated new-releases call. **The Kotlin compiles, but the response shapes of these endpoints have not been run against YouTube on a device yet**; every call is time-bounded and falls back to the previous behaviour.

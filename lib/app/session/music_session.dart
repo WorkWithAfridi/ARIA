@@ -318,9 +318,21 @@ class MusicSession {
         }
       }
     }
+    // One song from the most recently changed playlist, rotating daily, so
+    // its vibe has related candidates before it is ever played.
+    String? playlistSeed;
+    final edited = [...playlists]..sort((a, b) =>
+        library.metaFor(b).updatedAt.compareTo(library.metaFor(a).updatedAt));
+    final vibeIds = edited.isEmpty
+        ? const <String>[]
+        : playlistTracks[edited.first] ?? const <String>[];
+    if (vibeIds.length >= HomeFeedSession.minVibeSongs) {
+      playlistSeed = vibeIds[stableHash(homeDayKey(_clock())) % vibeIds.length];
+    }
     final seedIds = <String>{
       if (tasteSeed != null) tasteSeed!.id,
       ..._extraSeeds.take(3).map((song) => song.id),
+      if (playlistSeed != null) playlistSeed,
       ...recentlyPlayed.take(3),
       ...profile.rankedTrackIds().take(3),
       ...representative.take(2),
@@ -378,6 +390,55 @@ class MusicSession {
     return counts;
   }
 
+  TasteModel _tasteModel = TasteModel.empty;
+  List<Object?>? _tasteKey;
+  int _tasteVersion = 0, _tasteGeneration = 0;
+
+  /// The on-device taste model (docs/TASTE_ENGINE.md). Retrained only when
+  /// listening events, playlists or related music change. Live sessions train
+  /// in an isolate and keep the previous model until the new one is ready;
+  /// demo sessions train inline so tests stay deterministic.
+  TasteModel get tasteModel {
+    final key = <Object?>[
+      playback.state.events,
+      library.state.playlistTracks,
+      _relatedVersion,
+    ];
+    final previous = _tasteKey;
+    if (previous != null &&
+        previous.length == key.length &&
+        Iterable.generate(key.length).every((i) => previous[i] == key[i])) {
+      return _tasteModel;
+    }
+    _tasteKey = key;
+    final input = TasteModel.input(
+      events: playback.state.events,
+      playlists: library.state.playlistTracks.values,
+      related: {
+        for (final entry in _relatedTracksBySeed.entries)
+          entry.key: [for (final song in entry.value) song.id]
+      },
+    );
+    if (!repository.isOnline) {
+      _tasteModel = TasteModel.train(input);
+      _tasteVersion++;
+    } else {
+      final generation = ++_tasteGeneration;
+      unawaited(compute(_trainTasteVectors, input).then((vectors) {
+        if (_closed || generation != _tasteGeneration) return;
+        // Still no evidence: nothing for Home to re-rank.
+        if (vectors.isEmpty && _tasteModel.isEmpty) return;
+        _tasteModel = TasteModel.fromVectors(vectors);
+        _tasteVersion++;
+        // Re-emit the catalog so Home re-ranks with the new model.
+        catalog.refreshProjections();
+      }).catchError((Object _) {
+        // Taste is an enhancement; the feed works without the model.
+      }));
+    }
+    return _tasteModel;
+  }
+
   List<Object?>? _homeFeedKey;
   HomeFeed? _homeFeedCache;
 
@@ -387,7 +448,9 @@ class MusicSession {
   HomeFeed get homeFeed {
     final now = _clock();
     final today = homeDayKey(now);
+    tasteModel; // Retrain first when its inputs changed (bumps the version).
     final key = <Object?>[
+      _tasteVersion,
       catalog.state,
       playback.state.playCounts,
       playback.state.recentlyPlayed,

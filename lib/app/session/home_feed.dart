@@ -260,6 +260,27 @@ extension HomeFeedSession on MusicSession {
   }
 
   /// Related songs of [seeds], one from each in turn.
+  /// A "Sounds like" shelf needs this many songs on each side.
+  static const minVibeSongs = 4;
+
+  /// Cosine a song needs to count as close to a playlist's vibe.
+  static const minVibeFit = .35;
+
+  /// The latest listening session as a taste direction: the last eight
+  /// chosen listens, newer ones weighing more. Null without a model match.
+  TasteVector? _sessionTaste(TasteModel taste) {
+    final listens = playback.state.events
+        .where((event) => event.qualified && !event.explore)
+        .toList()
+      ..sort((a, b) => b.startedAt.compareTo(a.startedAt));
+    final weights = <String, double>{};
+    for (var i = 0; i < min(8, listens.length); i++) {
+      weights.update(listens[i].songId, (value) => value + 1 / (1 + i),
+          ifAbsent: () => 1 / (1 + i));
+    }
+    return taste.centroid(weights);
+  }
+
   Iterable<String> _interleavedRelated(List<Song> seeds) sync* {
     final lists = [
       for (final seed in seeds) _relatedTracksBySeed[seed.id] ?? const <Song>[]
@@ -432,8 +453,22 @@ extension HomeFeedSession on MusicSession {
     // Repeatedly skipped artists fade out of discovery for a while.
     double skipPenalty(Song song) =>
         min(40.0, 10 * max(0.0, profile.skipPressure(artist(song)) - 1));
+    // Learned closeness to the listener (docs/TASTE_ENGINE.md T1): mostly
+    // long-term taste, partly the latest session.
+    final taste = tasteModel;
+    final tasteVector = taste.isEmpty
+        ? null
+        : TasteVector.blend(
+            taste.centroid({
+              for (final id in profile.rankedTrackIds().take(40))
+                id: profile.trackScore(id)
+            }),
+            _sessionTaste(taste),
+            .7);
+    double tasteFit(Song song) => max(0, taste.fit(song.id, tasteVector));
     double discoveryScore(Song song) =>
         (relatedScores[identity(song)] ?? 0) * 3 +
+        24 * tasteFit(song) +
         relatedArtistBoost(song) +
         min(affinity[artist(song)] ?? 0, 40) -
         4 * shownPenalty(song) -
@@ -500,6 +535,7 @@ extension HomeFeedSession on MusicSession {
         limit: 30);
     double relevance(Song song) =>
         min(affinity[artist(song)] ?? 0, 40) * 2 +
+        20 * tasteFit(song) +
         (relatedScores[identity(song)] ?? 0) +
         relatedArtistBoost(song) -
         2 * shownPenalty(song) -
@@ -558,6 +594,38 @@ extension HomeFeedSession on MusicSession {
                     ? 'Inspired by a track you liked · ${seed.artist}'
                     : 'From your listening · ${seed.artist}',
             discoveries.where((song) => relatedIds.contains(identity(song))),
+            keepSource: true);
+      }
+    }
+    // Playlists as vibes: songs the model places close to a playlist, newest
+    // edited playlists first.
+    if (!offline && !taste.isEmpty) {
+      final ordered = [...playlists]..sort((a, b) =>
+          library.metaFor(b).updatedAt.compareTo(library.metaFor(a).updatedAt));
+      var vibes = 0;
+      for (final name in ordered) {
+        if (vibes >= 2) break;
+        final ids = playlistTracks[name] ?? const <String>[];
+        final known = ids.where(taste.knows).toList();
+        if (known.length < minVibeSongs) continue;
+        final vibe = taste.centroid({for (final id in known) id: 1});
+        final inside = ids.toSet();
+        final fits = <String, double>{};
+        for (final song in available) {
+          if (inside.contains(song.id)) continue;
+          final fit = taste.fit(song.id, vibe);
+          if (fit >= minVibeFit) {
+            // Prefer songs the listener has not heard yet.
+            fits[song.id] = fit - (familiar(song) ? .1 : 0);
+          }
+        }
+        if (fits.length < minVibeSongs) continue;
+        vibes++;
+        shelf(
+            'Sounds like $name',
+            'Close to the vibe of your playlist.',
+            ranked(available.where((song) => fits.containsKey(song.id)),
+                (song) => fits[song.id]! - .05 * shownPenalty(song)),
             keepSource: true);
       }
     }

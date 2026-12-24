@@ -10,6 +10,7 @@ The long-form docs are the source of truth. Read the relevant one before a non-t
 - `docs/RESEARCH.md`: background research notes.
 - `docs/HOME_RECOMMENDATIONS.md`: how Home ranking works today, known weaknesses, and the phased improvement plan. Read it before touching `home_feed.dart` or discovery.
 - `docs/design/DESIGN_SYSTEM.md`: Stillwave Studio, the visual rules (Afridi Studio baseline: monochrome Obsidian/Ivory roles, Manrope + Inter, spacing/radius tokens, button roles, rows, sections, motion, checklist). **Read it before any UI change** and follow it. Companions in `docs/design/`: `DESIGN_TOKENS.json`, `COMPONENT_CATALOG.md`, `SCREEN_INVENTORY.md`, `SCREEN_SPECIFICATIONS.md`, `MOTION_SYSTEM.md`, `PLATFORM_ADAPTATIONS.md`, `ACCESSIBILITY.md`, `DESIGN_DECISIONS.md` (product overrides D1–D12), `MIGRATION_STATUS.md` (verification log).
+- `docs/TASTE_ENGINE.md`: the on-device taste engine (T1–T6: song embeddings in `taste_model.dart`, learned ranker, vibes and daily mixes, optional OS language models) and playlist import from Spotify/YouTube/YouTube Music (I0–I4). Read it before touching `taste_model.dart`, ranking terms in `home_feed.dart` or import code.
 - `docs/SEARCH_LIBRARY.md`: how Search and Library work today, their gaps, and the phased plan (S1–S2, L1–L3). Read it before changing the search or library views, view models or `library_feed.dart`.
 - `docs/PLAYER_QUEUE.md`: how the player, queue, transitions and equalizer work today, their gaps, and the phased plan (Q1–Q5: endless autoplay queue, queue UI, gapless, loudness/EQ). Read it before touching `playback_view_model.dart`, `player_view.dart`, the streaming controller or the EQ.
 - `docs/WIDGETS.md`: Android home screen widget research and the phased plan (W1 plumbing + Now Playing, W2 Start listening, W3 polish). Read it before adding widget code, the `stillwave/widgets` channel or `ACTION_PREPARE`.
@@ -52,7 +53,7 @@ The long-form docs are the source of truth. Read the relevant one before a non-t
 | Android downloads | `DownloadsViewModel` ↔ `StillwaveDownloads.kt` / `StillwaveDownloadService.kt` / `StillwaveMp3Encoder.kt` (channel `stillwave/downloads`) |
 | SABR | `android/.../stillwave/sabr/` |
 | Play request lifecycle | `lib/app/playback/streaming_controller.dart` |
-| Home / Library projections | `lib/app/session/home_feed.dart` (pure ranking), `lib/app/session/listening_profile.dart` (decayed taste scores), `lib/app/session/library_feed.dart`; `MusicSession.homeFeed` memoises Home |
+| Home / Library projections | `lib/app/session/home_feed.dart` (pure ranking), `lib/app/session/listening_profile.dart` (decayed taste scores), `lib/app/session/taste_model.dart` (learned song embeddings, `MusicSession.tasteModel`), `lib/app/session/library_feed.dart`; `MusicSession.homeFeed` memoises Home |
 | Theme / motion | `lib/core/theme/studio_tokens.dart` (Studio palette, `StudioColors`, `Space`, `Radii`, `StudioMotion`), `lib/core/theme/app_theme.dart` (`stillwaveTheme` adapter; Manrope headings, Inter UI, SpaceGrotesk wordmark), `lib/core/motion/app_motion.dart` |
 | Shared widgets | `lib/presentation/widgets/common_widgets.dart` (TrackRow, ArtworkCard, MiniPlayer, PhosphorAssetIcon…) |
 
