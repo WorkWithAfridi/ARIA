@@ -24,6 +24,7 @@ const _shipped = <TargetPlatform, Set<Feature>>{
     Feature.audioQuality,
     Feature.originalDownloads,
     Feature.packageUpdates,
+    Feature.spotifyImport,
   },
   TargetPlatform.windows: {
     Feature.webmAudio,
@@ -51,8 +52,13 @@ const _shipped = <TargetPlatform, Set<Feature>>{
     Feature.audioQuality,
     Feature.originalDownloads,
     Feature.installerUpdates,
+    Feature.spotifyImport,
   },
-  TargetPlatform.linux: {Feature.webmAudio, Feature.justAudioMediaKit},
+  TargetPlatform.linux: {
+    Feature.webmAudio,
+    Feature.justAudioMediaKit,
+    Feature.spotifyImport,
+  },
   TargetPlatform.iOS: _iosShipped,
   TargetPlatform.macOS: {
     Feature.providerSidecar,
@@ -71,6 +77,7 @@ const _shipped = <TargetPlatform, Set<Feature>>{
     Feature.desktopCompact,
     Feature.nativeTitleBar,
     Feature.commandKeyShortcuts,
+    Feature.spotifyImport,
   },
   TargetPlatform.fuchsia: {Feature.webmAudio},
 };
@@ -83,6 +90,7 @@ const _iosShipped = <Feature>{
   Feature.systemMediaControls,
   Feature.pooledPreview,
   Feature.exclusiveAudioOutput,
+  Feature.spotifyImport,
 };
 
 const _audioFeatures = <Feature>{

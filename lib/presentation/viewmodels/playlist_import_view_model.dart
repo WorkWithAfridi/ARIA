@@ -101,51 +101,83 @@ class PlaylistImportLink {
   }
 }
 
-enum PlaylistImportStatus { idle, loading, done, failed }
+enum PlaylistImportStatus { idle, loading, matching, review, done, failed }
 
 @immutable
 class PlaylistImportState {
-  const PlaylistImportState({
+  PlaylistImportState({
     this.status = PlaylistImportStatus.idle,
     this.link,
     this.title = '',
     this.found = 0,
+    this.total = 0,
+    Iterable<TrackMatch> matches = const [],
     this.playlist,
     this.partial = false,
+    this.capped = false,
     this.error = '',
-  });
+  }) : matches = List.unmodifiable(matches);
   final PlaylistImportStatus status;
+
+  /// The pasted link; null for a pasted song list.
   final PlaylistImportLink? link;
 
   /// The source's own title, once known.
   final String title;
 
-  /// Playable songs loaded so far.
+  /// Songs loaded (YouTube) or looked up so far (matching).
   final int found;
+
+  /// Songs to look up when matching; 0 otherwise.
+  final int total;
+
+  /// Matching results, in source order (Spotify and pasted lists).
+  final List<TrackMatch> matches;
 
   /// The local playlist created by a finished import.
   final String? playlist;
 
   /// True when paging stopped early; the playlist holds what loaded.
   final bool partial;
+
+  /// The source only showed part of the list (Spotify's embed, 100 songs).
+  final bool capped;
   final String error;
 
-  bool get loading => status == PlaylistImportStatus.loading;
+  bool get loading =>
+      status == PlaylistImportStatus.loading ||
+      status == PlaylistImportStatus.matching;
+
+  Iterable<TrackMatch> _with(MatchConfidence confidence) =>
+      matches.where((match) => match.confidence == confidence);
+  List<TrackMatch> get unsure => _with(MatchConfidence.unsure).toList();
+  List<TrackMatch> get missing => _with(MatchConfidence.none).toList();
+  int get sureCount => _with(MatchConfidence.sure).length;
 }
 
-/// Imports a playlist or album link into a new local playlist. Owned by
-/// [MusicSession], so an import keeps going when its dialog is closed.
+/// Imports a playlist link or a pasted song list into a new local playlist.
+/// Owned by [MusicSession], so an import keeps going when its dialog is
+/// closed.
 class PlaylistImportViewModel extends Cubit<PlaylistImportState> {
   PlaylistImportViewModel({
     required this.load,
+    required this.search,
     required this.create,
+    this.fetchSpotify,
     DateTime Function()? clock,
   })  : _clock = clock ?? DateTime.now,
-        super(const PlaylistImportState());
+        super(PlaylistImportState());
 
   /// Loads one page of a provider collection ([ProviderCollectionRepository]).
   final Future<ProviderCollectionPage?> Function(String kind, String id,
       {String? pageToken}) load;
+
+  /// Searches YouTube Music songs, for matching other services' songs.
+  final Future<List<Song>> Function(String query) search;
+
+  /// Reads a Spotify link; null where Spotify cannot be reached
+  /// ([Feature.spotifyImport] is off, such as on the web).
+  final Future<SourceTrackList> Function(PlaylistImportLink link)? fetchSpotify;
 
   /// Creates the local playlist and returns its final name.
   final String Function(String title, List<Song> songs, PlaylistSource source)
@@ -157,16 +189,21 @@ class PlaylistImportViewModel extends Cubit<PlaylistImportState> {
   static const maxPages = 200;
   static const pageTimeout = Duration(seconds: 30);
 
-  /// Why [link] cannot be imported, or null when it can.
-  static String? unsupportedReason(PlaylistImportLink link) =>
-      switch (link.kind) {
+  /// Songs looked up at a time, the most a list may hold, and the time one
+  /// lookup may take.
+  static const matchConcurrency = 3;
+  static const maxMatched = 1000;
+  static const searchTimeout = Duration(seconds: 15);
+
+  /// Why [link] cannot be imported here, or null when it can.
+  String? unsupportedReason(PlaylistImportLink link) => switch (link.kind) {
         PlaylistImportKind.youtubeMix =>
           'YouTube mixes are made for each listener and can\'t be imported. '
               'Save the mix as a playlist on YouTube, then paste that link.',
         PlaylistImportKind.spotifyPlaylist ||
-        PlaylistImportKind.spotifyAlbum =>
-          'Spotify import is coming soon. For now, paste a YouTube or '
-              'YouTube Music link.',
+        PlaylistImportKind.spotifyAlbum when fetchSpotify == null =>
+          'Spotify links can\'t be opened in this version. Paste the songs '
+              'as a list instead.',
         _ => null,
       };
 
@@ -174,9 +211,10 @@ class PlaylistImportViewModel extends Cubit<PlaylistImportState> {
     if (state.loading) return;
     final link = PlaylistImportLink.parse(text);
     if (link == null) {
-      emit(const PlaylistImportState(
+      emit(PlaylistImportState(
           status: PlaylistImportStatus.failed,
-          error: 'Paste a link to a YouTube or YouTube Music playlist.'));
+          error: 'Paste a link to a Spotify, YouTube or YouTube Music '
+              'playlist.'));
       return;
     }
     final reason = unsupportedReason(link);
@@ -185,6 +223,150 @@ class PlaylistImportViewModel extends Cubit<PlaylistImportState> {
           status: PlaylistImportStatus.failed, link: link, error: reason));
       return;
     }
+    if (link.kind.isSpotify) return _importSpotify(link);
+    return _importYouTube(link);
+  }
+
+  /// Imports songs pasted as a CSV export or one "Artist – Title" per line.
+  Future<void> startPasted(String text) async {
+    if (state.loading) return;
+    final list = parsePastedTrackList(text);
+    if (list.tracks.isEmpty) {
+      emit(PlaylistImportState(
+          status: PlaylistImportStatus.failed,
+          error: 'Paste one song per line, like "Artist – Title", or a CSV '
+              'export with title and artist columns.'));
+      return;
+    }
+    final generation = ++_generation;
+    await _match(list, null, generation);
+  }
+
+  Future<void> _importSpotify(PlaylistImportLink link) async {
+    final generation = ++_generation;
+    emit(PlaylistImportState(status: PlaylistImportStatus.loading, link: link));
+    SourceTrackList list;
+    try {
+      list = await fetchSpotify!(link);
+    } catch (_) {
+      if (generation != _generation || isClosed) return;
+      emit(PlaylistImportState(
+          status: PlaylistImportStatus.failed,
+          link: link,
+          error: 'Couldn\'t open this Spotify '
+              '${link.kind == PlaylistImportKind.spotifyAlbum ? 'album' : 'playlist'}. '
+              'Check that it is public, or paste the songs as a list.'));
+      return;
+    }
+    if (generation != _generation || isClosed) return;
+    if (list.tracks.isEmpty) {
+      emit(PlaylistImportState(
+          status: PlaylistImportStatus.failed,
+          link: link,
+          title: list.title,
+          error: 'This Spotify list has no songs to import.'));
+      return;
+    }
+    await _match(list, link, generation);
+  }
+
+  Future<void> _match(
+      SourceTrackList list, PlaylistImportLink? link, int generation) async {
+    final tracks = list.tracks.take(maxMatched).toList();
+    final capped = list.capped || list.tracks.length > maxMatched;
+    final results = List<TrackMatch?>.filled(tracks.length, null);
+    var done = 0, next = 0;
+    void progress() => emit(PlaylistImportState(
+        status: PlaylistImportStatus.matching,
+        link: link,
+        title: list.title,
+        found: done,
+        total: tracks.length,
+        capped: capped));
+    progress();
+    Future<void> worker() async {
+      while (next < tracks.length) {
+        final index = next++;
+        final source = tracks[index];
+        TrackMatch match;
+        try {
+          final songs =
+              await search(TrackMatcher.query(source)).timeout(searchTimeout);
+          match = TrackMatcher.best(source, songs.take(10));
+        } catch (_) {
+          match = TrackMatch(source, null, 0);
+        }
+        if (generation != _generation || isClosed) return;
+        results[index] = match;
+        done++;
+        progress();
+      }
+    }
+
+    await Future.wait([for (var i = 0; i < matchConcurrency; i++) worker()]);
+    if (generation != _generation || isClosed) return;
+    final matches = results.whereType<TrackMatch>().toList();
+    final review = PlaylistImportState(
+        status: PlaylistImportStatus.review,
+        link: link,
+        title: list.title,
+        found: matches.length,
+        total: tracks.length,
+        matches: matches,
+        capped: capped);
+    if (review.sureCount == matches.length) {
+      _finish(review, const {});
+    } else {
+      emit(review);
+    }
+  }
+
+  /// Creates the playlist from a review: sure matches plus the uncertain
+  /// ones the listener kept ([rejected] holds indexes into `state.matches`).
+  void confirm({Set<int> rejected = const {}}) {
+    if (state.status != PlaylistImportStatus.review) return;
+    _finish(state, rejected);
+  }
+
+  void _finish(PlaylistImportState review, Set<int> rejected) {
+    final songs = <String, Song>{};
+    for (var i = 0; i < review.matches.length; i++) {
+      final match = review.matches[i];
+      final keep = match.confidence == MatchConfidence.sure ||
+          match.confidence == MatchConfidence.unsure && !rejected.contains(i);
+      if (keep) songs.putIfAbsent(match.song!.id, () => match.song!);
+    }
+    if (songs.isEmpty) {
+      emit(PlaylistImportState(
+          status: PlaylistImportStatus.failed,
+          link: review.link,
+          title: review.title,
+          error: 'None of these songs were found on YouTube Music.'));
+      return;
+    }
+    final link = review.link;
+    final importedAt = _clock().millisecondsSinceEpoch;
+    final name = create(
+        review.title,
+        songs.values.toList(),
+        PlaylistSource(
+            kind: link?.kind.name ?? 'pasted',
+            id: link?.id ?? 'pasted-$importedAt',
+            url: link?.url ?? '',
+            importedAt: importedAt,
+            total: review.total));
+    emit(PlaylistImportState(
+        status: PlaylistImportStatus.done,
+        link: link,
+        title: review.title,
+        found: songs.length,
+        total: review.total,
+        matches: review.matches,
+        playlist: name,
+        capped: review.capped));
+  }
+
+  Future<void> _importYouTube(PlaylistImportLink link) async {
     final generation = ++_generation;
     final kind =
         link.kind == PlaylistImportKind.youtubeAlbum ? 'album' : 'playlist';
@@ -264,14 +446,14 @@ class PlaylistImportViewModel extends Cubit<PlaylistImportState> {
         partial: partial));
   }
 
-  /// Stops a running import; nothing is created.
+  /// Stops a running import or drops a review; nothing is created.
   void cancel() {
     _generation++;
-    if (!isClosed) emit(const PlaylistImportState());
+    if (!isClosed) emit(PlaylistImportState());
   }
 
   /// Clears a finished or failed import so the dialog starts fresh.
   void reset() {
-    if (!state.loading && !isClosed) emit(const PlaylistImportState());
+    if (!state.loading && !isClosed) emit(PlaylistImportState());
   }
 }

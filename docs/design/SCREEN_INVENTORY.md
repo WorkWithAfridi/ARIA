@@ -27,7 +27,7 @@ reviewed (`flutter test test/screen_audit_test.dart --dart-define=CAPTURE_UI=tru
 | Collection: Albums / Artists grids | same (`groups`) | — | Theme | Inherits | Audit |
 | Favorites (Liked Songs), Recently played | same | Accent buttons | Theme buttons | Migrated | Audit, Tests |
 | Downloads / Offline library | same | — | Theme, empty states | Inherits | Audit |
-| Import playlist dialog | `library/playlist_import_dialog.dart` `playlistImportDialog` | — | New: `AppDialog`, theme `TextField` with leading icon and live source label, `LinearProgressIndicator` + live-region count, error text in the field, ink Import | New | Tests (`playlist_import_test`) |
+| Import playlist dialog | `library/playlist_import_dialog.dart` `playlistImportDialog` | — | New: `AppDialog` (480), link `TextField` with leading icon and live source label, or a multi-line song list; `LinearProgressIndicator` (determinate while matching) + live-region count; review step with `CheckboxListTile` for uncertain matches and a muted Not found list; error text in the field; ink Import / Create playlist (n) | New | Tests (`playlist_import_test`) |
 | Add tracks sheet | `library_view.dart` `_AddTracksSheet` | Raw 18 px title | `titleLarge` | Migrated | Source |
 | Now Playing | `player/player_view.dart` `NowPlaying` | 250 art, pink play, white icons in light theme | 340 art, H2 title, monochrome waveform, ToggleGlyph, 72 ink play, theme icons | Migrated | Audit (+ `playback-failed`) |
 | Lyrics mode | `player_view.dart` `LyricsPanel` | Titles 25 | Manrope 24/32 | Migrated | Source, Tests (`lyrics_position_test`) |

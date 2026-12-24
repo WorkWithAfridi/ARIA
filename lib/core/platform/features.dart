@@ -154,6 +154,11 @@ enum Feature {
   /// In-app updates from GitHub Releases: download the setup and run it
   /// silently with Inno Setup's progress window (docs/UPDATES.md U3).
   installerUpdates,
+
+  /// Reading Spotify playlist and album links (their public embed page) for
+  /// playlist import (docs/TASTE_ENGINE.md I2). Plain HTTPS from Dart; off
+  /// on the web, where the browser blocks the cross-origin request.
+  spotifyImport,
 }
 
 /// How far a feature has rolled out on one platform.
@@ -349,6 +354,15 @@ const _featureTable = <Feature, Map<TargetPlatform, FeatureStage>>{
   },
   Feature.installerUpdates: {
     TargetPlatform.windows: FeatureStage.stable,
+  },
+  // Playlist import (docs/TASTE_ENGINE.md): shared Dart over HTTPS, the same
+  // on every native platform.
+  Feature.spotifyImport: {
+    TargetPlatform.android: FeatureStage.stable,
+    TargetPlatform.iOS: FeatureStage.stable,
+    TargetPlatform.windows: FeatureStage.stable,
+    TargetPlatform.macOS: FeatureStage.stable,
+    TargetPlatform.linux: FeatureStage.stable,
   },
 };
 

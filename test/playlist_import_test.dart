@@ -30,7 +30,13 @@ class _Repository implements MusicRepository, ProviderCollectionRepository {
   @override
   bool get isOnline => false;
   @override
-  Future<List<Song>> search(String query) async => const [];
+  Future<List<Song>> search(String query) async => [
+        for (final song in searchable)
+          if (query.toLowerCase().contains(song.title.toLowerCase())) song
+      ];
+
+  /// Songs [search] can find, by title.
+  List<Song> searchable = const [];
   @override
   void close() {}
 }
@@ -42,6 +48,19 @@ Future<void> _settle(WidgetTester tester) async {
     await tester.pump(const Duration(milliseconds: 100));
   }
 }
+
+PlaylistImportViewModel _model(
+        {Future<SourceTrackList> Function(PlaylistImportLink)? fetchSpotify,
+        Future<List<Song>> Function(String)? search,
+        List<(String, List<Song>)>? created}) =>
+    PlaylistImportViewModel(
+        load: (kind, id, {pageToken}) async => null,
+        search: search ?? (_) async => const [],
+        fetchSpotify: fetchSpotify,
+        create: (title, songs, source) {
+          created?.add((title, songs));
+          return title.isEmpty ? 'Imported playlist' : title;
+        });
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -77,17 +96,21 @@ void main() {
           'PLabcdefghijk123');
     });
 
-    test('mixes and Spotify are recognised but not importable yet', () {
+    test('mixes are refused and Spotify links are recognised', () {
       final mix = parse('https://www.youtube.com/watch?v=abc&list=RDabc123');
       expect(mix?.kind, PlaylistImportKind.youtubeMix);
-      expect(PlaylistImportViewModel.unsupportedReason(mix!), isNotNull);
+      final withSpotify =
+          _model(fetchSpotify: (_) async => const SourceTrackList('', []));
+      final withoutSpotify = _model();
+      expect(withSpotify.unsupportedReason(mix!), isNotNull);
       final spotify = parse(
           'https://open.spotify.com/intl-de/playlist/37i9dQZF1DXcBWIGoYBM5M?si=1');
       expect(spotify?.kind, PlaylistImportKind.spotifyPlaylist);
       expect(spotify?.id, '37i9dQZF1DXcBWIGoYBM5M');
       expect(parse('spotify:album:4aawyAB9vmqN3uQ7FjRGTy')?.kind,
           PlaylistImportKind.spotifyAlbum);
-      expect(PlaylistImportViewModel.unsupportedReason(spotify!), isNotNull);
+      expect(withSpotify.unsupportedReason(spotify!), isNull);
+      expect(withoutSpotify.unsupportedReason(spotify), contains('list'));
     });
 
     test('anything else is not a link', () {
@@ -173,15 +196,15 @@ void main() {
       await session.close();
     });
 
-    test('unsupported and invalid links fail before any request', () async {
+    test('invalid links and mixes fail before any request', () async {
       final repository = _Repository({});
       final session = MusicSession(persist: false, repository: repository);
       await session.ready;
       await session.playlistImport.start('not a link');
       expect(session.playlistImport.state.status, PlaylistImportStatus.failed);
       await session.playlistImport
-          .start('https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M');
-      expect(session.playlistImport.state.error, contains('Spotify'));
+          .start('https://www.youtube.com/watch?v=abc&list=RDabc123');
+      expect(session.playlistImport.state.error, contains('mixes'));
       expect(repository.calls, isEmpty);
       await session.close();
     });
@@ -230,6 +253,55 @@ void main() {
       expect(find.text('Imported 2 songs into Road trip'), findsOneWidget);
       expect(find.text('Open'), findsOneWidget);
       expect(session.playlists, contains('Road trip'));
+      await tester.pumpWidget(const SizedBox());
+      session.dispose();
+      await _settle(tester);
+    });
+
+    testWidgets('a pasted list goes through review before it is created',
+        (tester) async {
+      final repository = _Repository({})
+        ..searchable = [
+          Song('yt:dl', 'Digital Love', 'Daft Punk', 'Discovery', Colors.black,
+              Icons.music_note, 301,
+              videoId: 'dl'),
+          Song('yt:he', 'Hello', 'Lionel Richie', 'Can\'t Slow Down',
+              Colors.black, Icons.music_note, 250,
+              videoId: 'he'),
+        ];
+      final session = MusicSession(persist: false, repository: repository);
+      await session.ready;
+      await tester.pumpWidget(MaterialApp(
+          theme: stillwaveTheme(Brightness.light),
+          home: Scaffold(
+              body: Builder(
+                  builder: (context) => TextButton(
+                      onPressed: () => importPlaylist(context, session),
+                      child: const Text('Start'))))));
+      await tester.tap(find.text('Start'));
+      await _settle(tester);
+      await tester.tap(find.text('Paste a list of songs instead'));
+      await _settle(tester);
+      await tester.enterText(find.byType(TextField),
+          'Daft Punk – Digital Love\nAdele – Hello\nNobody – Nowhere');
+      await tester.tap(find.widgetWithText(FilledButton, 'Import'));
+      await _settle(tester);
+      expect(find.text('Check the matches'), findsOneWidget);
+      expect(find.text('Nobody – Nowhere'), findsNothing);
+      expect(find.text('Nowhere · Nobody'), findsOneWidget);
+      final uncertain = find.byType(CheckboxListTile);
+      if (uncertain.evaluate().isNotEmpty) {
+        await tester.tap(uncertain.first);
+        await tester.pump();
+      }
+      await tester
+          .tap(find.widgetWithText(FilledButton, 'Create playlist (1)'));
+      await _settle(tester);
+      expect(find.text('Check the matches'), findsNothing);
+      expect(find.textContaining('Imported 1 song into Imported playlist'),
+          findsOneWidget);
+      expect(
+          session.tracksForPlaylist('Imported playlist').single.videoId, 'dl');
       await tester.pumpWidget(const SizedBox());
       session.dispose();
       await _settle(tester);

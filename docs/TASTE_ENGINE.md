@@ -1,7 +1,7 @@
 # Taste engine and playlist import: research and plan
 
-Status: written 2026-12-24. **T1 and I1 are implemented** (see "Implemented").
-Everything else is a plan.
+Status: written 2026-12-24. **T1, I0 (Spotify part), I1 and I2 are implemented**
+(see "Implemented"). Everything else is a plan.
 
 Read with [HOME_RECOMMENDATIONS.md](HOME_RECOMMENDATIONS.md) (the signals and
 Home ranking this builds on), [EXPLORE.md](EXPLORE.md) (the bandit and the
@@ -49,6 +49,58 @@ a playlist as a taste signal.
     playlist, so a playlist's neighbourhood gets candidates even before it is
     played.
 - Tests: `test/taste_model_test.dart`.
+
+## Implemented (I2: Spotify import and pasted lists)
+
+**I0 findings (2026-12-24)**, from fetching public pages:
+
+- `open.spotify.com/embed/{playlist|album}/<id>` returns HTML with
+  `<script id="__NEXT_DATA__">`. Its track rows sit at
+  `props.pageProps.state.data.entity.trackList[]`, with `title`,
+  `subtitle` (artists joined by `,` and a no-break space), `duration` in ms,
+  `isExplicit` and `entityType`.
+- The list stops at **100 songs** for playlists. A 50-song playlist returned
+  50, and two larger ones returned exactly 100. Albums return their full
+  track list.
+- The page also carries an anonymous access token. Paging the Web API with
+  it failed with `429 QUOTA_EXCEEDED`, so we don't use it. Anything past 100
+  songs comes from a pasted export.
+
+What was built:
+
+- `lib/data/datasources/spotify_embed.dart`: `SpotifyEmbedSource.load` and
+  `parseSpotifyEmbed`. Every field is optional. A page without a list is a
+  failure and is never guessed. `capped` is set at 100 playlist rows.
+- `lib/app/session/track_matcher.dart` (pure):
+  - `SourceTrack` and `SourceTrackList`.
+  - `parsePastedTrackList`, which reads an Exportify-style CSV with quoted
+    fields, or `Artist – Title` / `Title by Artist` lines. It skips numbering
+    and `#` comments. A dash line is matched both ways round.
+  - `TrackMatcher`: accent and case folding; strips features, release tags
+    ("Remastered 2011", "Radio Edit") and upload noise ("Official Video").
+    Scores are title Dice 0.5, artist 0.35 and duration 0.15. The artist is
+    also searched for inside video titles. Live, cover, sped-up and similar
+    variants lose points when the source doesn't have them.
+  - At **0.72** a match is sure, from **0.5** it is uncertain, and below that
+    the song is not found.
+- `PlaylistImportViewModel`:
+  - Spotify links and `startPasted` look up each song with
+    `repository.search` (3 at a time, 15 s each, at most 1000 songs).
+  - When every match is sure, the playlist is created straight away.
+    Otherwise the state moves to `review`, and `confirm(rejected:)` keeps the
+    sure matches plus the uncertain ones the listener left ticked.
+- The dialog has a *Paste a list of songs instead* mode. It shows a
+  determinate progress bar while matching. The review step lists uncertain
+  matches with checkboxes and shows the songs that were not found, plus a
+  note when Spotify stopped at 100 songs.
+- `Feature.spotifyImport` is **stable** on Android, iOS, Windows, macOS and
+  Linux and off on the web (CORS). Without it, a Spotify link is answered
+  with "paste the songs as a list instead". Pasted lists work everywhere.
+- Tests: `test/track_matcher_test.dart` (matching cases, CSV and lines,
+  embed parsing and the cap, review and confirm). The review dialog is
+  covered in `test/playlist_import_test.dart`.
+- **Not verified on a device**: matching quality against live YouTube Music
+  search results. The real embed pages above were parsed in a scratch test.
 
 ## Implemented (I1: YouTube and YouTube Music import)
 
@@ -329,7 +381,7 @@ no native code is needed.
 | I0 spike | Small | — |
 | I1 YouTube import | Medium | — (done) |
 | T2 impression log + learned ranker + MMR | Medium–large | T1 |
-| I2 Spotify import + matcher | Medium | I1 |
+| I2 Spotify import + matcher | Medium | I1 (done) |
 | T3 vibes, vibe radio, daily mixes | Medium | T1, ideally I1 |
 | T4 autoplay / Explore / search / chips | Medium | T2 |
 | I3–I4 | Small–medium | T3, I2 |

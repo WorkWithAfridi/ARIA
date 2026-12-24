@@ -1063,8 +1063,13 @@ class MusicSession {
   PlaylistImportViewModel get playlistImport =>
       _playlistImport ??= PlaylistImportViewModel(
           load: loadProviderCollection,
+          search: repository.search,
+          fetchSpotify: Features.current.has(Feature.spotifyImport)
+              ? (link) => (_spotify ??= SpotifyEmbedSource()).load(link)
+              : null,
           create: _createImportedPlaylist,
           clock: _clock);
+  SpotifyEmbedSource? _spotify;
 
   /// Importing needs a repository that can load provider collections.
   bool get canImportPlaylists => repository is ProviderCollectionRepository;
@@ -1077,9 +1082,12 @@ class MusicSession {
     library.addPlaylistTracks(name, songs);
     library.setPlaylistDescription(
         name,
-        source.kind == PlaylistImportKind.youtubeAlbum.name
-            ? 'Imported from a YouTube Music album.'
-            : 'Imported from YouTube.');
+        switch (source.kind) {
+          'youtubeAlbum' => 'Imported from a YouTube Music album.',
+          'youtubePlaylist' => 'Imported from YouTube.',
+          'spotifyPlaylist' || 'spotifyAlbum' => 'Imported from Spotify.',
+          _ => 'Imported from a song list.',
+        });
     library.setPlaylistSource(name, source);
     // The newest playlist seeds related music, so its vibe fills in soon.
     if (!offline) unawaited(_warmRelatedTracks());
@@ -1631,6 +1639,7 @@ class MusicSession {
     await navigation.close();
     await libraryBrowse.close();
     await _playlistImport?.close();
+    _spotify?.close();
     await intro.close();
     await explore.close();
     await updates?.close();

@@ -46,6 +46,7 @@ part '../data/datasources/catalog_platform.dart';
 part '../data/datasources/backup_files.dart';
 part '../data/datasources/permissions_platform.dart';
 part '../data/datasources/release_feed.dart';
+part '../data/datasources/spotify_embed.dart';
 part '../data/datasources/update_platform.dart';
 part '../data/datasources/provider_transport.dart';
 part '../data/datasources/desktop_platform.dart';
@@ -112,6 +113,7 @@ part 'session/listening_profile.dart';
 part 'session/music_session.dart';
 part 'session/search_feed.dart';
 part 'session/taste_model.dart';
+part 'session/track_matcher.dart';
 part 'session/widget_sync.dart';
 part 'session/windows_integration.dart';
 

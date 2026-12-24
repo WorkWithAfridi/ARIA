@@ -97,6 +97,16 @@ platforms. The feature tests pin their platform availability.
 On Windows, the available libmpv filters determine which effects run. The
 stock library uses the 31-band fallback described in [AUDIO.md](AUDIO.md#81-findings-so-far).
 
+## Playlist import (docs/TASTE_ENGINE.md)
+
+| Flag | Android | iOS | Windows | macOS | Linux | Web |
+| --- | --- | --- | --- | --- | --- | --- |
+| `spotifyImport` | stable | stable | stable | stable | stable | — |
+
+It reads Spotify's public embed page over HTTPS from shared Dart. It is off
+on the web because the browser blocks the cross-origin request. YouTube links
+and pasted song lists need no flag.
+
 ## Update rollout (docs/UPDATES.md)
 
 | Flag | Android | Windows | What it turns on |
