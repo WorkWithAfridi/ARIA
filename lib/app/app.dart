@@ -113,6 +113,7 @@ part 'session/listening_profile.dart';
 part 'session/music_session.dart';
 part 'session/search_feed.dart';
 part 'session/taste_model.dart';
+part 'session/taste_ranker.dart';
 part 'session/track_matcher.dart';
 part 'session/widget_sync.dart';
 part 'session/windows_integration.dart';

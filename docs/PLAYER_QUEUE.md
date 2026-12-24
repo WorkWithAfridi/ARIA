@@ -30,6 +30,11 @@ work. Where the implementation differs from the plan below:
 - **Q5:** the "Because you liked" label appears only when the autoplay seed
   is a liked song. Autoplay listens count at 0.6× in `ListeningProfile`
   (`autoplayWeight`).
+- **Taste-ranked autoplay:** each radio page is re-ranked by the session's
+  scorer: taste and session fit, artist affinity and skip pressure, with
+  provider order as the tiebreak. Pages are remembered to train the taste
+  model. A *Vibe* queue (Play its vibe) keeps autoplay close to its
+  playlist. See [TASTE_ENGINE.md](TASTE_ENGINE.md).
 
 Device checks still worth doing by ear:
 - gapless across SABR and HTTP sources;

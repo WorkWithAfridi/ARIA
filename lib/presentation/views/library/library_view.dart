@@ -1604,7 +1604,14 @@ class _CollectionPageState extends State<CollectionPage> {
                 PopupMenuButton<String>(
                     tooltip: 'Edit playlist',
                     onSelected: (v) async {
-                      if (v == 'Rename') {
+                      if (v == 'Play its vibe') {
+                        if (!s.playVibe(title)) {
+                          ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+                              const SnackBar(
+                                  content: Text(
+                                      'Nothing in this playlist can play right now')));
+                        }
+                      } else if (v == 'Rename') {
                         await playlistNameDialog(context, s, current: title);
                       } else if (v == 'Edit description') {
                         await _editDescription();
@@ -1633,15 +1640,21 @@ class _CollectionPageState extends State<CollectionPage> {
                         }
                       }
                     },
-                    itemBuilder: (_) => const [
-                          PopupMenuItem(value: 'Rename', child: Text('Rename')),
-                          PopupMenuItem(
+                    itemBuilder: (_) => [
+                          if (list.isNotEmpty)
+                            const PopupMenuItem(
+                                value: 'Play its vibe',
+                                child: Text('Play its vibe')),
+                          const PopupMenuItem(
+                              value: 'Rename', child: Text('Rename')),
+                          const PopupMenuItem(
                               value: 'Edit description',
                               child: Text('Edit description')),
-                          PopupMenuItem(
+                          const PopupMenuItem(
                               value: 'Change cover',
                               child: Text('Change cover')),
-                          PopupMenuItem(value: 'Delete', child: Text('Delete'))
+                          const PopupMenuItem(
+                              value: 'Delete', child: Text('Delete'))
                         ])
             ],
             child: _selecting && !groups

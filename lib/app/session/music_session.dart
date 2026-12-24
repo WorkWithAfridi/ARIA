@@ -69,7 +69,9 @@ class MusicSession {
         offlinePool: _offlineAutoplayPool,
         relatedFor: (seed) => _relatedTracksBySeed[seed.id] ?? const [],
         register: catalog.register,
-        avoidedArtists: _sessionSkippedArtists);
+        avoidedArtists: _sessionSkippedArtists,
+        ranker: _autoplayScorer,
+        onPage: _rememberRadioPage);
     sleepTimer = SleepTimerViewModel(playback, clock: _clock);
     playback.onQueueLow = () {
       if (!_closed && !_restoring) unawaited(autoplay.request());
@@ -94,6 +96,7 @@ class MusicSession {
       _subscriptions.add(playback.stream.listen(updateTransport));
     }
     _subscriptions.add(playback.stream.listen((state) {
+      _learnFromEvents(state);
       if (state.playing && state.current.id != _lastRelatedSeedId) {
         _lastRelatedSeedId = state.current.id;
         unawaited(_learnRelatedTracks(state.current));
@@ -390,6 +393,123 @@ class MusicSession {
     return counts;
   }
 
+  /// Radio pages autoplay fetched, by seed: more "goes together" evidence for
+  /// the taste model. Bounded and saved.
+  final Map<String, List<String>> _radioBySeed = {};
+  int _radioVersion = 0;
+  static const maxRadioSeeds = 24, maxRadioSongs = 50;
+
+  void _rememberRadioPage(Song seed, List<Song> page) {
+    final ids = [
+      ...?_radioBySeed.remove(seed.id),
+      for (final song in page)
+        if (song.id.isNotEmpty && song.id != seed.id) song.id
+    ];
+    if (ids.isEmpty) return;
+    _radioBySeed[seed.id] = ids.toSet().take(maxRadioSongs).toList();
+    while (_radioBySeed.length > maxRadioSeeds) {
+      _radioBySeed.remove(_radioBySeed.keys.first);
+    }
+    _radioVersion++;
+  }
+
+  /// A playlist's vibe that the current queue follows ([playVibe]).
+  ({String source, TasteVector vibe})? _vibe;
+
+  /// Scores autoplay candidates for one batch: closeness to the playlist
+  /// vibe when one is playing, otherwise to this session and long-term
+  /// taste, plus artist affinity, minus recent skips of the artist.
+  double Function(Song) _autoplayScorer() {
+    final taste = tasteModel;
+    final profile = _listeningProfile(_clock());
+    final vibe = _vibe;
+    final source = playback.state.source;
+    final followsVibe = vibe != null &&
+        source != null &&
+        source.kind == vibeSourceKind &&
+        source.title == vibe.source;
+    if (!followsVibe) _vibe = null;
+    final target = followsVibe
+        ? TasteVector.blend(vibe.vibe, _sessionTaste(taste), .6)
+        : TasteVector.blend(
+            _sessionTaste(taste),
+            taste.centroid({
+              for (final id in profile.rankedTrackIds().take(40))
+                id: profile.trackScore(id)
+            }),
+            .6);
+    return (song) {
+      final key = homeArtistKey(song);
+      return .6 * max(0, taste.fit(song.id, target)) +
+          .25 * min(profile.artistAffinity(key), 40) / 40 -
+          .5 * min(profile.skipPressure(key), 3) / 3;
+    };
+  }
+
+  static const vibeSourceKind = 'Vibe';
+
+  /// Starts an endless radio in the vibe of a local playlist: its songs
+  /// shuffled with the closest songs the taste model knows, then autoplay
+  /// keeps going, ranked toward the playlist's vibe (docs/TASTE_ENGINE.md
+  /// T3). Returns false when the playlist has nothing playable.
+  bool playVibe(String playlist) {
+    final own = tracksForPlaylist(playlist)
+        .where((song) => availableTracks.contains(song))
+        .toList();
+    if (own.isEmpty) return false;
+    final taste = tasteModel;
+    final vibe = taste.centroid({
+      for (final song in own)
+        if (taste.knows(song.id)) song.id: 1
+    });
+    final inside = own.map((song) => song.id).toSet();
+    final hidden = library.state.hiddenTracks.keys.toSet();
+    final hiddenArtists = library.state.hiddenArtists.keys.toSet();
+    final neighbours = vibe == null
+        ? <Song>[]
+        : (availableTracks
+                .where((song) =>
+                    !inside.contains(song.id) &&
+                    !hidden.contains(song.id) &&
+                    !hiddenArtists.contains(homeArtistKey(song)) &&
+                    taste.fit(song.id, vibe) >= HomeFeedSession.minVibeFit)
+                .toList()
+              ..sort((a, b) =>
+                  taste.fit(b.id, vibe).compareTo(taste.fit(a.id, vibe))))
+            .take(20)
+            .toList();
+    final random = Random(stableHash('${homeDayKey(_clock())}|$playlist'));
+    final shuffled = [...own]..shuffle(random);
+    final queue = <Song>[
+      for (var i = 0; i < max(shuffled.length, neighbours.length * 2); i++) ...[
+        if (i < shuffled.length) shuffled[i],
+        if (i.isOdd && i ~/ 2 < neighbours.length) neighbours[i ~/ 2],
+      ]
+    ].take(60).toList();
+    _vibe = vibe == null ? null : (source: playlist, vibe: vibe);
+    catalog.register(queue);
+    autoplay.reset();
+    playback.startContext(queue,
+        start: queue.first,
+        source: QueueSource(vibeSourceKind, playlist),
+        shuffled: false);
+    return true;
+  }
+
+  /// The learned Home ranker and the suggestions it is waiting to hear back
+  /// about (docs/TASTE_ENGINE.md T2).
+  final HomeLearning _homeLearning = HomeLearning();
+  HomeLearning get homeLearning => _homeLearning;
+  List<ListeningEvent>? _learnedEvents;
+
+  /// Teaches the ranker from new listening events; runs when the event log
+  /// changes (a listen ended), never on progress ticks.
+  void _learnFromEvents(PlaybackState state) {
+    if (identical(state.events, _learnedEvents) || _restoring) return;
+    _learnedEvents = state.events;
+    _homeLearning.learn(state.events, _clock().millisecondsSinceEpoch);
+  }
+
   TasteModel _tasteModel = TasteModel.empty;
   List<Object?>? _tasteKey;
   int _tasteVersion = 0, _tasteGeneration = 0;
@@ -403,6 +523,7 @@ class MusicSession {
       playback.state.events,
       library.state.playlistTracks,
       _relatedVersion,
+      _radioVersion,
     ];
     final previous = _tasteKey;
     if (previous != null &&
@@ -415,6 +536,7 @@ class MusicSession {
       events: playback.state.events,
       playlists: library.state.playlistTracks.values,
       related: {
+        for (final entry in _radioBySeed.entries) entry.key: entry.value,
         for (final entry in _relatedTracksBySeed.entries)
           entry.key: [for (final song in entry.value) song.id]
       },
@@ -451,6 +573,7 @@ class MusicSession {
     tasteModel; // Retrain first when its inputs changed (bumps the version).
     final key = <Object?>[
       _tasteVersion,
+      _homeLearning.ranker.updates,
       catalog.state,
       playback.state.playCounts,
       playback.state.recentlyPlayed,
@@ -475,6 +598,9 @@ class MusicSession {
     final feed = _computeHomeFeed(now);
     _homeFeedKey = key;
     _homeFeedCache = feed;
+    if (!_restoring) {
+      _homeLearning.show(feed.impressions, now.millisecondsSinceEpoch);
+    }
     // Today's list is overwritten on each recompute; only earlier days are
     // read for rotation, so the feed cannot penalise itself within a day.
     _shownByDay[today] = feed.shown.toList();
@@ -1486,6 +1612,8 @@ class MusicSession {
         'homeChips': homeChips.toJson(),
         'libraryView': libraryBrowse.toJson(),
         'shownHistory': _shownByDay,
+        'homeLearning': _homeLearning.toJson(),
+        'radioLists': _radioBySeed,
         if (hasCurrent) 'playbackCurrent': current.toJson(),
         'playbackQueue': queue.map((song) => song.toJson()).toList(),
         'relatedTracks': _relatedTracksBySeed.map((seed, tracks) =>
@@ -1584,6 +1712,17 @@ class MusicSession {
         }
       }
       homeChips.restore(data);
+      _homeLearning.restore(data['homeLearning']);
+      final radios = data['radioLists'];
+      if (radios is Map) {
+        for (final entry in radios.entries) {
+          if (entry.value is List) {
+            _radioBySeed[entry.key.toString()] = List<String>.from(
+                (entry.value as List).whereType<String>().take(maxRadioSongs));
+          }
+        }
+        _radioVersion++;
+      }
       final shown = data['shownHistory'];
       if (shown is Map) {
         for (final entry in shown.entries) {

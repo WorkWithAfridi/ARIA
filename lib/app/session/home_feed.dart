@@ -19,7 +19,9 @@ class HomeFeed {
     Iterable<CollectionPreview> artists = const [],
     Iterable<CollectionPreview> collections = const [],
     Iterable<String> shown = const [],
-  })  : quickPicks = List.unmodifiable(quickPicks),
+    Map<String, List<double>> impressions = const {},
+  })  : impressions = Map.unmodifiable(impressions),
+        quickPicks = List.unmodifiable(quickPicks),
         quickPickPlaylist = List.unmodifiable(quickPickPlaylist ?? quickPicks),
         mix = List.unmodifiable(mix),
         discoveries = List.unmodifiable(discoveries),
@@ -36,6 +38,9 @@ class HomeFeed {
   /// Identities of the songs this feed puts on screen (Quick picks and the
   /// first of each shelf). Used to rotate tomorrow's feed away from repeats.
   final List<String> shown;
+
+  /// Ranker features of the suggestions (not familiar songs) on screen.
+  final Map<String, List<double>> impressions;
 }
 
 /// What Home shows while a provider chip (a mood or activity) is selected.
@@ -260,6 +265,43 @@ extension HomeFeedSession on MusicSession {
   }
 
   /// Related songs of [seeds], one from each in turn.
+  /// Maximal marginal relevance over the top of [ranked]: each pick trades
+  /// its score against how close it is to songs already picked. Songs the
+  /// model does not know keep their place.
+  static List<Song> spreadByTaste(
+      TasteModel taste, List<Song> ranked, double Function(Song) score,
+      {int window = 60, double lambda = .75}) {
+    if (taste.isEmpty || ranked.length < 3) return ranked;
+    final head = ranked.take(window).toList();
+    final scores = {for (final song in head) song.id: score(song)};
+    final low = scores.values.reduce(min), high = scores.values.reduce(max);
+    final span = high - low;
+    if (span <= 0) return ranked;
+    double relevance(Song song) => (scores[song.id]! - low) / span;
+    final picked = <Song>[];
+    final left = [...head];
+    while (left.isNotEmpty) {
+      var best = 0;
+      var bestValue = double.negativeInfinity;
+      for (var i = 0; i < left.length; i++) {
+        final song = left[i];
+        var closest = 0.0;
+        if (taste.knows(song.id)) {
+          for (final other in picked) {
+            closest = max(closest, taste.similarity(song.id, other.id));
+          }
+        }
+        final value = lambda * relevance(song) - (1 - lambda) * closest;
+        if (value > bestValue) {
+          best = i;
+          bestValue = value;
+        }
+      }
+      picked.add(left.removeAt(best));
+    }
+    return [...picked, ...ranked.skip(window)];
+  }
+
   /// A "Sounds like" shelf needs this many songs on each side.
   static const minVibeSongs = 4;
 
@@ -456,6 +498,7 @@ extension HomeFeedSession on MusicSession {
     // Learned closeness to the listener (docs/TASTE_ENGINE.md T1): mostly
     // long-term taste, partly the latest session.
     final taste = tasteModel;
+    final sessionVector = taste.isEmpty ? null : _sessionTaste(taste);
     final tasteVector = taste.isEmpty
         ? null
         : TasteVector.blend(
@@ -463,20 +506,57 @@ extension HomeFeedSession on MusicSession {
               for (final id in profile.rankedTrackIds().take(40))
                 id: profile.trackScore(id)
             }),
-            _sessionTaste(taste),
+            sessionVector,
             .7);
     double tasteFit(Song song) => max(0, taste.fit(song.id, tasteVector));
+    // What the learned ranker sees (docs/TASTE_ENGINE.md T2), cached per song.
+    final providerIds = {
+      for (final section in homeSections)
+        if (section.id != 'taste-seed')
+          for (final song in section.tracks) identity(song)
+    };
+    final featureCache = <String, List<double>>{};
+    List<double> features(Song song) =>
+        featureCache.putIfAbsent(song.id, () {
+          final x = List<double>.filled(RankFeature.count, 0);
+          x[RankFeature.bias] = 1;
+          x[RankFeature.tasteFit] = tasteFit(song);
+          x[RankFeature.sessionFit] =
+              max(0, taste.fit(song.id, sessionVector));
+          x[RankFeature.related] =
+              min(1, (relatedScores[identity(song)] ?? 0) / 60);
+          x[RankFeature.similarArtist] = relatedArtistBoost(song) / 16;
+          x[RankFeature.artistAffinity] =
+              min(affinity[artist(song)] ?? 0, 40) / 40;
+          x[RankFeature.skipPressure] =
+              min(3.0, profile.skipPressure(artist(song))) / 3;
+          x[RankFeature.daypart] = profile.daypartBoost(artist(song)) /
+              ListeningProfile.maxDaypartBoost;
+          x[RankFeature.shownBefore] = min(3, shownPenalty(song)) / 3;
+          x[RankFeature.provider] =
+              providerIds.contains(identity(song)) ? 1 : 0;
+          x[RankFeature.known] = taste.knows(song.id) ? 1 : 0;
+          return x;
+        });
+    final ranker = _homeLearning.ranker;
+    double learned(Song song) => ranker.adjustment(features(song));
     double discoveryScore(Song song) =>
         (relatedScores[identity(song)] ?? 0) * 3 +
         24 * tasteFit(song) +
         relatedArtistBoost(song) +
-        min(affinity[artist(song)] ?? 0, 40) -
+        min(affinity[artist(song)] ?? 0, 40) +
+        learned(song) -
         4 * shownPenalty(song) -
         skipPenalty(song);
     final rankedDiscoveries = ranked(
         available.where((song) => !familiar(song)), discoveryScore,
         rotate: true);
-    final discoveries = [...diverse(rankedDiscoveries, 30)];
+    // Spread the top of the list across the taste space, so a shelf is not
+    // ten songs that all sound alike.
+    final discoveries = [
+      ...diverse(
+          spreadByTaste(taste, rankedDiscoveries, discoveryScore), 30)
+    ];
     final discoveryIds = discoveries.map(identity).toSet();
     discoveries.addAll(
         rankedDiscoveries.where((song) => discoveryIds.add(identity(song))));
@@ -536,6 +616,7 @@ extension HomeFeedSession on MusicSession {
     double relevance(Song song) =>
         min(affinity[artist(song)] ?? 0, 40) * 2 +
         20 * tasteFit(song) +
+        learned(song) +
         (relatedScores[identity(song)] ?? 0) +
         relatedArtistBoost(song) -
         2 * shownPenalty(song) -
@@ -713,6 +794,14 @@ extension HomeFeedSession on MusicSession {
         shown: {
           ...picks.map(identity),
           for (final shelf in shelves) ...shelf.tracks.take(8).map(identity),
+        },
+        // Suggestions on screen, for the learned ranker to hear back about.
+        impressions: {
+          for (final song in [
+            ...picks,
+            for (final shelf in shelves) ...shelf.tracks.take(8),
+          ])
+            if (!familiar(song)) song.id: features(song)
         });
   }
 

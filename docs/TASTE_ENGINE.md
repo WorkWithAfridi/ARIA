@@ -1,7 +1,8 @@
 # Taste engine and playlist import: research and plan
 
-Status: written 2026-12-24. **T1, I0 (Spotify part), I1 and I2 are implemented**
-(see "Implemented"). Everything else is a plan.
+Status: written 2026-12-24. **T1, most of T2, vibe radio (T3.2), autoplay
+ranking (T4), I0 (Spotify part), I1 and I2 are implemented** (see
+"Implemented"). Everything else is a plan.
 
 Read with [HOME_RECOMMENDATIONS.md](HOME_RECOMMENDATIONS.md) (the signals and
 Home ranking this builds on), [EXPLORE.md](EXPLORE.md) (the bandit and the
@@ -49,6 +50,61 @@ a playlist as a taste signal.
     playlist, so a playlist's neighbourhood gets candidates even before it is
     played.
 - Tests: `test/taste_model_test.dart`.
+
+## Implemented (T2: Home learns from what you play; T3.2 vibe radio; T4 autoplay)
+
+- `lib/app/session/taste_ranker.dart`: `TasteRanker` is online logistic
+  regression over 11 features (`RankFeature`): bias, taste fit, session fit,
+  related score, similar artist, artist affinity, skip pressure, daypart
+  match, shown before, provider listed and known to the model, each in 0..1.
+  - SGD with learning rate .08, L2 .002, and weights clamped to ±4.
+  - Its output is an **adjustment** added to today's hand-tuned Home score:
+    `24 · (2σ(w·x without bias) − 1)`, so at most ±24 points.
+  - Weights start at zero, so a new install ranks exactly as before and
+    drifts only as labels arrive. The weights carry a version and reset when
+    the feature list changes.
+- `HomeLearning` keeps the impression log: the newest 300 non-familiar songs
+  Home showed (Quick picks plus the first eight of each shelf), with their
+  features and first `shownAt`.
+  - A later qualified `ListeningEvent` labels the impression: completed 1,
+    partial .6, skipped 0.
+  - Explore clips and plays from before the song was shown do not count.
+  - A suggestion left unplayed for two days is a weak 0 at weight .15.
+  - `learnedUpTo` makes each event teach once.
+  - It is saved in the snapshot (`homeLearning`), and the Home memo key
+    includes the update count, so Home re-ranks as it learns.
+  - The playback listener feeds it only when the event list changes, never
+    on progress ticks.
+- **Diversity.** `HomeFeedSession.spreadByTaste` runs MMR (λ .75, the top 60)
+  with embedding similarity on the discovery list before the artist cap, so
+  Quick picks do not cluster around one sound.
+- **Radio memory.** Each autoplay radio page is remembered per seed (24 seeds
+  × 50 songs, saved as `radioLists`) and fed to the taste model as related
+  lists, so the endless queue also teaches the embeddings.
+- **Autoplay ranking (T4).** `AutoplayViewModel` takes a `ranker`. The
+  session's scorer is `.6 · fit to target + .25 · artist affinity − .5 · skip
+  pressure`.
+  - The target is the session vector blended with the listener's top-40
+    centroid, or with the playlist vibe during vibe radio.
+  - Provider order is a tiebreak (−.004 per place), so with no taste
+    evidence the radio keeps its order.
+- **Vibe radio (T3.2).** The playlist menu has *Play its vibe*
+  (`MusicSession.playVibe`).
+  - It builds the playlist's centroid and takes up to 20 known songs that fit
+    it at .35 or more, skipping hidden songs and artists.
+  - It shuffles the playlist with a per-day seed and interleaves two playlist
+    songs per neighbour, up to 60.
+  - It plays them as a `Vibe` queue source. Autoplay then continues, ranked
+    toward the vibe.
+
+Not built yet:
+- the Thompson-sampled exploration share and the T2.5 diagnostics page;
+- `source` on `ListeningEvent`, and impressions for autoplay picks;
+- multi-centroid vibes and daily mixes (T3.1, T3.3), and nearest-neighbour
+  candidates (T3.4);
+- T4 for Explore, search and chips.
+
+Tests: `test/taste_ranker_test.dart`.
 
 ## Implemented (I2: Spotify import and pasted lists)
 
@@ -218,7 +274,10 @@ Rules:
 
 See "Implemented".
 
-### T2. Learned ranker and impression log
+### T2. Learned ranker and impression log (mostly done)
+
+See "Implemented"; the remaining items are listed there.
+
 
 1. **Impression log.** When Home or autoplay puts a song in front of the
    listener (Quick picks, the first eight of a shelf, an autoplay pick), store
@@ -380,10 +439,10 @@ no native code is needed.
 | T1 embeddings + taste fit + Sounds like | Medium | — (done) |
 | I0 spike | Small | — |
 | I1 YouTube import | Medium | — (done) |
-| T2 impression log + learned ranker + MMR | Medium–large | T1 |
+| T2 impression log + learned ranker + MMR | Medium–large | T1 (mostly done) |
 | I2 Spotify import + matcher | Medium | I1 (done) |
-| T3 vibes, vibe radio, daily mixes | Medium | T1, ideally I1 |
-| T4 autoplay / Explore / search / chips | Medium | T2 |
+| T3 vibes, vibe radio, daily mixes | Medium | T1, ideally I1 (vibe radio done) |
+| T4 autoplay / Explore / search / chips | Medium | T2 (autoplay done) |
 | I3–I4 | Small–medium | T3, I2 |
 | T5 cold start | Small | I1, onboarding |
 | T6 device language models | Medium, optional | flags |

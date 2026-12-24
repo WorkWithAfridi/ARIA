@@ -22,7 +22,7 @@ reviewed (`flutter test test/screen_audit_test.dart --dart-define=CAPTURE_UI=tru
 | Mood / genre page | `search_view.dart` `MoodPage` | Accent | Inherits frame | Inherits | Tests |
 | Library | `library/library_view.dart` `LibraryPage` | Accent chips | Theme chips, canvas | Migrated | Audit |
 | Playlists list | `library_view.dart` `PlaylistList` | — | Theme | Inherits | Audit |
-| Collection: Album / Playlist / Mix | `library_view.dart` `CollectionPage`, `CollectionHeader` | Current-track backdrop, uppercase badge, no phone Play | Own cover ambience, sentence-case kind, ink Play + tonal Shuffle, Wrap actions | Migrated | Audit |
+| Collection: Album / Playlist / Mix | `library_view.dart` `CollectionPage`, `CollectionHeader` | Current-track backdrop, uppercase badge, no phone Play | Own cover ambience, sentence-case kind, ink Play + tonal Shuffle, Wrap actions; local playlist menu adds *Play its vibe* | Migrated | Audit |
 | Collection: Artist | same | Silhouette art | Circle, canvas | Migrated | Audit |
 | Collection: Albums / Artists grids | same (`groups`) | — | Theme | Inherits | Audit |
 | Favorites (Liked Songs), Recently played | same | Accent buttons | Theme buttons | Migrated | Audit, Tests |

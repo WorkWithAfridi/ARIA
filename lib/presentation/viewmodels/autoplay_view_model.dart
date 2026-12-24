@@ -28,6 +28,8 @@ class AutoplayViewModel extends Cubit<AutoplayState> {
     this.relatedFor,
     this.register,
     this.avoidedArtists,
+    this.ranker,
+    this.onPage,
   }) : super(const AutoplayState());
 
   final MusicRepository repository;
@@ -49,7 +51,19 @@ class AutoplayViewModel extends Cubit<AutoplayState> {
   /// Artist keys to move to the back of each batch (skipped this session).
   final Set<String> Function()? avoidedArtists;
 
+  /// Builds a scorer for one batch: how well a song fits what is playing
+  /// now (session, taste or a playlist's vibe). Higher plays sooner; the
+  /// provider's order breaks near-ties (docs/TASTE_ENGINE.md T4).
+  final double Function(Song song) Function()? ranker;
+
+  /// Every radio page fetched for a seed, so the taste model can learn
+  /// which songs go together.
+  final void Function(Song seed, List<Song> page)? onPage;
+
   static const pageTimeout = Duration(seconds: 12);
+
+  /// Score a song loses per place down the provider's radio list.
+  static const providerOrderWeight = .004;
 
   /// Upper bound on upcoming autoplay songs, so paging stays bounded.
   static const maxUpcomingAutoplay = 120;
@@ -205,7 +219,10 @@ class AutoplayViewModel extends Cubit<AutoplayState> {
       if (generation != _generation) return false;
       final candidates = await _fetch(seed);
       if (generation != _generation || isClosed) return false;
-      if (candidates.isNotEmpty) register?.call(candidates);
+      if (candidates.isNotEmpty) {
+        register?.call(candidates);
+        onPage?.call(seed, candidates);
+      }
       final picked = _filter(candidates);
       if (picked.isNotEmpty) {
         final queued = playback.state.autoplayIds;
@@ -302,6 +319,20 @@ class AutoplayViewModel extends Cubit<AutoplayState> {
       if (song.videoId != null && !seenVideos.add(song.videoId!)) continue;
       recent.add(song.id);
       usable.add(song);
+    }
+    final score = ranker?.call();
+    if (score != null && usable.length > 1) {
+      // Fit first, but a song far down the radio needs a clearly better fit
+      // to jump ahead of the provider's own order.
+      final values = {
+        for (var i = 0; i < usable.length; i++)
+          usable[i].id: score(usable[i]) - providerOrderWeight * i
+      };
+      final order = {for (var i = 0; i < usable.length; i++) usable[i].id: i};
+      usable.sort((a, b) {
+        final byScore = values[b.id]!.compareTo(values[a.id]!);
+        return byScore != 0 ? byScore : order[a.id]!.compareTo(order[b.id]!);
+      });
     }
     final avoided = avoidedArtists?.call() ?? const <String>{};
     if (avoided.isNotEmpty) {

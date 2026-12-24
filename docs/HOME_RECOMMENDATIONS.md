@@ -7,8 +7,11 @@ Status: written 2026-12-19. **Phases 1, 2 and most of 3 are implemented** (see "
 [TASTE_ENGINE.md](TASTE_ENGINE.md) adds an on-device model on top of this
 ranking. T1 is built: song embeddings learned from sessions, playlists and
 related lists, a taste fit term in discovery and shelf relevance, and the
-*Sounds like _playlist_* shelf. Later phases cover a learned ranker, vibes,
-daily mixes and playlist import.
+*Sounds like _playlist_* shelf. T2 adds a learned ranker: Home logs what it
+showed, labels it by what you then played, completed or skipped, and shifts its
+scores by up to ±24 points. An MMR pass keeps Quick picks varied. Autoplay
+ranks the endless queue by taste and session fit, and playlists get *Play its
+vibe*. Daily mixes and the rest are still planned.
 
 ## Implemented (Phase 3: provider recommendations, Android)
 
