@@ -18,11 +18,11 @@ dependencies {
 }
 
 // Signing files live outside the repo (see docs/RELEASE.md): $ARIA_SIGNING_DIR,
-// else ~/Desktop/aria-signing. The folder from before the rename still works.
-val signingDir = System.getenv("ARIA_SIGNING_DIR")?.let(::File)
-    ?: listOf("aria-signing", "stillwave-signing")
-        .map { File("${System.getProperty("user.home")}/Desktop", it) }
-        .let { folders -> folders.firstOrNull { it.isDirectory } ?: folders.first() }
+// else ~/Desktop/aria-signing.
+val signingDir = File(
+    System.getenv("ARIA_SIGNING_DIR")
+        ?: "${System.getProperty("user.home")}/Desktop/aria-signing"
+)
 val keyProperties = Properties().apply {
     val file = File(signingDir, "key.properties")
     if (file.exists()) file.inputStream().use { load(it) }

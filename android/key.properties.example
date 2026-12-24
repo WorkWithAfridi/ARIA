@@ -1,6 +1,6 @@
 # Put key.properties and the keystore in ~/Desktop/aria-signing (or $ARIA_SIGNING_DIR).
 # storeFile is relative to that folder.
-storeFile=stillwave-release.jks
+storeFile=aria-release.jks
 storePassword=CHANGE_ME
-keyAlias=stillwave
+keyAlias=aria
 keyPassword=CHANGE_ME

@@ -6,14 +6,15 @@ under `android/app/src/main/kotlin/com/workwithafridi/aria/`.
 
 ## Android signing
 
-- Signing files live **outside the repo**, in `~/Desktop/aria-signing/` (a `stillwave-signing` folder from before the rename also works) (override
+- Signing files live **outside the repo**, in `~/Desktop/aria-signing/` (override
   with the `ARIA_SIGNING_DIR` environment variable):
-  - `stillwave-release.jks`: PKCS12, RSA 4096, alias `stillwave` (kept: it is inside the key), valid ~100 years.
+  - `aria-release.jks`: PKCS12, RSA 4096, alias `aria`, valid ~100 years (created 2026-12-24 for ARIA;
+    Stillwave's key is not used).
   - `key.properties`: passwords and `storeFile` (relative to that folder).
   - `README.txt`.
 - `android/app/build.gradle.kts` reads them from there. `android/key.properties.example` shows the format.
-- Certificate SHA-256: `88bbf5887250938ccbbd63e3b8b2f38e9707efb7c0589ec3c5cfd143624679b4`
-  (SHA-1: `keytool -list -v -keystore ~/Desktop/aria-signing/stillwave-release.jks`).
+- Certificate SHA-256: `9f900ffd6d97f11c22d674d62c9ac9cec22f6e5240642636e90a4dc45bdd374c`
+  (SHA-1: `keytool -list -v -keystore ~/Desktop/aria-signing/aria-release.jks`).
 - **Never commit these files** (the project may become open source). Back the folder
   up (password manager or encrypted drive). Losing the key means installed apps
   can't be updated.
@@ -65,9 +66,9 @@ under `android/app/src/main/kotlin/com/workwithafridi/aria/`.
 
 | Secret | Value |
 | --- | --- |
-| `ANDROID_KEYSTORE_BASE64` | `base64 -i ~/Desktop/aria-signing/stillwave-release.jks` |
+| `ANDROID_KEYSTORE_BASE64` | `base64 -i ~/Desktop/aria-signing/aria-release.jks` |
 | `ANDROID_KEYSTORE_PASSWORD` | `storePassword` from `key.properties` |
-| `ANDROID_KEY_ALIAS` | `stillwave` |
+| `ANDROID_KEY_ALIAS` | `aria` |
 | `ANDROID_KEY_PASSWORD` | `keyPassword` from `key.properties` |
 | `UPDATE_SIGNING_KEY` | PEM of the Ed25519 key that signs `update.json` (`~/Desktop/aria-signing/update-signing.pem`); see [UPDATES.md](UPDATES.md) |
 | `MACOS_CERT_P12_BASE64` | Optional. `base64 -i DeveloperID.p12` (Developer ID Application certificate and key) |
