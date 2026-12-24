@@ -188,6 +188,22 @@ jobs:
           flutter build apk --release --split-per-abi
           flutter build appbundle --release
 
+      - name: Verify the ARIA signing certificate
+        env:
+          # SHA-256 of the aria-release.jks certificate (docs/RELEASE.md).
+          EXPECTED: 9f900ffd6d97f11c22d674d62c9ac9cec22f6e5240642636e90a4dc45bdd374c
+        run: |
+          apksigner=$(ls -d "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
+          for apk in dist-universal.apk build/app/outputs/flutter-apk/app-*-release.apk; do
+            actual=$("$apksigner" verify --print-certs "$apk" \
+              | sed -n 's/.*certificate SHA-256 digest: //p' | head -1)
+            if [ "$actual" != "$EXPECTED" ]; then
+              echo "::error::$apk is signed with $actual, not the ARIA release key."
+              exit 1
+            fi
+          done
+          echo "All APKs carry the ARIA release certificate."
+
       - name: Collect assets
         env:
           TAG: ${{ needs.plan.outputs.tag }}
