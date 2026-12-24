@@ -23,11 +23,13 @@ class DiscordPresence {
         _pid = pid ?? io.pid,
         _clock = clock ?? DateTime.now;
 
-  /// The Discord application id, set at build time with
-  /// `--dart-define=ARIA_DISCORD_CLIENT_ID=<id>`. Its name in the
-  /// Discord Developer Portal is what profiles show: "Listening to <name>".
+  /// The Discord application id: the ARIA application, unless a build sets
+  /// `--dart-define=ARIA_DISCORD_CLIENT_ID=<id>`. Its name in the Discord
+  /// Developer Portal is what profiles show: "Listening to <name>".
   static const configuredClientId =
-      String.fromEnvironment('ARIA_DISCORD_CLIENT_ID');
+      String.fromEnvironment('ARIA_DISCORD_CLIENT_ID',
+          // The ARIA application in the Discord Developer Portal. Public.
+          defaultValue: '1585592814870470809');
 
   /// Discord allows this many activity updates per [rateWindow].
   static const rateLimit = 5;

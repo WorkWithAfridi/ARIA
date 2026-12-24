@@ -1,8 +1,9 @@
 # Discord presence: research and plan
 
 Status: written 2026-12-24. **D0 (in part), D1 and most of D2 are
-implemented** (see "Implemented"). It needs the Discord application id before
-it can show anything; everything works up to that point.
+implemented** (see "Implemented"). The ARIA Discord application exists (id
+`1585592814870470809`, built in as the default), and Discord on Windows 11
+accepted its handshake and a Listening activity (2026-12-24).
 
 ## Implemented
 
@@ -38,7 +39,7 @@ it can show anything; everything works up to that point.
 - Tests: `test/discord_presence_test.dart`, with a fake Discord that speaks
   the real frame format.
 
-### To switch it on (owner)
+### Setup (done 2026-12-24; kept for a new application)
 
 1. Go to https://discord.com/developers/applications → **New Application**
    and name it **ARIA**. That name is the "Listening to …" text.
@@ -47,9 +48,9 @@ it can show anything; everything works up to that point.
    `docs/assets/discord/aria.png` with the key `aria` and
    `docs/assets/discord/paused.png` with the key `paused` (1024×1024,
    drawn by `tool/brand_icons.py`).
-4. Build or run with `--dart-define=ARIA_DISCORD_CLIENT_ID=<id>`, or put
-   the id in as `defaultValue` of `DiscordPresence.configuredClientId`. It is
-   public, not a secret.
+4. Put the id in as `defaultValue` of `DiscordPresence.configuredClientId`
+   (done), or override it with `--dart-define=ARIA_DISCORD_CLIENT_ID=<id>`.
+   It is public, not a secret.
 5. Run a debug build (the flag is `preview`), turn the setting on and play a
    song. Then check the profile from a second account or the phone app.
    Discord hides buttons from your own view.

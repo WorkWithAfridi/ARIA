@@ -104,9 +104,9 @@ stock library uses the 31-band fallback described in [AUDIO.md](AUDIO.md#81-find
 | `discordPresence` | — | — | preview | preview | preview | — |
 
 It talks to the Discord desktop app over its local IPC (a named pipe on
-Windows, a Unix socket on macOS and Linux) from shared Dart. It needs a
-Discord application id at build time (`ARIA_DISCORD_CLIENT_ID`); without
-one the session creates no presence and Settings shows nothing. Phones have no
+Windows, a Unix socket on macOS and Linux) from shared Dart. It uses the ARIA
+Discord application id built into `DiscordPresence.configuredClientId`
+(`ARIA_DISCORD_CLIENT_ID` overrides it; an empty id turns presence off). Phones have no
 local IPC, and the browser can't reach it.
 
 ## Playlist import (docs/TASTE_ENGINE.md)
