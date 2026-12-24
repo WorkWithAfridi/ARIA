@@ -279,10 +279,10 @@ const _featureTable = <Feature, Map<TargetPlatform, FeatureStage>>{
     TargetPlatform.macOS: FeatureStage.stable,
   },
   Feature.discordPresence: {
-    // docs/DISCORD_PRESENCE.md: preview until checked against real Discord.
-    TargetPlatform.windows: FeatureStage.preview,
-    TargetPlatform.macOS: FeatureStage.preview,
-    TargetPlatform.linux: FeatureStage.preview,
+    // docs/DISCORD_PRESENCE.md: checked against real Discord; opt-in setting.
+    TargetPlatform.windows: FeatureStage.stable,
+    TargetPlatform.macOS: FeatureStage.stable,
+    TargetPlatform.linux: FeatureStage.stable,
   },
   Feature.windowChrome: {
     TargetPlatform.windows: FeatureStage.stable,

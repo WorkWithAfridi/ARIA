@@ -27,6 +27,7 @@ const _shipped = <TargetPlatform, Set<Feature>>{
     Feature.spotifyImport,
   },
   TargetPlatform.windows: {
+    Feature.discordPresence,
     Feature.webmAudio,
     Feature.justAudioMediaKit,
     Feature.providerSidecar,
@@ -55,12 +56,14 @@ const _shipped = <TargetPlatform, Set<Feature>>{
     Feature.spotifyImport,
   },
   TargetPlatform.linux: {
+    Feature.discordPresence,
     Feature.webmAudio,
     Feature.justAudioMediaKit,
     Feature.spotifyImport,
   },
   TargetPlatform.iOS: _iosShipped,
   TargetPlatform.macOS: {
+    Feature.discordPresence,
     Feature.providerSidecar,
     Feature.webmAudio,
     Feature.mpvEngine,
@@ -182,8 +185,7 @@ void main() {
     }
   });
 
-  test('iOS ships the shared core, libmpv and Now Playing (docs/IOS.md)',
-      () {
+  test('iOS ships the shared core, libmpv and Now Playing (docs/IOS.md)', () {
     expect(Features.resolve(TargetPlatform.iOS, preview: true).enabled,
         _iosShipped);
     expect(Features.resolve(TargetPlatform.iOS, preview: false).enabled,
@@ -195,10 +197,10 @@ void main() {
     final release = Features.resolve(TargetPlatform.macOS, preview: false);
     expect(release.enabled, _shipped[TargetPlatform.macOS]);
     expect(Features.resolve(TargetPlatform.macOS, preview: true).enabled,
-        {...release.enabled, Feature.discordPresence});
+        release.enabled);
   });
 
-  test('Discord presence is a desktop preview (docs/DISCORD_PRESENCE.md)', () {
+  test('Discord presence ships on desktop only (docs/DISCORD_PRESENCE.md)', () {
     const desktop = {
       TargetPlatform.windows,
       TargetPlatform.macOS,
@@ -213,7 +215,7 @@ void main() {
       expect(
           Features.resolve(platform, preview: false)
               .has(Feature.discordPresence),
-          isFalse,
+          desktop.contains(platform),
           reason: platform.name);
     }
     expect(

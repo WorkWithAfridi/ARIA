@@ -3,7 +3,8 @@
 Status: written 2026-12-24. **D0 (in part), D1 and most of D2 are
 implemented** (see "Implemented"). The ARIA Discord application exists (id
 `1585592814870470809`, built in as the default), and Discord on Windows 11
-accepted its handshake and a Listening activity (2026-12-24).
+accepted its handshake and a Listening activity (2026-12-24). The flag is
+`stable` on Windows, macOS and Linux since 2026-12-24; the setting stays opt-in.
 
 ## Implemented
 
@@ -51,7 +52,7 @@ accepted its handshake and a Listening activity (2026-12-24).
 4. Put the id in as `defaultValue` of `DiscordPresence.configuredClientId`
    (done), or override it with `--dart-define=ARIA_DISCORD_CLIENT_ID=<id>`.
    It is public, not a secret.
-5. Run a debug build (the flag is `preview`), turn the setting on and play a
+5. Run any build (the flag is `stable`), turn the setting on and play a
    song. Then check the profile from a second account or the phone app.
    Discord hides buttons from your own view.
 
@@ -59,7 +60,6 @@ Still open:
 - confirm in Discord's UI that `type: 2` and `status_display_type` render as
   planned;
 - macOS and Linux sockets against real Discord;
-- moving the flag to `stable`;
 - D3 and D4.
 
 The goal is that when you play a song in ARIA, your Discord profile shows

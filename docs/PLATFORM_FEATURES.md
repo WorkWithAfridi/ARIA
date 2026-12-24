@@ -101,7 +101,7 @@ stock library uses the 31-band fallback described in [AUDIO.md](AUDIO.md#81-find
 
 | Flag | Android | iOS | Windows | macOS | Linux | Web |
 | --- | --- | --- | --- | --- | --- | --- |
-| `discordPresence` | — | — | preview | preview | preview | — |
+| `discordPresence` | — | — | stable | stable | stable | — |
 
 It talks to the Discord desktop app over its local IPC (a named pipe on
 Windows, a Unix socket on macOS and Linux) from shared Dart. It uses the ARIA
