@@ -1,7 +1,7 @@
 # Taste engine and playlist import: research and plan
 
-Status: written 2026-12-24. **T1 is implemented** (see "Implemented"). Everything
-else is a plan.
+Status: written 2026-12-24. **T1 and I1 are implemented** (see "Implemented").
+Everything else is a plan.
 
 Read with [HOME_RECOMMENDATIONS.md](HOME_RECOMMENDATIONS.md) (the signals and
 Home ranking this builds on), [EXPLORE.md](EXPLORE.md) (the bandit and the
@@ -49,6 +49,40 @@ a playlist as a taste signal.
     playlist, so a playlist's neighbourhood gets candidates even before it is
     played.
 - Tests: `test/taste_model_test.dart`.
+
+## Implemented (I1: YouTube and YouTube Music import)
+
+- `lib/presentation/viewmodels/playlist_import_view_model.dart`:
+  - `PlaylistImportLink.parse` reads YouTube and YouTube Music playlist links
+    (`list=`, `/browse/VL…`, `youtu.be`, bare `PL…`/`OLAK5uy_…` ids), album
+    pages (`/browse/MPREb_…`), mixes (`RD…`) and Spotify playlist and album
+    links and URIs.
+  - `PlaylistImportViewModel` is owned by `MusicSession` (`s.playlistImport`).
+    It pages through `loadProviderCollection` (30 s per page, at most 5000
+    songs). It keeps only playable songs, deduplicates them, and creates the
+    playlist under a free name ("Mix (2)").
+  - If a later page fails, it keeps what loaded and marks the import
+    `partial`. Cancelling drops the whole import.
+  - Mixes and Spotify links are recognised but refused with a clear
+    message. Spotify comes in I2.
+- `PlaylistMeta.source` (`PlaylistSource`: kind, id, url, importedAt, total)
+  records the origin. Older snapshots have no field.
+- After an import, related warming runs, so the new playlist seeds its vibe
+  (T1).
+- UI: Library → *Import playlist* (a text button on phones, an icon in the
+  compact desktop toolbar) opens `playlistImportDialog`. A snackbar reports
+  the result and offers *Open*. The entry is shown only when the repository
+  implements `ProviderCollectionRepository` (`s.canImportPlaylists`), so demo
+  mode hides it.
+- No platform flag is needed for I1: it is shared Dart over the existing
+  catalog contract (Android bridge, iOS core, desktop sidecar). Spotify (I2)
+  fetches pages over HTTP from Dart and does need the `playlistImport` flag,
+  because the web build is blocked by CORS.
+- **Not verified against YouTube yet.** I0 is still open: paging a
+  500+ song playlist through the Android bridge and the sidecar. InnerTubeX
+  `playlistPage` accepts ids with or without `VL`.
+- Tests: `test/playlist_import_test.dart` (parsing, paging, naming, partial
+  and failed loads, cancel, snapshot round trip, dialog flows).
 
 ## 1. What exists today
 
@@ -293,7 +327,7 @@ no native code is needed.
 | --- | --- | --- |
 | T1 embeddings + taste fit + Sounds like | Medium | — (done) |
 | I0 spike | Small | — |
-| I1 YouTube import | Medium | — |
+| I1 YouTube import | Medium | — (done) |
 | T2 impression log + learned ranker + MMR | Medium–large | T1 |
 | I2 Spotify import + matcher | Medium | I1 |
 | T3 vibes, vibe radio, daily mixes | Medium | T1, ideally I1 |

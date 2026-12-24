@@ -1,5 +1,45 @@
 part of '../../app/app.dart';
 
+/// Where an imported playlist came from (docs/TASTE_ENGINE.md, section 5).
+@immutable
+class PlaylistSource {
+  const PlaylistSource(
+      {required this.kind,
+      required this.id,
+      required this.url,
+      this.importedAt = 0,
+      this.total = 0});
+
+  /// A [PlaylistImportKind] name, such as `youtubePlaylist`.
+  final String kind;
+  final String id, url;
+  final int importedAt;
+
+  /// Songs the source listed when it was imported.
+  final int total;
+
+  Map<String, Object?> toJson() => {
+        'kind': kind,
+        'id': id,
+        'url': url,
+        'importedAt': importedAt,
+        'total': total,
+      };
+
+  static PlaylistSource? tryParse(Object? value) {
+    if (value is! Map) return null;
+    final kind = value['kind']?.toString() ?? '';
+    final id = value['id']?.toString() ?? '';
+    if (kind.isEmpty || id.isEmpty) return null;
+    return PlaylistSource(
+        kind: kind,
+        id: id,
+        url: value['url']?.toString() ?? '',
+        importedAt: (value['importedAt'] as num?)?.toInt() ?? 0,
+        total: (value['total'] as num?)?.toInt() ?? 0);
+  }
+}
+
 /// Optional details for a local playlist, keyed by its stable playlist id.
 @immutable
 class PlaylistMeta {
@@ -7,8 +47,12 @@ class PlaylistMeta {
       {this.description = '',
       this.coverSongId,
       this.createdAt = 0,
-      this.updatedAt = 0});
+      this.updatedAt = 0,
+      this.source});
   final String description;
+
+  /// Set when the playlist was imported from a link.
+  final PlaylistSource? source;
 
   /// A song whose artwork is the playlist cover; null uses the track mosaic.
   final String? coverSongId;
@@ -18,17 +62,20 @@ class PlaylistMeta {
           String? coverSongId,
           bool clearCover = false,
           int? createdAt,
-          int? updatedAt}) =>
+          int? updatedAt,
+          PlaylistSource? source}) =>
       PlaylistMeta(
           description: description ?? this.description,
           coverSongId: clearCover ? null : coverSongId ?? this.coverSongId,
           createdAt: createdAt ?? this.createdAt,
-          updatedAt: updatedAt ?? this.updatedAt);
+          updatedAt: updatedAt ?? this.updatedAt,
+          source: source ?? this.source);
   Map<String, Object?> toJson() => {
         'description': description,
         if (coverSongId != null) 'cover': coverSongId,
         'createdAt': createdAt,
         'updatedAt': updatedAt,
+        if (source != null) 'source': source!.toJson(),
       };
   static PlaylistMeta? tryParse(Object? value) {
     if (value is! Map) return null;
@@ -36,7 +83,8 @@ class PlaylistMeta {
         description: value['description']?.toString() ?? '',
         coverSongId: value['cover']?.toString(),
         createdAt: (value['createdAt'] as num?)?.toInt() ?? 0,
-        updatedAt: (value['updatedAt'] as num?)?.toInt() ?? 0);
+        updatedAt: (value['updatedAt'] as num?)?.toInt() ?? 0,
+        source: PlaylistSource.tryParse(value['source']));
   }
 }
 
@@ -318,6 +366,28 @@ class LibraryViewModel extends Cubit<LibraryState> {
     ids.insert(target, ids.removeAt(from));
     emit(state.copyWith(playlistTracks: {...state.playlistTracks, name: ids}));
     _touch(name);
+  }
+
+  /// Records where an imported playlist came from.
+  void setPlaylistSource(String name, PlaylistSource source) {
+    if (!state.playlists.contains(name)) return;
+    _touch(name, edit: (meta) => meta.copyWith(source: source));
+  }
+
+  /// A free playlist name based on [base]: "Mix", then "Mix (2)" and so on.
+  String availablePlaylistName(String base) {
+    var name = base.trim().isEmpty ? 'Imported playlist' : base.trim();
+    if (name.length > 60) name = name.substring(0, 60).trim();
+    bool taken(String value) =>
+        state.playlists.any((p) => p.toLowerCase() == value.toLowerCase());
+    if (!taken(name)) return name;
+    for (var i = 2;; i++) {
+      final suffix = ' ($i)';
+      final stem = name.length + suffix.length > 60
+          ? name.substring(0, 60 - suffix.length).trim()
+          : name;
+      if (!taken('$stem$suffix')) return '$stem$suffix';
+    }
   }
 
   void setPlaylistDescription(String name, String text) {

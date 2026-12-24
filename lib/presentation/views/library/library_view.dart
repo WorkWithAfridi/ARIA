@@ -34,6 +34,14 @@ class _LibraryPageState extends State<LibraryPage> {
     _browse.filter(LibraryFilter.playlists);
   }
 
+  Future<void> _importPlaylist() async {
+    await importPlaylist(context, s);
+    if (!mounted || s.playlistImport.state.playlist == null) return;
+    _search.clear();
+    _browse.query('');
+    _browse.filter(LibraryFilter.playlists);
+  }
+
   void _clearSearch() {
     _search.clear();
     _browse.query('');
@@ -110,6 +118,12 @@ class _LibraryPageState extends State<LibraryPage> {
                 tooltip: 'Create playlist',
                 onPressed: _createPlaylist,
                 icon: const PhosphorAssetIcon(name: 'plus', size: 20)),
+            if (s.canImportPlaylists)
+              IconButton(
+                  tooltip: 'Import playlist',
+                  onPressed: _importPlaylist,
+                  icon: const PhosphorAssetIcon(
+                      name: 'download-simple', size: 20)),
           ]),
         ]);
   }
@@ -156,6 +170,12 @@ class _LibraryPageState extends State<LibraryPage> {
                           onPressed: _createPlaylist,
                           icon: PhosphorAssetIcon.fromMaterialIcon(Icons.add),
                           label: const Text('Create playlist')),
+                      if (s.canImportPlaylists)
+                        TextButton.icon(
+                            onPressed: _importPlaylist,
+                            icon: const PhosphorAssetIcon(
+                                name: 'download-simple', size: 20),
+                            label: const Text('Import playlist')),
                       TextButton.icon(
                           onPressed: feed.liked.isEmpty
                               ? null

@@ -1057,6 +1057,35 @@ class MusicSession {
     if (likes.contains(song.id)) unawaited(_learnRelatedTracks(song));
   }
 
+  PlaylistImportViewModel? _playlistImport;
+
+  /// Imports playlist and album links (docs/TASTE_ENGINE.md, section 5).
+  PlaylistImportViewModel get playlistImport =>
+      _playlistImport ??= PlaylistImportViewModel(
+          load: loadProviderCollection,
+          create: _createImportedPlaylist,
+          clock: _clock);
+
+  /// Importing needs a repository that can load provider collections.
+  bool get canImportPlaylists => repository is ProviderCollectionRepository;
+
+  String _createImportedPlaylist(
+      String title, List<Song> songs, PlaylistSource source) {
+    final name = library.availablePlaylistName(title);
+    library.createPlaylist(name);
+    catalog.register(songs);
+    library.addPlaylistTracks(name, songs);
+    library.setPlaylistDescription(
+        name,
+        source.kind == PlaylistImportKind.youtubeAlbum.name
+            ? 'Imported from a YouTube Music album.'
+            : 'Imported from YouTube.');
+    library.setPlaylistSource(name, source);
+    // The newest playlist seeds related music, so its vibe fills in soon.
+    if (!offline) unawaited(_warmRelatedTracks());
+    return name;
+  }
+
   String? createPlaylist(String name) => library.createPlaylist(name);
   String? renamePlaylist(String old, String name) =>
       library.renamePlaylist(old, name);
@@ -1601,6 +1630,7 @@ class MusicSession {
     await search.close();
     await navigation.close();
     await libraryBrowse.close();
+    await _playlistImport?.close();
     await intro.close();
     await explore.close();
     await updates?.close();

@@ -116,7 +116,7 @@ colour/type, layout governed by DESKTOP_COMPACT.md.
 | `showActionMenu`, `ActionMenuArea`, `_TrackMenuAnchor`, `PopupMenuButton`, `MenuAnchor` | Elevated surface, subtle border, 12 radius | Migrated (theme) |
 | `Tooltip` | Ink with canvas text, 8 radius | Migrated (theme) |
 | `LinearProgressIndicator`, `CircularProgressIndicator` | Foreground on 14 % track | Migrated (theme) |
-| `playlistNameDialog`, `showPlaylistPicker`, `confirmBackupRestore` | Dialog/sheet flows | Inherits |
+| `playlistNameDialog`, `playlistImportDialog`, `showPlaylistPicker`, `confirmBackupRestore` | Dialog/sheet flows | Inherits |
 
 ## Motion primitives (`lib/core/motion/app_motion.dart`)
 
