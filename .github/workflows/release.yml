@@ -351,6 +351,12 @@ jobs:
 
   publish:
     needs: [plan, android, windows, macos]
+    # macOS arm64 runners are scarce: publish Android and Windows even when the
+    # macOS job fails or never gets a runner. Its DMG and ZIP are then added
+    # from a Mac afterwards (docs/RELEASE.md).
+    if: >-
+      always() && needs.plan.outputs.mode != 'skip' &&
+      needs.android.result == 'success' && needs.windows.result == 'success'
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -383,8 +389,12 @@ jobs:
           cp "$packages/release-package-android/aria-$TAG.aab" "$assets/"
           cp "$packages/release-package-windows/ARIA-$VERSION-windows-x64-setup.exe" "$assets/"
           cp "$packages/release-package-windows/ARIA-$VERSION-windows-x64.zip" "$assets/"
-          cp "$packages/release-package-macos/ARIA-$VERSION-macos-arm64.dmg" "$assets/"
-          cp "$packages/release-package-macos/ARIA-$VERSION-macos-arm64.zip" "$assets/"
+          if [[ -d "$packages/release-package-macos" ]]; then
+            cp "$packages/release-package-macos/ARIA-$VERSION-macos-arm64.dmg" "$assets/"
+            cp "$packages/release-package-macos/ARIA-$VERSION-macos-arm64.zip" "$assets/"
+          else
+            echo "::warning::No macOS packages; add them from a Mac after publishing."
+          fi
           (cd "$assets" && sha256sum * > SHA256SUMS.txt)
           # The app's update manifest (docs/UPDATES.md): checksums and sizes
           # of the packages above, signed with the update key.

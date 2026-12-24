@@ -48,16 +48,17 @@ jq -n \
   --argjson x64 "$(asset "aria-$tag-x86_64.apk" "$((4000 + build))")" \
   --argjson installer "$(asset "ARIA-$version-windows-x64-setup.exe")" \
   --argjson portable "$(asset "ARIA-$version-windows-x64.zip")" \
-  --argjson macDmg "$(asset "ARIA-$version-macos-arm64.dmg")" \
-  --argjson macZip "$(asset "ARIA-$version-macos-arm64.zip")" \
+  --argjson mac "$(if [[ -f "$dir/ARIA-$version-macos-arm64.dmg" ]]; then
+      jq -n --argjson dmg "$(asset "ARIA-$version-macos-arm64.dmg")" \
+            --argjson zip "$(asset "ARIA-$version-macos-arm64.zip")" '{dmg: $dmg, zip: $zip}'
+    else echo null; fi)" \
   '{
     schema: 1, version: $version, build: $build, tag: $tag, publishedAt: $published,
     notesUrl: $notesUrl, notes: $notes, rollout: $rollout,
     minSupported: (if $minSupported == "" then null else $minSupported end),
     android: {variants: {universal: $universal, "arm64-v8a": $arm64, "armeabi-v7a": $arm32, "x86_64": $x64}},
-    windows: {installer: $installer, portable: $portable},
-    macos: {dmg: $macDmg, zip: $macZip}
-  }' > "$dir/update.json"
+    windows: {installer: $installer, portable: $portable}
+  } + (if $mac == null then {} else {macos: $mac} end)' > "$dir/update.json"
 
 if [[ -n "${UPDATE_SIGNING_KEY:-}" ]]; then
   key=$(mktemp)
