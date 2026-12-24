@@ -115,6 +115,16 @@ def main():
     # The README cover.
     cover(root)
 
+    # Discord Rich Presence art assets (docs/DISCORD_PRESENCE.md): upload
+    # these under the keys "aria" and "paused".
+    write(draw(1024), root / "docs/assets/discord/aria.png")
+    paused = Image.new("RGB", (1024 * SUPERSAMPLE,) * 2, INK)
+    pen = ImageDraw.Draw(paused)
+    u = SUPERSAMPLE
+    for left in (352, 568):
+        pen.rounded_rectangle((left * u, 296 * u, (left + 104) * u, 728 * u), radius=52 * u, fill=PAPER)
+    write(paused.resize((1024, 1024), Image.LANCZOS), root / "docs/assets/discord/paused.png")
+
 
 def font(root, name, size, axes):
     from PIL import ImageFont

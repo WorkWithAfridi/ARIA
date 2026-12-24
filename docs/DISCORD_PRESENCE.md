@@ -43,9 +43,10 @@ it can show anything; everything works up to that point.
 1. Go to https://discord.com/developers/applications → **New Application**
    and name it **ARIA**. That name is the "Listening to …" text.
 2. Copy the **Application ID** from *General Information*.
-3. Under **Rich Presence → Art Assets**, upload the app icon with the key
-   `aria` and a pause glyph with the key `paused`, both 512×512 PNG or
-   larger.
+3. Under **Rich Presence → Art Assets**, upload
+   `docs/assets/discord/aria.png` with the key `aria` and
+   `docs/assets/discord/paused.png` with the key `paused` (1024×1024,
+   drawn by `tool/brand_icons.py`).
 4. Build or run with `--dart-define=ARIA_DISCORD_CLIENT_ID=<id>`, or put
    the id in as `defaultValue` of `DiscordPresence.configuredClientId`. It is
    public, not a secret.
