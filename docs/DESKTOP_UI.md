@@ -1,6 +1,6 @@
 # Desktop UI: adapting touch and gesture UI for mouse and keyboard
 
-Stillwave's screens were built for a phone. The Windows build already has a
+ARIA's screens were built for a phone. The Windows build already has a
 desktop frame (rail, now-playing bar, queue/lyrics panel, shortcuts, a
 right-click menu on track rows). Inside that frame, though, many pages still
 expect a finger: swipes, long-presses, bottom sheets, pull-to-refresh and
@@ -384,7 +384,7 @@ change), and a Windows run of the affected flows.
 ### U4. Desktop full player (3–4 days)
 
 - Fade route, Esc, F11 full screen (native: `SetWindowLong` plus monitor
-  rect, through `stillwave/desktop`).
+  rect, through `aria/desktop`).
 - Two-column layout at ≥1000.
 - Scrub hover label, keyboard and wheel; player options as a menu.
 - Tests: Esc closes the player, and the scrubber responds to the arrow keys

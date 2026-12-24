@@ -21,7 +21,7 @@ std::optional<std::wstring> Run(HWND owner, bool save,
     options |= save ? FOS_OVERWRITEPROMPT : FOS_FILEMUSTEXIST;
     winrt::check_hresult(dialog->SetOptions(options));
     const COMDLG_FILTERSPEC filters[] = {
-        {L"Stillwave backup (*.json)", L"*.json"},
+        {L"ARIA backup (*.json)", L"*.json"},
         {L"All files", L"*.*"},
     };
     winrt::check_hresult(dialog->SetFileTypes(2, filters));

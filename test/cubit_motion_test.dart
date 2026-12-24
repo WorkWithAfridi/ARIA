@@ -2,7 +2,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:stillwave/main.dart';
+import 'package:aria/main.dart';
 
 void main() {
   test('Cubit snapshots cannot be mutated and previous states stay unchanged',
@@ -64,7 +64,7 @@ void main() {
     session.intro.replay();
     await tester.pumpWidget(MaterialApp(
         debugShowCheckedModeBanner: false,
-        theme: stillwaveTheme(Brightness.light),
+        theme: ariaTheme(Brightness.light),
         // The intro's album wall drifts forever; settle with reduced motion.
         builder: (context, child) => MediaQuery(
             data: MediaQuery.of(context).copyWith(disableAnimations: true),
@@ -134,7 +134,7 @@ void main() {
     final session = MusicSession(persist: false);
     await tester.pumpWidget(MaterialApp(
         debugShowCheckedModeBanner: false,
-        theme: stillwaveTheme(Brightness.light),
+        theme: ariaTheme(Brightness.light),
         home: Shell(state: session)));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Search'));
@@ -163,7 +163,7 @@ void main() {
     final session = MusicSession(persist: false);
     await tester.pumpWidget(MaterialApp(
         debugShowCheckedModeBanner: false,
-        theme: stillwaveTheme(Brightness.light),
+        theme: ariaTheme(Brightness.light),
         home: QueuePage(s: session)));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Clear'));

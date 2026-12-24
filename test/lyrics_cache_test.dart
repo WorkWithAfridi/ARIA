@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:stillwave/main.dart';
+import 'package:aria/main.dart';
 
 const track = Song(
     'yt:test', 'Title', 'Artist', 'Album', Colors.black, Icons.music_note, 180,

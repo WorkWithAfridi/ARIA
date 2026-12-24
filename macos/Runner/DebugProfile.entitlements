@@ -4,7 +4,7 @@
 <dict>
 	<!-- Distributed outside the Mac App Store without the sandbox (docs/MACOS.md D5):
 	     the app starts a bundled JVM and ffmpeg, serves streams on loopback and
-	     writes to ~/Music/Stillwave. -->
+	     writes to ~/Music/ARIA. -->
 	<key>com.apple.security.app-sandbox</key>
 	<false/>
 	<!-- Dart JIT in debug builds. -->

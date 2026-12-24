@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter/material.dart';
-import 'package:stillwave/main.dart';
+import 'package:aria/main.dart';
 
 const _trackA = Song(
     'a', 'A', 'Artist A', 'A', Colors.black, Icons.music_note, 180,

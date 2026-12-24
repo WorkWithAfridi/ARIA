@@ -6,7 +6,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:stillwave/main.dart';
+import 'package:aria/main.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -96,7 +96,7 @@ void main() {
           final key = GlobalKey();
           await tester.pumpWidget(MaterialApp(
               debugShowCheckedModeBanner: false,
-              theme: stillwaveTheme(dark ? Brightness.dark : Brightness.light),
+              theme: ariaTheme(dark ? Brightness.dark : Brightness.light),
               home: RepaintBoundary(key: key, child: page.value)));
           await settle(tester);
           expect(tester.takeException(), isNull,
@@ -115,7 +115,7 @@ void main() {
           final key = GlobalKey();
           await tester.pumpWidget(MaterialApp(
               debugShowCheckedModeBanner: false,
-              theme: stillwaveTheme(dark ? Brightness.dark : Brightness.light),
+              theme: ariaTheme(dark ? Brightness.dark : Brightness.light),
               home: RepaintBoundary(key: key, child: Shell(state: s))));
           await tester.pumpAndSettle();
           expect(tester.takeException(), isNull,
@@ -138,7 +138,7 @@ void main() {
         final errorKey = GlobalKey();
         await tester.pumpWidget(MaterialApp(
             debugShowCheckedModeBanner: false,
-            theme: stillwaveTheme(dark ? Brightness.dark : Brightness.light),
+            theme: ariaTheme(dark ? Brightness.dark : Brightness.light),
             home: RepaintBoundary(key: errorKey, child: NowPlaying(s: s))));
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
@@ -159,8 +159,8 @@ void main() {
         session: s,
         builder: (_) => MaterialApp(
             debugShowCheckedModeBanner: false,
-            theme: stillwaveTheme(Brightness.light),
-            darkTheme: stillwaveTheme(Brightness.dark),
+            theme: ariaTheme(Brightness.light),
+            darkTheme: ariaTheme(Brightness.dark),
             themeMode: s.theme,
             home: Shell(state: s))));
     await tester.tap(find.byType(MiniPlayer));
@@ -222,7 +222,7 @@ void main() {
         session: s,
         builder: (_) => MaterialApp(
             debugShowCheckedModeBanner: false,
-            theme: stillwaveTheme(Brightness.light),
+            theme: ariaTheme(Brightness.light),
             home: Shell(state: s))));
     await tester.tap(find.text('Search'));
     await tester.pumpAndSettle();
@@ -257,7 +257,7 @@ void main() {
     final s = MusicSession(persist: false);
     await tester.pumpWidget(MaterialApp(
         debugShowCheckedModeBanner: false,
-        theme: stillwaveTheme(Brightness.light),
+        theme: ariaTheme(Brightness.light),
         home: EntryPage(s: s)));
     await tester.pump(const Duration(milliseconds: 800));
     await tester.pumpAndSettle();
@@ -294,7 +294,7 @@ void main() {
             session: s,
             builder: (_) => MaterialApp(
                 debugShowCheckedModeBanner: false,
-                theme: stillwaveTheme(Brightness.light),
+                theme: ariaTheme(Brightness.light),
                 home: Shell(state: s)))));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField), 'Glass Tides');

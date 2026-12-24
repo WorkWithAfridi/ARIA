@@ -84,12 +84,12 @@ String _updateHeadline(UpdateState state) {
         ? 'Downloading $version'
         : 'Downloading $version · ${(state.progress! * 100).round()}%',
     UpdatePhase.ready => state.needsPermission
-        ? 'Allow Stillwave to install updates'
-        : 'Stillwave $version is ready to install',
-    UpdatePhase.installing => 'Installing Stillwave $version',
+        ? 'Allow ARIA to install updates'
+        : 'ARIA $version is ready to install',
+    UpdatePhase.installing => 'Installing ARIA $version',
     UpdatePhase.saved => 'Saved to Downloads. Extract it to finish updating.',
     UpdatePhase.failed => state.error ?? 'The update did not finish.',
-    _ => 'Stillwave $version is available',
+    _ => 'ARIA $version is available',
   };
 }
 
@@ -180,7 +180,7 @@ class UpdateSheet extends StatelessWidget {
           if (release == null) {
             return Padding(
                 padding: const EdgeInsets.fromLTRB(24, 8, 24, 32),
-                child: Text('Stillwave is up to date.',
+                child: Text('ARIA is up to date.',
                     style: theme.textTheme.titleMedium));
           }
           final action = _updateAction(state, updates);
@@ -193,7 +193,7 @@ class UpdateSheet extends StatelessWidget {
                       mainAxisSize: MainAxisSize.min,
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text('Stillwave ${release.version}',
+                        Text('ARIA ${release.version}',
                             style: theme.textTheme.titleLarge
                                 ?.copyWith(fontWeight: FontWeight.w700)),
                         const SizedBox(height: 4),
@@ -225,7 +225,7 @@ class UpdateSheet extends StatelessWidget {
                           ],
                           if (state.phase == UpdatePhase.installing) ...[
                             const SizedBox(height: 8),
-                            Text('Playback stops while Stillwave updates.',
+                            Text('Playback stops while ARIA updates.',
                                 style: theme.textTheme.bodySmall),
                           ],
                         ],
@@ -293,7 +293,7 @@ class UpdatesPage extends StatelessWidget {
           final checking = state.phase == UpdatePhase.checking;
           final status = switch (state.phase) {
             UpdatePhase.checking => 'Checking…',
-            UpdatePhase.upToDate => 'Stillwave is up to date',
+            UpdatePhase.upToDate => 'ARIA is up to date',
             UpdatePhase.failed when state.release == null =>
               state.error ?? 'The update check failed',
             _ when state.hasUpdate =>

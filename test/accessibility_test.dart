@@ -3,14 +3,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:stillwave/main.dart';
+import 'package:aria/main.dart';
 
 void main() {
   testWidgets('application keyboard shortcuts and focus activation',
       (tester) async {
     SharedPreferences.setMockInitialValues(
         {'welcomed': true, 'intro_version': 2, 'whats_new_version': 1});
-    await tester.pumpWidget(const StillwaveApp());
+    await tester.pumpWidget(const AriaApp());
     await tester.pumpAndSettle();
     final s = tester.widget<MiniPlayer>(find.byType(MiniPlayer)).s;
     expect(s.playing, false);
@@ -52,7 +52,7 @@ void main() {
       ]) {
         await tester.pumpWidget(MaterialApp(
             debugShowCheckedModeBanner: false,
-            theme: stillwaveTheme(Brightness.light),
+            theme: ariaTheme(Brightness.light),
             builder: (context, child) => MediaQuery(
                 data: MediaQuery.of(context)
                     .copyWith(textScaler: const TextScaler.linear(1.6)),

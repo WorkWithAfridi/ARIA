@@ -3,7 +3,7 @@ import 'dart:convert';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:stillwave/main.dart';
+import 'package:aria/main.dart';
 
 class _FakeCore implements CoreProcessHandle {
   _FakeCore({this.protocol = 1, this.autoReady = true}) {
@@ -151,7 +151,7 @@ void main() {
         platform: TargetPlatform.windows));
     addTearDown(() {
       Features.debugUse(null);
-      CatalogPlatform.useTransport(MethodChannelTransport('stillwave/catalog'));
+      CatalogPlatform.useTransport(MethodChannelTransport('aria/catalog'));
     });
     final core = _FakeCore();
     core.onRequest = (r) => [

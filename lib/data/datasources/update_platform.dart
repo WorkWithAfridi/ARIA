@@ -71,12 +71,12 @@ abstract class UpdateInstaller {
 Future<String> fileSha256(io.File file) async =>
     (await crypto.sha256.bind(file.openRead()).first).toString();
 
-/// Android: `stillwave/updates` (`StillwaveUpdater.kt`). The download, the
+/// Android: `aria/updates` (`AriaUpdater.kt`). The download, the
 /// checksum, the signing check and the PackageInstaller session all run in
 /// Kotlin; Dart only follows progress.
 class AndroidUpdateInstaller implements UpdateInstaller {
   AndroidUpdateInstaller([MethodChannel? channel])
-      : _channel = channel ?? const MethodChannel('stillwave/updates') {
+      : _channel = channel ?? const MethodChannel('aria/updates') {
     _channel.setMethodCallHandler(_onCall);
   }
   final MethodChannel _channel;
@@ -117,7 +117,7 @@ class AndroidUpdateInstaller implements UpdateInstaller {
           versionCode: (data['versionCode'] as num?)?.toInt(),
           unsupportedReason: data['releaseSigned'] == true
               ? null
-              : 'This build is not signed with the Stillwave release key, so '
+              : 'This build is not signed with the ARIA release key, so '
                   'it cannot take the official update.');
     } on MissingPluginException {
       return const AppInfo(
@@ -233,7 +233,7 @@ class WindowsUpdateInstaller implements UpdateInstaller {
     final base = io.Platform.environment['LOCALAPPDATA'] ??
         io.Platform.environment['TEMP'] ??
         io.Directory.systemTemp.path;
-    return io.Directory('$base${io.Platform.pathSeparator}Stillwave'
+    return io.Directory('$base${io.Platform.pathSeparator}ARIA'
         '${io.Platform.pathSeparator}updates');
   }
 

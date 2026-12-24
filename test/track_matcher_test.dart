@@ -2,7 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:stillwave/main.dart';
+import 'package:aria/main.dart';
 
 Song _yt(String id, String title, String artist,
         {int seconds = 200, bool explicit = false}) =>

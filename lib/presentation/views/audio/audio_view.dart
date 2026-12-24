@@ -48,7 +48,7 @@ class _EqualizerPageState extends State<EqualizerPage> {
                   ? 'Bypassed · original sound'
                   : state.processingStatus == EqualizerProcessingStatus.active
                       ? Features.current.has(Feature.dspEngine)
-                          ? 'EQ is active · Stillwave DSP with limiter'
+                          ? 'EQ is active · ARIA DSP with limiter'
                           : 'EQ is active on your audio output'
                       : 'Ready when playback starts';
 

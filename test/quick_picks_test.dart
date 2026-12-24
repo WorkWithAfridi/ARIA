@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:stillwave/main.dart';
+import 'package:aria/main.dart';
 
 Song _track(String id, String artist) =>
     Song(id, id, artist, id, Colors.black, Icons.music_note, 180, videoId: id);

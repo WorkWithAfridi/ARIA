@@ -61,7 +61,7 @@ class AndroidWidgetBridge implements WidgetBridge, WidgetPinning {
       return null;
     });
   }
-  static const _channel = MethodChannel('stillwave/widgets');
+  static const _channel = MethodChannel('aria/widgets');
   final _commands = StreamController<WidgetCommand>.broadcast();
   final _pinned = StreamController<String>.broadcast();
 

@@ -1,6 +1,6 @@
 ---
 name: design-qa
-description: Review Stillwave UI changes for Studio token use, theme parity, states, accessibility, motion, responsive layout and regressions, with evidence. Use before committing UI work or when asked to review UI.
+description: Review ARIA UI changes for Studio token use, theme parity, states, accessibility, motion, responsive layout and regressions, with evidence. Use before committing UI work or when asked to review UI.
 ---
 
 # Design QA

@@ -1,7 +1,7 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:stillwave/main.dart';
+import 'package:aria/main.dart';
 
 Widget _shelf() => MaterialApp(
     home: Scaffold(
@@ -151,11 +151,11 @@ void main() {
         theme.iconButtonTheme.style!.overlayColor!.resolve(states);
 
     test('buttons show hover and focus only where a pointer is in use', () {
-      final phone = stillwaveTheme(Brightness.dark);
+      final phone = ariaTheme(Brightness.dark);
       expect(overlay(phone, {WidgetState.hovered}), Colors.transparent);
       expect(overlay(phone, {WidgetState.focused}), Colors.transparent);
 
-      final desktop = stillwaveTheme(Brightness.dark, pointer: true);
+      final desktop = ariaTheme(Brightness.dark, pointer: true);
       expect(overlay(desktop, {WidgetState.hovered})!.a, greaterThan(0));
       expect(overlay(desktop, {WidgetState.focused})!.a,
           greaterThan(overlay(desktop, {WidgetState.hovered})!.a));

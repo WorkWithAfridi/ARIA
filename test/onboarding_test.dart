@@ -2,7 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:stillwave/main.dart';
+import 'package:aria/main.dart';
 
 const _seed = Song('seed', 'My Vibe', 'Favorite Artist', 'My Album',
     Colors.black, Icons.music_note, 180,
@@ -169,7 +169,7 @@ void main() {
     expect(s.intro.state.complete, true);
     final prefs = await SharedPreferences.getInstance();
     expect(prefs.getInt('intro_version'), IntroViewModel.version);
-    expect(prefs.getString('stillwave'), contains('tasteSeed'));
+    expect(prefs.getString('aria'), contains('tasteSeed'));
     expect(s.playing, false);
     await s.close();
   });

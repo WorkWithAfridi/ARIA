@@ -7,14 +7,14 @@
 #
 # Usage: scripts/update_manifest.sh <assets-dir> <tag> <version> <build> <notes-file>
 # Environment:
-#   GITHUB_REPOSITORY    owner/name (default WorkWithAfridi/Stillwave)
+#   GITHUB_REPOSITORY    owner/name (default WorkWithAfridi/ARIA)
 #   UPDATE_SIGNING_KEY   Ed25519 private key in PEM form; without it no .sig is written
 #   UPDATE_ROLLOUT       percent of installs offered the release (default 100)
 #   UPDATE_MIN_SUPPORTED versions below this get a blocking prompt (default none)
 set -euo pipefail
 
 dir=$1; tag=$2; version=$3; build=$4; notes_file=${5:-}
-repo=${GITHUB_REPOSITORY:-WorkWithAfridi/Stillwave}
+repo=${GITHUB_REPOSITORY:-WorkWithAfridi/ARIA}
 base="https://github.com/$repo/releases/download/$tag"
 
 asset() { # <file> [versionCode]
@@ -42,14 +42,14 @@ jq -n \
   --arg notes "$notes" \
   --argjson rollout "${UPDATE_ROLLOUT:-100}" \
   --arg minSupported "${UPDATE_MIN_SUPPORTED:-}" \
-  --argjson universal "$(asset "stillwave-$tag-universal.apk" "$build")" \
-  --argjson arm64 "$(asset "stillwave-$tag-arm64-v8a.apk" "$((2000 + build))")" \
-  --argjson arm32 "$(asset "stillwave-$tag-armeabi-v7a.apk" "$((1000 + build))")" \
-  --argjson x64 "$(asset "stillwave-$tag-x86_64.apk" "$((4000 + build))")" \
-  --argjson installer "$(asset "Stillwave-$version-windows-x64-setup.exe")" \
-  --argjson portable "$(asset "Stillwave-$version-windows-x64.zip")" \
-  --argjson macDmg "$(asset "Stillwave-$version-macos-arm64.dmg")" \
-  --argjson macZip "$(asset "Stillwave-$version-macos-arm64.zip")" \
+  --argjson universal "$(asset "aria-$tag-universal.apk" "$build")" \
+  --argjson arm64 "$(asset "aria-$tag-arm64-v8a.apk" "$((2000 + build))")" \
+  --argjson arm32 "$(asset "aria-$tag-armeabi-v7a.apk" "$((1000 + build))")" \
+  --argjson x64 "$(asset "aria-$tag-x86_64.apk" "$((4000 + build))")" \
+  --argjson installer "$(asset "ARIA-$version-windows-x64-setup.exe")" \
+  --argjson portable "$(asset "ARIA-$version-windows-x64.zip")" \
+  --argjson macDmg "$(asset "ARIA-$version-macos-arm64.dmg")" \
+  --argjson macZip "$(asset "ARIA-$version-macos-arm64.zip")" \
   '{
     schema: 1, version: $version, build: $build, tag: $tag, publishedAt: $published,
     notesUrl: $notesUrl, notes: $notes, rollout: $rollout,

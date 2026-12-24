@@ -25,7 +25,7 @@ below, this section wins.
     about 100 markers of `{startMillis, durationMillis,
     intensityScoreNormalized}`, with the millis as strings. Checked on
     2026-12-20 with a public video id. The bridge method `hook` on
-    `stillwave/catalog` walks the JSON for those keys, so the exact path
+    `aria/catalog` walks the JSON for those keys, so the exact path
     may move without breaking it.
   - Samples browse id: not looked at; not needed.
   - Preload: **a pool of three ExoPlayers instead of
@@ -36,8 +36,8 @@ below, this section wins.
   - Swipe-to-sound latency on the Xiaomi: not measured yet. It needs a device
     session; see "Still to verify".
 - **Playback.**
-  - Android: `StillwavePreviewPlayer.kt` (channels `stillwave/preview` and
-    `stillwave/preview/events`), with the methods `load`, `play`, `pause`,
+  - Android: `AriaPreviewPlayer.kt` (channels `aria/preview` and
+    `aria/preview/events`), with the methods `load`, `play`, `pause`,
     `resume`, `release {keep}` and `stop`. The planned `setFeed`/`play(index)`
     API was not used.
   - Clips are 30 s, with a 350 ms fade in, a 900 ms fade out, an optional
@@ -298,7 +298,7 @@ and no more than 3 cards in a row from one seed.
   be fetched again), and decode artwork at screen size only.
 
 ### 4.8 Playback architecture
-- **Android:** a second, lightweight ExoPlayer, the `StillwavePreviewPlayer`:
+- **Android:** a second, lightweight ExoPlayer, the `AriaPreviewPlayer`:
   - in the playback service process, with no `MediaSession` and no
     notification;
   - it shares the SABR and HTTP data-source factory with the main player, so
@@ -306,7 +306,7 @@ and no more than 3 cards in a row from one seed.
   - it pauses on leaving the tab, the app going to the background, audio-focus
     loss, or a call.
   
-  Channel `stillwave/preview`: `setFeed(items)`, `play(index, startMs)`,
+  Channel `aria/preview`: `setFeed(items)`, `play(index, startMs)`,
   `pause`, plus events for position, ready and error. The main queue and its
   media session are untouched.
 - **Other platforms:** a second `just_audio` player with the same contract
@@ -338,7 +338,7 @@ and no more than 3 cards in a row from one seed.
   preload, on the Xiaomi.
 
 ### E1. Feed and playback (large)
-1. `PreviewEngine` contract: Android `StillwavePreviewPlayer` + channel,
+1. `PreviewEngine` contract: Android `AriaPreviewPlayer` + channel,
    `just_audio` fallback, demo fake.
 2. `ExploreViewModel` with a simple source (radio from top seeds), the seen
    filter, a buffer and pre-resolve.

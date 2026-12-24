@@ -31,8 +31,8 @@ dependencies {
 }
 
 application {
-    mainClass.set("com.workwithafridi.stillwave.desktop.MainKt")
-    applicationName = "stillwave-core"
+    mainClass.set("com.workwithafridi.aria.desktop.MainKt")
+    applicationName = "aria-core"
     applicationDefaultJvmArgs = listOf("-Xmx256m", "-XX:+UseSerialGC", "-XX:TieredStopAtLevel=1")
 }
 

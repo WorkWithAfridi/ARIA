@@ -4,4 +4,4 @@
 DEVELOPMENT_TEAM = YOURTEAMID
 CODE_SIGN_STYLE = Automatic
 // A free team cannot register an ID another team already owns; pick your own:
-// PRODUCT_BUNDLE_IDENTIFIER = com.example.stillwave
+// PRODUCT_BUNDLE_IDENTIFIER = com.example.aria

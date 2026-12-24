@@ -17,7 +17,7 @@ PODS:
   - sqflite_darwin (0.0.4):
     - Flutter
     - FlutterMacOS
-  - StillwaveIOS (0.1.0):
+  - AriaIOS (0.1.0):
     - Flutter
 
 DEPENDENCIES:
@@ -29,7 +29,7 @@ DEPENDENCIES:
   - package_info_plus (from `.symlinks/plugins/package_info_plus/ios`)
   - shared_preferences_foundation (from `.symlinks/plugins/shared_preferences_foundation/darwin`)
   - sqflite_darwin (from `.symlinks/plugins/sqflite_darwin/darwin`)
-  - StillwaveIOS (from `StillwaveIOS`)
+  - AriaIOS (from `AriaIOS`)
 
 EXTERNAL SOURCES:
   audio_session:
@@ -48,8 +48,8 @@ EXTERNAL SOURCES:
     :path: ".symlinks/plugins/shared_preferences_foundation/darwin"
   sqflite_darwin:
     :path: ".symlinks/plugins/sqflite_darwin/darwin"
-  StillwaveIOS:
-    :path: StillwaveIOS
+  AriaIOS:
+    :path: AriaIOS
 
 SPEC CHECKSUMS:
   audio_session: 9bb7f6c970f21241b19f5a3658097ae459681ba0
@@ -60,7 +60,7 @@ SPEC CHECKSUMS:
   package_info_plus: af8e2ca6888548050f16fa2f1938db7b5a5df499
   shared_preferences_foundation: a7c3904f2dedb3701dd1903cb152ef5e7df92422
   sqflite_darwin: 20b2a3a3b70e43edae938624ce550a3cbf66a3d0
-  StillwaveIOS: dd8af9063b9347d7001d8410abbb087b148fb393
+  AriaIOS: dd8af9063b9347d7001d8410abbb087b148fb393
 
 PODFILE CHECKSUM: d01ca07fc4b32f5af4452db036b209a6b889abd3
 

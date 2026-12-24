@@ -5,7 +5,7 @@
 > original research and plan; **Section 7 records what was built and where it
 > differs from the plan** (most importantly: plain `RemoteViews`, not Glance).
 
-Stillwave had no home screen widgets before this work. The plan adds two:
+ARIA had no home screen widgets before this work. The plan adds two:
 - **Now Playing:** shows and controls what is playing.
 - **Start listening:** one tap from the home screen into your music.
 
@@ -20,11 +20,11 @@ and feel) and `docs/HOME_RECOMMENDATIONS.md` (where the picks come from).
 
 What already exists that widgets can build on:
 
-- **`StillwavePlaybackService`** (Media3) owns playback and keeps running
+- **`AriaPlaybackService`** (Media3) owns playback and keeps running
   without the UI. It already handles `PAUSE`, `RESUME` and `STOP` intents. It
   can promote itself to the foreground straight away with a "Starting
   playback" notification.
-- **`StillwaveApplication.playbackEngine`** is a lazily created Flutter
+- **`AriaApplication.playbackEngine`** is a lazily created Flutter
   engine. It survives the activity going away. Touching it from native code
   boots Dart, which restores the session, even with no UI on screen.
 - **Dart owns the queue.** Next and Previous go through
@@ -139,16 +139,16 @@ Every button has a 48 dp touch target and a content description. Text is in
     Android 12+, `GlanceTheme`).
   - Artwork is the hero.
   - The play button container and progress use the artwork seed colour from
-    `TrackThemeViewModel`, as in the app, so it feels like Stillwave and
+    `TrackThemeViewModel`, as in the app, so it feels like ARIA and
     matches the wallpaper.
-  - Before Android 12: Stillwave's own light/dark palette.
+  - Before Android 12: ARIA's own light/dark palette.
 - **Icons:** the same Phosphor light icons, as vector drawables converted
   from the existing SVGs; the liked heart uses `heart-fill`.
 - **Type:** the system font in widgets. Manrope adds weight and Glance can't
   load assets fonts reliably. Use titleSmall/bodySmall-like sizes: 14 sp
   title, 12 sp secondary.
 
-### Widget 1: Now Playing (`StillwaveNowPlayingWidget`)
+### Widget 1: Now Playing (`AriaNowPlayingWidget`)
 
 Default 4×2. Resizable from 2×1 up to the full screen width and 4 rows.
 
@@ -177,7 +177,7 @@ Behaviour:
 - **Empty or offline:** if the last song isn't playable offline, the widget
   shows it greyed out with an "Unavailable offline" subtitle.
 
-### Widget 2: Start listening (`StillwaveStartWidget`)
+### Widget 2: Start listening (`AriaStartWidget`)
 
 Default 4×2. Resizable from 2×2 to 4×4. A grid of one-tap starts, fed by
 Home.
@@ -185,7 +185,7 @@ Home.
 | Size class | Min size (dp) | Cells | Content |
 | --- | --- | --- | --- |
 | **Small grid** | 110 × 110 | 2×2 | 2×2 artwork tiles, no labels |
-| **Row** (default) | 220 × 110 | 4×2 | Header (Stillwave mark, Search, Shuffle liked) · 4 tiles with one-line labels |
+| **Row** (default) | 220 × 110 | 4×2 | Header (ARIA mark, Search, Shuffle liked) · 4 tiles with one-line labels |
 | **Grid** | 220 × 200 | 4×3, 4×4 | Header · 2–3 rows of 4 labelled tiles |
 
 Tile order:
@@ -241,7 +241,7 @@ PlaybackViewModel / Library ◀─command── WidgetCommands ◀──── a
   - `seedColor`;
   - `offline`.
 - **Bridge.** `WidgetPlatform` (`lib/data/datasources/widget_platform.dart`)
-  sends it over a new channel, `stillwave/widgets`.
+  sends it over a new channel, `aria/widgets`.
 - **When it is sent.** Only when the snapshot's identity changes: the track,
   play state, like, the next 4 songs, the Home picks, offline mode or the seed
   colour.
@@ -249,8 +249,8 @@ PlaybackViewModel / Library ◀─command── WidgetCommands ◀──── a
   - Never on progress ticks; the `Chronometer` covers elapsed time.
   - Same rule as `AGENTS.md`: no work on progress events.
 - **Storage.** Native code keeps the last snapshot in its own
-  `stillwave_widgets` SharedPreferences file. Widgets can then render after a
-  reboot or with the process dead. The Flutter `stillwave` blob is
+  `aria_widgets` SharedPreferences file. Widgets can then render after a
+  reboot or with the process dead. The Flutter `aria` blob is
   unchanged, and there are no new Dart persistence fields.
 - **Artwork.** `WidgetArtworkCache` downloads with OkHttp and decodes with
   `inSampleSize` to the display size: 256 px for the card and square, 128 px
@@ -264,7 +264,7 @@ PlaybackViewModel / Library ◀─command── WidgetCommands ◀──── a
 
 - **Play/pause:**
   - `actionStartService(isForegroundService = true)` goes straight to
-    `StillwavePlaybackService` (`RESUME`/`PAUSE`), so it works instantly
+    `AriaPlaybackService` (`RESUME`/`PAUSE`), so it works instantly
     without Dart.
   - If the player has nothing loaded, the service promotes itself, keeps the
     "Starting playback" notification, and forwards *resume* to Dart.
@@ -273,7 +273,7 @@ PlaybackViewModel / Library ◀─command── WidgetCommands ◀──── a
 - **Next, previous, like, play a pick, shuffle liked:**
   - These go through `actionRunCallback` → `WidgetCommands`.
   - With the engine alive, the command goes to Dart at once over
-    `stillwave/widgets`.
+    `aria/widgets`.
   - Otherwise `WidgetCommands` touches `playbackEngine` (booting Dart) and
     stores the command as pending. Dart takes pending commands right after
     `restore()`.
@@ -283,7 +283,7 @@ PlaybackViewModel / Library ◀─command── WidgetCommands ◀──── a
     the existing bootstrap and *transitioning* path without a URL.
 - **Open the app:** `actionStartActivity` with an extra (`open=player`,
   `open=search`, `open=collection:<kind>:<id>`). `MainActivity` hands it to
-  Dart, at launch and on `onNewIntent`, through `stillwave/widgets`, and Dart
+  Dart, at launch and on `onNewIntent`, through `aria/widgets`, and Dart
   navigates.
 - **Optimistic state:** play/pause and like update the stored snapshot and
   the widget immediately. Dart's next snapshot confirms or corrects it.
@@ -315,9 +315,9 @@ PlaybackViewModel / Library ◀─command── WidgetCommands ◀──── a
    - `WidgetStore`, `WidgetArtworkCache` and `WidgetCommands`;
    - `ACTION_PREPARE` in the service;
    - the service marks *paused* on `onDestroy`;
-   - the `stillwave/widgets` bridge, registered in `StillwaveApplication`
+   - the `aria/widgets` bridge, registered in `AriaApplication`
      next to the others.
-4. **`StillwaveNowPlayingWidget`:**
+4. **`AriaNowPlayingWidget`:**
    - the five size classes above;
    - `GlanceTheme` with the seed-colour accent;
    - Phosphor vector drawables;
@@ -329,7 +329,7 @@ PlaybackViewModel / Library ◀─command── WidgetCommands ◀──── a
    - `dart analyze`, the test suite and `assembleDebug`;
    - on the Xiaomi: add, resize through every class, play/pause/next/like
      with the app open, in the background, and after
-     `adb shell am kill com.workwithafridi.stillwave`;
+     `adb shell am kill com.workwithafridi.aria`;
    - a Pixel emulator (API 36) for the Pixel-launcher sizes;
    - the cold-start delay, measured.
 
@@ -337,7 +337,7 @@ PlaybackViewModel / Library ◀─command── WidgetCommands ◀──── a
 
 1. Picks in the snapshot: resume, Quick picks, collections, mix; deduped,
    capped at 12, offline-aware.
-2. `StillwaveStartWidget` with three size classes (`LazyVerticalGrid`).
+2. `AriaStartWidget` with three size classes (`LazyVerticalGrid`).
 3. Commands:
    - play a song with Quick picks as context;
    - shuffle liked;
@@ -398,7 +398,7 @@ per size class, picked from the size the launcher reports in dp.
 
 Dart:
 - `lib/data/datasources/widget_platform.dart`: `WidgetBridge`,
-  `AndroidWidgetBridge` (channel `stillwave/widgets`: `update`, `takePending`,
+  `AndroidWidgetBridge` (channel `aria/widgets`: `update`, `takePending`,
   `pin`; native calls `command`).
 - `lib/app/session/widget_sync.dart`: `widgetSnapshot` (pure projection) and
   `WidgetSync` (debounced, change-only; runs commands; position ticks are
@@ -409,7 +409,7 @@ Dart:
 - Settings → Home screen widgets (`WidgetsPage`) pins either widget with
   `requestPinAppWidget`.
 
-Kotlin (`android/.../stillwave/widgets/`):
+Kotlin (`android/.../aria/widgets/`):
 - `WidgetStore` (snapshot, play state, per-widget config), `WidgetUpdater`
   (conflated redraw, art from disk first then network), `WidgetRenderer`
   (layouts per size, tile grid, contrast-safe accent), `WidgetArtworkCache`,
@@ -436,7 +436,7 @@ the reported size and centred.
 - **Config screen** (`WidgetConfigActivity`, reconfigurable and optional):
   Start listening shows For you, Liked songs, Downloads or Playlists; Now
   Playing can use the cover colour for buttons or the system accent. Choices are
-  stored per widget id in `stillwave_widgets` and removed in `onDeleted`.
+  stored per widget id in `aria_widgets` and removed in `onDeleted`.
 - **Generated previews:** `setWidgetPreview` on Android 15+, drawn once per app
   update from the real layouts with sample content. Older versions use the
   static `previewLayout`.

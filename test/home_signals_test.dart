@@ -4,7 +4,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:stillwave/main.dart';
+import 'package:aria/main.dart';
 
 Song _t(String id, String artist) =>
     Song('yt:$id', id, artist, '$id album', Colors.black, Icons.music_note, 180,
@@ -100,7 +100,7 @@ Future<MusicSession> _session(
   Map<String, Object?> extra = const {},
 }) async {
   SharedPreferences.setMockInitialValues({
-    'stillwave': jsonEncode({
+    'aria': jsonEncode({
       'catalog': [for (final song in catalog) song.toJson()],
       'playCounts': playCounts,
       'recentlyPlayed': [for (final song in recent) song.id],
@@ -547,7 +547,7 @@ void main() {
 
     test('snapshots from before the event log still load', () async {
       SharedPreferences.setMockInitialValues({
-        'stillwave': jsonEncode({
+        'aria': jsonEncode({
           'playCounts': {'glass': 3},
           'recentlyPlayed': ['glass'],
           'likes': ['glass'],
@@ -581,7 +581,7 @@ void main() {
           catalog: [liked, ...many], likes: [liked]);
       await s.save();
       final prefs = await SharedPreferences.getInstance();
-      final saved = (jsonDecode(prefs.getString('stillwave')!)
+      final saved = (jsonDecode(prefs.getString('aria')!)
           as Map<String, dynamic>)['catalog'] as List;
       final ids = saved.map((row) => (row as Map)['id']).toList();
       expect(ids, contains(liked.id));
@@ -599,7 +599,7 @@ void main() {
       s.hideTrack(song);
       s.hideArtist(song);
       await tester.pumpWidget(MaterialApp(
-          theme: stillwaveTheme(Brightness.dark),
+          theme: ariaTheme(Brightness.dark),
           home: Scaffold(body: HiddenRecommendationsPage(s: s))));
       await tester.pump();
       expect(find.text('Quiet Artist'), findsOneWidget);

@@ -1,6 +1,6 @@
 # AI agent setup
 
-Stillwave keeps one shared codebase guide and a few narrow agent profiles so assistants can work in parallel without each inventing a different architecture.
+ARIA keeps one shared codebase guide and a few narrow agent profiles so assistants can work in parallel without each inventing a different architecture.
 
 ## Files
 

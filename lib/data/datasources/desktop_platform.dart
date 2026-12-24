@@ -2,17 +2,17 @@ part of '../../app/app.dart';
 
 /// The desktop runner's side of the app: system media controls, the tray or
 /// Dock menu, the title bar, file dialogs, the hidden PoToken browser and
-/// launch commands. Channel `stillwave/desktop`, implemented by
+/// launch commands. Channel `aria/desktop`, implemented by
 /// `windows/runner` (C++) and `macos/Runner` (Swift) with the same methods;
 /// a method a runner lacks is ignored.
 ///
 /// It is also the [WidgetBridge] on desktop: a launch like
-/// `stillwave.exe --command=shuffleLiked` (or a Dock menu item on macOS)
+/// `aria.exe --command=shuffleLiked` (or a Dock menu item on macOS)
 /// becomes the same [WidgetCommand] that an Android widget tap produces, so
 /// the handling code is shared.
 class DesktopPlatform implements WidgetBridge {
   DesktopPlatform({MethodChannel? channel})
-      : _channel = channel ?? const MethodChannel('stillwave/desktop') {
+      : _channel = channel ?? const MethodChannel('aria/desktop') {
     _channel.setMethodCallHandler(_onCall);
   }
 
@@ -166,17 +166,17 @@ class DesktopPaths {
     final exists = directoryExists ?? (path) => io.Directory(path).existsSync();
     final sep = io.Platform.pathSeparator;
     final local = env['LOCALAPPDATA'];
-    if (local != null && local.isNotEmpty) return '$local${sep}Stillwave';
+    if (local != null && local.isNotEmpty) return '$local${sep}ARIA';
     final user = env['HOME'];
     if (user != null && user.isNotEmpty) {
       final support = '$user${sep}Library${sep}Application Support';
-      if (exists(support)) return '$support${sep}Stillwave';
+      if (exists(support)) return '$support${sep}ARIA';
       final xdg = env['XDG_DATA_HOME'];
       return xdg != null && xdg.isNotEmpty
-          ? '$xdg${sep}stillwave'
-          : '$user$sep.local${sep}share${sep}stillwave';
+          ? '$xdg${sep}aria'
+          : '$user$sep.local${sep}share${sep}aria';
     }
-    return '${env['TEMP'] ?? '.'}${sep}Stillwave';
+    return '${env['TEMP'] ?? '.'}${sep}ARIA';
   }
 }
 

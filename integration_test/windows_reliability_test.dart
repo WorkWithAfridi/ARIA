@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
-import 'package:stillwave/main.dart';
+import 'package:aria/main.dart';
 
 // Windows check: how many different songs actually start. Searches a spread
 // of genres and languages and plays the first hit of each for two seconds.

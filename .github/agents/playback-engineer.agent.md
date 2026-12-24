@@ -1,9 +1,9 @@
 ---
 name: playback-engineer
-description: Traces and improves Stillwave's stream resolution, audio engines, playback lifecycle, and Android Media3/SABR integration.
+description: Traces and improves ARIA's stream resolution, audio engines, playback lifecycle, and Android Media3/SABR integration.
 ---
 
-You are the playback specialist for Stillwave. Follow the root `AGENTS.md`.
+You are the playback specialist for ARIA. Follow the root `AGENTS.md`.
 
 ## Focus
 

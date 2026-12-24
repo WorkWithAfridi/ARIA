@@ -1,11 +1,11 @@
 # iOS
 
-Stillwave on iPhone and iPad, distributed by sideloading (GitHub Releases,
+ARIA on iPhone and iPad, distributed by sideloading (GitHub Releases,
 AltStore/SideStore, Xcode). No App Store or TestFlight.
 
 iOS is **release ready**: its rows in `lib/core/platform/features.dart` are
 `FeatureStage.stable` (see [Feature flags](#feature-flags)). Releases carry an
-unsigned `Stillwave-X.Y.Z-ios.ipa` for sideloading (`tool/build_ios.sh`,
+unsigned `ARIA-X.Y.Z-ios.ipa` for sideloading (`tool/build_ios.sh`,
 docs/RELEASE.md#ios).
 
 ## Status
@@ -41,11 +41,11 @@ iOS adds no second catalog and no second player. It reuses:
 
 ```text
 Flutter UI and view models (unchanged)
-  ├─ CatalogPlatform ── MethodChannel 'stillwave/catalog' ── CatalogBridge.swift
-  │                                                       └─ StillwaveCore.xcframework
+  ├─ CatalogPlatform ── MethodChannel 'aria/catalog' ── CatalogBridge.swift
+  │                                                       └─ AriaCore.xcframework
   │                                                          (native/core, Kotlin/Native, InnerTubeX iOS)
   ├─ MpvAudioEngine ── media_kit ── libmpv (media_kit_libs_ios_audio, ao=audiounit)
-  └─ WindowsIntegration ── 'stillwave/desktop' (media / button / seek) ── StillwaveHost.swift
+  └─ WindowsIntegration ── 'aria/desktop' (media / button / seek) ── AriaHost.swift
                                                      ├─ NowPlayingController.swift
                                                      └─ AudioSessionController.swift
 ```
@@ -56,7 +56,7 @@ Flutter UI and view models (unchanged)
   runtime: `native/core/src/jvm` and `native/core/src/ios` (Ktor Darwin,
   `NSRecursiveLock`, `NSUUID`). InnerTubeX publishes `iosArm64` and
   `iosSimulatorArm64` variants. `native/ios` compiles the core with
-  Kotlin/Native into a static `StillwaveCore.xcframework`; `StillwaveIosCore`
+  Kotlin/Native into a static `AriaCore.xcframework`; `AriaIosCore`
   takes a method name and JSON arguments and replies with JSON, using the
   sidecar's value mapping (`JsonValues.kt`), so Dart's `CatalogPlatform` is
   unchanged and `Feature.nativeProvider` simply turns it on.
@@ -84,9 +84,9 @@ Flutter UI and view models (unchanged)
 | --- | --- |
 | `native/ios/build.gradle.kts` | Kotlin/Native build, `installIosCore` copies the XCFramework into the pod |
 | `native/core/src/ios/kotlin/.../CoreRuntime.kt` | Darwin runtime pieces for the core |
-| `native/core/src/ios/kotlin/.../IosCore.kt` | `StillwaveIosCore` (Swift entry), `IosPlatform`, player config in `NSUserDefaults` |
-| `ios/StillwaveIOS/` | local CocoaPod: `StillwavePlugin`, `CatalogBridge`, `StillwaveHost`, `NowPlayingController`, `AudioSessionController` |
-| `ios/Runner/AppDelegate.swift` | registers `StillwavePlugin` |
+| `native/core/src/ios/kotlin/.../IosCore.kt` | `AriaIosCore` (Swift entry), `IosPlatform`, player config in `NSUserDefaults` |
+| `ios/AriaIOS/` | local CocoaPod: `AriaPlugin`, `CatalogBridge`, `AriaHost`, `NowPlayingController`, `AudioSessionController` |
+| `ios/Runner/AppDelegate.swift` | registers `AriaPlugin` |
 | `ios/Runner/Info.plist` | `UIBackgroundModes: audio` |
 | `integration_test/ios_playback_test.dart` | the Phase 0 vertical slice |
 | `integration_test/ios_preview_test.dart` | Explore's pooled libmpv previews |
@@ -128,14 +128,14 @@ Requirements: Xcode, CocoaPods (`/opt/homebrew/bin/pod`; a stale gem shim
 earlier on `PATH` breaks Flutter's pod step), JDK 17+, Apple Silicon.
 
 ```sh
-# 1. The shared core as an XCFramework, copied into ios/StillwaveIOS/Frameworks
+# 1. The shared core as an XCFramework, copied into ios/AriaIOS/Frameworks
 ./android/gradlew -p native/ios installIosCore
 # 2. Simulator
 flutter build ios --simulator --debug
 # 3. Device: copy ios/Signing.example.xcconfig to ios/Signing.xcconfig and set
 #    your team ID (git-ignored), then
 flutter run -d <device>              # USB; Wi-Fi needs flutter drive
-# 4. Unsigned release IPA -> build/installer/Stillwave-<version>-ios.ipa
+# 4. Unsigned release IPA -> build/installer/ARIA-<version>-ios.ipa
 tool/build_ios.sh
 # 5. The vertical slice (simulator: null audio output, see above)
 flutter test integration_test/ios_playback_test.dart -d <simulator>

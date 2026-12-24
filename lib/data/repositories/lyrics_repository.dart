@@ -72,10 +72,10 @@ class LyricsRepository {
     });
     try {
       final response = await (_client?.get(uri, headers: const {
-                'User-Agent': 'Stillwave/1.0 (lyrics display)'
+                'User-Agent': 'ARIA/1.0 (lyrics display)'
               }) ??
               http.get(uri, headers: const {
-                'User-Agent': 'Stillwave/1.0 (lyrics display)'
+                'User-Agent': 'ARIA/1.0 (lyrics display)'
               }))
           .timeout(const Duration(seconds: 8));
       if (response.statusCode != 200) return null;

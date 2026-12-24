@@ -1,4 +1,4 @@
-Stillwave MP3 conversion uses FFmpegKit Audio 8.1.9 (unmodified shared libraries),
+ARIA MP3 conversion uses FFmpegKit Audio 8.1.9 (unmodified shared libraries),
 including FFmpeg and the LAME MP3 encoder.
 
 Artifact: dev.ffmpegkit-maintained:ffmpeg-kit-audio:8.1.9

@@ -59,7 +59,7 @@ Checked in the `innertubex-android` API jar:
 | `moodsAndGenres()` | A browse page of genre and mood tiles. Fills the Search empty state with real categories instead of hard-coded names. Each tile opens with `browsePage(browseId, params)`, already used by chips. |
 | `charts()` | Already used on Home; can be a "Top charts" tile on the Search empty state. |
 | `lyrics` / `syncedLyrics` | Already used by the player. Not needed for search. |
-| Account calls (`likeVideo`, `createPlaylist`, `addToPlaylist`, …) | Need a signed-in account. Out of scope: Stillwave is account-less. |
+| Account calls (`likeVideo`, `createPlaylist`, `addToPlaylist`, …) | Need a signed-in account. Out of scope: ARIA is account-less. |
 
 ## 5. Plan
 

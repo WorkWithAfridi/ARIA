@@ -1,9 +1,9 @@
 ---
 name: flutter-ui
-description: Implement Stillwave Flutter screens and widgets on the Studio theme adapter without breaking ViewModels, selectors, layouts or tests. Use when editing files under lib/presentation, lib/core/theme or lib/core/motion.
+description: Implement ARIA Flutter screens and widgets on the Studio theme adapter without breaking ViewModels, selectors, layouts or tests. Use when editing files under lib/presentation, lib/core/theme or lib/core/motion.
 ---
 
-# Flutter UI in Stillwave
+# Flutter UI in ARIA
 
 Read `CLAUDE.md` (single-library `part` structure), `docs/ARCHITECTURE.md`
 (UI rules), `docs/design/DESIGN_SYSTEM.md`, and the feature doc for the screen

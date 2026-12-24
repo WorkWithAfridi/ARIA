@@ -24,7 +24,7 @@ jobs:
       # Stale tests are tracked in docs/WINDOWS.md; the platform and desktop
       # suites below must stay green.
       - run: >
-          flutter test --dart-define=STILLWAVE_DEMO=true
+          flutter test --dart-define=ARIA_DEMO=true
           test/platform_features_test.dart test/platform_guard_test.dart
           test/af_chain_test.dart test/desktop_shell_test.dart
           test/windows_platform_test.dart test/desktop_downloads_test.dart
@@ -58,6 +58,6 @@ jobs:
       - run: pwsh tool/build_windows.ps1
       - uses: actions/upload-artifact@v4
         with:
-          name: stillwave-windows
+          name: aria-windows
           path: build/windows/x64/runner/Release
           retention-days: 7

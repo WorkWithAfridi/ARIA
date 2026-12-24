@@ -1,4 +1,4 @@
-rootProject.name = "stillwave-ios-core"
+rootProject.name = "aria-ios-core"
 
 pluginManagement {
     repositories { gradlePluginPortal(); mavenCentral(); google() }

@@ -4,7 +4,7 @@ import 'dart:typed_data';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:stillwave/main.dart';
+import 'package:aria/main.dart';
 
 void main() {
   late HttpServer server;
@@ -138,7 +138,7 @@ void main() {
   test('encodes to MP3 with ffmpeg when it is installed', () async {
     final ffmpeg = locateFfmpeg();
     if (ffmpeg == null) {
-      markTestSkipped('No ffmpeg.exe (set STILLWAVE_FFMPEG).');
+      markTestSkipped('No ffmpeg.exe (set ARIA_FFMPEG).');
       return;
     }
     // A real WAV is needed for ffmpeg to decode; serve one.
@@ -208,10 +208,10 @@ void main() {
   test('saves the original Opus with ffmpeg when it is installed', () async {
     final ffmpeg = locateFfmpeg();
     if (ffmpeg == null) {
-      markTestSkipped('No ffmpeg.exe (set STILLWAVE_FFMPEG).');
+      markTestSkipped('No ffmpeg.exe (set ARIA_FFMPEG).');
       return;
     }
-    final scratch = Directory.systemTemp.createTempSync('stillwave-opus-');
+    final scratch = Directory.systemTemp.createTempSync('aria-opus-');
     addTearDown(() => scratch.deleteSync(recursive: true));
     final source = '${scratch.path}${Platform.pathSeparator}source.webm';
     final made = await Process.run(ffmpeg, [

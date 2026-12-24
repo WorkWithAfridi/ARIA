@@ -264,19 +264,23 @@ class _AnimatedTabStackState extends State<AnimatedTabStack>
       });
 }
 
-/// The Stillwave app icon (dark tile, lime bars) with rounded corners, used
-/// for the splash, onboarding and loading states. Corner radius follows the
-/// platform launcher shape (~22.5% of the size).
+/// The ARIA app icon (the monogram, paper on ink; ink on paper in the light
+/// theme) with rounded corners, used for the splash, onboarding and loading
+/// states. Corner radius follows the platform launcher shape (~22.5% of the
+/// size).
 class BrandIcon extends StatelessWidget {
   const BrandIcon({super.key, this.size = 64});
   final double size;
   @override
   Widget build(BuildContext context) => Semantics(
-      label: 'Stillwave',
+      label: 'ARIA',
       image: true,
       child: ClipRRect(
           borderRadius: BorderRadius.circular(size * .225),
-          child: Image.asset('assets/brand/stillwave-icon.png',
+          child: Image.asset(
+              Theme.of(context).brightness == Brightness.light
+                  ? 'assets/brand/aria-icon-light.png'
+                  : 'assets/brand/aria-icon.png',
               width: size,
               height: size,
               fit: BoxFit.cover,
@@ -293,7 +297,7 @@ class WaveMark extends StatelessWidget {
   /// Defaults to the foreground colour.
   final Color? color;
   Widget _bars(BuildContext context, double growth) => Semantics(
-      label: 'Stillwave',
+      label: 'ARIA',
       image: true,
       child: SizedBox(
           width: size,

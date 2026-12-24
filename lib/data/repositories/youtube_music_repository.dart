@@ -437,7 +437,7 @@ class YoutubeMusicRepository
   }
 
   String _streamCacheKey(String trackId) =>
-      'stillwave.audio_sources.v1.${Uri.encodeComponent(trackId)}';
+      'aria.audio_sources.v1.${Uri.encodeComponent(trackId)}';
 
   Future<String?> _findMatchingUpload(Song song) async {
     var recording = song;

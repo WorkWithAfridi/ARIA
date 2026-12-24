@@ -1,5 +1,5 @@
 {
-  "name": "Stillwave Studio",
+  "name": "ARIA Studio",
   "extends": "Afridi Studio 1.0.0",
   "version": "1.0.0",
   "unit": "logical",
@@ -60,7 +60,7 @@
       "primary": "#F5F5F5",
       "onPrimary": "#080808",
       "focus": "#F5F5F5",
-      "positiveText": "#70D991",
+      "positiveText": "#F5F5F5",
       "negativeText": "#F08A82",
       "warningText": "#E8B04F",
       "infoText": "#8FB3D9",
@@ -82,7 +82,7 @@
       "primary": "#161616",
       "onPrimary": "#FFFFFF",
       "focus": "#161616",
-      "positiveText": "#1A7F45",
+      "positiveText": "#161616",
       "negativeText": "#B8352E",
       "warningText": "#8A5B00",
       "infoText": "#3B5B7E",
@@ -95,11 +95,11 @@
     "use": "Logo artwork and the Android widget's fallback seed only; never an interface accent"
   },
   "overrides": [
-    { "token": "themes.dark.*", "upstream": "#101110 canvas, #1C1E1C surface, #F2F4F1 text", "stillwave": "Studio Obsidian neutral blacks", "reason": "Music: black-dominant, artwork-led; see DESIGN_DECISIONS.md D2" },
-    { "token": "themes.light.surfaceElevated/surfaceInteractive", "upstream": "surfaceSubtle #E9EBE8", "stillwave": "#FAFAFA elevated, #E9EBE8 interactive", "reason": "Separate elevated and interactive steps for sheets vs fills" },
-    { "token": "themes.*.focus", "upstream": "#345B46 / #A1C9AA (forest)", "stillwave": "foreground", "reason": "Monochrome shell; focus ring is 2 px foreground with canvas gap" },
-    { "token": "themes.dark.borderStrong", "upstream": "#778078", "stillwave": "#737373", "reason": "Neutral; 3.3:1 on interactive, 4.0:1 on surface" },
-    { "token": "layout.contentMax", "upstream": 1280, "stillwave": 1120, "reason": "Existing Stillwave content width kept" },
-    { "token": "typography.scale.row/rowSubtitle", "upstream": "not defined", "stillwave": "15/22, 13/18", "reason": "Dense song rows between body and secondary" }
+    { "token": "themes.dark.*", "upstream": "#101110 canvas, #1C1E1C surface, #F2F4F1 text", "aria": "Studio Obsidian neutral blacks", "reason": "Music: black-dominant, artwork-led; see DESIGN_DECISIONS.md D2" },
+    { "token": "themes.light.surfaceElevated/surfaceInteractive", "upstream": "surfaceSubtle #E9EBE8", "aria": "#FAFAFA elevated, #E9EBE8 interactive", "reason": "Separate elevated and interactive steps for sheets vs fills" },
+    { "token": "themes.*.focus", "upstream": "#345B46 / #A1C9AA (forest)", "aria": "foreground", "reason": "Monochrome shell; focus ring is 2 px foreground with canvas gap" },
+    { "token": "themes.dark.borderStrong", "upstream": "#778078", "aria": "#737373", "reason": "Neutral; 3.3:1 on interactive, 4.0:1 on surface" },
+    { "token": "layout.contentMax", "upstream": 1280, "aria": 1120, "reason": "Existing ARIA content width kept" },
+    { "token": "typography.scale.row/rowSubtitle", "upstream": "not defined", "aria": "15/22, 13/18", "reason": "Dense song rows between body and secondary" }
   ]
 }

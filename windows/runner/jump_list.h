@@ -1,7 +1,7 @@
 #ifndef RUNNER_JUMP_LIST_H_
 #define RUNNER_JUMP_LIST_H_
 
-// Taskbar jump list: tasks that start (or reach the running) Stillwave with a
+// Taskbar jump list: tasks that start (or reach the running) ARIA with a
 // launch argument, handled by the same path as a second instance.
 // Returns false when the shell refused. Safe to call again; it rebuilds.
 bool BuildJumpList();

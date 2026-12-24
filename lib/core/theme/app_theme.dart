@@ -1,6 +1,6 @@
 part of '../../app/app.dart';
 
-/// The Stillwave Studio theme (docs/design/DESIGN_SYSTEM.md).
+/// The ARIA Studio theme (docs/design/DESIGN_SYSTEM.md).
 ///
 /// The palette is monochrome and never follows the artwork: [seedColor] only
 /// sets [StudioColors.ambient], which the player and collection headers use
@@ -9,7 +9,7 @@ part of '../../app/app.dart';
 /// scale (docs/DESKTOP_COMPACT.md); [touch] steps its rows and targets back
 /// up for a finger on a desktop window. [pointer] adds hover and focus
 /// overlays for a mouse and keyboard.
-ThemeData stillwaveTheme(Brightness brightness,
+ThemeData ariaTheme(Brightness brightness,
     {Color? seedColor,
     bool ambience = true,
     bool pointer = false,

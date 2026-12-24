@@ -123,7 +123,7 @@ part 'session/windows_integration.dart';
 /// Artwork is fetched once and reused across screens and app launches.
 /// A bounded object count and expiry keep the cache from growing indefinitely.
 final CacheManager artworkCacheManager = CacheManager(Config(
-  'stillwave-artwork-v1',
+  'aria-artwork-v1',
   stalePeriod: const Duration(days: 21),
   maxNrOfCacheObjects: 180,
 ));
@@ -152,26 +152,26 @@ void main([List<String> arguments = const []]) {
   PaintingBinding.instance.imageCache
     ..maximumSize = 180
     ..maximumSizeBytes = 48 << 20;
-  const demo = bool.fromEnvironment('STILLWAVE_DEMO');
+  const demo = bool.fromEnvironment('ARIA_DEMO');
   if (!demo) {
     initializePlatformRuntime();
     DesktopPlatform.instance.setLaunchArguments(arguments);
   }
-  runApp(StillwaveApp(session: demo ? MusicSession() : MusicSession.live()));
+  runApp(AriaApp(session: demo ? MusicSession() : MusicSession.live()));
 }
 
-/// The brand green: the Android widget's seed when no artwork colour is
-/// known. Never an interface accent (docs/design/DESIGN_DECISIONS.md).
+/// The brand ink: the Android widget's seed when no artwork colour is known,
+/// so widgets stay neutral (docs/design/DESIGN_DECISIONS.md D6).
 const defaultThemeSeedColor = StudioPalette.brand;
 
-class StillwaveApp extends StatefulWidget {
-  const StillwaveApp({super.key, this.session});
+class AriaApp extends StatefulWidget {
+  const AriaApp({super.key, this.session});
   final MusicSession? session;
   @override
-  State<StillwaveApp> createState() => _StillwaveAppState();
+  State<AriaApp> createState() => _AriaAppState();
 }
 
-class _StillwaveAppState extends State<StillwaveApp> {
+class _AriaAppState extends State<AriaApp> {
   late final state = widget.session ?? MusicSession();
   late final trackTheme = TrackThemeViewModel(state.playback, state.preferences);
   final _navigatorKey = GlobalKey<NavigatorState>();
@@ -272,7 +272,7 @@ class _StillwaveAppState extends State<StillwaveApp> {
 
   ThemeData _theme(
           Brightness brightness, Color? seed, bool ambience, bool touch) =>
-      stillwaveTheme(brightness,
+      ariaTheme(brightness,
           seedColor: seed,
           ambience: ambience,
           pointer: Features.current.has(Feature.desktopInput),
@@ -300,7 +300,7 @@ class _StillwaveAppState extends State<StillwaveApp> {
                         _desktopHistory,
                     ],
                     debugShowCheckedModeBanner: false,
-                    title: 'Stillwave',
+                    title: 'ARIA',
                     themeMode: preferences.theme,
                     theme: _theme(Brightness.light, seed, ambience, touch),
                     darkTheme: _theme(Brightness.dark, seed, ambience, touch),

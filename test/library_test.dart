@@ -2,7 +2,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:stillwave/main.dart';
+import 'package:aria/main.dart';
 
 void main() {
   test('preferences and collections survive restart', () async {
@@ -66,7 +66,7 @@ void main() {
     s.addPlaylistTrack('Night drive', songs[1]);
     await tester.pumpWidget(MaterialApp(
         debugShowCheckedModeBanner: false,
-        theme: stillwaveTheme(Brightness.light),
+        theme: ariaTheme(Brightness.light),
         home: PlaylistList(s: s)));
     await tester.tap(find.text('Night drive'));
     await tester.pumpAndSettle();

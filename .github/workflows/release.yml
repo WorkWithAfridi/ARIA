@@ -111,7 +111,7 @@ jobs:
           git-cliff --config cliff.toml --tag "$TAG" --output CHANGELOG.md
           git add pubspec.yaml CHANGELOG.md
           git commit -m "chore(release): $TAG"
-          git tag -a "$TAG" -m "Stillwave $TAG"
+          git tag -a "$TAG" -m "ARIA $TAG"
 
       - name: Skip
         if: steps.plan.outputs.mode == 'skip'
@@ -131,14 +131,14 @@ jobs:
             echo
             echo "### Install"
             echo
-            echo "- Android: \`stillwave-$TAG-arm64-v8a.apk\` for most phones, or \`stillwave-$TAG-universal.apk\`."
-            echo "- Google Play: \`stillwave-$TAG.aab\` (build $BUILD)."
-            echo "- Windows x64: run \`Stillwave-$VERSION-windows-x64-setup.exe\`, or extract \`Stillwave-$VERSION-windows-x64.zip\` and run \`stillwave.exe\`."
-            echo "- macOS (Apple Silicon): open \`Stillwave-$VERSION-macos-arm64.dmg\` and drag Stillwave to Applications, or unzip \`Stillwave-$VERSION-macos-arm64.zip\`."
+            echo "- Android: \`aria-$TAG-arm64-v8a.apk\` for most phones, or \`aria-$TAG-universal.apk\`."
+            echo "- Google Play: \`aria-$TAG.aab\` (build $BUILD)."
+            echo "- Windows x64: run \`ARIA-$VERSION-windows-x64-setup.exe\`, or extract \`ARIA-$VERSION-windows-x64.zip\` and run \`aria.exe\`."
+            echo "- macOS (Apple Silicon): open \`ARIA-$VERSION-macos-arm64.dmg\` and drag ARIA to Applications, or unzip \`ARIA-$VERSION-macos-arm64.zip\`."
             if [[ "$MACOS_NOTARIZED" != true ]]; then
-              echo "  This build is not notarized yet, so macOS blocks the first launch. Click Done on the warning, then go to System Settings → Privacy & Security and click Open Anyway next to Stillwave (on macOS 14 or older, right-click the app and choose Open)."
+              echo "  This build is not notarized yet, so macOS blocks the first launch. Click Done on the warning, then go to System Settings → Privacy & Security and click Open Anyway next to ARIA (on macOS 14 or older, right-click the app and choose Open)."
             fi
-            echo "- iOS / iPadOS: sideload \`Stillwave-$VERSION-ios.ipa\` with AltStore, SideStore or Sideloadly. It is unsigned; the tool signs it with your Apple ID (free accounts need a reinstall every 7 days)."
+            echo "- iOS / iPadOS: sideload \`ARIA-$VERSION-ios.ipa\` with AltStore, SideStore or Sideloadly. It is unsigned; the tool signs it with your Apple ID (free accounts need a reinstall every 7 days)."
             echo "- Verify downloads with \`SHA256SUMS.txt\`."
             echo
             echo "**Full changelog:** [CHANGELOG.md]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/blob/$TAG/CHANGELOG.md)"
@@ -176,7 +176,7 @@ jobs:
 
       - name: Require production signing
         run: |
-          if [ -z "${STILLWAVE_SIGNING_DIR:-}" ]; then
+          if [ -z "${ARIA_SIGNING_DIR:-}" ]; then
             echo "::error::Release builds need the ANDROID_KEYSTORE_* secrets."
             exit 1
           fi
@@ -194,11 +194,11 @@ jobs:
         run: |
           mkdir dist
           out=build/app/outputs
-          cp dist-universal.apk "dist/stillwave-$TAG-universal.apk"
+          cp dist-universal.apk "dist/aria-$TAG-universal.apk"
           for abi in arm64-v8a armeabi-v7a x86_64; do
-            cp "$out/flutter-apk/app-$abi-release.apk" "dist/stillwave-$TAG-$abi.apk"
+            cp "$out/flutter-apk/app-$abi-release.apk" "dist/aria-$TAG-$abi.apk"
           done
-          cp "$out/bundle/release/app-release.aab" "dist/stillwave-$TAG.aab"
+          cp "$out/bundle/release/app-release.aab" "dist/aria-$TAG.aab"
       - uses: actions/upload-artifact@v4
         with:
           name: release-package-android
@@ -208,7 +208,7 @@ jobs:
 
       - name: Clean up signing files
         if: always()
-        run: rm -rf "$RUNNER_TEMP/stillwave-signing"
+        run: rm -rf "$RUNNER_TEMP/aria-signing"
 
   windows:
     needs: plan
@@ -239,8 +239,8 @@ jobs:
           pwsh -NoProfile -File tool/build_windows.ps1 -Installer -Zip
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $packages = @(
-            "build/installer/Stillwave-$env:VERSION-windows-x64-setup.exe"
-            "build/installer/Stillwave-$env:VERSION-windows-x64.zip"
+            "build/installer/ARIA-$env:VERSION-windows-x64-setup.exe"
+            "build/installer/ARIA-$env:VERSION-windows-x64.zip"
           )
           foreach ($package in $packages) {
             if ((Get-Item -LiteralPath $package -ErrorAction Stop).Length -eq 0) {
@@ -287,17 +287,17 @@ jobs:
         if: env.MACOS_CERT_P12_BASE64 != '' && env.MACOS_SIGN_IDENTITY != ''
         run: |
           set -euo pipefail
-          keychain="$RUNNER_TEMP/stillwave-signing.keychain-db"
+          keychain="$RUNNER_TEMP/aria-signing.keychain-db"
           password=$(openssl rand -hex 16)
-          echo "$MACOS_CERT_P12_BASE64" | base64 --decode > "$RUNNER_TEMP/stillwave-cert.p12"
+          echo "$MACOS_CERT_P12_BASE64" | base64 --decode > "$RUNNER_TEMP/aria-cert.p12"
           security create-keychain -p "$password" "$keychain"
           security set-keychain-settings -lut 21600 "$keychain"
           security unlock-keychain -p "$password" "$keychain"
-          security import "$RUNNER_TEMP/stillwave-cert.p12" -k "$keychain" -P "$MACOS_CERT_PASSWORD" \
+          security import "$RUNNER_TEMP/aria-cert.p12" -k "$keychain" -P "$MACOS_CERT_PASSWORD" \
             -T /usr/bin/codesign -T /usr/bin/security
           security set-key-partition-list -S apple-tool:,apple: -s -k "$password" "$keychain"
           security list-keychains -d user -s "$keychain" $(security list-keychains -d user | tr -d '"')
-          rm -f "$RUNNER_TEMP/stillwave-cert.p12"
+          rm -f "$RUNNER_TEMP/aria-cert.p12"
           echo "SIGNED=true" >> "$GITHUB_ENV"
 
       - name: Build and verify macOS packages
@@ -311,11 +311,11 @@ jobs:
           # Without the certificate the script signs ad-hoc.
           [[ "${SIGNED:-}" == true ]] || unset MACOS_SIGN_IDENTITY
           tool/build_macos.sh --dmg --zip
-          for package in "build/installer/Stillwave-$VERSION-macos-arm64.dmg" \
-                         "build/installer/Stillwave-$VERSION-macos-arm64.zip"; do
+          for package in "build/installer/ARIA-$VERSION-macos-arm64.dmg" \
+                         "build/installer/ARIA-$VERSION-macos-arm64.zip"; do
             [[ -s "$package" ]] || { echo "::error::Empty or missing macOS package: $package"; exit 1; }
           done
-          app=build/macos/Build/Products/Release/Stillwave.app
+          app=build/macos/Build/Products/Release/ARIA.app
           test -x "$app/Contents/Resources/core/runtime/bin/java"
           codesign --verify --deep --strict "$app"
       - uses: actions/upload-artifact@v4
@@ -330,8 +330,8 @@ jobs:
       - name: Clean up signing files
         if: always()
         run: |
-          security delete-keychain "$RUNNER_TEMP/stillwave-signing.keychain-db" 2>/dev/null || true
-          rm -f "$RUNNER_TEMP/stillwave-cert.p12"
+          security delete-keychain "$RUNNER_TEMP/aria-signing.keychain-db" 2>/dev/null || true
+          rm -f "$RUNNER_TEMP/aria-cert.p12"
 
   publish:
     needs: [plan, android, windows, macos]
@@ -362,13 +362,13 @@ jobs:
           packages="$RUNNER_TEMP/release-packages"
           assets=$(mktemp -d "$RUNNER_TEMP/release-assets.XXXXXX")
           for abi in universal arm64-v8a armeabi-v7a x86_64; do
-            cp "$packages/release-package-android/stillwave-$TAG-$abi.apk" "$assets/"
+            cp "$packages/release-package-android/aria-$TAG-$abi.apk" "$assets/"
           done
-          cp "$packages/release-package-android/stillwave-$TAG.aab" "$assets/"
-          cp "$packages/release-package-windows/Stillwave-$VERSION-windows-x64-setup.exe" "$assets/"
-          cp "$packages/release-package-windows/Stillwave-$VERSION-windows-x64.zip" "$assets/"
-          cp "$packages/release-package-macos/Stillwave-$VERSION-macos-arm64.dmg" "$assets/"
-          cp "$packages/release-package-macos/Stillwave-$VERSION-macos-arm64.zip" "$assets/"
+          cp "$packages/release-package-android/aria-$TAG.aab" "$assets/"
+          cp "$packages/release-package-windows/ARIA-$VERSION-windows-x64-setup.exe" "$assets/"
+          cp "$packages/release-package-windows/ARIA-$VERSION-windows-x64.zip" "$assets/"
+          cp "$packages/release-package-macos/ARIA-$VERSION-macos-arm64.dmg" "$assets/"
+          cp "$packages/release-package-macos/ARIA-$VERSION-macos-arm64.zip" "$assets/"
           (cd "$assets" && sha256sum * > SHA256SUMS.txt)
           # The app's update manifest (docs/UPDATES.md): checksums and sizes
           # of the packages above, signed with the update key.
@@ -392,7 +392,7 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git commit -m "chore(release): $TAG"
-          git tag -a "$TAG" -m "Stillwave $TAG"
+          git tag -a "$TAG" -m "ARIA $TAG"
           # If main moved during the build, let the newer run release instead.
           git push --atomic origin HEAD:main "refs/tags/$TAG"
 
@@ -400,7 +400,7 @@ jobs:
         id: release
         with:
           tag_name: ${{ needs.plan.outputs.tag }}
-          name: Stillwave ${{ needs.plan.outputs.tag }}
+          name: ARIA ${{ needs.plan.outputs.tag }}
           body_path: RELEASE_NOTES.md
           prerelease: ${{ needs.plan.outputs.prerelease }}
           # A draft first: /releases/latest only moves to this release once

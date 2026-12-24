@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Cut a Stillwave release: bump pubspec, regenerate CHANGELOG.md, commit and tag.
+# Cut a ARIA release: bump pubspec, regenerate CHANGELOG.md, commit and tag.
 # Usage: scripts/release.sh 1.1.0        (or 1.2.0-beta.1 for a pre-release)
 # Use for exact or pre-release versions; normal releases happen automatically on push to main.
 # Then push:  git push origin main --follow-tags
@@ -28,7 +28,7 @@ git-cliff --config cliff.toml --tag "$tag" --output CHANGELOG.md
 
 git add pubspec.yaml CHANGELOG.md
 git commit -m "chore(release): $tag"
-git tag -a "$tag" -m "Stillwave $tag"
+git tag -a "$tag" -m "ARIA $tag"
 
 echo
 echo "Release $tag ($version+$next_build) is ready."

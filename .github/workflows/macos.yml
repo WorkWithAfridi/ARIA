@@ -30,7 +30,7 @@ jobs:
       # Stale tests are tracked in docs/MACOS.md; the platform and desktop
       # suites below must stay green.
       - run: >
-          flutter test --dart-define=STILLWAVE_DEMO=true
+          flutter test --dart-define=ARIA_DEMO=true
           test/platform_features_test.dart test/platform_guard_test.dart
           test/af_chain_test.dart test/desktop_shell_test.dart
           test/desktop_paths_test.dart test/desktop_now_playing_panel_test.dart
@@ -74,13 +74,13 @@ jobs:
         run: tool/build_macos.sh --dmg
       - name: Check the bundled sidecar
         run: |
-          app=build/macos/Build/Products/Release/Stillwave.app
+          app=build/macos/Build/Products/Release/ARIA.app
           test -x "$app/Contents/Resources/core/runtime/bin/java"
           ls "$app/Contents/Resources/core/lib/"*.jar > /dev/null
           "$app/Contents/Resources/core/runtime/bin/java" -version
           codesign --verify --deep --strict "$app"
       - uses: actions/upload-artifact@v4
         with:
-          name: stillwave-macos
+          name: aria-macos
           path: build/installer/*.dmg
           retention-days: 7

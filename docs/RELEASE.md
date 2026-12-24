@@ -1,19 +1,19 @@
 # Release and signing
 
-Application ID / bundle ID everywhere: `com.workwithafridi.stillwave`
+Application ID / bundle ID everywhere: `com.workwithafridi.aria`
 (Android `applicationId` and `namespace`, iOS, macOS, Linux). Kotlin sources live
-under `android/app/src/main/kotlin/com/workwithafridi/stillwave/`.
+under `android/app/src/main/kotlin/com/workwithafridi/aria/`.
 
 ## Android signing
 
-- Signing files live **outside the repo**, in `~/Desktop/stillwave-signing/` (override
-  with the `STILLWAVE_SIGNING_DIR` environment variable):
-  - `stillwave-release.jks`: PKCS12, RSA 4096, alias `stillwave`, valid ~100 years.
+- Signing files live **outside the repo**, in `~/Desktop/aria-signing/` (a `stillwave-signing` folder from before the rename also works) (override
+  with the `ARIA_SIGNING_DIR` environment variable):
+  - `stillwave-release.jks`: PKCS12, RSA 4096, alias `stillwave` (kept: it is inside the key), valid ~100 years.
   - `key.properties`: passwords and `storeFile` (relative to that folder).
   - `README.txt`.
 - `android/app/build.gradle.kts` reads them from there. `android/key.properties.example` shows the format.
 - Certificate SHA-256: `88bbf5887250938ccbbd63e3b8b2f38e9707efb7c0589ec3c5cfd143624679b4`
-  (SHA-1: `keytool -list -v -keystore ~/Desktop/stillwave-signing/stillwave-release.jks`).
+  (SHA-1: `keytool -list -v -keystore ~/Desktop/aria-signing/stillwave-release.jks`).
 - **Never commit these files** (the project may become open source). Back the folder
   up (password manager or encrypted drive). Losing the key means installed apps
   can't be updated.
@@ -65,17 +65,17 @@ under `android/app/src/main/kotlin/com/workwithafridi/stillwave/`.
 
 | Secret | Value |
 | --- | --- |
-| `ANDROID_KEYSTORE_BASE64` | `base64 -i ~/Desktop/stillwave-signing/stillwave-release.jks` |
+| `ANDROID_KEYSTORE_BASE64` | `base64 -i ~/Desktop/aria-signing/stillwave-release.jks` |
 | `ANDROID_KEYSTORE_PASSWORD` | `storePassword` from `key.properties` |
 | `ANDROID_KEY_ALIAS` | `stillwave` |
 | `ANDROID_KEY_PASSWORD` | `keyPassword` from `key.properties` |
-| `UPDATE_SIGNING_KEY` | PEM of the Ed25519 key that signs `update.json` (`~/Desktop/stillwave-signing/update-signing.pem`); see [UPDATES.md](UPDATES.md) |
+| `UPDATE_SIGNING_KEY` | PEM of the Ed25519 key that signs `update.json` (`~/Desktop/aria-signing/update-signing.pem`); see [UPDATES.md](UPDATES.md) |
 | `MACOS_CERT_P12_BASE64` | Optional. `base64 -i DeveloperID.p12` (Developer ID Application certificate and key) |
 | `MACOS_CERT_PASSWORD` | Optional. Password of that `.p12` |
 | `MACOS_SIGN_IDENTITY` | Optional. `Developer ID Application: <name> (<team id>)` |
 | `APPLE_ID`, `APPLE_TEAM_ID`, `APPLE_APP_PASSWORD` | Optional. Apple ID, team ID and app-specific password for `notarytool` |
 
-The workflows write the Android keystore to a temporary `STILLWAVE_SIGNING_DIR` and delete it after
+The workflows write the Android keystore to a temporary `ARIA_SIGNING_DIR` and delete it after
 the build. Without it, CI APKs are debug-signed and the release workflow fails on purpose.
 The macOS secrets are optional: without them the macOS packages are ad-hoc signed and not
 notarized, the release still publishes, and the release notes tell users how to allow the first
@@ -103,8 +103,8 @@ apksigner verify --print-certs build/app/outputs/flutter-apk/app-release.apk
 ## Windows
 
 Windows ships as an installer (Inno Setup, per-user by default) and a portable
-ZIP. The release workflow uploads `Stillwave-<version>-windows-x64-setup.exe`
-and `Stillwave-<version>-windows-x64.zip` alongside the Android assets under
+ZIP. The release workflow uploads `ARIA-<version>-windows-x64-setup.exe`
+and `ARIA-<version>-windows-x64.zip` alongside the Android assets under
 the same tag. GitHub Actions packages Windows without code signing or bundled
 FFmpeg. The app saves the source audio as `.m4a` or `.webm` when FFmpeg is absent.
 
@@ -112,7 +112,7 @@ FFmpeg. The app saves the source audio as `.m4a` or `.webm` when FFmpeg is absen
 # JDK with jmods (Temurin 21) for the trimmed core runtime; Inno Setup 6 for the installer.
 $env:JAVA_HOME = 'C:\path\to\jdk-21'
 pwsh tool/build_windows.ps1 -Installer -Zip -Ffmpeg C:\path\to\ffmpeg.exe
-# -> build\installer\Stillwave-<version>-windows-x64-setup.exe and ...-windows-x64.zip
+# -> build\installer\ARIA-<version>-windows-x64-setup.exe and ...-windows-x64.zip
 ```
 
 - The package version comes from `pubspec.yaml`. Build numbers are omitted and
@@ -120,17 +120,17 @@ pwsh tool/build_windows.ps1 -Installer -Zip -Ffmpeg C:\path\to\ffmpeg.exe
 - `ffmpeg.exe` is optional and **not in the repo** (127 MB LGPL build from
   BtbN is used locally). Supply FFmpeg to enable remuxing and MP3 conversion.
   Ship an LGPL build and keep its notices with the app.
-- Signing is optional: set `STILLWAVE_SIGN_PFX` and `STILLWAVE_SIGN_PASSWORD`
-  (environment only) and the script signs `stillwave.exe` and the setup with
+- Signing is optional: set `ARIA_SIGN_PFX` and `ARIA_SIGN_PASSWORD`
+  (environment only) and the script signs `aria.exe` and the setup with
   `signtool` (SHA-256, timestamped). Unsigned builds show SmartScreen.
-- `AppId` in `installer/stillwave.iss` must never change; it is how upgrades
-  find the installed copy. The application ID `com.workwithafridi.stillwave`
+- `AppId` in `installer/aria.iss` must never change; it is how upgrades
+  find the installed copy. The application ID `com.workwithafridi.aria`
   is the single-instance mutex name.
 - The WebView2 runtime is needed for PoToken fallback only; without it playback
   still works through the clients that need no token. The WebView2 SDK is
   downloaded at configure time from a pinned NuGet package (SHA-256 in
   `windows/runner/CMakeLists.txt`), so the first build needs network.
-- User data (`%APPDATA%`, `Music\Stillwave`, `%LOCALAPPDATA%\Stillwave`) stays
+- User data (`%APPDATA%`, `Music\ARIA`, `%LOCALAPPDATA%\ARIA`) stays
   on uninstall except a rebuildable cache.
 - Checks before a release: `flutter drive --driver=test_driver/integration_test.dart
   --target=integration_test/windows_playback_test.dart -d windows --profile`
@@ -140,7 +140,7 @@ pwsh tool/build_windows.ps1 -Installer -Zip -Ffmpeg C:\path\to\ffmpeg.exe
 ## macOS
 
 macOS ships as a DMG (drag to Applications) and a ZIP of the app, for Apple
-Silicon: `Stillwave-<version>-macos-arm64.dmg` and `...-macos-arm64.zip`, under
+Silicon: `ARIA-<version>-macos-arm64.dmg` and `...-macos-arm64.zip`, under
 the same tag. The app bundles the sidecar (`Contents/Resources/core`: a jlink
 runtime and the jars), so users need no Java. Intel Macs are not supported
 until an x86_64 build has been checked (docs/MACOS.md).
@@ -148,7 +148,7 @@ until an x86_64 build has been checked (docs/MACOS.md).
 ```sh
 # JDK with jmods (Temurin 21) for the trimmed core runtime; CocoaPods for the app.
 tool/build_macos.sh --dmg --zip
-# -> build/installer/Stillwave-<version>-macos-arm64.dmg and ...-macos-arm64.zip
+# -> build/installer/ARIA-<version>-macos-arm64.dmg and ...-macos-arm64.zip
 ```
 
 - The runtime is jlinked from the JDK that runs the script, so the package is
@@ -168,7 +168,7 @@ tool/build_macos.sh --dmg --zip
 
 ## iOS
 
-iOS ships as one **unsigned** IPA for sideloading, `Stillwave-<version>-ios.ipa`,
+iOS ships as one **unsigned** IPA for sideloading, `ARIA-<version>-ios.ipa`,
 under the same tag. No App Store or TestFlight, and no signing secrets: the
 installer's tool (AltStore, SideStore, Sideloadly, or Xcode's `devicectl`)
 signs it with the user's own Apple ID. iPhone and iPad, arm64, iOS 15+.
@@ -176,7 +176,7 @@ signs it with the user's own Apple ID. iPhone and iPad, arm64, iOS 15+.
 ```sh
 # Xcode, CocoaPods and a JDK (17+) for the Kotlin/Native core.
 tool/build_ios.sh
-# -> build/installer/Stillwave-<version>-ios.ipa
+# -> build/installer/ARIA-<version>-ios.ipa
 ```
 
 The Release workflow does not build the IPA: GitHub's arm64 macOS runners are
@@ -192,7 +192,7 @@ tool/release_ios.sh      # builds, uploads the IPA, updates SHA256SUMS.txt
 tree is clean and the release exists. `ios.yml` still builds the IPA on iOS
 pull requests as a check.
 
-- The script builds `StillwaveCore.xcframework` (`native/ios`), then
+- The script builds `AriaCore.xcframework` (`native/ios`), then
   `flutter build ios --release --no-codesign`, checks the version, the `audio`
   background mode, the embedded libmpv and an arm64-only binary, and zips
   `Payload/Runner.app`.
@@ -207,7 +207,7 @@ pull requests as a check.
 ## Notes
 
 - Changing the application ID installs as a **separate app**. The old
-  `com.example.stillwave` install and its data are not migrated or touched.
+  `com.example.aria` install and its data are not migrated or touched.
 - The debug install command now targets the new ID; the same device keeps both apps.
 - iOS release builds are unsigned (see [iOS](#ios)); local device builds use a
   personal, git-ignored `ios/Signing.xcconfig`. macOS signing is set up through

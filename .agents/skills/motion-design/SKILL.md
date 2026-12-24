@@ -1,9 +1,9 @@
 ---
 name: motion-design
-description: Choose durations, curves and transitions for Stillwave UI with StudioMotion tokens and reduced-motion support. Use when adding or changing any animation, transition, Hero or AnimatedX widget.
+description: Choose durations, curves and transitions for ARIA UI with StudioMotion tokens and reduced-motion support. Use when adding or changing any animation, transition, Hero or AnimatedX widget.
 ---
 
-# Motion in Stillwave
+# Motion in ARIA
 
 Read `docs/design/MOTION_SYSTEM.md`.
 

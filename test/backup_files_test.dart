@@ -2,7 +2,7 @@ import 'dart:io';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:stillwave/main.dart';
+import 'package:aria/main.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -11,10 +11,10 @@ void main() {
   final asked = <Map<Object?, Object?>>[];
 
   setUp(() {
-    dir = Directory.systemTemp.createTempSync('stillwave_backup');
+    dir = Directory.systemTemp.createTempSync('aria_backup');
     asked.clear();
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-        .setMockMethodCallHandler(const MethodChannel('stillwave/desktop'),
+        .setMockMethodCallHandler(const MethodChannel('aria/desktop'),
             (call) async {
       asked.add({'method': call.method, ...(call.arguments as Map)});
       return answer;
@@ -26,17 +26,17 @@ void main() {
     Features.debugUse(null);
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(
-            const MethodChannel('stillwave/desktop'), null);
+            const MethodChannel('aria/desktop'), null);
     dir.deleteSync(recursive: true);
   });
 
   test('Windows saves and opens a backup through the file dialogs', () async {
     expect(BackupFiles.available, isTrue);
     answer = '${dir.path}${Platform.pathSeparator}backup.json';
-    expect(await BackupFiles.save('stillwave-backup.json', '{"a":1}'), isTrue);
+    expect(await BackupFiles.save('aria-backup.json', '{"a":1}'), isTrue);
     expect(File(answer!).readAsStringSync(), '{"a":1}');
     expect(asked.single['save'], true);
-    expect(asked.single['name'], 'stillwave-backup.json');
+    expect(asked.single['name'], 'aria-backup.json');
     expect(await BackupFiles.open(), '{"a":1}');
   });
 

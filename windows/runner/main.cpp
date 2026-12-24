@@ -3,7 +3,7 @@
 #include <windows.h>
 
 #include "flutter_window.h"
-#include "stillwave_host.h"
+#include "aria_host.h"
 #include "utils.h"
 
 int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
@@ -11,7 +11,7 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
   // One window only. A second launch hands its arguments (--open=search,
   // --command=shuffleLiked) to the running one and exits.
   HANDLE instance_lock =
-      ::CreateMutexW(nullptr, TRUE, L"Local\\com.workwithafridi.stillwave");
+      ::CreateMutexW(nullptr, TRUE, L"Local\\com.workwithafridi.aria");
   if (instance_lock && ::GetLastError() == ERROR_ALREADY_EXISTS) {
     HWND existing = ::FindWindowW(L"FLUTTER_RUNNER_WIN32_WINDOW", kWindowTitle);
     if (existing) {
@@ -55,7 +55,7 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
     return EXIT_FAILURE;
   }
   int initial_show = SW_SHOWNORMAL;
-  StillwaveHost::RestorePlacement(window.GetHandle(), &initial_show);
+  AriaHost::RestorePlacement(window.GetHandle(), &initial_show);
   window.SetShowCommand(initial_show);
   window.SetQuitOnClose(true);
 

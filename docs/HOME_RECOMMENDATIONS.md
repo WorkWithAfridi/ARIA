@@ -56,7 +56,7 @@ Tests: `test/home_signals_test.dart` (profile maths, event recording, hides, rot
 
 ### Listening signals
 
-Signals are kept in `PlaybackViewModel` and persisted in the `stillwave` JSON blob:
+Signals are kept in `PlaybackViewModel` and persisted in the `aria` JSON blob:
 
 - `playCounts: Map<id,int>` goes up by 1 **as soon as a track reaches `playing`**. There is no play duration, no completion, no timestamp, and no skip signal.
 - `recentlyPlayed: List<id>` holds **the last 12 unique tracks**, with no timestamps.
@@ -101,7 +101,7 @@ Each problem is ranked by impact on someone opening the app every day.
   - Typical clients store an `Event` row per play (song id, timestamp, `playTime`).
   - Its *Quick picks* are radio/related tracks of the most-played songs **in a recent time window**, mixed with forgotten favorites (often played earlier, not recently).
   - Its Home also shows *Keep listening* (recent songs, albums and artists), *Similar to …* (from each top artist's related page) and the provider's chips.
-  - Stillwave's model is close to this. What's missing is the event log and the time window.
+  - ARIA's model is close to this. What's missing is the event log and the time window.
 - **InnerTube surfaces available through the same client.** These need to be checked against the pinned InnerTubeX revision (`1956379e…`) before use:
   - `next(videoId)` → the "Related" tab browse endpoint, which returns *You might also like* songs, recommended playlists, similar artists and *About the artist*. This is richer than RDAMVM radio for "More like X", and it also gives artist and playlist cards.
   - `home(params = chip)` for mood/activity chips (Energize, Relax, Workout, Focus, Commute, …) and `home(continuation)` for more shelves.
@@ -114,7 +114,7 @@ Each problem is ranked by impact on someone opening the app every day.
   - Rotate and penalise recently *shown* items so the feed changes daily.
   - Keep explicit negative feedback as a hard filter.
   - Build one candidate pool per surface instead of one global pool.
-- **Licensing.** Stillwave is GPL-3.0 (InnerTubeX is GPL-3.0). Reuse *ideas* from other clients, but write our own ranking code.
+- **Licensing.** ARIA is GPL-3.0 (InnerTubeX is GPL-3.0). Reuse *ideas* from other clients, but write our own ranking code.
 
 ## 4. Plan
 

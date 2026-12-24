@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:stillwave/main.dart';
+import 'package:aria/main.dart';
 
 import 'screen_audit_test.dart' show captureUi;
 
@@ -52,7 +52,7 @@ void main() {
               session: session,
               child: MaterialApp(
                   debugShowCheckedModeBanner: false,
-                  theme: stillwaveTheme(Brightness.dark, pointer: desktop),
+                  theme: ariaTheme(Brightness.dark, pointer: desktop),
                   home: desktop ? DesktopInputHost(child: shell) : shell))));
       for (final (label, tab) in [
         ('home', NavigationViewModel.home),

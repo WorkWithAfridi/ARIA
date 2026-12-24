@@ -5,7 +5,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:stillwave/main.dart';
+import 'package:aria/main.dart';
 
 // macOS screen captures of the real app in demo mode (docs/MACOS.md M7).
 // Renders Flutter's own layer, so it needs no Screen Recording permission;
@@ -43,7 +43,7 @@ void main() {
       addTearDown(tester.view.resetPhysicalSize);
       final s = MusicSession(persist: false);
       addTearDown(s.close);
-      await tester.pumpWidget(StillwaveApp(session: s));
+      await tester.pumpWidget(AriaApp(session: s));
       for (var i = 0; i < 30; i++) {
         await tester.pump(const Duration(milliseconds: 100));
       }

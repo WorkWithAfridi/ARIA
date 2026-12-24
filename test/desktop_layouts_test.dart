@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:stillwave/main.dart';
+import 'package:aria/main.dart';
 
 Future<MusicSession> _pump(
     WidgetTester tester, Size size, Widget Function(MusicSession) page,
@@ -18,7 +18,7 @@ Future<MusicSession> _pump(
   await tester.pumpWidget(SessionScope(
       session: s,
       child:
-          MaterialApp(theme: stillwaveTheme(Brightness.dark), home: page(s))));
+          MaterialApp(theme: ariaTheme(Brightness.dark), home: page(s))));
   await tester.pump(const Duration(milliseconds: 200));
   return s;
 }

@@ -5,7 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:stillwave/main.dart';
+import 'package:aria/main.dart';
 
 const _desktop = {
   Feature.desktopShell,
@@ -33,7 +33,7 @@ Future<MusicSession> _pumpShell(WidgetTester tester, Size size,
       session: s,
       child: MaterialApp(
           debugShowCheckedModeBanner: false,
-          theme: stillwaveTheme(Brightness.dark,
+          theme: ariaTheme(Brightness.dark,
               pointer: true,
               compact: features.contains(Feature.desktopCompact)),
           home: DesktopInputHost(child: Shell(state: s)))));
@@ -280,7 +280,7 @@ void main() {
           child: MaterialApp(
               debugShowCheckedModeBanner: false,
               theme:
-                  stillwaveTheme(Brightness.dark, pointer: true, compact: true),
+                  ariaTheme(Brightness.dark, pointer: true, compact: true),
               home: DesktopInputHost(child: EqualizerPage(s: s)))));
       await tester.pump(const Duration(seconds: 2));
       return s;

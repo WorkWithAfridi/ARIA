@@ -1,6 +1,6 @@
 part of '../../app/app.dart';
 
-/// Android: a pool of prepared ExoPlayers in `StillwavePreviewPlayer.kt`.
+/// Android: a pool of prepared ExoPlayers in `AriaPreviewPlayer.kt`.
 class NativePreviewEngine implements PreviewEngine {
   NativePreviewEngine() {
     _subscription = _eventsChannel.receiveBroadcastStream().listen((raw) {
@@ -25,8 +25,8 @@ class NativePreviewEngine implements PreviewEngine {
     }, onError: (_) {});
   }
 
-  static const _methods = MethodChannel('stillwave/preview');
-  static const _eventsChannel = EventChannel('stillwave/preview/events');
+  static const _methods = MethodChannel('aria/preview');
+  static const _eventsChannel = EventChannel('aria/preview/events');
   final _events = StreamController<PreviewEvent>.broadcast();
   StreamSubscription<Object?>? _subscription;
 
@@ -75,7 +75,7 @@ class NativePreviewEngine implements PreviewEngine {
 }
 
 /// Desktop: a pool of up to three parked libmpv players, mirroring
-/// `StillwavePreviewPlayer.kt`. Each prepared clip is opened paused at its
+/// `AriaPreviewPlayer.kt`. Each prepared clip is opened paused at its
 /// start so a swipe plays it at once, with a fade in and out.
 class MediaKitPreviewEngine implements PreviewEngine {
   MediaKitPreviewEngine(
@@ -85,7 +85,7 @@ class MediaKitPreviewEngine implements PreviewEngine {
       : _create = create ??
             (() => mk.Player(
                 configuration: const mk.PlayerConfiguration(
-                    bufferSize: 8 * 1024 * 1024, title: 'Stillwave preview')));
+                    bufferSize: 8 * 1024 * 1024, title: 'ARIA preview')));
   final mk.Player Function() _create;
 
   /// Parks clips on libmpv's `null` output and gives the real one

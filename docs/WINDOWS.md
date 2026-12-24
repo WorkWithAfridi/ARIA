@@ -51,7 +51,7 @@ section wins.
   size and dark title bar. Verified by reading the Windows media session.
 - **Downloads:** Dart in `DesktopDownloads` with 4 MB Range requests (whole
   file requests are throttled) and ffmpeg MP3 encoding (ID3v2.3), saved to
-  `Music\Stillwave`. Without ffmpeg it saves the original m4a. Integration
+  `Music\ARIA`. Without ffmpeg it saves the original m4a. Integration
   test downloads, then plays offline from disk.
 - **Explore preview:** `MediaKitPreviewEngine`, a pool of up to three parked
   libmpv players with fades, loop and clip end. Integration test with a
@@ -61,7 +61,7 @@ section wins.
   untouched pending a decision to update or delete them.
 - **Packaging:** `tool/build_windows.ps1` builds the core, stages a jlink
   runtime (37 MB) with the jars, optionally ffmpeg, and CMake installs them
-  beside `stillwave.exe`; the locator prefers `core\\runtime\\bin\\javaw.exe`.
+  beside `aria.exe`; the locator prefers `core\\runtime\\bin\\javaw.exe`.
   Needs a JDK with jmods (Temurin 21 works; Android Studio's JBR does not).
   The release build starts. Verified by hand that the bundled runtime answers
   a search.
@@ -92,7 +92,7 @@ section wins.
 - **Jump list:** play mix, shuffle liked, search, explore, downloads; the
   tasks launch or reach the running instance through the launch arguments.
 - **Backup files:** native open/save dialogs; Dart reads and writes the file.
-- **Installer:** `installer/stillwave.iss` (Inno Setup, per-user, ~87 MB with
+- **Installer:** `installer/aria.iss` (Inno Setup, per-user, ~87 MB with
   ffmpeg), plus a portable zip. Silent install, launch and uninstall verified.
   See `docs/RELEASE.md`. The core exits when the app does.
 - **Not done:** a minimal ffmpeg of a few MB instead of the 127 MB build,
@@ -109,17 +109,17 @@ the generic desktop fallback.
 
 | Feature | Android | Windows today |
 | --- | --- | --- |
-| Search, typed search, suggestions, continuations | `CatalogPlatform` → `CatalogBridge.kt` → `StillwaveCore` | Same core through the sidecar (debug builds). Release: `searchCategory` song fallback only |
+| Search, typed search, suggestions, continuations | `CatalogPlatform` → `CatalogBridge.kt` → `AriaCore` | Same core through the sidecar (debug builds). Release: `searchCategory` song fallback only |
 | Home + chips, moods, related, radio, album/artist/playlist pages, Explore `hook` | same core | Same core through the sidecar (debug). Release: empty |
 | Stream resolution | InnerTubeX extractor, client health, failure reports, SABR | Core resolve, direct URLs only (no SABR). Falls back to `youtube_explode_dart` |
 | Playback engine | `NativeMedia3AudioEngine`: Positioned, Equalizer, RemoteTransport, Transition, Gapless, OutputAware | `JustAudioEngine` over `just_audio_media_kit`: Positioned, Equalizer (bypassed). No gapless, no remote transport, no output detection |
-| 10-band EQ, preamp, auto headroom, loudness normalization, mono | `DynamicsProcessing` + `StillwaveMonoAudioProcessor` | Not applied |
+| 10-band EQ, preamp, auto headroom, loudness normalization, mono | `DynamicsProcessing` + `AriaMonoAudioProcessor` | Not applied |
 | Background / system media controls | Media3 session, notification, lock screen | None. No SMTC (Windows media flyout), and media keys only work while the window has focus |
-| Explore previews | `StillwavePreviewPlayer.kt` (pool of 3 ExoPlayers) | `JustAudioPreviewEngine` |
-| Downloads (MP3 192k, ID3v2.3, `Music/Stillwave`) | `StillwaveDownloads.kt` + FFmpegKit | Disabled ("Downloads are supported on Android.") |
+| Explore previews | `AriaPreviewPlayer.kt` (pool of 3 ExoPlayers) | `JustAudioPreviewEngine` |
+| Downloads (MP3 192k, ID3v2.3, `Music/ARIA`) | `AriaDownloads.kt` + FFmpegKit | Disabled ("Downloads are supported on Android.") |
 | Widgets + app shortcuts | RemoteViews widgets, `shortcuts.xml`, `MainActivity` forwards `open`/`command` | None |
-| Backup file save/open | `stillwave/backup` (SAF) | Copy and paste only |
-| Notification permission | `stillwave/permissions` | Not needed |
+| Backup file save/open | `aria/backup` (SAF) | Copy and paste only |
+| Notification permission | `aria/permissions` | Not needed |
 | Layout | Phone layout; rail at ≥760 for tablets | Same rail layout. No persistent now-playing bar, no context menus, three shortcuts, no window state |
 | Lyrics (LRCLIB), persistence, Home/Library ranking, all views | Dart | Same Dart code, already works |
 
@@ -132,7 +132,7 @@ Other findings:
 - `lib/data/audio/media_kit_audio_engine.dart` (`MediaKitAudioEngine`) exists
   but nothing constructs it. It is the starting point for the Windows engine.
 - The runner (`windows/runner/main.cpp`) is the Flutter template: title
-  `stillwave`, 1280×720 at (10,10), quit on close, no single instance.
+  `aria`, 1280×720 at (10,10), quit on close, no single instance.
 
 ## 2. Key research result: InnerTubeX runs on Windows unchanged
 
@@ -179,19 +179,19 @@ request. No PoToken was needed for the client InnerTubeX picked.
 
 ```
 Flutter (Dart: shared views + view models; desktop frame behind Feature.desktopShell)
- ├─ CatalogPlatform ──ProviderTransport──┬─ Android: MethodChannel stillwave/catalog → CatalogBridge.kt (adapter)
- │                                         └─ Windows: CoreProcessTransport (JSON lines) → stillwave-core (javaw)
- │                                                           └─ both call StillwaveCore (native/core, InnerTubeX)
- ├─ DownloadsViewModel ──same transport idea── stillwave/downloads → StillwaveDownloads.kt | core + ffmpeg.exe
+ ├─ CatalogPlatform ──ProviderTransport──┬─ Android: MethodChannel aria/catalog → CatalogBridge.kt (adapter)
+ │                                         └─ Windows: CoreProcessTransport (JSON lines) → aria-core (javaw)
+ │                                                           └─ both call AriaCore (native/core, InnerTubeX)
+ ├─ DownloadsViewModel ──same transport idea── aria/downloads → AriaDownloads.kt | core + ffmpeg.exe
  ├─ MpvAudioEngine (media_kit / libmpv)  ← https:// or http://127.0.0.1:<port>/s/<secret>/… from the core
  ├─ MediaKitPreviewEngine (Explore, pool of 3)
- └─ C++ runner (channel stillwave/desktop): SMTC, audio endpoints, taskbar/jump list, single instance,
+ └─ C++ runner (channel aria/desktop): SMTC, audio endpoints, taskbar/jump list, single instance,
                                              window state, tray, WebView2 PoToken
 ```
 
 ### 3.1 Shared core (`native/core`) — built
 
-- `StillwaveCore.handle(CoreCall, CoreResult)` holds the whole bridge. The
+- `AriaCore.handle(CoreCall, CoreResult)` holds the whole bridge. The
   method names and the returned maps are the same as before, so the Dart
   parsing in `catalog_platform.dart` is reused unchanged.
 - Platform pieces come through `CorePlatform`: `playerConfigRepository`
@@ -202,7 +202,7 @@ Flutter (Dart: shared views + view models; desktop frame behind Feature.desktopS
   `sourceSets.main.java.directories.add("../../native/core/src/main/kotlin")`;
   the desktop app uses `kotlin.srcDir`. No Gradle module include is needed.
 - D2 adds `native/core/.../sabr/` (the `SabrInputStream` part of
-  `android/.../stillwave/sabr/`, minus the Media3 `DataSource` wrapper) and the
+  `android/.../aria/sabr/`, minus the Media3 `DataSource` wrapper) and the
   download pipeline pieces that are not Android-specific.
 
 ### 3.2 Sidecar protocol and lifecycle
@@ -262,7 +262,7 @@ Pure Dart pieces with unit tests, no libmpv needed: `buildAfChain(settings,
 loudnessDb)`, `outputKindFor(enumerator, formFactor)`, and the playlist
 state machine that turns `playlist-pos` changes into `autoTransitions`.
 
-### 3.5 System integration (C++ in `windows/runner`, channel `stillwave/desktop`)
+### 3.5 System integration (C++ in `windows/runner`, channel `aria/desktop`)
 
 - **SMTC** (the Windows media flyout, hardware media keys, the lock screen,
   and Bluetooth headset buttons) through C++/WinRT
@@ -271,7 +271,7 @@ state machine that turns `playlist-pos` changes into `autoTransitions`.
   (never per tick), next/previous enabled states, and seek requests. Prefer
   in-repo C++ over the `smtc_windows` package, which needs a Rust toolchain.
 - **Keep playing when the window closes.** Close hides to the tray (decision
-  12.2); the tray menu has Play/Pause, Next, Previous, Like, Open Stillwave
+  12.2); the tray menu has Play/Pause, Next, Previous, Like, Open ARIA
   and Quit. This is the desktop version of Android's service-owned engine.
   Write it in the runner (`Shell_NotifyIcon`) or use `tray_manager` +
   `window_manager`. Prefer the runner: fewer plugins, and the runner already
@@ -283,7 +283,7 @@ state machine that turns `playlist-pos` changes into `autoTransitions`.
 - **Window.** Minimum size, remembered size/position/maximized (restored only
   if the rectangle is still on a connected monitor), and a dark title bar
   that follows the app theme (`DWMWA_USE_IMMERSIVE_DARK_MODE`). Title
-  "Stillwave".
+  "ARIA".
 
 ### 3.6 Widgets and shortcuts: Windows equivalents
 
@@ -291,7 +291,7 @@ state machine that turns `playlist-pos` changes into `autoTransitions`.
 | --- | --- |
 | Now Playing widget (art, title, prev/play/next, like) | SMTC flyout (free once 3.5 exists), **taskbar thumbnail toolbar** (prev/play-pause/next via `ITaskbarList3::ThumbBarAddButtons`), tray menu |
 | Start listening widget (For you / Liked / Downloads / Playlists) | **Compact mini-player window** (§5). Optional later: a Windows 11 Widgets Board provider |
-| App shortcuts: Search, Shuffle liked, Downloads | **Jump list tasks** (`ICustomDestinationList`) launching `stillwave.exe --open=search`, `--command=shuffleLiked` or `--open=downloads`, forwarded by single instance |
+| App shortcuts: Search, Shuffle liked, Downloads | **Jump list tasks** (`ICustomDestinationList`) launching `aria.exe --open=search`, `--command=shuffleLiked` or `--open=downloads`, forwarded by single instance |
 | Widgets settings page | Becomes "Taskbar & tray" on Windows (close to tray, mini player, jump list, start with Windows) |
 
 A Windows 11 Widgets Board provider needs package identity (MSIX), a COM
@@ -300,16 +300,16 @@ optional (D6).
 
 ### 3.7 Downloads
 
-- Same flow and same `stillwave/downloads` method names (`download`,
+- Same flow and same `aria/downloads` method names (`download`,
   `cancel`, `size`, `exists`, `delete`, `share`), implemented in the core and
   reached through a `ProviderTransport`, the same way as the catalog:
   1. Resolve the stream.
   2. Fetch it, including SABR and chunked ranges, through the same code.
   3. Encode with a bundled **`ffmpeg.exe`** (audio-only build with
      `libmp3lame`; LGPL as a separate process) using the exact
-     `StillwaveMp3Encoder` arguments (`-c:a libmp3lame -b:a 192k
+     `AriaMp3Encoder` arguments (`-c:a libmp3lame -b:a 192k
      -id3v2_version 3`, title/artist/album, cover art).
-  4. Write to `%USERPROFILE%\Music\Stillwave` (`FOLDERID_Music`).
+  4. Write to `%USERPROFILE%\Music\ARIA` (`FOLDERID_Music`).
 - `share` becomes "Show in folder" (`explorer /select,`). Downloaded files
   play through `LocalPlaybackResolver` unchanged.
 - Progress events use the existing event stream shape. The taskbar button
@@ -359,7 +359,7 @@ keeps the 1120 `contentWidth` cap; the extra width goes to the side panel.
 
 ```
 ┌──────────────────────────────────────────────────────────────────────────┐
-│ Stillwave (native title bar, dark mode follows the theme)       ─  ▢  ✕ │
+│ ARIA (native title bar, dark mode follows the theme)       ─  ▢  ✕ │
 ├────┬───────────────────────────────────────────────┬─────────────────────┤
 │ ⌂  │                                               │ Queue│Lyrics│Related │
 │ 🔍 │   current page (Home/Search/Library/Explore)  │  ▸ now playing      │
@@ -450,7 +450,7 @@ tests, extended to the shell.
 
 ### 4.5 Window behaviour
 
-- Remembered size, position and maximized state (`stillwave/desktop`
+- Remembered size, position and maximized state (`aria/desktop`
   `windowState` get/set; restored only on a connected monitor).
 - Per-monitor DPI v2 (the template manifest already opts in); verify at 100%,
   150% and 200%.
@@ -543,7 +543,7 @@ Where every Windows piece lives. Everything Dart is a `part` of
 lib/
   core/platform/features.dart              flags (only place that reads the platform)
   data/datasources/provider_transport.dart  ProviderTransport, CoreProcessTransport (built)
-  data/datasources/desktop_platform.dart    stillwave/desktop channel client (D3)
+  data/datasources/desktop_platform.dart    aria/desktop channel client (D3)
   data/audio/mpv_audio_engine.dart          MpvAudioEngine (D2, from media_kit_audio_engine.dart)
   data/audio/af_chain.dart                  pure af-string builder (D2)
   data/audio/media_kit_preview_engine.dart  Explore pool (D4)
@@ -553,18 +553,18 @@ lib/
   presentation/desktop/desktop_shortcuts.dart (DL)
   presentation/desktop/context_actions.dart shared action list for menus + sheets (DL)
 native/
-  core/src/main/kotlin/.../core/            StillwaveCore, CoreApi (built); sabr/, downloads/ (D2/D4)
-  desktop/                                  stillwave-core app: Main, DesktopPlatform, loopback server
+  core/src/main/kotlin/.../core/            AriaCore, CoreApi (built); sabr/, downloads/ (D2/D4)
+  desktop/                                  aria-core app: Main, DesktopPlatform, loopback server
 windows/
   runner/                                   main.cpp, flutter_window.cpp (template today)
-  runner/stillwave/                         smtc.cpp, tray.cpp, audio_endpoints.cpp, single_instance.cpp,
+  runner/aria/                         smtc.cpp, tray.cpp, audio_endpoints.cpp, single_instance.cpp,
                                             jump_list.cpp, taskbar.cpp, window_state.cpp, potoken_webview.cpp
-  CMakeLists.txt                            installs core/ and ffmpeg.exe next to stillwave.exe
+  CMakeLists.txt                            installs core/ and ffmpeg.exe next to aria.exe
 tool/
   build_windows.ps1                         one-shot: core → jlink → flutter build → package
   fetch_windows_deps.ps1                    pinned ffmpeg.exe download with SHA-256 check
 installer/
-  stillwave.iss                             Inno Setup script (D6)
+  aria.iss                             Inno Setup script (D6)
 .github/workflows/windows.yml               CI (D1 onward)
 test/
   platform_features_test.dart, platform_guard_test.dart, provider_transport_test.dart (built)
@@ -582,11 +582,11 @@ integration_test/windows_playback_test.dart (D2)
 start ms-settings:developers                              # once: Developer Mode (symlinks)
 android\gradlew.bat -p native\desktop installDist          # build the core
 flutter run -d windows                                     # debug: sidecar via native/desktop/build/install
-flutter run -d windows --dart-define=STILLWAVE_DEMO=true   # offline UI work
-flutter run -d windows --dart-define=STILLWAVE_FEATURES=-desktopShell   # compare with the phone frame
+flutter run -d windows --dart-define=ARIA_DEMO=true   # offline UI work
+flutter run -d windows --dart-define=ARIA_FEATURES=-desktopShell   # compare with the phone frame
 ```
 
-The core is found through `STILLWAVE_CORE`, then `<exe>\core\bin`, then the
+The core is found through `ARIA_CORE`, then `<exe>\core\bin`, then the
 `native/desktop/build/install` dev path (built).
 
 ### 8.2 Release build (`tool/build_windows.ps1`)
@@ -597,13 +597,13 @@ The core is found through `STILLWAVE_CORE`, then `<exe>\core\bin`, then the
    --no-header-files --compress=zip-9` → `core\runtime`.
 3. Build an AppCDS archive by running the core once with
    `-XX:ArchiveClassesAtExit`.
-4. Generate `core\bin\stillwave-core.cmd` that launches `runtime\bin\javaw.exe`
+4. Generate `core\bin\aria-core.cmd` that launches `runtime\bin\javaw.exe`
    (the Dart locator learns to prefer it over the `.bat`).
 5. `tool\fetch_windows_deps.ps1`: download the pinned audio-only `ffmpeg.exe`
    and check its SHA-256.
 6. `flutter build windows --release`; CMake `install()` copies `core\` and
    `ffmpeg.exe` into `build\windows\x64\runner\Release\`.
-7. Inno Setup compiles `installer\stillwave.iss` (D6), then signs it if a
+7. Inno Setup compiles `installer\aria.iss` (D6), then signs it if a
    certificate is configured through environment variables only.
 
 Build products stay out of git (`build/`, `native/**/build`, `core/runtime`).
@@ -620,7 +620,7 @@ change cannot break Android unnoticed:
 | `core` (ubuntu) | `gradlew -p native/desktop build` + stdio smoke test (search against a recorded fixture, no network) | touching `native/` |
 | `windows` (windows-latest) | core build, `flutter build windows`, package, upload artifact | touching `windows/`, `native/`, `tool/`, or nightly |
 
-Live network tests stay opt-in (`STILLWAVE_LIVE=true`) and never run in CI.
+Live network tests stay opt-in (`ARIA_LIVE=true`) and never run in CI.
 
 ## 9. Testing strategy
 
@@ -658,7 +658,7 @@ D0 ──► D1 ──► D2 ──► D3 ──► D4 ──► D5 ──► D6
 - [ ] Record the Windows baseline screens with today's layout.
 
 ### D1. Shared core + sidecar (3–5 days left) — mostly built
-- [x] `StillwaveCore` in `native/core`; Android adapter; desktop sidecar;
+- [x] `AriaCore` in `native/core`; Android adapter; desktop sidecar;
   Dart transport; live test.
 - [ ] **Android device check** of the refactor (search, Home, play, SABR,
   downloads).
@@ -701,8 +701,8 @@ D0 ──► D1 ──► D2 ──► D3 ──► D4 ──► D5 ──► D6
   order is sane, and the captures pass at 500, 1280 and 1920 widths.
 
 ### D3. System integration (5–7 days)
-- [ ] Runner restructure: `windows/runner/stillwave/*`, channel
-  `stillwave/desktop`, Dart client `desktop_platform.dart`.
+- [ ] Runner restructure: `windows/runner/aria/*`, channel
+  `aria/desktop`, Dart client `desktop_platform.dart`.
 - [ ] SMTC + media keys + RemoteTransport (`systemMediaControls`).
 - [ ] Output device detection + in-app picker + per-device EQ presets
   (OutputAware).
@@ -732,9 +732,9 @@ D0 ──► D1 ──► D2 ──► D3 ──► D4 ──► D5 ──► D6
 
 ### D6. Packaging and release (3–5 days)
 - [ ] Version and icon in `Runner.rc` from the brand icon; app name
-  "Stillwave".
+  "ARIA".
 - [ ] Inno Setup per-user installer, uninstaller removes
-  `%LOCALAPPDATA%\Stillwave\core` on request only.
+  `%LOCALAPPDATA%\ARIA\core` on request only.
 - [ ] Authenticode signing (secrets outside the repo, as RELEASE.md
   requires).
 - [ ] GPL/LGPL notices: InnerTubeX, ffmpeg, libmpv; source offer.
@@ -779,8 +779,8 @@ confirm in D6.
 - One provider implementation. Never fork bridge logic into Dart or a second
   Kotlin copy. Behaviour changes go into `native/core` and ship to both
   platforms. `native/core` never imports `android.*` or `io.flutter.*`.
-- Keep the method names and map shapes of `stillwave/catalog`,
-  `stillwave/downloads` and the engine contracts. Windows adds transports,
+- Keep the method names and map shapes of `aria/catalog`,
+  `aria/downloads` and the engine contracts. Windows adds transports,
   not new contracts. Sidecar message shape changes bump `protocol`.
 - Every Windows difference is a `Feature` flag starting at `preview` on
   Windows only. No platform reads outside `features.dart`.

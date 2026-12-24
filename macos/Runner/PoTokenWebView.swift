@@ -13,12 +13,12 @@ import WebKit
 /// - A non-persistent data store, so nothing is written to disk.
 /// - Never added to a window.
 final class PoTokenWebView: NSObject, WKNavigationDelegate {
-  private static let pageURL = URL(string: "https://www.youtube.com/__stillwave/potoken.html")!
+  private static let pageURL = URL(string: "https://www.youtube.com/__aria/potoken.html")!
   private static let bridgeScript = """
     window.PoTokenBridge = new Proxy({}, { get: function(_, name) {
       return function() {
         var args = Array.prototype.slice.call(arguments).map(String);
-        window.webkit.messageHandlers.stillwave.postMessage({ name: String(name), args: args });
+        window.webkit.messageHandlers.aria.postMessage({ name: String(name), args: args });
       };
     } });
     """
@@ -64,7 +64,7 @@ final class PoTokenWebView: NSObject, WKNavigationDelegate {
   private func withRules(_ done: @escaping (WKContentRuleList?, Error?) -> Void) {
     if let rules = PoTokenWebView.rules { return done(rules, nil) }
     WKContentRuleListStore.default().compileContentRuleList(
-      forIdentifier: "stillwave-potoken-block",
+      forIdentifier: "aria-potoken-block",
       encodedContentRuleList: PoTokenWebView.blockRules
     ) { rules, error in
       DispatchQueue.main.async {
@@ -83,7 +83,7 @@ final class PoTokenWebView: NSObject, WKNavigationDelegate {
     content.add(rules)
     content.addUserScript(WKUserScript(
       source: PoTokenWebView.bridgeScript, injectionTime: .atDocumentStart, forMainFrameOnly: true))
-    content.add(WeakMessageHandler(self), name: "stillwave")
+    content.add(WeakMessageHandler(self), name: "aria")
     let view = WKWebView(frame: NSRect(x: 0, y: 0, width: 1, height: 1), configuration: configuration)
     view.navigationDelegate = self
     self.view = view
@@ -95,7 +95,7 @@ final class PoTokenWebView: NSObject, WKNavigationDelegate {
     guard let view = view else { return }
     view.navigationDelegate = nil
     view.stopLoading()
-    view.configuration.userContentController.removeScriptMessageHandler(forName: "stillwave")
+    view.configuration.userContentController.removeScriptMessageHandler(forName: "aria")
     view.configuration.userContentController.removeAllUserScripts()
     self.view = nil
   }

@@ -3,16 +3,16 @@ part of '../../app/app.dart';
 /// Ed25519 public key (base64, raw 32 bytes) that signs `update.json`. The
 /// private half lives in the `UPDATE_SIGNING_KEY` repository secret and in the
 /// maintainer's signing folder (docs/UPDATES.md). Forks replace both.
-const updatePublicKey = String.fromEnvironment('STILLWAVE_UPDATE_KEY',
+const updatePublicKey = String.fromEnvironment('ARIA_UPDATE_KEY',
     defaultValue: 'YcOKL+/NK3FPx+Ku41jetZgIdwrp2DCuoBQZCNy8tL8=');
 
 /// `owner/name` of the repository whose releases this build follows.
-const updateRepository = String.fromEnvironment('STILLWAVE_UPDATE_REPO',
-    defaultValue: 'WorkWithAfridi/Stillwave');
+const updateRepository = String.fromEnvironment('ARIA_UPDATE_REPO',
+    defaultValue: 'WorkWithAfridi/ARIA');
 
 /// Where `update.json` is read from. Tests and staging point this at a file
-/// server with `--dart-define=STILLWAVE_UPDATE_URL=...`.
-const updateManifestUrl = String.fromEnvironment('STILLWAVE_UPDATE_URL');
+/// server with `--dart-define=ARIA_UPDATE_URL=...`.
+const updateManifestUrl = String.fromEnvironment('ARIA_UPDATE_URL');
 
 String get _manifestUrl => updateManifestUrl.isNotEmpty
     ? updateManifestUrl

@@ -17,19 +17,19 @@ dependencies {
     implementation("androidx.media3:media3-session:1.12.0-rc01")
 }
 
-// Signing files live outside the repo (see docs/RELEASE.md): $STILLWAVE_SIGNING_DIR,
-// else ~/Desktop/stillwave-signing.
-val signingDir = File(
-    System.getenv("STILLWAVE_SIGNING_DIR")
-        ?: "${System.getProperty("user.home")}/Desktop/stillwave-signing"
-)
+// Signing files live outside the repo (see docs/RELEASE.md): $ARIA_SIGNING_DIR,
+// else ~/Desktop/aria-signing. The folder from before the rename still works.
+val signingDir = System.getenv("ARIA_SIGNING_DIR")?.let(::File)
+    ?: listOf("aria-signing", "stillwave-signing")
+        .map { File("${System.getProperty("user.home")}/Desktop", it) }
+        .let { folders -> folders.firstOrNull { it.isDirectory } ?: folders.first() }
 val keyProperties = Properties().apply {
     val file = File(signingDir, "key.properties")
     if (file.exists()) file.inputStream().use { load(it) }
 }
 
 android {
-    namespace = "com.workwithafridi.stillwave"
+    namespace = "com.workwithafridi.aria"
     compileSdk = 37
     ndkVersion = flutter.ndkVersion
 
@@ -48,8 +48,8 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.workwithafridi.stillwave"
-        testInstrumentationRunner = "com.workwithafridi.stillwave.Mp3Instrumentation"
+        applicationId = "com.workwithafridi.aria"
+        testInstrumentationRunner = "com.workwithafridi.aria.Mp3Instrumentation"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = flutter.minSdkVersion

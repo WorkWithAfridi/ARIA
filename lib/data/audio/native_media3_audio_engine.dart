@@ -13,8 +13,8 @@ class NativeMedia3AudioEngine
         SpectrumAudioEngine,
         NetworkAwareAudioEngine,
         OutputAwareAudioEngine {
-  static const _methods = MethodChannel('stillwave/media3');
-  static const _events = EventChannel('stillwave/media3/events');
+  static const _methods = MethodChannel('aria/media3');
+  static const _events = EventChannel('aria/media3/events');
 
   NativeMedia3AudioEngine() {
     _subscription = _events.receiveBroadcastStream().listen(
@@ -48,7 +48,7 @@ class NativeMedia3AudioEngine
   Map<String, Object?> _sourceMap(AudioSourceCandidate source) => {
         'url': source.uri.toString(),
         'headers': source.headers,
-        'title': source.title ?? 'Stillwave',
+        'title': source.title ?? 'ARIA',
         'artist': source.artist ?? 'Unknown artist',
         'album': source.album ?? '',
         'artwork': source.artworkUrl,

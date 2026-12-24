@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:stillwave/main.dart';
+import 'package:aria/main.dart';
 
 import 'screen_audit_test.dart' show captureUi;
 
@@ -29,7 +29,7 @@ Future<MusicSession> _pump(WidgetTester tester, Size size, Set<Feature> features
           session: s,
           child: MaterialApp(
               debugShowCheckedModeBanner: false,
-              theme: stillwaveTheme(Brightness.dark),
+              theme: ariaTheme(Brightness.dark),
               home: EqualizerPage(s: s)))));
   await tester.pump(const Duration(seconds: 2));
   return s;

@@ -8,7 +8,7 @@ abstract interface class ProviderTransport {
   Future<Map<K, V>?> invokeMapMethod<K, V>(String method, [Object? arguments]);
 }
 
-/// Android: the `stillwave/catalog` method channel.
+/// Android: the `aria/catalog` method channel.
 class MethodChannelTransport implements ProviderTransport {
   MethodChannelTransport(String name) : _channel = MethodChannel(name);
   final MethodChannel _channel;
@@ -37,7 +37,7 @@ abstract interface class CoreProcessHandle {
 
 typedef CoreProcessStarter = Future<CoreProcessHandle> Function();
 
-/// Windows: the shared core running as `stillwave-core`, spoken to with one
+/// Windows: the shared core running as `aria-core`, spoken to with one
 /// JSON object per line (see `native/desktop/.../Main.kt`).
 ///
 /// - Starts on the first call and restarts after it exits, no sooner than
@@ -216,10 +216,10 @@ class _IoCoreProcess implements CoreProcessHandle {
 /// Where the sidecar lives and where it keeps its cache, or null when it is
 /// not installed. In order:
 ///
-/// 1. `STILLWAVE_CORE` (a launcher script).
+/// 1. `ARIA_CORE` (a launcher script).
 /// 2. The bundled runtime and jars: `core/runtime` + `core/lib` beside the
 ///    exe (Windows) or in `Contents/Resources` (macOS app bundle).
-/// 3. `core/bin/stillwave-core.bat` beside the exe (older Windows layout).
+/// 3. `core/bin/aria-core.bat` beside the exe (older Windows layout).
 /// 4. Development: a JDK plus the Gradle `installDist` jars, found by walking
 ///    up from the executable to the repository (macOS and Linux).
 /// 5. The Gradle launcher relative to the working directory (Windows).
@@ -250,11 +250,11 @@ class _IoCoreProcess implements CoreProcessHandle {
         '-Djava.awt.headless=true',
         '-cp',
         '$lib$sep*',
-        'com.workwithafridi.stillwave.desktop.MainKt',
+        'com.workwithafridi.aria.desktop.MainKt',
         dataArgument,
       ];
 
-  final override = env['STILLWAVE_CORE'];
+  final override = env['ARIA_CORE'];
   if (override == null || override.isEmpty) {
     // Packaged. javaw.exe never opens a console window on Windows.
     for (final core in [
@@ -271,7 +271,7 @@ class _IoCoreProcess implements CoreProcessHandle {
   }
   final candidates = [
     override,
-    '$appDir${sep}core${sep}bin${sep}stillwave-core.bat',
+    '$appDir${sep}core${sep}bin${sep}aria-core.bat',
   ];
   for (final path in candidates) {
     if (path != null && path.isNotEmpty && isFile(path)) {
@@ -298,7 +298,7 @@ class _IoCoreProcess implements CoreProcessHandle {
         'desktop',
         'build',
         'install',
-        'stillwave-core',
+        'aria-core',
         'lib'
       ].join(sep);
       if (isDirectory(lib)) return (executable: java, arguments: jvm(lib));
@@ -308,7 +308,7 @@ class _IoCoreProcess implements CoreProcessHandle {
     }
   }
   const relative =
-      'native/desktop/build/install/stillwave-core/bin/stillwave-core.bat';
+      'native/desktop/build/install/aria-core/bin/aria-core.bat';
   if (isFile(relative)) {
     return (
       executable: io.File(relative).absolute.path,

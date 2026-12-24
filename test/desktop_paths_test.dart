@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:stillwave/main.dart';
+import 'package:aria/main.dart';
 
 /// The sidecar locator and desktop folders pick a layout by which files
 /// exist, so one platform's order never changes another's. Paths use `/`
@@ -20,22 +20,22 @@ void main() {
 
   test('Windows bundle uses javaw.exe and the core folder beside the exe', () {
     final command = locate(
-      exe: '/Program Files/Stillwave/stillwave.exe',
+      exe: '/Program Files/ARIA/aria.exe',
       env: const {'LOCALAPPDATA': '/AppData/Local'},
-      files: {'/Program Files/Stillwave/core/runtime/bin/javaw.exe'},
-      dirs: {'/Program Files/Stillwave/core/lib'},
+      files: {'/Program Files/ARIA/core/runtime/bin/javaw.exe'},
+      dirs: {'/Program Files/ARIA/core/lib'},
     )!;
     expect(command.executable,
-        '/Program Files/Stillwave/core/runtime/bin/javaw.exe');
-    expect(command.arguments, contains('/Program Files/Stillwave/core/lib/*'));
+        '/Program Files/ARIA/core/runtime/bin/javaw.exe');
+    expect(command.arguments, contains('/Program Files/ARIA/core/lib/*'));
     expect(command.arguments,
-        contains('--data-dir=/AppData/Local/Stillwave/core'));
+        contains('--data-dir=/AppData/Local/ARIA/core'));
   });
 
   test('macOS bundle uses Contents/Resources/core', () {
-    const contents = '/Applications/Stillwave.app/Contents';
+    const contents = '/Applications/ARIA.app/Contents';
     final command = locate(
-      exe: '$contents/MacOS/stillwave',
+      exe: '$contents/MacOS/aria',
       files: {'$contents/MacOS/../Resources/core/runtime/bin/java'},
       dirs: {
         '$contents/MacOS/../Resources/core/lib',
@@ -50,28 +50,28 @@ void main() {
     expect(
         command.arguments,
         contains(
-            '--data-dir=/Users/me/Library/Application Support/Stillwave/core'));
+            '--data-dir=/Users/me/Library/Application Support/ARIA/core'));
   });
 
   test('a debug app finds the Gradle jars by walking up to the repo', () {
-    const repo = '/src/Stillwave';
+    const repo = '/src/ARIA';
     final command = locate(
       exe:
-          '$repo/build/macos/Build/Products/Debug/stillwave.app/Contents/MacOS/stillwave',
+          '$repo/build/macos/Build/Products/Debug/aria.app/Contents/MacOS/aria',
       env: const {'HOME': '/Users/me', 'JAVA_HOME': '/jdk'},
       files: {'/jdk/bin/java'},
-      dirs: {'$repo/native/desktop/build/install/stillwave-core/lib'},
+      dirs: {'$repo/native/desktop/build/install/aria-core/lib'},
     )!;
     expect(command.executable, '/jdk/bin/java');
     expect(command.arguments,
-        contains('$repo/native/desktop/build/install/stillwave-core/lib/*'));
+        contains('$repo/native/desktop/build/install/aria-core/lib/*'));
   });
 
-  test('STILLWAVE_CORE wins over a bundled runtime', () {
-    const contents = '/Applications/Stillwave.app/Contents';
+  test('ARIA_CORE wins over a bundled runtime', () {
+    const contents = '/Applications/ARIA.app/Contents';
     final command = locate(
-      exe: '$contents/MacOS/stillwave',
-      env: const {'HOME': '/Users/me', 'STILLWAVE_CORE': '/opt/core/run'},
+      exe: '$contents/MacOS/aria',
+      env: const {'HOME': '/Users/me', 'ARIA_CORE': '/opt/core/run'},
       files: {
         '/opt/core/run',
         '$contents/MacOS/../Resources/core/runtime/bin/java',
@@ -82,7 +82,7 @@ void main() {
   });
 
   test('nothing installed gives null', () {
-    expect(locate(exe: '/x/stillwave'), isNull);
+    expect(locate(exe: '/x/aria'), isNull);
   });
 
   test('app data follows the conventional folder that exists', () {
@@ -91,12 +91,12 @@ void main() {
     expect(
         DesktopPaths.appData(const {'HOME': '/Users/me'},
             (path) => path == '/Users/me/Library/Application Support'),
-        '/Users/me/Library/Application Support/Stillwave');
+        '/Users/me/Library/Application Support/ARIA');
     expect(DesktopPaths.appData(const {'HOME': '/home/me'}, (_) => false),
-        '/home/me/.local/share/stillwave');
+        '/home/me/.local/share/aria');
     expect(
         DesktopPaths.appData(
             const {'HOME': '/home/me', 'XDG_DATA_HOME': '/x'}, (_) => false),
-        '/x/stillwave');
+        '/x/aria');
   });
 }

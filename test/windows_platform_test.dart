@@ -1,9 +1,9 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:stillwave/main.dart';
+import 'package:aria/main.dart';
 
-const _name = 'stillwave/desktop';
+const _name = 'aria/desktop';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();

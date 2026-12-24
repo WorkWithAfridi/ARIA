@@ -1,6 +1,6 @@
 part of '../app.dart';
 
-/// Stillwave's own on-device taste model (docs/TASTE_ENGINE.md, T1).
+/// ARIA's own on-device taste model (docs/TASTE_ENGINE.md, T1).
 ///
 /// Every song the listener's evidence touches gets a small vector, learned
 /// from which songs appear together: listening sessions, local playlists and

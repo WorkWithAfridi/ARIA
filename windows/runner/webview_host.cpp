@@ -16,8 +16,8 @@ namespace {
 
 // The page lives at a virtual address under the YouTube origin because
 // BotGuard checks where it runs; nothing is fetched from there.
-constexpr wchar_t kPageUrl[] = L"https://www.youtube.com/__stillwave/potoken.html";
-constexpr wchar_t kHostClass[] = L"StillwaveWebViewHost";
+constexpr wchar_t kPageUrl[] = L"https://www.youtube.com/__aria/potoken.html";
+constexpr wchar_t kHostClass[] = L"AriaWebViewHost";
 
 // window.PoTokenBridge.anything(a, b) posts {name, args} to the host.
 constexpr wchar_t kBridgeScript[] =
@@ -65,7 +65,7 @@ std::wstring UserDataFolder() {
   PWSTR path = nullptr;
   std::wstring folder;
   if (SUCCEEDED(SHGetKnownFolderPath(FOLDERID_LocalAppData, 0, nullptr, &path))) {
-    folder = std::wstring(path) + L"\\Stillwave\\webview";
+    folder = std::wstring(path) + L"\\ARIA\\webview";
   }
   CoTaskMemFree(path);
   return folder;

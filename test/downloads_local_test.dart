@@ -21,7 +21,7 @@ class Remote implements PlaybackResolver {
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-  const channel = MethodChannel('stillwave/downloads');
+  const channel = MethodChannel('aria/downloads');
   const song = Song(
       'test', 'Title', 'Artist', 'Album', Color(0xff000000), IconData(0), 100,
       videoId: 'test');

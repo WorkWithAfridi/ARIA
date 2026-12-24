@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:stillwave/main.dart';
+import 'package:aria/main.dart';
 
 void main() {
   tearDown(() => Features.debugUse(null));
@@ -26,7 +26,7 @@ void main() {
         session: s,
         child: MaterialApp(
             navigatorKey: navigatorKey,
-            theme: stillwaveTheme(Brightness.dark),
+            theme: ariaTheme(Brightness.dark),
             builder: (context, child) => DesktopShortcuts(
                 s: s, navigatorKey: navigatorKey, child: child!),
             home: Shell(state: s))));

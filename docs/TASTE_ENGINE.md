@@ -261,7 +261,7 @@ Rules:
   30 ms on a mid phone, move it to `compute()` and use the previous model until
   the new one is ready. (`compute` runs inline on web, which is fine at this
   size.)
-- **No telemetry.** Everything stays in the `stillwave` blob or memory.
+- **No telemetry.** Everything stays in the `aria` blob or memory.
 - **Honest explanations.** A shelf names the real evidence: a playlist, a seed
   or a time window. "Because it sounds like X" is only allowed where the
   vectors actually say so.

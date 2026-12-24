@@ -1,13 +1,13 @@
 # Third-party notices
 
-Stillwave is licensed under the GNU General Public License v3.0 (see [LICENSE](LICENSE)).
+ARIA is licensed under the GNU General Public License v3.0 (see [LICENSE](LICENSE)).
 It builds on the open-source work below. Thank you to their authors.
 
 ## Code adapted into this repository
 
 | Files | Origin | License |
 | --- | --- | --- |
-| `android/app/src/main/kotlin/com/workwithafridi/stillwave/provider/*.kt` (proof-of-origin token helpers) | Adapted from the Metrolist project, https://github.com/MetrolistGroup. Modified for Stillwave (package, naming, logging). | GPL-3.0 |
+| `android/app/src/main/kotlin/com/workwithafridi/aria/provider/*.kt` (proof-of-origin token helpers) | Adapted from the Metrolist project, https://github.com/MetrolistGroup. Modified for ARIA (package, naming, logging). | GPL-3.0 |
 
 ## Libraries
 
@@ -33,4 +33,4 @@ It builds on the open-source work below. Thank you to their authors.
 | [Phosphor Icons](https://phosphoricons.com) (`assets/icons/phosphor/`) | MIT (see `assets/icons/phosphor/LICENSE.txt`) |
 | Manrope, Space Grotesk, Inter (`assets/fonts/`) | SIL Open Font License 1.1 (license files beside the fonts) |
 
-Stillwave is an independent project. It is not affiliated with or endorsed by YouTube, Google or any music service.
+ARIA is an independent project. It is not affiliated with or endorsed by YouTube, Google or any music service.

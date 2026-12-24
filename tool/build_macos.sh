@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# Builds a self-contained macOS release of Stillwave (docs/MACOS.md M12-M13),
+# Builds a self-contained macOS release of ARIA (docs/MACOS.md M12-M13),
 # the macOS counterpart of tool/build_windows.ps1.
 #
 #   tool/build_macos.sh                 # release app with the sidecar bundled
 #   tool/build_macos.sh --dmg --zip     # also build the DMG and a zip in build/installer
 #   tool/build_macos.sh --skip-flutter  # only stage the sidecar into an existing build
 #
-# Bundle: Stillwave.app/Contents/Resources/core/{runtime,lib}, a jlink JRE and
+# Bundle: ARIA.app/Contents/Resources/core/{runtime,lib}, a jlink JRE and
 # the sidecar jars, so users never need Java (locateCoreCommand looks there).
 # The runtime is jlinked from the JDK running this script, so the package
 # targets that machine's architecture (arm64 on Apple Silicon and on GitHub's
@@ -46,7 +46,7 @@ jdk_tool() {
 
 # 1. The core.
 ./android/gradlew -p native/desktop installDist --console=plain
-install=native/desktop/build/install/stillwave-core
+install=native/desktop/build/install/aria-core
 
 # 2. Stage jars and a trimmed runtime.
 stage=build/macos_stage
@@ -60,7 +60,7 @@ modules="$modules,jdk.httpserver,jdk.crypto.ec,jdk.unsupported,java.sql"
   --compress=zip-9 --output "$stage/core/runtime"
 
 # 3. The app, with the core inside it.
-app=build/macos/Build/Products/Release/Stillwave.app
+app=build/macos/Build/Products/Release/ARIA.app
 if [[ "$skip_flutter" == false ]]; then
   flutter build macos --release
 fi
@@ -95,7 +95,7 @@ echo "Built $app ($(du -sh "$app" | cut -f1); core $(du -sh "$app/Contents/Resou
 # 5. Packages.
 out=build/installer
 mkdir -p "$out"
-name="Stillwave-$version-macos-$arch"
+name="ARIA-$version-macos-$arch"
 notarize=false
 [[ "$identity" != "-" && -n "${APPLE_ID:-}" && -n "${APPLE_TEAM_ID:-}" && -n "${APPLE_APP_PASSWORD:-}" ]] && notarize=true
 
@@ -104,7 +104,7 @@ if [[ "$dmg" == true ]]; then
   cp -R "$app" "$layout/"
   ln -s /Applications "$layout/Applications"
   rm -f "$out/$name.dmg"
-  hdiutil create -volname "Stillwave" -srcfolder "$layout" -fs HFS+ -format UDZO -ov "$out/$name.dmg"
+  hdiutil create -volname "ARIA" -srcfolder "$layout" -fs HFS+ -format UDZO -ov "$out/$name.dmg"
   rm -rf "$layout"
   [[ "$identity" != "-" ]] && codesign --force --sign "$identity" --timestamp "$out/$name.dmg"
   if [[ "$notarize" == true ]]; then

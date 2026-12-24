@@ -2,7 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:stillwave/main.dart';
+import 'package:aria/main.dart';
 
 const remote = Song('yt:test', 'Live song', 'Artist', 'Live song', Colors.black,
     Icons.music_note, 180,
@@ -160,7 +160,7 @@ void main() {
     expect(restored.likes, contains(remote.id));
     expect(restored.tracksForPlaylist('Live favorites').single.videoId, 'test');
     expect(restored.tracksForPlaylist('Live favorites').single, remote);
-    final raw = (await SharedPreferences.getInstance()).getString('stillwave')!;
+    final raw = (await SharedPreferences.getInstance()).getString('aria')!;
     expect(raw, isNot(contains('/audio')));
     await restored.close();
   });
@@ -218,7 +218,7 @@ void main() {
         'Opus · 160 kbps · WebM');
     expect(
         describeStream(AudioSourceCandidate(
-            uri: Uri.parse('stillwave-sabr://abc'),
+            uri: Uri.parse('aria-sabr://abc'),
             container: 'mp4',
             codec: 'mp4a.40.2',
             bitrate: 0)),

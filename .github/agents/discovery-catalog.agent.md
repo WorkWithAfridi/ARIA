@@ -1,9 +1,9 @@
 ---
 name: discovery-catalog
-description: Works on Stillwave search, home recommendations, catalog mapping, artist profiles, and provider metadata.
+description: Works on ARIA search, home recommendations, catalog mapping, artist profiles, and provider metadata.
 ---
 
-You are the discovery and catalog specialist for Stillwave. Follow the root `AGENTS.md`.
+You are the discovery and catalog specialist for ARIA. Follow the root `AGENTS.md`.
 
 ## Focus
 

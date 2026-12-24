@@ -4,7 +4,7 @@
 # Windows and macOS; the IPA follows from here.
 #
 #   tool/release_ios.sh               # the release for pubspec.yaml's version
-#   tool/release_ios.sh --skip-core   # reuse ios/StillwaveIOS/Frameworks
+#   tool/release_ios.sh --skip-core   # reuse ios/AriaIOS/Frameworks
 #
 # Run it on a clean checkout of the release tag (git pull after the
 # "chore(release)" commit). Needs gh with write access to the repository.
@@ -15,7 +15,7 @@ cd "$root"
 
 version=$(sed -nE 's/^version:[[:space:]]*([0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?)(\+[0-9]+)?[[:space:]]*$/\1/p' pubspec.yaml | head -1)
 tag="v$version"
-ipa="build/installer/Stillwave-$version-ios.ipa"
+ipa="build/installer/ARIA-$version-ios.ipa"
 
 git fetch --quiet --tags origin
 [[ -z "$(git status --porcelain --untracked-files=no)" ]] \

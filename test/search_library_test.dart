@@ -5,7 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:stillwave/main.dart';
+import 'package:aria/main.dart';
 
 Song _t(String id, String title, String artist, {String? album}) => Song(
     'yt:$id',
@@ -86,7 +86,7 @@ Future<MusicSession> _session(
     Map<String, Object?> extra = const {},
     MusicRepository? repository}) async {
   SharedPreferences.setMockInitialValues({
-    'stillwave': jsonEncode({
+    'aria': jsonEncode({
       'catalog': [for (final song in catalog) song.toJson()],
       'likes': likes.toList(),
       'playCounts': playCounts,
@@ -302,7 +302,7 @@ void main() {
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
       await tester.pumpWidget(MaterialApp(
-          theme: stillwaveTheme(Brightness.dark),
+          theme: ariaTheme(Brightness.dark),
           home: Scaffold(body: SearchPage(s: s))));
       await tester.pump();
     }
@@ -572,7 +572,7 @@ void main() {
           kind: 'Artist', providerId: 'UC1', title: 'Artist A'));
       s.library.hideTrack(b);
       final backup = s.exportLibrary();
-      expect(jsonDecode(backup)['format'], 'stillwave-library');
+      expect(jsonDecode(backup)['format'], 'aria-library');
 
       final fresh = await _session();
       final result = fresh.importLibrary(backup)!;
@@ -610,11 +610,27 @@ void main() {
       await s.close();
     });
 
+    test('reads backups written by Stillwave, before the rename', () async {
+      final other = await _session(catalog: [a, b]);
+      other.library.createPlaylist('road');
+      other.addPlaylistTracks('road', [a, b]);
+      final legacy = other
+          .exportLibrary()
+          .replaceFirst('"aria-library"', '"stillwave-library"');
+      expect(legacy, contains('stillwave-library'));
+      final s = await _session();
+      expect(MusicSession.previewBackup(legacy), isNotNull);
+      expect(s.importLibrary(legacy), isNotNull);
+      expect(s.playlistTracks['road'], [a.id, b.id]);
+      await other.close();
+      await s.close();
+    });
+
     test('rejects text that is not a backup', () async {
       final s = await _session();
       expect(s.importLibrary('not json'), isNull);
       expect(s.importLibrary('{"format":"other"}'), isNull);
-      expect(s.importLibrary('{"format":"stillwave-library","version":9}'),
+      expect(s.importLibrary('{"format":"aria-library","version":9}'),
           isNull);
       await s.close();
     });
@@ -669,7 +685,7 @@ void main() {
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
       await tester.pumpWidget(MaterialApp(
-          theme: stillwaveTheme(Brightness.dark), home: Scaffold(body: child)));
+          theme: ariaTheme(Brightness.dark), home: Scaffold(body: child)));
       await tester.pump(const Duration(milliseconds: 300));
     }
 
@@ -811,7 +827,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Copy backup'));
       await tester.pumpAndSettle();
-      expect(clipboard, contains('stillwave-library'));
+      expect(clipboard, contains('aria-library'));
       s.deletePlaylist('Backed up');
       expect(s.lastBackupAt, isNotNull);
       expect(find.byKey(const ValueKey('backup-last')), findsOneWidget);
@@ -832,7 +848,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Restore'));
       await tester.pumpAndSettle();
-      expect(find.text('That is not a Stillwave backup.'), findsOneWidget);
+      expect(find.text('That is not a ARIA backup.'), findsOneWidget);
       await tester.pumpWidget(const SizedBox());
       s.dispose();
     });
@@ -919,7 +935,7 @@ void main() {
       final s = MusicSession(persist: false);
       await tester.runAsync(() => s.ready);
       await tester.pumpWidget(MaterialApp(
-          theme: stillwaveTheme(Brightness.dark),
+          theme: ariaTheme(Brightness.dark),
           home: Scaffold(body: SearchPage(s: s))));
       await tester.runAsync(() => s.search.submit('Nora Vale'));
       await tester.pump();
@@ -962,7 +978,7 @@ void main() {
           likes: {owned.id},
           repository: _TypedRepo(hits));
       await tester.pumpWidget(MaterialApp(
-          theme: stillwaveTheme(Brightness.dark),
+          theme: ariaTheme(Brightness.dark),
           home: Scaffold(body: SearchPage(s: s))));
       await tester.runAsync(() => s.search.submit('neon'));
       await tester.pump();
@@ -1035,7 +1051,7 @@ void main() {
     });
 
     test('platform bridge parses tiles and mood pages', () async {
-      const channel = MethodChannel('stillwave/catalog');
+      const channel = MethodChannel('aria/catalog');
       final previous = debugDefaultTargetPlatformOverride;
       debugDefaultTargetPlatformOverride = TargetPlatform.android;
       addTearDown(() {
@@ -1111,7 +1127,7 @@ void main() {
       final s = MusicSession(persist: false, repository: repo);
       await tester.runAsync(() => s.ready);
       await tester.pumpWidget(MaterialApp(
-          theme: stillwaveTheme(Brightness.dark),
+          theme: ariaTheme(Brightness.dark),
           home: Scaffold(body: SearchPage(s: s))));
       await tester.pump();
       await tester.pump();

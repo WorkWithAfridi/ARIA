@@ -42,7 +42,7 @@ class UpdateState {
   final int received, total;
   final String? error;
 
-  /// Android: the "install unknown apps" switch is off for Stillwave.
+  /// Android: the "install unknown apps" switch is off for ARIA.
   final bool needsPermission;
 
   /// The download stopped because Wi-Fi only is on and the network is metered.

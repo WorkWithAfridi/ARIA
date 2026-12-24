@@ -41,12 +41,12 @@ it can show anything; everything works up to that point.
 ### To switch it on (owner)
 
 1. Go to https://discord.com/developers/applications → **New Application**
-   and name it **Stillwave**. That name is the "Listening to …" text.
+   and name it **ARIA**. That name is the "Listening to …" text.
 2. Copy the **Application ID** from *General Information*.
 3. Under **Rich Presence → Art Assets**, upload the app icon with the key
-   `stillwave` and a pause glyph with the key `paused`, both 512×512 PNG or
+   `aria` and a pause glyph with the key `paused`, both 512×512 PNG or
    larger.
-4. Build or run with `--dart-define=STILLWAVE_DISCORD_CLIENT_ID=<id>`, or put
+4. Build or run with `--dart-define=ARIA_DISCORD_CLIENT_ID=<id>`, or put
    the id in as `defaultValue` of `DiscordPresence.configuredClientId`. It is
    public, not a secret.
 5. Run a debug build (the flag is `preview`), turn the setting on and play a
@@ -60,8 +60,8 @@ Still open:
 - moving the flag to `stable`;
 - D3 and D4.
 
-The goal is that when you play a song in Stillwave, your Discord profile shows
-**Listening to Stillwave** with the song, the artist, the artwork and a
+The goal is that when you play a song in ARIA, your Discord profile shows
+**Listening to ARIA** with the song, the artist, the artwork and a
 progress bar. This is what Spotify does.
 
 ## 1. How Spotify does it, and what we can do
@@ -74,21 +74,21 @@ platform.
 | Platform | How | Verdict |
 | --- | --- | --- |
 | Windows | Local IPC to the Discord desktop app over the named pipe `\\.\pipe\discord-ipc-0` … `-9` | **Do it** |
-| macOS | Unix socket `$TMPDIR/discord-ipc-0` … `-9` (Stillwave is not sandboxed, see MACOS.md) | **Do it** |
+| macOS | Unix socket `$TMPDIR/discord-ipc-0` … `-9` (ARIA is not sandboxed, see MACOS.md) | **Do it** |
 | Linux | Unix socket in `$XDG_RUNTIME_DIR` (also `app/com.discordapp.Discord/` for Flatpak and `snap.discord/` for Snap) | **Do it** |
 | Android, iOS | No local IPC. Discord's **Social SDK** can set presence after the listener links their account with OAuth, but it is built for games. | **Research spike (D4)** |
 | Android (unofficial) | Log in to the Discord gateway with the user's token (what "Kizzy"-style apps do) | **No.** It breaks Discord's terms (self-botting), can get the account banned, and means storing a token. |
 | Web | A browser can't reach the local IPC | Not possible |
 
 The desktop apps only need the Discord desktop client running on the same
-machine. The listener doesn't log in or link anything in Stillwave.
+machine. The listener doesn't log in or link anything in ARIA.
 
 ## 2. The protocol (desktop)
 
 Each frame is `opcode: u32 LE`, then `length: u32 LE`, then UTF-8 JSON.
 
 1. Connect to the first pipe or socket from 0 to 9 that answers.
-2. Send the handshake: op `0`, `{"v": 1, "client_id": "<Stillwave app id>"}`.
+2. Send the handshake: op `0`, `{"v": 1, "client_id": "<ARIA app id>"}`.
    Discord answers with a `READY` dispatch.
 3. Send `SET_ACTIVITY`: op `1`, as below.
 
@@ -100,14 +100,14 @@ Each frame is `opcode: u32 LE`, then `length: u32 LE`, then UTF-8 JSON.
      "state": "<artist>",
      "timestamps": {"start": <ms>, "end": <ms>},
      "assets": {"large_image": "<https artwork url>", "large_text": "<album>",
-                "small_image": "stillwave", "small_text": "Stillwave"},
+                "small_image": "aria", "small_text": "ARIA"},
      "buttons": [{"label": "Open in YouTube Music", "url": "https://music.youtube.com/watch?v=<id>"}]
    }}}
    ```
 
    - `type: 2` makes it *Listening to* instead of *Playing*.
    - `status_display_type: 1` makes the member list read *Listening to
-     \<artist\>* instead of *Listening to Stillwave*.
+     \<artist\>* instead of *Listening to ARIA*.
    - `start` and `end` draw the Spotify-style progress bar.
    - The artwork can be a plain https URL. Discord proxies it.
    - Buttons (at most 2) show only to other people, never to yourself.
@@ -124,9 +124,9 @@ Rules from Discord:
 
 ### One-time setup (owner)
 
-- Create an application named **Stillwave** in the Discord Developer Portal.
-  Its name is what shows in *Listening to Stillwave*.
-- Upload the app icon as the art asset `stillwave`.
+- Create an application named **ARIA** in the Discord Developer Portal.
+  Its name is what shows in *Listening to ARIA*.
+- Upload the app icon as the art asset `aria`.
 - Put the **client ID** in the code. It is public, not a secret.
 - Only the account owner can do this, so it blocks D1.
 
@@ -153,7 +153,7 @@ MusicSession.playback ──► DiscordPresence (lib/app/session/discord_presenc
   (mode: FileMode.append)`). Reads run on the IO pool, so they don't block the
   UI. D0 has to confirm this on a real Windows install.
 - If the Dart pipe proves flaky, the fallback is a small `discord` method on
-  the `stillwave/desktop` host channel in the C++ runner. The JVM sidecar is
+  the `aria/desktop` host channel in the C++ runner. The JVM sidecar is
   also possible but not preferred: presence should not depend on the catalog
   process staying up.
 - Why not a pub package: the Dart Discord RPC packages either wrap the old,
@@ -168,7 +168,7 @@ MusicSession.playback ──► DiscordPresence (lib/app/session/discord_presenc
 | Paused | No timestamps, small image `paused` with text "Paused". After 5 minutes paused, clear it. |
 | Stopped, empty queue, app closed | Cleared |
 | Explore preview clips | Not shown. They're 30-second samples, not listening. |
-| Local or downloaded file without artwork | The Stillwave icon as the large image |
+| Local or downloaded file without artwork | The ARIA icon as the large image |
 | Hidden song or artist | Never shown |
 
 - Updates happen only on song change, play/pause and seek. Seek is detected
@@ -184,7 +184,7 @@ MusicSession.playback ──► DiscordPresence (lib/app/session/discord_presenc
 - **Off by default.** Presence publishes your listening to everyone who can
   see your profile, so the listener opts in.
 - Optional: a *Hide song titles* toggle that shows only *Listening to
-  Stillwave*.
+  ARIA*.
 - The flag is persisted in `PreferencesViewModel` as a new snapshot field
   that defaults to false, so old snapshots stay valid.
 
@@ -244,8 +244,8 @@ MusicSession.playback ──► DiscordPresence (lib/app/session/discord_presenc
 
 ### D3. Optional extras
 
-- A **Join** / *Listen along* button that opens a `stillwave://` link for
-  someone who has Stillwave. This needs deep links registered on desktop, so
+- A **Join** / *Listen along* button that opens a `aria://` link for
+  someone who has ARIA. This needs deep links registered on desktop, so
   it is low priority.
 
 ### D4. Mobile research (spike, may end in "no")
@@ -265,6 +265,6 @@ MusicSession.playback ──► DiscordPresence (lib/app/session/discord_presenc
   retries, and the setting shows *Discord isn't running*.
 - **Discord changes the RPC.** The protocol has been stable for years, and
   the code sits in one small transport and protocol file.
-- **Artwork URLs expire or get blocked.** Fall back to the Stillwave icon.
+- **Artwork URLs expire or get blocked.** Fall back to the ARIA icon.
 - **Browser Discord (web client).** It has no IPC, so nothing shows. This is
   expected; say so in the setting's help text.

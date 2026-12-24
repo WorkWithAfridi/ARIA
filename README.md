@@ -1,12 +1,12 @@
 <p align="center">
-  <img src="docs/assets/banner.svg" alt="Stillwave: music that settles in" width="100%">
+  <img src="docs/assets/cover.png" alt="ARIA, an open-source music player: music that settles in" width="100%">
 </p>
 
 <p align="center">
-  <a href="https://github.com/WorkWithAfridi/Stillwave/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/WorkWithAfridi/Stillwave?style=for-the-badge&color=C6F000&labelColor=141617"></a>
-  <a href="https://github.com/WorkWithAfridi/Stillwave/releases"><img alt="Total downloads" src="https://img.shields.io/github/downloads/WorkWithAfridi/Stillwave/total?style=for-the-badge&color=C6F000&labelColor=141617&label=downloads"></a>
-  <a href="https://github.com/WorkWithAfridi/Stillwave/actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/WorkWithAfridi/Stillwave/ci.yml?branch=main&style=for-the-badge&labelColor=141617&label=CI"></a>
-  <a href="LICENSE"><img alt="License: GPL-3.0" src="https://img.shields.io/badge/license-GPL--3.0-C6F000?style=for-the-badge&labelColor=141617"></a>
+  <a href="https://github.com/WorkWithAfridi/ARIA/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/WorkWithAfridi/ARIA?style=for-the-badge&color=F5F5F5&labelColor=080808"></a>
+  <a href="https://github.com/WorkWithAfridi/ARIA/releases"><img alt="Total downloads" src="https://img.shields.io/github/downloads/WorkWithAfridi/ARIA/total?style=for-the-badge&color=F5F5F5&labelColor=080808&label=downloads"></a>
+  <a href="https://github.com/WorkWithAfridi/ARIA/actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/WorkWithAfridi/ARIA/ci.yml?branch=main&style=for-the-badge&labelColor=080808&label=CI"></a>
+  <a href="LICENSE"><img alt="License: GPL-3.0" src="https://img.shields.io/badge/license-GPL--3.0-F5F5F5?style=for-the-badge&labelColor=080808"></a>
   <img alt="Built with Flutter" src="https://img.shields.io/badge/Flutter-02569B?style=for-the-badge&logo=flutter&logoColor=white">
 </p>
 
@@ -18,7 +18,7 @@
 </p>
 
 <p align="center">
-  <b><a href="https://github.com/WorkWithAfridi/Stillwave/releases/latest">Downloads</a></b>
+  <b><a href="https://github.com/WorkWithAfridi/ARIA/releases/latest">Downloads</a></b>
   &nbsp;·&nbsp; <a href="#screenshots">Screenshots</a>
   &nbsp;·&nbsp; <a href="#-features">Features</a>
   &nbsp;·&nbsp; <a href="#%EF%B8%8F-getting-started">Build it</a>
@@ -28,7 +28,7 @@
 
 ---
 
-Most music apps want an account, a subscription, your listening data and your attention. **Stillwave wants none of that.** Open it, pick a few artists you love, and press play. Everything it learns about your taste stays on your device.
+Most music apps want an account, a subscription, your listening data and your attention. **ARIA wants none of that.** Open it, pick a few artists you love, and press play. Everything it learns about your taste stays on your device.
 
 It looks like a modern streaming app, with big artwork, colours that follow the cover and smooth motion. But it's free, with no ads, no tracking and no server, and every line of it is open source.
 
@@ -36,10 +36,10 @@ It looks like a modern streaming app, with big artwork, colours that follow the 
 
 | Platform | Build status |
 | --- | --- |
-| Android | **Ready** · [APK downloads](https://github.com/WorkWithAfridi/Stillwave/releases/latest) |
-| Windows (x64) | **Ready** · [Installer and portable ZIP](https://github.com/WorkWithAfridi/Stillwave/releases/latest) |
-| macOS (Apple Silicon) | **Ready** · [DMG and ZIP](https://github.com/WorkWithAfridi/Stillwave/releases/latest) |
-| iOS | **Ready** · [IPA for sideloading](https://github.com/WorkWithAfridi/Stillwave/releases/latest) |
+| Android | **Ready** · [APK downloads](https://github.com/WorkWithAfridi/ARIA/releases/latest) |
+| Windows (x64) | **Ready** · [Installer and portable ZIP](https://github.com/WorkWithAfridi/ARIA/releases/latest) |
+| macOS (Apple Silicon) | **Ready** · [DMG and ZIP](https://github.com/WorkWithAfridi/ARIA/releases/latest) |
+| iOS | **Ready** · [IPA for sideloading](https://github.com/WorkWithAfridi/ARIA/releases/latest) |
 | Linux | 🍳 Cooking |
 
 ## Screenshots
@@ -141,24 +141,24 @@ Media3 background playback, lock-screen and headset controls, *Now Playing* and 
 
 ### Android APK
 
-Grab the latest APK from **[GitHub Releases](https://github.com/WorkWithAfridi/Stillwave/releases/latest)**.
+Grab the latest APK from **[GitHub Releases](https://github.com/WorkWithAfridi/ARIA/releases/latest)**.
 
 | File | Pick it if |
 | --- | --- |
-| `stillwave-vX.Y.Z-arm64-v8a.apk` | You have a phone from the last ~8 years (most people) |
-| `stillwave-vX.Y.Z-universal.apk` | You're not sure; it runs everywhere, it's just bigger |
-| `stillwave-vX.Y.Z-armeabi-v7a.apk` | You have an older 32-bit phone |
+| `aria-vX.Y.Z-arm64-v8a.apk` | You have a phone from the last ~8 years (most people) |
+| `aria-vX.Y.Z-universal.apk` | You're not sure; it runs everywhere, it's just bigger |
+| `aria-vX.Y.Z-armeabi-v7a.apk` | You have an older 32-bit phone |
 
 It needs Android 7.0 or newer. Every push to `main` with user-facing changes ships a new release automatically, with notes in the [changelog](CHANGELOG.md).
 
 ### Windows x64
 
-Windows releases include a per-user installer and a portable ZIP under the same tag as Android. Check [GitHub Releases](https://github.com/WorkWithAfridi/Stillwave/releases) for the packages, or package both from source with [Build on Windows](#build-on-windows).
+Windows releases include a per-user installer and a portable ZIP under the same tag as Android. Check [GitHub Releases](https://github.com/WorkWithAfridi/ARIA/releases) for the packages, or package both from source with [Build on Windows](#build-on-windows).
 
 | File | How to use it |
 | --- | --- |
-| `Stillwave-X.Y.Z-windows-x64-setup.exe` | Run the installer to add Stillwave to your Start menu. |
-| `Stillwave-X.Y.Z-windows-x64.zip` | Extract the entire ZIP, then run `stillwave.exe` from the extracted folder. |
+| `ARIA-X.Y.Z-windows-x64-setup.exe` | Run the installer to add ARIA to your Start menu. |
+| `ARIA-X.Y.Z-windows-x64.zip` | Extract the entire ZIP, then run `aria.exe` from the extracted folder. |
 
 ### macOS (Apple Silicon)
 
@@ -166,16 +166,16 @@ macOS releases include a DMG and a ZIP of the app under the same tag. They need 
 
 | File | How to use it |
 | --- | --- |
-| `Stillwave-X.Y.Z-macos-arm64.dmg` | Open it and drag Stillwave to Applications. |
-| `Stillwave-X.Y.Z-macos-arm64.zip` | Unzip it and move `Stillwave.app` to Applications. |
+| `ARIA-X.Y.Z-macos-arm64.dmg` | Open it and drag ARIA to Applications. |
+| `ARIA-X.Y.Z-macos-arm64.zip` | Unzip it and move `ARIA.app` to Applications. |
 
-Builds aren't notarized by Apple yet, so macOS blocks the first launch with "Stillwave Not Opened". To allow it once:
+Builds aren't notarized by Apple yet, so macOS blocks the first launch with "ARIA Not Opened". To allow it once:
 
-1. Open Stillwave and click **Done** on the warning.
-2. Go to **System Settings → Privacy & Security**, scroll down and click **Open Anyway** next to Stillwave.
-3. Confirm with your password or Touch ID. After that, Stillwave opens normally.
+1. Open ARIA and click **Done** on the warning.
+2. Go to **System Settings → Privacy & Security**, scroll down and click **Open Anyway** next to ARIA.
+3. Confirm with your password or Touch ID. After that, ARIA opens normally.
 
-On macOS 14 or older you can instead right-click Stillwave in Applications and choose **Open**. If you prefer the terminal, `xattr -dr com.apple.quarantine /Applications/Stillwave.app` does the same.
+On macOS 14 or older you can instead right-click ARIA in Applications and choose **Open**. If you prefer the terminal, `xattr -dr com.apple.quarantine /Applications/ARIA.app` does the same.
 
 ### iPhone and iPad
 
@@ -183,7 +183,7 @@ iOS releases include an unsigned IPA under the same tag, for sideloading. There 
 
 | File | How to use it |
 | --- | --- |
-| `Stillwave-X.Y.Z-ios.ipa` | Install it with AltStore, SideStore or Sideloadly (steps below). |
+| `ARIA-X.Y.Z-ios.ipa` | Install it with AltStore, SideStore or Sideloadly (steps below). |
 
 #### Sideload with AltStore
 
@@ -193,18 +193,18 @@ You need a Mac or a Windows PC, a USB cable, and a free Apple ID.
 2. **Install AltStore on your iPhone.** Connect the iPhone by USB, unlock it and tap **Trust**. Click the AltServer icon, choose **Install AltStore**, pick your iPhone and sign in with your Apple ID.
 3. **Trust your Apple ID on the iPhone.** Go to **Settings → General → VPN & Device Management**, tap your Apple ID and tap **Trust**.
 4. **Turn on Developer Mode** (iOS 16 and later): **Settings → Privacy & Security → Developer Mode**, turn it on and restart when asked.
-5. **Download the IPA on your iPhone.** Open the [latest release](https://github.com/WorkWithAfridi/Stillwave/releases/latest) in Safari and download `Stillwave-X.Y.Z-ios.ipa`. It goes to **Files → Downloads**.
-6. **Install Stillwave.** Open AltStore, go to **My Apps**, tap **+** and choose the IPA. AltStore signs it and installs it on your Home Screen.
+5. **Download the IPA on your iPhone.** Open the [latest release](https://github.com/WorkWithAfridi/ARIA/releases/latest) in Safari and download `ARIA-X.Y.Z-ios.ipa`. It goes to **Files → Downloads**.
+6. **Install ARIA.** Open AltStore, go to **My Apps**, tap **+** and choose the IPA. AltStore signs it and installs it on your Home Screen.
 
-With a free Apple ID, sideloaded apps expire after 7 days, and you can have 3 active at once (AltStore counts as one). AltStore refreshes them for you in the background when your iPhone and the computer running AltServer are on the same Wi-Fi; you can also open **My Apps** and tap **Refresh All**. To update Stillwave, download the new IPA and install it the same way; with the same Apple ID your library and settings are kept.
+With a free Apple ID, sideloaded apps expire after 7 days, and you can have 3 active at once (AltStore counts as one). AltStore refreshes them for you in the background when your iPhone and the computer running AltServer are on the same Wi-Fi; you can also open **My Apps** and tap **Refresh All**. To update ARIA, download the new IPA and install it the same way; with the same Apple ID your library and settings are kept.
 
 ## 🛠️ Getting started
 
 Clone the project and install its Flutter dependencies. You don't need an API key, an account or a server.
 
 ```sh
-git clone https://github.com/WorkWithAfridi/Stillwave.git
-cd Stillwave
+git clone https://github.com/WorkWithAfridi/ARIA.git
+cd ARIA
 flutter pub get
 ```
 
@@ -224,7 +224,7 @@ flutter build apk --release
 flutter build appbundle --release
 ```
 
-Release builds look for signing files outside the repo: `~/Desktop/stillwave-signing/`, or the folder named in `STILLWAVE_SIGNING_DIR`. Without them they fall back to the debug key, so anyone can build. See [docs/RELEASE.md](docs/RELEASE.md).
+Release builds look for signing files outside the repo: `~/Desktop/aria-signing/`, or the folder named in `ARIA_SIGNING_DIR`. Without them they fall back to the debug key, so anyone can build. See [docs/RELEASE.md](docs/RELEASE.md).
 
 </details>
 
@@ -262,7 +262,7 @@ flutter run --profile -d <your-device>              # on your device
 
 ### Offline demo
 
-Demo mode uses bundled artwork and simulated playback. Pass `--dart-define=STILLWAVE_DEMO=true` to `flutter run`.
+Demo mode uses bundled artwork and simulated playback. Pass `--dart-define=ARIA_DEMO=true` to `flutter run`.
 
 ## 🔍 Under the hood
 
@@ -272,9 +272,9 @@ Demo mode uses bundled artwork and simulated playback. Pass `--dart-define=STILL
 | **State** | MVVM with `flutter_bloc` Cubits, one view model per feature |
 | **Architecture** | Clean Architecture: `domain`, `data`, `app`, `presentation` |
 | **Playback (Android)** | AndroidX Media3 foreground service, a streaming data source, a 10-band EQ |
-| **Catalog** | InnerTubeX through a Kotlin platform channel (`stillwave/catalog`) |
+| **Catalog** | InnerTubeX through a Kotlin platform channel (`aria/catalog`) |
 | **Recommendations** | A decayed on-device taste profile, candidate pools per surface, a bandit for Explore |
-| **Downloads** | FFmpegKit MP3 encoding, saved to `Music/Stillwave` |
+| **Downloads** | FFmpegKit MP3 encoding, saved to `Music/ARIA` |
 | **Storage** | One local JSON snapshot; no backend, no analytics |
 
 <details>
@@ -293,9 +293,9 @@ lib/
     ├── viewmodels/     # One view model per feature
     ├── views/          # Screens: home, search, player, library, explore, settings, intro
     └── widgets/        # Shared UI
-android/app/src/main/kotlin/com/workwithafridi/stillwave/
-├── CatalogBridge.kt          # Search, browse and stream resolution (channel stillwave/catalog)
-├── StillwavePlaybackService  # Media3 foreground playback service
+android/app/src/main/kotlin/com/workwithafridi/aria/
+├── CatalogBridge.kt          # Search, browse and stream resolution (channel aria/catalog)
+├── AriaPlaybackService  # Media3 foreground playback service
 ├── sabr/                     # Streaming data source
 ├── provider/                 # Proof-of-origin token helpers
 └── widgets/                  # Home-screen widgets
@@ -339,8 +339,8 @@ Ideas, bug reports and pull requests are all welcome.
 
 ## 📄 License
 
-Stillwave is free software under the [GNU GPL v3.0](LICENSE). It builds on GPL-3.0 libraries, so forks and redistributions stay open too. Credits for the libraries, icons and fonts are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+ARIA is free software under the [GNU GPL v3.0](LICENSE). It builds on GPL-3.0 libraries, so forks and redistributions stay open too. Credits for the libraries, icons and fonts are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
-Stillwave is an independent project. It isn't affiliated with or endorsed by YouTube, Google or any music service. Music and artwork belong to their owners.
+ARIA is an independent project. It isn't affiliated with or endorsed by YouTube, Google or any music service. Music and artwork belong to their owners.
 
 <p align="center"><sub>Made with care for people who just want to listen.</sub></p>

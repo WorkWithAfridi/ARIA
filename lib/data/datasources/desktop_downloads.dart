@@ -10,10 +10,10 @@ abstract interface class DownloadsChannel {
   void onProgress(void Function(Map<String, Object?> event) handler);
 }
 
-/// Android: the `stillwave/downloads` channel (`StillwaveDownloads.kt`).
+/// Android: the `aria/downloads` channel (`AriaDownloads.kt`).
 class MethodChannelDownloads implements DownloadsChannel {
   const MethodChannelDownloads(
-      [this._channel = const MethodChannel('stillwave/downloads')]);
+      [this._channel = const MethodChannel('aria/downloads')]);
   final MethodChannel _channel;
 
   @override
@@ -36,7 +36,7 @@ String? locateFfmpeg() {
   final sep = io.Platform.pathSeparator;
   final appDir = io.File(io.Platform.resolvedExecutable).parent.path;
   final candidates = [
-    io.Platform.environment['STILLWAVE_FFMPEG'],
+    io.Platform.environment['ARIA_FFMPEG'],
     '$appDir${sep}ffmpeg${sep}ffmpeg.exe',
     '$appDir${sep}ffmpeg.exe',
     'native/desktop/third_party/ffmpeg/ffmpeg.exe',
@@ -99,7 +99,7 @@ List<String> downloadFfmpegArguments(
 
 /// Desktop downloads in Dart: stream the audio into a temporary file, then
 /// remux it (Original) or encode it to MP3 with a bundled `ffmpeg.exe` (the
-/// same arguments as Android's FFmpegKit) and move it into `Music\Stillwave`.
+/// same arguments as Android's FFmpegKit) and move it into `Music\ARIA`.
 /// Without ffmpeg the original audio is saved as it came (`.m4a` or `.webm`).
 class DesktopDownloads implements DownloadsChannel {
   DesktopDownloads(
@@ -119,7 +119,7 @@ class DesktopDownloads implements DownloadsChannel {
         io.Platform.environment['HOME'] ??
         '.';
     return io.Directory(
-        '$profile${io.Platform.pathSeparator}Music${io.Platform.pathSeparator}Stillwave');
+        '$profile${io.Platform.pathSeparator}Music${io.Platform.pathSeparator}ARIA');
   }
 
   @override
@@ -214,7 +214,7 @@ class DesktopDownloads implements DownloadsChannel {
       _fail('No downloadable audio source available.');
     }
     final job = _jobs[id] = _DownloadJob();
-    final temp = io.Directory.systemTemp.createTempSync('stillwave-download-');
+    final temp = io.Directory.systemTemp.createTempSync('aria-download-');
     try {
       final webm = args['container'] == 'webm';
       final staged = io.File(

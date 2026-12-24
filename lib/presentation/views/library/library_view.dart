@@ -1433,7 +1433,7 @@ class _CollectionPageState extends State<CollectionPage> {
                     if (downloads) ...[
                       if (_compact)
                         Text(
-                            '${s.downloaded.length} tracks saved on this device${_sizes.isEmpty ? '' : ' · ${formatBytes(_sizes.values.fold(0, (a, b) => a + b))}'} · Music/Stillwave',
+                            '${s.downloaded.length} tracks saved on this device${_sizes.isEmpty ? '' : ' · ${formatBytes(_sizes.values.fold(0, (a, b) => a + b))}'} · Music/ARIA',
                             style: Theme.of(context).textTheme.bodySmall)
                       else ...[
                       Text(
@@ -1445,7 +1445,7 @@ class _CollectionPageState extends State<CollectionPage> {
                       Text(
                           '${s.downloaded.length} tracks saved on this device${_sizes.isEmpty ? '' : ' · ${formatBytes(_sizes.values.fold(0, (a, b) => a + b))}'}'),
                       const SizedBox(height: 4),
-                      Text('Music/Stillwave',
+                      Text('Music/ARIA',
                           style: Theme.of(context).textTheme.bodySmall),
                       ],
                       const SizedBox(height: 8),

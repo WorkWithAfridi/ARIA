@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:stillwave/main.dart';
+import 'package:aria/main.dart';
 
 void main() {
   for (final width in [320.0, 390.0, 1200.0]) {
@@ -15,7 +15,7 @@ void main() {
           addTearDown(tester.view.resetPadding);
           final s = MusicSession(persist: false);
           await tester.pumpWidget(MaterialApp(
-              theme: stillwaveTheme(Brightness.dark),
+              theme: ariaTheme(Brightness.dark),
               builder: (context, child) => MediaQuery(
                   data: MediaQuery.of(context)
                       .copyWith(textScaler: TextScaler.linear(scale)),

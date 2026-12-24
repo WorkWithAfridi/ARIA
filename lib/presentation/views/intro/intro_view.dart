@@ -600,7 +600,7 @@ class _IntroTour extends StatelessWidget {
             Expanded(
                 child: Text(
                     'Your listening history and taste stay on this device. '
-                    'Stillwave has no servers and no account.',
+                    'ARIA has no servers and no account.',
                     style: theme.textTheme.bodySmall)),
           ]),
         ]);
@@ -690,7 +690,7 @@ class _IntroTaste extends StatelessWidget {
             ..._searchResults(context)
           else if (offline)
             _noGrid(context, 'You’re offline',
-                'Connect to pick artists, or go on and let your listening shape Stillwave.')
+                'Connect to pick artists, or go on and let your listening shape ARIA.')
           else ...[
             if (state.genres.isNotEmpty) ...[
               SizedBox(

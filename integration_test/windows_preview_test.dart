@@ -4,7 +4,7 @@ import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
-import 'package:stillwave/main.dart';
+import 'package:aria/main.dart';
 
 // Windows check: the pooled libmpv preview engine plays a generated clip,
 // ends it at the clip length and releases parked players.
@@ -44,7 +44,7 @@ void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
   initializePlatformRuntime();
   testWidgets('pooled preview plays a clip and ends it', (tester) async {
-    final dir = Directory.systemTemp.createTempSync('stillwave_preview');
+    final dir = Directory.systemTemp.createTempSync('aria_preview');
     final file = File('${dir.path}\\clip.wav')..writeAsBytesSync(_wav(6));
     final engine = MediaKitPreviewEngine();
     try {

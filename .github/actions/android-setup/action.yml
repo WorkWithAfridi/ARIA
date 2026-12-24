@@ -38,7 +38,7 @@ runs:
           echo "::warning::No signing secrets; release builds use the debug key."
           exit 0
         fi
-        dir="$RUNNER_TEMP/stillwave-signing"
+        dir="$RUNNER_TEMP/aria-signing"
         mkdir -p "$dir"
         echo "$KEYSTORE_BASE64" | base64 --decode > "$dir/stillwave-release.jks"
         {
@@ -47,4 +47,4 @@ runs:
           echo "keyAlias=${KEY_ALIAS:-stillwave}"
           echo "keyPassword=${KEY_PASSWORD:-$KEYSTORE_PASSWORD}"
         } > "$dir/key.properties"
-        echo "STILLWAVE_SIGNING_DIR=$dir" >> "$GITHUB_ENV"
+        echo "ARIA_SIGNING_DIR=$dir" >> "$GITHUB_ENV"

@@ -1,6 +1,6 @@
 part of '../../app/app.dart';
 
-/// Stillwave Studio: the Afridi Studio design tokens adapted for Stillwave
+/// ARIA Studio: the Afridi Studio design tokens adapted for ARIA
 /// (docs/design/DESIGN_TOKENS.json, docs/design/DESIGN_SYSTEM.md).
 ///
 /// Raw colour, size and duration values live here and in
@@ -35,8 +35,10 @@ abstract final class StudioPalette {
 
   // Semantic hues. `*Text` values meet 4.5:1 on their canvas; the base hues
   // are for graphics (dots, icons, bars) only.
-  static const positiveDark = Color(0xFF70D991);
-  static const positiveLight = Color(0xFF1A7F45);
+  // ARIA is black and white: success reads through the glyph and copy, not a
+  // green, so positive is the foreground.
+  static const positiveDark = Color(0xFFF5F5F5);
+  static const positiveLight = Color(0xFF161616);
   static const negativeDark = Color(0xFFF08A82);
   static const negativeLight = Color(0xFFB8352E);
   static const warningDark = Color(0xFFE8B04F);
@@ -44,9 +46,9 @@ abstract final class StudioPalette {
   static const infoDark = Color(0xFF8FB3D9);
   static const infoLight = Color(0xFF3B5B7E);
 
-  /// The Stillwave brand green. Brand contexts only (the logo artwork, the
-  /// Android widget seed); never an interactive accent.
-  static const brand = Color(0xFFC4F000);
+  /// The ARIA brand ink. ARIA has no brand hue: the logo is paper on ink.
+  /// Also the Android widget's fallback seed, so widgets stay neutral.
+  static const brand = Color(0xFF080808);
 
   /// Artwork placeholder fills: a neutral tile with the wave mark on it.
   static const placeholderDark = Color(0xFF1E1E1E);

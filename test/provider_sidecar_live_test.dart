@@ -1,13 +1,13 @@
 // Runs the real Windows sidecar. Opt in, because it needs the network and a
 // built core:
 //   android\gradlew.bat -p native\desktop installDist
-//   flutter test test/provider_sidecar_live_test.dart --dart-define=STILLWAVE_LIVE=true
+//   flutter test test/provider_sidecar_live_test.dart --dart-define=ARIA_LIVE=true
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:stillwave/main.dart';
+import 'package:aria/main.dart';
 
 void main() {
-  const live = bool.fromEnvironment('STILLWAVE_LIVE');
+  const live = bool.fromEnvironment('ARIA_LIVE');
   final command = live ? locateCoreCommand() : null;
 
   test('the sidecar answers search, home and resolve through Dart', () async {
@@ -28,6 +28,6 @@ void main() {
     final sources = await CatalogPlatform.resolve(songs.first, {}, true);
     expect(sources, isNotEmpty);
     expect(sources.first.uri.scheme, 'https');
-  }, skip: command == null ? 'set STILLWAVE_LIVE=true and build the core' : false,
+  }, skip: command == null ? 'set ARIA_LIVE=true and build the core' : false,
       timeout: const Timeout(Duration(seconds: 90)));
 }

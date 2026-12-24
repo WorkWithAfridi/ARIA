@@ -19,7 +19,7 @@ listening continue in [AUDIO_HIFI.md](AUDIO_HIFI.md).
 
 | Step | Android | Windows |
 | --- | --- | --- |
-| Resolve | `StillwaveCore` (`native/core`) calls InnerTubeX `extract(..., audioQuality = HIGH)` | Same core, in the JVM sidecar |
+| Resolve | `AriaCore` (`native/core`) calls InnerTubeX `extract(..., audioQuality = HIGH)` | Same core, in the JVM sidecar |
 | Format picked | InnerTubeX `selectBestAudioFormat`. With `HIGH`, a score prefers `audio/webm` (100) over `audio/mp4` (50), stereo, then bitrate, then sample rate (up to 48 kHz). In practice: **Opus, itag 251, about 130–160 kbps VBR, 48 kHz** | Same |
 | Transport | SABR (when offered) or a direct URL | Loopback `StreamServer` (4 MB ranged fetches) or SABR port |
 | Decode | Media3 ExoPlayer, platform Opus/AAC decoder, 16-bit PCM | libmpv (FFmpeg decoders) |
@@ -32,7 +32,7 @@ How the format was checked: `javap` on the pinned InnerTubeX jar
 
 - **The format.** Anonymous clients get Opus 251 at most. YouTube Music's
   256 kbps Opus/AAC (itag 774 / 141) needs a signed-in Premium session, which
-  Stillwave doesn't have. **We can't make the source better without sign-in.**
+  ARIA doesn't have. **We can't make the source better without sign-in.**
   We can make sure nothing between the source and the speaker makes it worse.
 - **What makes it worse today:**
   1. **Two different EQs.** Android's `DynamicsProcessing` pre-EQ splits the
@@ -73,7 +73,7 @@ The view: Simple (5 ranges) and Detailed (10 sliders).
 Engines:
 
 - **Android:** `DynamicsProcessing` (10 bands, input gain, limiter at
-  −1 dBFS), else legacy `Equalizer`, plus `StillwaveMonoAudioProcessor` in the
+  −1 dBFS), else legacy `Equalizer`, plus `AriaMonoAudioProcessor` in the
   Media3 sink.
 - **Windows:** `AfChain` builds an `af` string; the gain goes through mpv
   `volume`; mono through `audio-channels`.
@@ -153,7 +153,7 @@ EqFilter { type: peak|lowShelf|highShelf|lowPass|highPass, hz, gainDb, q, on }
 
 ### 3.2 Android: our own DSP in the Media3 sink
 
-The new `StillwaveDspAudioProcessor` replaces `StillwaveMonoAudioProcessor`
+The new `AriaDspAudioProcessor` replaces `AriaMonoAudioProcessor`
 and does the same job plus everything else. The maths lives in
 **`native/core/dsp/`** (pure Kotlin, no `android.*`), so it can be tested on
 the JVM and reused.
@@ -316,7 +316,7 @@ the flag still at `preview` until the ear checklist passes on that platform.
 | --- | --- | --- | --- |
 | **A0 Spike** | Measure what plays (codec/rate/bitrate log + stream info readout); Media3 float + processor behaviour; JVM biquad prototype vs `EqResponse`; Windows libmpv filter probe; custom libmpv build proof | none (debug) | S |
 | **A1 Model** | `AudioPipelineSpec`, `EqFilter`, `EqResponse` (true curve in today's UI), legacy conversion, AutoEQ/APO parser, headroom from response | `parametricEq` (all, preview) | M |
-| **A2 Android DSP** | `native/core/dsp` (Biquad, ramps, Limiter, Crossfeed, StereoMatrix, dither); `StillwaveDspAudioProcessor`; bridge sends the spec; DP fallback kept | `dspEngine` (Android, preview) | L |
+| **A2 Android DSP** | `native/core/dsp` (Biquad, ramps, Limiter, Crossfeed, StereoMatrix, dither); `AriaDspAudioProcessor`; bridge sends the spec; DP fallback kept | `dspEngine` (Android, preview) | L |
 | **A3 Windows DSP** | Custom audio libmpv build + CI; `AfChain` v2 with probe and peak-only fallback; exclusive mode | `desktopDsp` (Windows, preview) | L |
 | **A4 EQ UI** | Graphic 10/15/31, parametric node editor (touch + mouse/keys), import/export, preset re-tune | `parametricEq` | L |
 | **A5 Correction and extras** | AutoEQ search and cache, per-output correction layer, bass/treble, loudness compensation, balance/width/crossfeed, limiter indicator | `headphoneCorrection`, `parametricEq` | M |
@@ -361,8 +361,8 @@ the flag still at `preview` until the ear checklist passes on that platform.
 - **Battery.** The DSP itself is cheap; the analyzer runs only while visible.
 - **Persistence.**
   - The parametric profile and correction layer go under new optional keys
-    in the `stillwave` blob.
-  - The Windows-only exclusive mode goes in `stillwave.desktop`, like other
+    in the `aria` blob.
+  - The Windows-only exclusive mode goes in `aria.desktop`, like other
     desktop state.
 
 ---
@@ -377,10 +377,10 @@ The implemented audio flags are stable on Android and Windows. See the
 - [x] A1 `AudioEqualizerSettings.pipeline` (the spec), `EqFilter`,
       `EqResponse`, `ParametricEqText`, `GraphicLayout`; headroom from the
       real response (`eq_pipeline.dart`, `eq_pipeline_test`).
-- [x] A2 Android DSP behind `dspEngine`: `native/core/.../dsp/StillwaveDsp.kt`
+- [x] A2 Android DSP behind `dspEngine`: `native/core/.../dsp/AriaDsp.kt`
       (biquads with click-free crossfade, gain ramp, crossfeed, width,
       balance, mono, look-ahead limiter, TPDF dither) in
-      `StillwaveDspAudioProcessor`; JVM tests (`StillwaveDspTest`, 7).
+      `AriaDspAudioProcessor`; JVM tests (`AriaDspTest`, 7).
       **Device ear checklist not done.**
 - [~] A3 `AfChain` v2 renders the pipeline with a filter probe
       (`LibmpvFilters`) and a fitted 31-band fallback; exclusive mode setting.

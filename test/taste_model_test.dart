@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:stillwave/main.dart';
+import 'package:aria/main.dart';
 
 List<String> _ids(String prefix, int count) =>
     [for (var i = 0; i < count; i++) '$prefix$i'];

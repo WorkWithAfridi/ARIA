@@ -1,6 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:stillwave/main.dart';
+import 'package:aria/main.dart';
 
 /// Each platform's shipped feature set, frozen. Changing one is a product
 /// decision: edit the table in `lib/core/platform/features.dart` and this

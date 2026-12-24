@@ -1,10 +1,10 @@
 # Project-level configuration.
 cmake_minimum_required(VERSION 3.14)
-project(stillwave LANGUAGES CXX)
+project(aria LANGUAGES CXX)
 
 # The name of the executable created for the application. Change this to change
 # the on-disk name of your application.
-set(BINARY_NAME "stillwave")
+set(BINARY_NAME "aria")
 
 # Explicitly opt in to modern CMake behaviors to avoid warnings with recent
 # versions of CMake.
@@ -105,13 +105,13 @@ install(DIRECTORY "${PROJECT_BUILD_DIR}/${FLUTTER_ASSET_DIR_NAME}"
 # Bundled provider sidecar (jlink runtime + jars) and ffmpeg, staged by
 # tool/build_windows.ps1. Absent in plain debug builds; the app then finds the
 # development copies (docs/WINDOWS.md section 8).
-set(STILLWAVE_STAGE "${PROJECT_BUILD_DIR}windows_stage")
-if(EXISTS "${STILLWAVE_STAGE}/core")
-  install(DIRECTORY "${STILLWAVE_STAGE}/core"
+set(ARIA_STAGE "${PROJECT_BUILD_DIR}windows_stage")
+if(EXISTS "${ARIA_STAGE}/core")
+  install(DIRECTORY "${ARIA_STAGE}/core"
     DESTINATION "${CMAKE_INSTALL_PREFIX}" COMPONENT Runtime)
 endif()
-if(EXISTS "${STILLWAVE_STAGE}/ffmpeg")
-  install(DIRECTORY "${STILLWAVE_STAGE}/ffmpeg"
+if(EXISTS "${ARIA_STAGE}/ffmpeg")
+  install(DIRECTORY "${ARIA_STAGE}/ffmpeg"
     DESTINATION "${CMAKE_INSTALL_PREFIX}" COMPONENT Runtime)
 endif()
 

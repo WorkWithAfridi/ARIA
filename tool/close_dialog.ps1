@@ -1,4 +1,4 @@
-# Closes the first visible common dialog of a running stillwave.exe, so
+# Closes the first visible common dialog of a running aria.exe, so
 # integration_test/windows_dialog_test.dart can run unattended.
 Add-Type @'
 using System; using System.Text; using System.Runtime.InteropServices;
@@ -14,7 +14,7 @@ public class W {
 $end = (Get-Date).AddSeconds(60); $closed = $false
 while (-not $closed -and (Get-Date) -lt $end) {
   Start-Sleep 2
-  $ids = (Get-Process stillwave -ErrorAction SilentlyContinue).Id
+  $ids = (Get-Process aria -ErrorAction SilentlyContinue).Id
   if (-not $ids) { continue }
   [W]::EnumWindows({ param($h,$l)
     $pid2 = 0; [void][W]::GetWindowThreadProcessId($h,[ref]$pid2)

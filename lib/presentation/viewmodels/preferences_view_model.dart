@@ -17,7 +17,7 @@ class PreferencesState {
   /// by default; docs/DISCORD_PRESENCE.md).
   final bool discordPresence;
 
-  /// Discord shows only "Listening to Stillwave", never the song.
+  /// Discord shows only "Listening to ARIA", never the song.
   final bool discordHideTitles;
   PreferencesState(
       {ThemeMode? theme,

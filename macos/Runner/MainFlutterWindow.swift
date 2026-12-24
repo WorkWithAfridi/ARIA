@@ -1,11 +1,11 @@
 import Cocoa
 import FlutterMacOS
 
-/// The one Stillwave window. The Flutter content runs under a transparent
+/// The one ARIA window. The Flutter content runs under a transparent
 /// title bar, so the traffic lights sit over the app's own top bar (the
 /// desktop shell leaves room for them). Size and position are remembered.
 class MainFlutterWindow: NSWindow, NSWindowDelegate {
-  private(set) var host: StillwaveHost?
+  private(set) var host: AriaHost?
 
   override func awakeFromNib() {
     let flutterViewController = FlutterViewController()
@@ -22,19 +22,19 @@ class MainFlutterWindow: NSWindow, NSWindowDelegate {
     // Dark by default, like the app; Dart updates it with the theme.
     appearance = NSAppearance(named: .darkAqua)
     backgroundColor = NSColor(red: 0x14 / 255, green: 0x16 / 255, blue: 0x17 / 255, alpha: 1)
-    if !setFrameUsingName("StillwaveMain") {
+    if !setFrameUsingName("AriaMain") {
       setContentSize(NSSize(width: 1280, height: 800))
       center()
     }
-    setFrameAutosaveName("StillwaveMain")
+    setFrameAutosaveName("AriaMain")
     delegate = self
 
     RegisterGeneratedPlugins(registry: flutterViewController)
-    host = StillwaveHost(messenger: flutterViewController.engine.binaryMessenger, window: self)
+    host = AriaHost(messenger: flutterViewController.engine.binaryMessenger, window: self)
 
     super.awakeFromNib()
     // After the nib's own menu bar is in place.
-    DispatchQueue.main.async { StillwaveMenu.install() }
+    DispatchQueue.main.async { AriaMenu.install() }
   }
 
   /// The title bar disappears in full screen; the app drops its title band.

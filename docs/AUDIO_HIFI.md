@@ -4,7 +4,7 @@ This plan follows [AUDIO.md](AUDIO.md), which built the shared processing
 pipeline, the Android DSP, the parametric EQ and AutoEQ correction (A0–A7). It
 answers three questions:
 
-1. Can Stillwave play FLAC and other lossless audio, and from where?
+1. Can ARIA play FLAC and other lossless audio, and from where?
 2. What still makes the current streams sound worse than they could?
 3. What would make the lows and highs better on real headphones and
    speakers, without turning the app into a mixing desk?
@@ -28,7 +28,7 @@ check before we rely on them.
   accounts. Google's help page lists 256 kbps as the ceiling for both
   streaming and downloads. The YouTube Music team said in 2018 that it had no
   plans to go above 256 kbps, and no later source reverses that.
-- **So no YouTube track can ever be lossless in Stillwave.** Converting the
+- **So no YouTube track can ever be lossless in ARIA.** Converting the
   Opus stream to FLAC makes a bigger file with exactly the same sound. We
   will not offer that. It would mislead people into thinking they get better
   quality.
@@ -45,7 +45,7 @@ check before we rely on them.
 
 **Recommendation:**
 
-- Lossless in Stillwave means "bring your own lossless": local files first,
+- Lossless in ARIA means "bring your own lossless": local files first,
   then the listener's own server, then Internet Archive as an optional free
   catalogue.
 - YouTube stays the discovery and streaming backbone. Home and Explore can
@@ -64,7 +64,7 @@ check before we rely on them.
 
 ## 2. What still costs quality today
 
-Found by reading the current code (`StillwavePlaybackService.kt`,
+Found by reading the current code (`AriaPlaybackService.kt`,
 `native/core/.../dsp`, `AfChain`) against what the platforms offer.
 
 | # | Problem | Why it matters | Fix | Effort |
@@ -104,7 +104,7 @@ effort there.
 | --- | --- | --- | --- |
 | **Target curves** | One choice: "Neutral (Harman)", "Warm", "Bright", "Studio (diffuse field)" on top of headphone correction | AutoEQ already ships results for several targets. Store the target per output, and tilt with bass and treble shelves (existing tone controls) as named presets | Harman when a correction profile is set |
 | **Loudness compensation** (from AUDIO.md A5, not done) | Full bass and air at low volume, a flat sound at high volume | ISO 226:2023 contour difference between the listening level and an 80 phon reference, applied as low and high shelves. Android reads the `STREAM_MUSIC` index; Windows uses the app volume | Off; a "Loudness" switch in Tone |
-| **Dynamic bass** | More bass that does not distort or pump at high levels | A low-shelf boost whose gain is reduced by a slow compressor sidechained on the 20–150 Hz band (a dynamic EQ band). Runs in `StillwaveDsp` | Off; part of the Bass control when the boost is above +4 dB |
+| **Dynamic bass** | More bass that does not distort or pump at high levels | A low-shelf boost whose gain is reduced by a slow compressor sidechained on the 20–150 Hz band (a dynamic EQ band). Runs in `AriaDsp` | Off; part of the Bass control when the boost is above +4 dB |
 | **Virtual bass** for phone speakers and small earbuds | Bass you can hear on a speaker that cannot reproduce 60 Hz | Psychoacoustic bass: generate harmonics (2f, 3f) of the 40–120 Hz band through a waveshaper, then high-pass the original below the speaker's cut-off. Only for the built-in speaker output | Off; offered on the speaker output only |
 | **Speaker protection** | Less distortion at full volume on phone speakers | A high-pass at about 150 Hz plus the limiter on the built-in speaker route | On for the built-in speaker when the DSP engine is on |
 | **Crossfeed presets** (done in A5) | Less fatiguing hard-panned stereo on headphones | Already built. Add "light / medium / strong" names from bs2b levels | Unchanged |
@@ -201,7 +201,7 @@ effort there.
     small Dart tag reader for FLAC/MP4/ID3/Vorbis comments.
   - A `FileSystemWatcher`-style rescan keeps it current.
 - **Both:**
-  - An index in a separate file (`stillwave.library.json`, not the main
+  - An index in a separate file (`aria.library.json`, not the main
     snapshot, which must stay small).
   - Each track stores its ReplayGain tags for normalization.
 - **Privacy:** nothing leaves the device. Local tracks are never sent to

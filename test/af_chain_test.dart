@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:stillwave/main.dart';
+import 'package:aria/main.dart';
 
 AudioEqualizerSettings eq({
   bool enabled = true,
@@ -27,7 +27,7 @@ void main() {
       ..[0] = 3
       ..[5] = -2.5;
     final chain = AfChain.build(eq(bands: bands));
-    expect(chain, startsWith('@stillwave:lavfi=['));
+    expect(chain, startsWith('@aria:lavfi=['));
     expect(chain, contains('equalizer=f=31:t=o:w=1:g=3'));
     expect(chain, contains('equalizer=f=1000:t=o:w=1:g=-2.5'));
     expect(chain, isNot(contains('f=62')));
@@ -133,7 +133,7 @@ void main() {
           enabled: true,
           bands: List.filled(10, 0.0),
           curve: const [EqFilter(type: EqFilterType.peak, hz: 300, gainDb: -4, q: 3)]);
-      expect(AfChain.build(settings), '@stillwave:lavfi=[equalizer=f=300:t=q:w=3:g=-4]');
+      expect(AfChain.build(settings), '@aria:lavfi=[equalizer=f=300:t=q:w=3:g=-4]');
       expect(AfChain.exact(settings, const {'equalizer'}), isTrue);
     });
 

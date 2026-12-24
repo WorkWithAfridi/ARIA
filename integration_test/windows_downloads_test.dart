@@ -3,10 +3,10 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
-import 'package:stillwave/main.dart';
+import 'package:aria/main.dart';
 
 // Windows check: a real download through the core sidecar. Needs network, a
-// built core and (for MP3) STILLWAVE_FFMPEG pointing at ffmpeg.exe.
+// built core and (for MP3) ARIA_FFMPEG pointing at ffmpeg.exe.
 //
 //   flutter test integration_test/windows_downloads_test.dart -d windows
 void main() {

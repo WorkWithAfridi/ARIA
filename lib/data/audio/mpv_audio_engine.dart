@@ -28,7 +28,7 @@ class MpvAudioEngine
     _player = player ??
         mk.Player(
             configuration: const mk.PlayerConfiguration(
-                bufferSize: 64 * 1024 * 1024, title: 'Stillwave'));
+                bufferSize: 64 * 1024 * 1024, title: 'ARIA'));
     unawaited(_configure());
     if (outputs != null) {
       _subscriptions.add(outputs.listen(_outputs.add));
@@ -489,7 +489,7 @@ class MpvAudioEngine
     _eqStatuses.add(status);
   }
 
-  /// WASAPI exclusive mode: no system mixer between Stillwave and the device
+  /// WASAPI exclusive mode: no system mixer between ARIA and the device
   /// (docs/AUDIO.md A3). Other apps go silent while it is on.
   Future<void> setExclusive(bool value) async {
     final native = _player.platform;

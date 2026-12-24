@@ -113,7 +113,7 @@ class SettingsPage extends StatelessWidget {
                             leading: PhosphorAssetIcon.fromMaterialIcon(Icons.auto_awesome_outlined),
                             title: const Text('Replay introduction'),
                             subtitle: const Text(
-                                'See what Stillwave can do and pick artists you love'),
+                                'See what ARIA can do and pick artists you love'),
                             trailing: PhosphorAssetIcon.fromMaterialIcon(Icons.chevron_right),
                             onTap: () {
                               s.replayIntro();
@@ -505,7 +505,7 @@ class _WidgetsPageState extends State<WidgetsPage> {
         railMark: 'settings',
         child: ListView(padding: pagePadding, children: [
           Text(
-              'Add a widget and Stillwave asks your launcher to place it. '
+              'Add a widget and ARIA asks your launcher to place it. '
               'Confirm in the dialog that appears; you can move and resize '
               'it afterwards.',
               style: theme.textTheme.bodyMedium
@@ -676,7 +676,7 @@ class _NowPlayingWidgetPreview extends StatelessWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: Theme.of(context).textTheme.titleSmall),
-                Text(song?.artist ?? 'Stillwave',
+                Text(song?.artist ?? 'ARIA',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: Theme.of(context)
@@ -776,7 +776,7 @@ class _WidgetHelp extends StatelessWidget {
                                 'permissions, turn on "Home screen shortcuts", '
                                 'then try again.'
                             : 'Some launchers ignore requests from apps. '
-                                'Check that Stillwave may add home screen '
+                                'Check that ARIA may add home screen '
                                 'shortcuts, or add the widget yourself.',
                         style: theme.textTheme.bodyMedium
                             ?.copyWith(color: scheme.onSurfaceVariant)),
@@ -803,7 +803,7 @@ class _ManualWidgetSteps extends StatelessWidget {
       for (final (i, step) in const [
         'Touch and hold an empty spot on your home screen.',
         'Tap Widgets.',
-        'Find Stillwave and drag a widget into place.',
+        'Find ARIA and drag a widget into place.',
       ].indexed)
         Padding(
             padding: const EdgeInsets.only(bottom: 6),
@@ -1319,7 +1319,7 @@ class _LibraryBackupPageState extends State<LibraryBackupPage> {
     final now = DateTime.now();
     String two(int v) => v.toString().padLeft(2, '0');
     final name =
-        'stillwave-backup-${now.year}-${two(now.month)}-${two(now.day)}.json';
+        'aria-backup-${now.year}-${two(now.month)}-${two(now.day)}.json';
     setState(() => _busy = true);
     try {
       if (await BackupFiles.save(name, s.exportLibrary())) {
@@ -1511,7 +1511,7 @@ class _LibraryBackupPageState extends State<LibraryBackupPage> {
 Future<String?> confirmBackupRestore(
     BuildContext context, MusicSession s, String text) async {
   final preview = MusicSession.previewBackup(text.trim());
-  if (preview == null) return 'That is not a Stillwave backup.';
+  if (preview == null) return 'That is not a ARIA backup.';
   final date = preview.exportedAt;
   final ok = await showDialog<bool>(
       context: context,
@@ -1548,7 +1548,7 @@ Future<String?> confirmBackupRestore(
   if (ok != true) return null;
   final result = s.importLibrary(text.trim());
   return result == null
-      ? 'That is not a Stillwave backup.'
+      ? 'That is not a ARIA backup.'
       : result.isEmpty
           ? result.summary
           : 'Restored: ${result.summary}.';

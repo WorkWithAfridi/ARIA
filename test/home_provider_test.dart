@@ -6,7 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:stillwave/main.dart';
+import 'package:aria/main.dart';
 
 Song _t(String id, String artist) =>
     Song('yt:$id', id, artist, '$id album', Colors.black, Icons.music_note, 180,
@@ -81,7 +81,7 @@ Future<MusicSession> _session(
   Map<String, Object?> extra = const {},
 }) async {
   SharedPreferences.setMockInitialValues({
-    'stillwave': jsonEncode({
+    'aria': jsonEncode({
       'catalog': [for (final song in catalog) song.toJson()],
       'playCounts': playCounts,
       'recentlyPlayed': [for (final song in recent) song.id],
@@ -520,7 +520,7 @@ void main() {
   });
 
   group('platform bridge parsing', () {
-    const channel = MethodChannel('stillwave/catalog');
+    const channel = MethodChannel('aria/catalog');
     late TargetPlatform? previous;
     setUp(() {
       previous = debugDefaultTargetPlatformOverride;
@@ -646,7 +646,7 @@ void main() {
         await s.refreshHome();
       });
       await tester.pumpWidget(MaterialApp(
-          theme: stillwaveTheme(Brightness.dark),
+          theme: ariaTheme(Brightness.dark),
           home: Scaffold(body: HomePage(s: s))));
       await tester.pump();
       expect(find.text('Relax'), findsOneWidget);

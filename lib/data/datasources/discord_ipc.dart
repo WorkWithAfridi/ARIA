@@ -222,7 +222,7 @@ class DiscordIpc {
       _serial(() async {
         await _send(frameOp, {
           'cmd': 'SET_ACTIVITY',
-          'nonce': 'stillwave-${++_nonce}',
+          'nonce': 'aria-${++_nonce}',
           'args': {'pid': pid, 'activity': activity},
         });
         final reply = await _receive().timeout(_timeout);

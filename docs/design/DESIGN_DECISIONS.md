@@ -7,12 +7,12 @@ the consequence. New overrides get the next number and a line in
 
 ## D1 — Adopt Afridi Studio as the design system (2026-12)
 
-Stillwave moves from the expressive "monochrome glass" style (artwork-seeded
+ARIA moves from the expressive "monochrome glass" style (artwork-seeded
 Material colour, neon green accent, blur, expressive silhouettes) to Studio:
 monochrome semantic tokens, Manrope + Inter, 4-unit spacing, 8/12/16/24
 radii, 100–350 ms motion. **Why:** consistency across screens and platforms,
 predictable contrast, quieter shell that lets artwork lead. **Consequence:**
-one theme adapter (`stillwaveTheme`) and `StudioColors`; screens use roles,
+one theme adapter (`ariaTheme`) and `StudioColors`; screens use roles,
 never raw colours.
 
 ## D2 — Studio Obsidian / Studio Ivory palettes
@@ -25,7 +25,7 @@ neutral of the canonical light theme.
 
 ## D3 — Focus colour is foreground, not forest
 
-The canonical Studio focus is forest green. Stillwave uses the theme's
+The canonical Studio focus is forest green. ARIA uses the theme's
 foreground with a 2 dp ring. **Why:** the shell is strictly monochrome and
 artwork supplies colour; foreground reaches ≥14:1 everywhere.
 
@@ -47,11 +47,17 @@ surface. Quick picks and genre tiles are neutral surfaces (genre tiles keep a
 4 dp provider-colour marker for recognition). **Why:** artwork-tinted shells
 made contrast unpredictable and every screen look like the player.
 
-## D6 — Neon green is brand-only
+## D6 — ARIA is black and white
 
-#C4F000 stays in the bitmap brand assets (launcher icon, logo artwork) and as
-the Android widget seed (`defaultThemeSeedColor`, `StudioPalette.brand`). It is never an interactive accent.
-Primary actions are ink (foreground fill, canvas label).
+The app was renamed from Stillwave to ARIA (2026-12-24) and the neon green
+(#C4F000) was retired. The logo is a geometric lowercase *a* (a ring and a
+stem), paper #F5F5F5 on ink #080808, or ink on paper in the light theme
+(`assets/brand/aria-icon*.png`, drawn by `tool/brand_icons.py`).
+`StudioPalette.brand` is the ink and is only the Android widget's fallback
+seed (`defaultThemeSeedColor`), so widgets stay neutral. The semantic
+*positive* role is the foreground: success reads through glyphs and copy.
+Primary actions are ink (foreground fill, canvas label). **Why:** one
+monochrome identity across the logo, the shell and the widgets.
 
 ## D7 — Retire expressive silhouettes
 

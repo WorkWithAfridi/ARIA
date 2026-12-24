@@ -1,7 +1,7 @@
 # Intro and onboarding: research and plan
 
 This plan covers the first-run flow: what a new listener sees before Home, how
-it explains Stillwave, how it learns their taste, and the setup it offers. It
+it explains ARIA, how it learns their taste, and the setup it offers. It
 also covers what people who already use the app see after an update.
 
 Read [DESIGN_SYSTEM.md](design/DESIGN_SYSTEM.md) first; every screen here follows it.
@@ -53,7 +53,7 @@ wins.
     has no outlined controls).
   - Artwork colours, high quality and Wi-Fi-only are switches.
   - On Android 13+ there is a notifications row backed by
-    `stillwave/permissions` (`StillwavePermissions.kt`), and the manifest
+    `aria/permissions` (`AriaPermissions.kt`), and the manifest
     now declares `POST_NOTIFICATIONS`.
   - The widgets row opens the Widgets page directly.
 - **Building.** A three-line checklist driven by `seedTaste` progress (1
@@ -235,7 +235,7 @@ one-line subtitle. Grouped under two `SectionTitle`s:
   - Widgets: "Control music from your home screen" (Android)
   - Backup: "Save your library to a file and restore it anywhere"
 - A short privacy line in `bodySmall`: "Your listening history and taste stay
-  on this phone. Stillwave has no servers and no account."
+  on this phone. ARIA has no servers and no account."
 - `FilledButton.icon` "Continue". "Skip" in the header from here on.
 
 ### Step 3. Your taste (required: at least one artist or song)
@@ -408,7 +408,7 @@ Flat rows, the same widgets as Settings:
 
 ### O3. Setup and building (medium)
 1. Step 4 rows reusing the Settings view models.
-2. Android 13+ notification prompt behind a small `stillwave/permissions`
+2. Android 13+ notification prompt behind a small `aria/permissions`
    method (or the activity's `requestPermissions`). Add
    `POST_NOTIFICATIONS` to the manifest.
 3. Step 5 progress checklist with real progress and the cap. The one-time

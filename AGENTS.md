@@ -6,9 +6,9 @@
 - `lib/data/` implements discovery, persistence, repositories, and audio engines.
 - `lib/app/` composes repositories and view models into the application session and playback orchestration.
 - `lib/presentation/` contains view models, screens, and reusable widgets. Follow the existing `part`/`part of` structure when editing Dart files.
-- `android/app/src/main/kotlin/com/workwithafridi/stillwave/` contains the Android platform bridge, Media3 service, and SABR data source. `provider/` contains the proof-of-origin token helpers.
-- `native/core` is the shared Kotlin catalog and DSP; `native/desktop` runs it as the JVM sidecar for Windows and macOS. `windows/runner` (C++) and `macos/Runner` (Swift) implement the shared `stillwave/desktop` host channel.
-- `native/ios` compiles `native/core` with Kotlin/Native into `StillwaveCore.xcframework`; `ios/StillwaveIOS` (a local pod) bridges it to `stillwave/catalog` and implements Now Playing and the audio session. JVM-only runtime pieces live in `native/core/src/jvm`, their iOS twins in `native/core/src/ios` (see `docs/IOS.md`).
+- `android/app/src/main/kotlin/com/workwithafridi/aria/` contains the Android platform bridge, Media3 service, and SABR data source. `provider/` contains the proof-of-origin token helpers.
+- `native/core` is the shared Kotlin catalog and DSP; `native/desktop` runs it as the JVM sidecar for Windows and macOS. `windows/runner` (C++) and `macos/Runner` (Swift) implement the shared `aria/desktop` host channel.
+- `native/ios` compiles `native/core` with Kotlin/Native into `AriaCore.xcframework`; `ios/AriaIOS` (a local pod) bridges it to `aria/catalog` and implements Now Playing and the audio session. JVM-only runtime pieces live in `native/core/src/jvm`, their iOS twins in `native/core/src/ios` (see `docs/IOS.md`).
 - `docs/STREAMING.md` and `docs/ARCHITECTURE.md` describe the streaming integration and layer boundaries. `docs/WINDOWS.md` and `docs/MACOS.md` cover the desktop platforms.
 - `.claude/skills/` holds task guides for macOS (`macos-platform`, `macos-release`) and shared desktop work (`desktop-sidecar`, `desktop-audio`).
 
@@ -27,8 +27,8 @@
 
 ## Design
 
-- The UI follows Stillwave Studio, the Afridi Studio design system adapted for Stillwave. Read `docs/design/DESIGN_SYSTEM.md` before any UI change and keep `docs/design/` (catalog, inventory, decisions, migration status) current.
-- Use theme roles (`context.studio`, `colorScheme`, `textTheme`) and tokens (`Space`, `Radii`, `StudioMotion`); no raw colours, font sizes or durations in screens. Artwork colour appears only on Now Playing, album/playlist/mix headers and Explore. The brand green is not a UI accent.
+- The UI follows ARIA Studio, the Afridi Studio design system adapted for ARIA. Read `docs/design/DESIGN_SYSTEM.md` before any UI change and keep `docs/design/` (catalog, inventory, decisions, migration status) current.
+- Use theme roles (`context.studio`, `colorScheme`, `textTheme`) and tokens (`Space`, `Radii`, `StudioMotion`); no raw colours, font sizes or durations in screens. Artwork colour appears only on Now Playing, album/playlist/mix headers and Explore. ARIA is black and white: there is no brand hue.
 - Design skills: `.agents/skills/{design-system,flutter-ui,motion-design,accessibility,design-qa}`.
 
 ## Useful commands

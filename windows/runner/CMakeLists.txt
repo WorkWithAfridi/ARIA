@@ -12,7 +12,7 @@ add_executable(${BINARY_NAME} WIN32
   "jump_list.cpp"
   "main.cpp"
   "media_controls.cpp"
-  "stillwave_host.cpp"
+  "aria_host.cpp"
   "utils.cpp"
   "webview_host.cpp"
   "win32_window.cpp"

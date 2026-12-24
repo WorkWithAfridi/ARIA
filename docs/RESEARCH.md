@@ -4,9 +4,9 @@ Research snapshot: 2026-12-16. This is product/technical research, not legal adv
 
 ## Executive conclusion
 
-The requested core experience—search YouTube Music, extract its audio into Stillwave's own player, suppress YouTube ads, and provide background playback to users—has no supported public YouTube Music API/SDK route. YouTube's public APIs cover metadata and embedded video playback, not licensed audio stream URLs. The YouTube API policies prohibit background playback through API clients, downloading/caching audiovisual content, and substituting for YouTube's core experience. YouTube Music Premium benefits are delivered in YouTube's own apps. The current implementation is useful as an experiment, but its unofficial stream extraction must not be treated as a supported or commercially viable provider integration.
+The requested core experience—search YouTube Music, extract its audio into ARIA's own player, suppress YouTube ads, and provide background playback to users—has no supported public YouTube Music API/SDK route. YouTube's public APIs cover metadata and embedded video playback, not licensed audio stream URLs. The YouTube API policies prohibit background playback through API clients, downloading/caching audiovisual content, and substituting for YouTube's core experience. YouTube Music Premium benefits are delivered in YouTube's own apps. The current implementation is useful as an experiment, but its unofficial stream extraction must not be treated as a supported or commercially viable provider integration.
 
-If YouTube content is essential, pursue written YouTube/Google partnership authorization before building around it. Otherwise, make Stillwave a legal multi-provider client for users' subscriptions, an independent licensed catalog, creator-uploaded music, or a combination. Preserve the current UX/state architecture and replace the provider/resolver boundary.
+If YouTube content is essential, pursue written YouTube/Google partnership authorization before building around it. Otherwise, make ARIA a legal multi-provider client for users' subscriptions, an independent licensed catalog, creator-uploaded music, or a combination. Preserve the current UX/state architecture and replace the provider/resolver boundary.
 
 ## YouTube: APIs, SDKs, and constraints
 
@@ -43,7 +43,7 @@ Playback already working in the current build is a separate concern from populat
 | YouTube Music charts / trending songs and videos | Unofficial `ytmusicapi.get_charts(country=...)` or YouTube Music charts browse implementation | Community API docs expose chart songs/videos/artists/trending videos and country selection. This is closer to the YTM Explore experience than `mostPopular`; availability and exact chart sections vary by country and sometimes login/premium state. The chart-data APIs are internal and undocumented. |
 | Moods, genres, playlists, new releases | Unofficial YTM Explore/moods browse methods (`get_explore()`, `get_mood_categories()`, `get_mood_playlists()`) | Useful to make Home feel more like a service feed. Preserve playlist IDs and allow opening/fetching playlist contents via existing resolver/repository path. Section names and returned item types vary. |
 | Radio / autoplay queue | Unofficial YTM watch-playlist/radio endpoint, or derive by search | `ytmusicapi.get_watch_playlist(videoId=...)` can retrieve the next-track list used by YTM's play/radio flow. Could enrich “Play radio” and queue generation, but remains internal API behavior. |
-| Evergreen / local fallback | Stillwave's own query templates + cached catalog + local ranking | Works without a new API: rotate seed queries, use `playCounts`, likes, recent plays, avoid recently played, diversify by artist. Currently the code generates only one seed query per refresh. |
+| Evergreen / local fallback | ARIA's own query templates + cached catalog + local ranking | Works without a new API: rotate seed queries, use `playCounts`, likes, recent plays, avoid recently played, diversify by artist. Currently the code generates only one seed query per refresh. |
 
 The official API details are in [videos.list](https://developers.google.com/youtube/v3/docs/videos/list), [YouTube Data API quota](https://developers.google.com/youtube/data/getting-started), and [search.list](https://developers.google.com/youtube/v3/docs/search/list). The unofficial feature references are [`ytmusicapi` API reference](https://ytmusicapi.readthedocs.io/en/stable/reference/api/ytmusicapi.mixins.html), [Explore reference](https://ytmusicapi.readthedocs.io/en/1.12.2/reference/explore.html), and [FAQ on browse IDs](https://ytmusicapi.readthedocs.io/en/1.11.0/faq.html). They are community documentation of reverse-engineered behavior, not YouTube contracts.
 
@@ -58,7 +58,7 @@ The official API details are in [videos.list](https://developers.google.com/yout
 
 The current implementation uses the richer YTM-style home/charts feed behind a separate `YoutubeMusicDiscovery` adapter, adds a taste-based “Made for you” search shelf once plays/likes establish artist affinity, and keeps local Quick Picks. The artist profile uses locally persisted plays, favorites, and recent plays; it refreshes the remote shelf after the leading profile changes. This is a technical feasibility path, not a claim that the unofficial browse API is authorized or stable. The official regional popular-video API remains an optional alternative if an API key is acceptable.
 
-### Existing Stillwave implementation
+### Existing ARIA implementation
 
 `YoutubeMusicRepository` uses `youtube_explode_dart` to search and resolve audio-only formats by calling YouTube's undocumented/internal player behavior. The code uses custom client profiles, extracts direct signed URLs, prefers AAC/MP4, and feeds them into `just_audio`. This is not an official YouTube Music SDK/API integration and has no compatibility, access, or uptime guarantee. Such URLs are transient and can stop working when YouTube changes its clients or signatures. The repository documentation already acknowledges platform fragility and foreground-only streaming. For a shipping product, disable/remove this provider unless written rights/authorization are secured; do not invest further in bypassing ads, background restrictions, or stream protections.
 
@@ -96,15 +96,15 @@ Useful additions depending on the authorized provider and roadmap:
 
 `just_audio` supports the cross-platform player role and documents optional `audio_service`/background packages. It does not grant source rights. Keep `AudioEngine` as the low-level transport abstraction; define provider interfaces for catalog search, account linking, playback entitlement, playback source/session, and provider-specific library sync.
 
-## Product directions that preserve the Stillwave concept
+## Product directions that preserve the ARIA concept
 
-1. **Authorized multi-service remote**: users connect their own Apple Music / TIDAL / Spotify accounts; Stillwave provides discovery, queue, listening controls, and cross-service organization where APIs permit. Playback remains within each provider's entitlement and SDK; do not proxy/record/re-host provider audio.
+1. **Authorized multi-service remote**: users connect their own Apple Music / TIDAL / Spotify accounts; ARIA provides discovery, queue, listening controls, and cross-service organization where APIs permit. Playback remains within each provider's entitlement and SDK; do not proxy/record/re-host provider audio.
 2. **Creator-first licensed catalog**: onboard independent artists/labels directly, host or receive licensed masters, and pay royalties. This is the cleanest route to own the full playback experience, offline mode, and background controls, but requires licensing and operations.
 3. **Open/self-hosted player**: play user-owned local files, personal cloud libraries, or public-domain/Creative Commons catalogs with verified licenses. Add metadata enrichment from MusicBrainz and optional ListenBrainz scrobbling.
 4. **YouTube discovery companion**: use official YouTube search/metadata and open the official YouTube app/site or a compliant visible embedded video player. Keep it a discovery/link-out feature, not a custom audio player or ad-removal layer; validate policy review first.
 5. **Hybrid app**: keep provider-neutral favorites/playlist concepts, but mark source identity and route playback to the owning provider. Provide local files and direct-licensed catalog as sources with full native playback.
 
-## Recommended architecture for Stillwave
+## Recommended architecture for ARIA
 
 The current boundaries are a good starting point: `MusicRepository`, `PlaybackResolver`, `AudioEngine`, `StreamingPlaybackController`, and `MusicSession`. Evolve them as follows:
 
@@ -121,7 +121,7 @@ The current boundaries are a good starting point: `MusicRepository`, `PlaybackRe
 - Obtain written confirmation from the chosen provider that third-party app integration, full-track playback, territories, user eligibility, background mode, monetization, and review process are allowed.
 - Confirm content rights or provider entitlements cover each market and content class; a public metadata endpoint is not a music license.
 - Validate app-store review, consumer privacy, child-safety, copyright/takedown, royalty/reporting, and subscription/payment obligations with counsel.
-- Decide whether Stillwave is a provider remote, licensed streaming service, local-file player, or a clearly scoped combination. The current "YouTube Music without ads" positioning cannot be supported using the public integration surface reviewed here.
+- Decide whether ARIA is a provider remote, licensed streaming service, local-file player, or a clearly scoped combination. The current "YouTube Music without ads" positioning cannot be supported using the public integration surface reviewed here.
 
 ## Sources
 

@@ -1,6 +1,6 @@
 # Platform features: how one platform's changes stay out of another
 
-Stillwave is one Flutter codebase on several platforms. Every place where
+ARIA is one Flutter codebase on several platforms. Every place where
 platforms differ goes through one table, so a change for Windows cannot alter
 Android's behaviour or UI by accident.
 
@@ -28,7 +28,7 @@ used only to spawn the Windows sidecar).
   - `stable`: shipped.
 - `Features.current` resolves the table for the running platform. The browser
   never gets native features.
-- Overrides, for testing a build: `--dart-define=STILLWAVE_FEATURES=+downloads,-homeWidgets`
+- Overrides, for testing a build: `--dart-define=ARIA_FEATURES=+downloads,-homeWidgets`
   (`+name` forces on, `-name` forces off; unknown names are ignored).
 - Tests pin a set with `Features.debugUse(Features.only({...}))`, or switch the
   platform with `debugDefaultTargetPlatformOverride`.
@@ -63,7 +63,7 @@ All Windows desktop features are `stable` (`providerSidecar`, `mpvEngine`,
 `desktopInput`, `desktopMenus`, `desktopExplore`, `desktopPlayer`,
 `desktopLayouts`, `desktopCompact`).
 They are in Windows' shipped set in `test/platform_features_test.dart`. To
-roll one back for a build: `--dart-define=STILLWAVE_FEATURES=-mpvEngine` (or
+roll one back for a build: `--dart-define=ARIA_FEATURES=-mpvEngine` (or
 any name).
 
 ## macOS rollout (docs/MACOS.md)
@@ -86,7 +86,7 @@ platforms. The feature tests pin their platform availability.
 
 | Flag | Android | Windows | What it turns on |
 | --- | --- | --- | --- |
-| `dspEngine` | stable | — | Stillwave DSP in the Media3 sink instead of `DynamicsProcessing` |
+| `dspEngine` | stable | — | ARIA DSP in the Media3 sink instead of `DynamicsProcessing` |
 | `desktopDsp` | — | stable | `AfChain` v2 filter probe and the exclusive output setting |
 | `parametricEq` | stable | stable | 15/31 bands, parametric editor, tone and stereo controls |
 | `headphoneCorrection` | stable | stable | AutoEQ search and per-output correction |
@@ -105,7 +105,7 @@ stock library uses the 31-band fallback described in [AUDIO.md](AUDIO.md#81-find
 
 It talks to the Discord desktop app over its local IPC (a named pipe on
 Windows, a Unix socket on macOS and Linux) from shared Dart. It needs a
-Discord application id at build time (`STILLWAVE_DISCORD_CLIENT_ID`); without
+Discord application id at build time (`ARIA_DISCORD_CLIENT_ID`); without
 one the session creates no presence and Settings shows nothing. Phones have no
 local IPC, and the browser can't reach it.
 
@@ -127,4 +127,4 @@ and pasted song lists need no flag.
 | `installerUpdates` | — | stable | Download the setup and run it silently with Inno Setup's progress window |
 
 `MusicSession.updates` exists only when one of them is on. To turn them off for a
-build: `--dart-define=STILLWAVE_FEATURES=-packageUpdates,-installerUpdates`.
+build: `--dart-define=ARIA_FEATURES=-packageUpdates,-installerUpdates`.

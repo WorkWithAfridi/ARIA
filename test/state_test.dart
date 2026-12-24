@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:stillwave/main.dart';
+import 'package:aria/main.dart';
 
 void main() {
   test(
@@ -88,7 +88,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
   test('damaged preferences do not prevent startup', () async {
-    SharedPreferences.setMockInitialValues({'stillwave': 'invalid json'});
+    SharedPreferences.setMockInitialValues({'aria': 'invalid json'});
     final s = MusicSession(persist: false);
     await s.restore();
     expect(s.current, songs.first);

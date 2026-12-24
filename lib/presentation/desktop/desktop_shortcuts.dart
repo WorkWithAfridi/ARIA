@@ -360,7 +360,7 @@ class DesktopSettingsSection extends StatelessWidget {
                     contentPadding: EdgeInsets.zero,
                     title: const Text('Keep playing when closed'),
                     subtitle: const Text(
-                        'Closing the window hides Stillwave in the tray. Quit from the tray menu.'),
+                        'Closing the window hides ARIA in the tray. Quit from the tray menu.'),
                     value: desktop.closeToTray,
                     onChanged: desktop.setCloseToTray),
               if (desktop.devices.isNotEmpty)
@@ -378,7 +378,7 @@ class DesktopSettingsSection extends StatelessWidget {
                     contentPadding: EdgeInsets.zero,
                     title: const Text('Exclusive audio output'),
                     subtitle: const Text(
-                        'Send audio straight to the device, skipping the Windows mixer. Other apps go silent while Stillwave plays.'),
+                        'Send audio straight to the device, skipping the Windows mixer. Other apps go silent while ARIA plays.'),
                     value: desktop.exclusiveAudio,
                     onChanged: desktop.setExclusiveAudio),
               if (s?.discordPresence case final DiscordPresence presence)
@@ -418,7 +418,7 @@ List<Widget> _discordSettings(MusicSession s, DiscordPresence presence) {
           secondary: const PhosphorAssetIcon(name: 'eye-slash'),
           contentPadding: EdgeInsets.zero,
           title: const Text('Hide song titles on Discord'),
-          subtitle: const Text('Show only "Listening to Stillwave"'),
+          subtitle: const Text('Show only "Listening to ARIA"'),
           value: prefs.discordHideTitles,
           onChanged: s.setDiscordHideTitles),
   ];

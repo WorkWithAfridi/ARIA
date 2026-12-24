@@ -5,7 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:media_kit/media_kit.dart' as mk;
-import 'package:stillwave/main.dart';
+import 'package:aria/main.dart';
 
 // iOS Explore previews (docs/IOS.md): the pooled libmpv engine parks real
 // WebM/Opus clips resolved by the shared core and hands the one audio output
@@ -24,7 +24,7 @@ void main() {
       (tester) async {
     expect(Features.current.has(Feature.pooledPreview), true);
     expect(Features.current.has(Feature.exclusiveAudioOutput), true);
-    final dir = Directory.systemTemp.createTempSync('stillwave_preview');
+    final dir = Directory.systemTemp.createTempSync('aria_preview');
     final players = <mk.NativePlayer>[];
     final engine = MediaKitPreviewEngine(
         handOverOutput: true,
@@ -32,7 +32,7 @@ void main() {
         create: () {
           final player = mk.Player(
               configuration: const mk.PlayerConfiguration(
-                  bufferSize: 8 * 1024 * 1024, title: 'Stillwave preview'));
+                  bufferSize: 8 * 1024 * 1024, title: 'ARIA preview'));
           final native = player.platform! as mk.NativePlayer;
           unawaited(native.setProperty(
               'ao-pcm-file', '${dir.path}/clip${players.length}.wav'));

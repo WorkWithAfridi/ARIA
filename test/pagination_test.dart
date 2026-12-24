@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:stillwave/main.dart';
+import 'package:aria/main.dart';
 
 Song track(int i) => Song('yt:$i', 'Song $i', 'Artist ${i % 7}', 'Album $i',
     Colors.black, Icons.music_note, 200,

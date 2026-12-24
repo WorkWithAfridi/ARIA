@@ -1,6 +1,6 @@
-# Stillwave Studio — design system
+# ARIA Studio — design system
 
-Stillwave's visual language is **Stillwave Studio**: the [Afridi Studio](#afridi-studio-baseline)
+ARIA's visual language is **ARIA Studio**: the [Afridi Studio](#afridi-studio-baseline)
 signature system adapted for a music product. It is the default for every
 current and future screen. If a rule here conflicts with a screen, fix the
 screen. If a screen needs something new, add it here and to the tokens first,
@@ -10,7 +10,7 @@ then use it.
 
 | File | What it holds |
 | --- | --- |
-| [DESIGN_TOKENS.json](DESIGN_TOKENS.json) | Canonical Studio tokens plus Stillwave's documented overrides |
+| [DESIGN_TOKENS.json](DESIGN_TOKENS.json) | Canonical Studio tokens plus ARIA's documented overrides |
 | [COMPONENT_CATALOG.md](COMPONENT_CATALOG.md) | Every shared widget, its contract and states. Reuse before creating |
 | [SCREEN_INVENTORY.md](SCREEN_INVENTORY.md) | Every screen, sheet and overlay with source location and migration status |
 | [SCREEN_SPECIFICATIONS.md](SCREEN_SPECIFICATIONS.md) | Per-screen layout, states, responsiveness and acceptance checks |
@@ -71,7 +71,7 @@ Two independently designed themes. Use roles, not shades.
 | Primary action | `#F5F5F5` | `#161616` | `scheme.primary`, `studio.action` |
 | On primary action | `#080808` | `#FFFFFF` | `scheme.onPrimary`, `studio.onAction` |
 | Negative (text-safe) | `#F08A82` | `#B8352E` | `scheme.error`, `studio.negative` |
-| Positive / warning / info | `#70D991` / `#E8B04F` / `#8FB3D9` | `#1A7F45` / `#8A5B00` / `#3B5B7E` | `studio.positive` … |
+| Positive (foreground, D6) / warning / info | `#F5F5F5` / `#E8B04F` / `#8FB3D9` | `#161616` / `#8A5B00` / `#3B5B7E` | `studio.positive` … |
 
 - `scheme.primary` is ink/paper, never a hue. Selected, playing and liked
   states use the foreground plus a shape change (filled glyph, dot, weight,
@@ -84,8 +84,8 @@ Two independently designed themes. Use roles, not shades.
   canvas gradient. Off, every surface is canvas. Artwork never reseeds
   `ColorScheme`. `studio.ambient` carries the extracted colour for subtle
   washes such as the curated card (mixed 80 % toward the surface).
-- The brand green `StudioPalette.brand` (`#C4F000`) stays in the logo asset
-  and as the Android widget's fallback seed. It is not an interface accent.
+- ARIA has no brand hue (D6). `StudioPalette.brand` is the ink `#080808`,
+  used only as the Android widget's fallback seed.
 - Text over artwork always sits on a scrim or the backdrop gradient.
 
 ### Typography
@@ -246,9 +246,11 @@ opened"). Counts read `51 songs`. No exclamation marks. No uppercase badges.
 - [ ] New decision or override logged in DESIGN_DECISIONS.md.
 
 ### Brand
-`assets/brand/stillwave-icon.png` is the source of every launcher icon. In
-the UI use `BrandIcon` (22.5 % radius) for splash, onboarding and branding,
-`Brand` for the wordmark. `WaveMark` is the artwork placeholder glyph.
+`tool/brand_icons.py` draws the monogram and writes every launcher icon
+(Android, iOS, macOS, Windows, web) plus `assets/brand/aria-icon.png` and
+`aria-icon-light.png`. In the UI use `BrandIcon` (22.5 % radius; picks the
+light tile in the light theme) for splash, onboarding and branding, and
+`Brand` for the wordmark: "ARIA" in Space Grotesk 600, tracked out. `WaveMark` is the artwork placeholder glyph.
 
 ## 8. Documented exceptions
 - Raw colours in `studio_tokens.dart` / `app_theme.dart` only.
@@ -268,7 +270,7 @@ motion are the same Studio tokens.
 
 ## Afridi Studio baseline
 The upstream system lives in Afridi's `StudioDesignSkill` (skill
-`afridi-studio`, v1.0.0, `DESIGN_SYSTEM.md` + `tokens.json`). Stillwave keeps
+`afridi-studio`, v1.0.0, `DESIGN_SYSTEM.md` + `tokens.json`). ARIA keeps
 the Manrope/Inter pairing, type scale, spacing, radii and motion unchanged and
 overrides only the palette (Obsidian/Ivory) and focus colour; every override
 is logged in [DESIGN_DECISIONS.md](DESIGN_DECISIONS.md).

@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:stillwave/main.dart';
+import 'package:aria/main.dart';
 
 class _ProfileRepository
     implements MusicRepository, ProviderCollectionRepository {
@@ -75,7 +75,7 @@ void main() {
       (tester) async {
     final s = MusicSession(persist: false);
     await tester.pumpWidget(MaterialApp(
-        theme: stillwaveTheme(Brightness.dark),
+        theme: ariaTheme(Brightness.dark),
         home: CollectionPage(
             s: s, title: 'Your mix', kind: 'Mix', items: songs)));
     await tester.pumpAndSettle();
@@ -91,9 +91,9 @@ void main() {
     await tester.drag(find.byType(ListView).first, const Offset(0, -400));
     await tester.pumpAndSettle();
     transparent();
-    expect(stillwaveTheme(Brightness.light).appBarTheme.backgroundColor,
+    expect(ariaTheme(Brightness.light).appBarTheme.backgroundColor,
         Colors.transparent);
-    expect(stillwaveTheme(Brightness.dark).appBarTheme.backgroundColor,
+    expect(ariaTheme(Brightness.dark).appBarTheme.backgroundColor,
         Colors.transparent);
     await tester.pumpWidget(const SizedBox());
     s.dispose();

@@ -1,6 +1,6 @@
 # Studio migration status
 
-Status of the move to Stillwave Studio (Afridi Studio baseline). Update this
+Status of the move to ARIA Studio (Afridi Studio baseline). Update this
 file when a screen changes state or a check is run.
 
 Last updated: 2026-12-23, branch `feat/macos`.

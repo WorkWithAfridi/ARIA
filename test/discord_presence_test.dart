@@ -4,7 +4,7 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:stillwave/main.dart';
+import 'package:aria/main.dart';
 
 /// An in-memory Discord desktop app speaking the real frame format.
 class _FakeDiscord implements DiscordPipe {
@@ -137,7 +137,7 @@ void main() {
           positionMs: 0,
           durationMs: 0,
           nowMs: 0)!;
-      expect((a['assets'] as Map)['large_image'], 'stillwave');
+      expect((a['assets'] as Map)['large_image'], 'aria');
       expect(a.containsKey('buttons'), isFalse);
       expect(a.containsKey('timestamps'), isFalse);
     });
@@ -345,7 +345,7 @@ void main() {
     await tester.pumpWidget(SessionScope(
         session: s,
         child: MaterialApp(
-            theme: stillwaveTheme(Brightness.dark), home: SettingsPage(s: s))));
+            theme: ariaTheme(Brightness.dark), home: SettingsPage(s: s))));
     await tester.pump(const Duration(milliseconds: 200));
     final toggle = find.text('Show what I\'m listening to on Discord');
     await tester.scrollUntilVisible(toggle, 300,

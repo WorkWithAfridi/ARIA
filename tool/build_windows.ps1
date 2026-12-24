@@ -1,5 +1,5 @@
 <#
-  Builds a self-contained Windows release of Stillwave (docs/WINDOWS.md 8.2).
+  Builds a self-contained Windows release of ARIA (docs/WINDOWS.md 8.2).
 
     pwsh tool/build_windows.ps1                  # release build
     pwsh tool/build_windows.ps1 -Ffmpeg C:\path\ffmpeg.exe
@@ -7,14 +7,14 @@
     pwsh tool/build_windows.ps1 -Installer -Zip  # also build the setup .exe and a portable zip
 
   Signing is optional and only through the environment, never committed:
-    STILLWAVE_SIGN_PFX / STILLWAVE_SIGN_PASSWORD  (signtool, SHA-256, timestamped)
+    ARIA_SIGN_PFX / ARIA_SIGN_PASSWORD  (signtool, SHA-256, timestamped)
 
   Stages build\windows_stage\{core,ffmpeg}, which windows\CMakeLists.txt then
-  installs beside stillwave.exe. Nothing here is committed: build products,
+  installs beside aria.exe. Nothing here is committed: build products,
   the jlink runtime and ffmpeg stay under build\.
 #>
 param(
-  [string]$Ffmpeg = $env:STILLWAVE_FFMPEG,
+  [string]$Ffmpeg = $env:ARIA_FFMPEG,
   [string]$Jdk = $env:JAVA_HOME,
   [switch]$SkipFlutter,
   [switch]$Installer,
@@ -38,7 +38,7 @@ function Find-JdkTool([string]$name) {
 # 1. The core.
 & "$root\android\gradlew.bat" -p "$root\native\desktop" installDist --console=plain
 if ($LASTEXITCODE -ne 0) { throw 'core build failed' }
-$install = "$root\native\desktop\build\install\stillwave-core"
+$install = "$root\native\desktop\build\install\aria-core"
 
 # 2. Stage jars and a trimmed runtime.
 $stage = "$root\build\windows_stage"
@@ -60,7 +60,7 @@ if ($Ffmpeg -and (Test-Path $Ffmpeg)) {
   New-Item -ItemType Directory -Force "$stage\ffmpeg" | Out-Null
   Copy-Item $Ffmpeg "$stage\ffmpeg\ffmpeg.exe"
 } else {
-  Write-Warning 'No ffmpeg.exe given (-Ffmpeg or STILLWAVE_FFMPEG): downloads will keep the source container.'
+  Write-Warning 'No ffmpeg.exe given (-Ffmpeg or ARIA_FFMPEG): downloads will keep the source container.'
 }
 
 # 4. The app.
@@ -74,11 +74,11 @@ if (-not $SkipFlutter) {
 
 # 5. Sign (optional). The certificate and password come from the environment.
 function Sign-File([string]$path) {
-  if (-not $env:STILLWAVE_SIGN_PFX) { return }
+  if (-not $env:ARIA_SIGN_PFX) { return }
   $signtool = (Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\*\x64\signtool.exe" -ErrorAction SilentlyContinue |
     Sort-Object FullName -Descending | Select-Object -First 1).FullName
   if (-not $signtool) { throw 'signtool.exe not found (Windows SDK).' }
-  & $signtool sign /fd SHA256 /f $env:STILLWAVE_SIGN_PFX /p $env:STILLWAVE_SIGN_PASSWORD `
+  & $signtool sign /fd SHA256 /f $env:ARIA_SIGN_PFX /p $env:ARIA_SIGN_PASSWORD `
     /tr http://timestamp.digicert.com /td SHA256 $path
   if ($LASTEXITCODE -ne 0) { throw "signing failed: $path" }
 }
@@ -88,10 +88,10 @@ if (-not $versionLine) { throw 'Invalid version in pubspec.yaml.' }
 $version = $versionLine.Matches[0].Groups[1].Value
 $release = "$root\build\windows\x64\runner\Release"
 if (-not $SkipFlutter) {
-  Sign-File "$release\stillwave.exe"
+  Sign-File "$release\aria.exe"
   if ($Zip) {
     New-Item -ItemType Directory -Force "$root\build\installer" | Out-Null
-    $zipPath = "$root\build\installer\Stillwave-$version-windows-x64.zip"
+    $zipPath = "$root\build\installer\ARIA-$version-windows-x64.zip"
     if (Test-Path $zipPath) { Remove-Item $zipPath }
     Compress-Archive -Path "$release\*" -DestinationPath $zipPath -CompressionLevel Optimal
     Write-Host "Portable: $zipPath"
@@ -104,9 +104,9 @@ if (-not $SkipFlutter) {
       }
     }
     if (-not $iscc) { throw 'Inno Setup 6 not found (winget install JRSoftware.InnoSetup).' }
-    & $iscc "/DAppVersion=$version" "/DSourceDir=$release" "/DOutputDir=$root\build\installer" "$root\installer\stillwave.iss"
+    & $iscc "/DAppVersion=$version" "/DSourceDir=$release" "/DOutputDir=$root\build\installer" "$root\installer\aria.iss"
     if ($LASTEXITCODE -ne 0) { throw 'installer build failed' }
-    $setup = "$root\build\installer\Stillwave-$version-windows-x64-setup.exe"
+    $setup = "$root\build\installer\ARIA-$version-windows-x64-setup.exe"
     Sign-File $setup
     Write-Host ("Installer: {0} ({1:N0} MB)" -f $setup, ((Get-Item $setup).Length / 1MB))
   }

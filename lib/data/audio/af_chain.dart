@@ -87,7 +87,7 @@ class AfChain {
       // -1 dBFS ceiling, 2 ms attack, no automatic makeup gain.
       parts.add('alimiter=limit=0.891:attack=2:release=60:level=disabled');
     }
-    return parts.isEmpty ? '' : '@stillwave:lavfi=[${parts.join(',')}]';
+    return parts.isEmpty ? '' : '@aria:lavfi=[${parts.join(',')}]';
   }
 
   /// Whether [build] renders [s] exactly with [filters] (no approximation,

@@ -2,7 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:stillwave/main.dart';
+import 'package:aria/main.dart';
 
 const _old = Song('old', 'Old Song', 'Familiar Artist', 'Favorite Album',
     Colors.black, Icons.music_note, 180,
@@ -223,7 +223,7 @@ void main() {
                 familiar: true)
         ];
         await tester.pumpWidget(MaterialApp(
-            theme: stillwaveTheme(Brightness.dark),
+            theme: ariaTheme(Brightness.dark),
             builder: (context, child) => MediaQuery(
                 data: MediaQuery.of(context)
                     .copyWith(textScaler: TextScaler.linear(textScale)),

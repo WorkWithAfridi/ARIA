@@ -10,8 +10,8 @@ Read `docs/MACOS.md` §3 D5, §4 and the M12–M13 rows, and `docs/RELEASE.md`.
 ## Shape of the bundle
 
 ```
-Stillwave.app/Contents/
-  MacOS/stillwave
+ARIA.app/Contents/
+  MacOS/aria
   Frameworks/            Flutter, App, Mpv, Av*, Sw*, Mbed* frameworks
   Resources/core/runtime jlink JRE (bin/java)
   Resources/core/lib     sidecar jars
@@ -44,10 +44,10 @@ Stillwave.app/Contents/
 
 ```sh
 tool/build_macos.sh --dmg --zip      # release app + DMG and ZIP in build/installer
-codesign --verify --deep --strict --verbose=2 build/macos/Build/Products/Release/Stillwave.app
-spctl --assess --type execute -vv Stillwave.app   # needs a notarized build to pass
-xcrun notarytool submit Stillwave.dmg --keychain-profile stillwave --wait
-xcrun stapler staple Stillwave.dmg
+codesign --verify --deep --strict --verbose=2 build/macos/Build/Products/Release/ARIA.app
+spctl --assess --type execute -vv ARIA.app   # needs a notarized build to pass
+xcrun notarytool submit ARIA.dmg --keychain-profile aria --wait
+xcrun stapler staple ARIA.dmg
 ```
 
 ## Secrets (GitHub Actions, only when available)

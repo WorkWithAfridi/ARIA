@@ -1,6 +1,6 @@
 # Architecture
 
-Stillwave is organized in Clean Architecture layers with MVVM-style presentation state. `lib/main.dart` is the public Flutter entry point; `lib/app/app.dart` composes the application and wires the layers.
+ARIA is organized in Clean Architecture layers with MVVM-style presentation state. `lib/main.dart` is the public Flutter entry point; `lib/app/app.dart` composes the application and wires the layers.
 
 ## Layer map
 
@@ -71,7 +71,7 @@ State collections are unmodifiable, including nested playlist lists. Actions cre
 
 ## Discovery and playback data flow
 
-`MusicRepository` and `HomeDiscoveryRepository` are domain contracts. `YoutubeMusicRepository` implements catalog search, source resolution, home discovery, and related-track lookup. The live Home adapter loads YouTube Music's provider shelves; its query and personalized arguments do not currently personalize those shelves. Stillwave builds its personal feed locally rather than presenting the provider's anonymous feed as listening-based recommendations.
+`MusicRepository` and `HomeDiscoveryRepository` are domain contracts. `YoutubeMusicRepository` implements catalog search, source resolution, home discovery, and related-track lookup. The live Home adapter loads YouTube Music's provider shelves; its query and personalized arguments do not currently personalize those shelves. ARIA builds its personal feed locally rather than presenting the provider's anonymous feed as listening-based recommendations.
 
 > **Update:** Home ranking now uses time-decayed scores from a listening event log, skip and hide signals, daily rotation and a memoised feed. See [HOME_RECOMMENDATIONS.md](HOME_RECOMMENDATIONS.md) for the current behaviour; the paragraph below describes the earlier fixed-weight model.
 
@@ -85,7 +85,7 @@ The YouTube repository attaches authoritative album/playlist context to collecti
 
 `PlaybackResolver` resolves temporary audio candidates at play time. `StreamingPlaybackController` coordinates generations, stale requests, retry, and user-facing errors. `NativeMedia3AudioEngine` adapts the Android background service; `JustAudioEngine` adapts the other platform players to `AudioEngine`. Optional remote-transport and transition contracts keep Android session lifetime and external commands behind the playback boundary. The existing UI and library ViewModels remain provider-neutral. Temporary signed stream URLs are not persisted.
 
-`main()` selects live mode unless `STILLWAVE_DEMO=true`. Live mode composes `YoutubeMusicRepository` with `JustAudioEngine`; the demo uses `MockMusicRepository` and a simulated playback timer.
+`main()` selects live mode unless `ARIA_DEMO=true`. Live mode composes `YoutubeMusicRepository` with `JustAudioEngine`; the demo uses `MockMusicRepository` and a simulated playback timer.
 
 ## Home screen widgets
 
@@ -93,7 +93,7 @@ The YouTube repository attaches authoritative album/playlist context to collecti
 
 ## Persistence
 
-`shared_preferences` retains the `stillwave` JSON key so existing likes, playlists, downloads, history, EQ, and settings survive the migration. Writes are debounced and serialized. Position, in-progress download percentages, and transient navigation/query state are not written on every tick. Intro completion uses `intro_version`, with the old welcome flag retained for compatibility. Corrupted stored data cannot block startup.
+`shared_preferences` retains the `aria` JSON key so existing likes, playlists, downloads, history, EQ, and settings survive the migration. Writes are debounced and serialized. Position, in-progress download percentages, and transient navigation/query state are not written on every tick. Intro completion uses `intro_version`, with the old welcome flag retained for compatibility. Corrupted stored data cannot block startup.
 
 Explore fields (all optional): `exploreSeen`, `exploreArms`, `exploreMode`, `exploreLoop`. Listening events may carry `x: true` (an Explore preview). `lastBackupAt` records the last library backup.
 
@@ -103,7 +103,7 @@ Queue fields (all optional): `repeatMode` (the old `repeat` bool is still writte
 
 The visual rules live in `docs/design/DESIGN_SYSTEM.md`; read it before any UI change.
 
-- Material 3 Expressive palettes adapt to current-track artwork; Manrope typography (Space Grotesk wordmark), Phosphor light icons and shared compact components retain Stillwave's visual identity.
+- Material 3 Expressive palettes adapt to current-track artwork; Manrope typography (Space Grotesk wordmark), Phosphor light icons and shared compact components retain ARIA's visual identity.
 - All app bars use transparent backgrounds, zero scrolled-under elevation and no surface tint; shared detail headers force material transparency so scrolling never adds an opaque/tinted band. The player shares Home’s blurred current-artwork backdrop in cover and lyrics modes, with a transparent pinned header and transport controls pinned in lyrics mode.
 - The mini-player occupies its own row directly above compact navigation (or below content beside a navigation rail), leaving scrollable content unobscured. Compact navigation strips inherited top insets so a detail header cannot add blank space above its tabs.
 - Playlist/mix/album pages use responsive artwork-led headers, compact metadata, numbered tracks and flat Play/Shuffle controls. Mixed playlists can build a collage from four distinct covers when no official artwork exists. Local playlists expose Add tracks alongside playback controls. Artist pages use real portraits or neutral placeholders, keep top songs before release/related-artist cover grids, and place expandable biography text below the music. Track counts/durations reflect available data and pagination.
@@ -122,4 +122,4 @@ Tests cover playback and queue behavior, library and playlist editing, download 
 
 Generated Home playlists use `GeneratedPlaylistViewModel` rather than treating a six/eight-item shelf preview as the full collection. The view model retains a stable snapshot, consumes provider radio continuations, fills toward 30 unique tracks, appends further batches and ignores late responses after close. Search similarly preserves All/category continuations and retains loaded results on pagination errors. The shared mini-player keeps a clipped artwork wash, background blur and translucent fill, with its existing inset placement above navigation.
 
-On Android, `StillwaveApplication` owns one engine and its bridges so queue orchestration survives activity detachment. `StillwavePlaybackService` explicitly registers its session, publishes Media3's notification/lock-screen metadata and standard controls, and retains the session during bounded source transitions. External queue commands are generation-tagged and sent to PlaybackViewModel; notification state stays native. Explicit stop/failure releases playback resources. The existing audio-focus and unplug handling remain enabled, with native network wake support for screen-off playback.
+On Android, `AriaApplication` owns one engine and its bridges so queue orchestration survives activity detachment. `AriaPlaybackService` explicitly registers its session, publishes Media3's notification/lock-screen metadata and standard controls, and retains the session during bounded source transitions. External queue commands are generation-tagged and sent to PlaybackViewModel; notification state stays native. Explicit stop/failure releases playback resources. The existing audio-focus and unplug handling remain enabled, with native network wake support for screen-off playback.

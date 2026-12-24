@@ -1,6 +1,6 @@
 # In-app updates: research and plan
 
-Goal: when a new GitHub Release is published, an installed Stillwave notices
+Goal: when a new GitHub Release is published, an installed ARIA notices
 it, shows "Update available", and on **Update** downloads the right package
 for this device and opens the system's install prompt. The user never has to
 open GitHub, find the file or run it by hand.
@@ -10,7 +10,7 @@ open GitHub, find the file or run it by hand.
 U0–U3 and the signed manifest from U4 are built. Where the build differs from
 the plan below, this section wins.
 
-- **Decisions.** Stillwave is open source on GitHub and not on Google Play, so
+- **Decisions.** ARIA is open source on GitHub and not on Google Play, so
   there is **no Play build and no manifest overlay** (§3.5 "Google Play" does not
   apply). There is no Windows code-signing certificate, so the **signed
   manifest was pulled forward** into this work. The Windows setup shows Inno's
@@ -28,26 +28,26 @@ the plan below, this section wins.
 - **Code.**
   - `lib/data/datasources/release_feed.dart`: `AppVersion`, `ReleaseInfo`,
     `pickAndroidAsset`, `ReleaseFeed`, signature check. `--dart-define`s:
-    `STILLWAVE_UPDATE_URL` (point at a test manifest), `STILLWAVE_UPDATE_REPO`,
-    `STILLWAVE_UPDATE_KEY` (a fork's own public key).
+    `ARIA_UPDATE_URL` (point at a test manifest), `ARIA_UPDATE_REPO`,
+    `ARIA_UPDATE_KEY` (a fork's own public key).
   - `lib/data/datasources/update_platform.dart`: `UpdateInstaller`,
-    `AndroidUpdateInstaller` (channel `stillwave/updates`) and
+    `AndroidUpdateInstaller` (channel `aria/updates`) and
     `WindowsUpdateInstaller`.
   - `lib/presentation/viewmodels/update_view_model.dart`: `UpdateViewModel`.
     `MusicSession.updates` is null where updates do not exist.
   - `lib/presentation/views/settings/update_view.dart`: Home `UpdateNotice`,
     `UpdateSheet`, and Settings → **About & updates** (`UpdatesPage`).
-  - `StillwaveUpdater.kt`: download with resume, SHA-256, signer and version
+  - `AriaUpdater.kt`: download with resume, SHA-256, signer and version
     checks on the APK, `PackageInstaller` session. `REQUEST_INSTALL_PACKAGES` is
     in the manifest.
-  - `installer/stillwave.iss`: a second `[Run]` entry gated by
+  - `installer/aria.iss`: a second `[Run]` entry gated by
     `/RELAUNCH=1`, so a silent update starts the app again.
 - **What changed from the plan.**
   - The startup check runs **12 s** after launch (the plan said a random delay of
     up to 30 min, which made the notice appear far too late). It runs at most
     once in 24 h.
   - Android reports `releaseSigned` by comparing the installed certificate with
-    the pinned release certificate (`RELEASE_CERT_SHA256` in `StillwaveUpdater.kt`),
+    the pinned release certificate (`RELEASE_CERT_SHA256` in `AriaUpdater.kt`),
     so debug builds and forks are `unsupported` and open the release page. The
     manifest has no `signer` field.
   - Android does not require the manifest signature (the package manager checks
@@ -66,7 +66,7 @@ the plan below, this section wins.
 ### Before the first release
 
 1. Add the **`UPDATE_SIGNING_KEY`** repository secret: the full PEM from
-   `~/Desktop/stillwave-signing/update-signing.pem` (generated with
+   `~/Desktop/aria-signing/update-signing.pem` (generated with
    `openssl genpkey -algorithm ed25519`). Back it up with the keystore. The public
    half is `updatePublicKey` in `release_feed.dart`. Losing the private key means
    a new public key must ship in an app update the old key can still sign.
@@ -77,18 +77,18 @@ the plan below, this section wins.
    Home shows the notice, **Update** downloads, the system install window
    opens, data, downloads and widgets survive, and the app starts again.
 4. A staging run without a release: serve a hand-written `update.json` and run
-   with `--dart-define=STILLWAVE_UPDATE_URL=http://...` (HTTPS is required for
+   with `--dart-define=ARIA_UPDATE_URL=http://...` (HTTPS is required for
    the package URLs inside it).
 
 Phases U0–U5 are at the end.
 
 ## 1. What "OTA" can mean here
 
-| Approach | What it updates | Fits Stillwave? |
+| Approach | What it updates | Fits ARIA? |
 | --- | --- | --- |
 | **Full-package self-update** (this plan) | The whole app: Dart, Kotlin, Media3, SABR, the Windows sidecar, libmpv, the installer | **Yes.** Most releases touch native code, so only a full package is safe. |
 | Code push (Shorebird) | Dart code only, patched at launch | Later, at most. It cannot patch Kotlin, the JVM sidecar, `windows/runner` or assets that native code reads. It adds a paid service and its own build pipeline. See U5. |
-| Store updates (Play in-app updates, Microsoft Store) | Whole app, through the store | Only for store builds. Stillwave ships from GitHub Releases. |
+| Store updates (Play in-app updates, Microsoft Store) | Whole app, through the store | Only for store builds. ARIA ships from GitHub Releases. |
 
 **Bootstrap:** users on v1.2.0 and older have no updater. They must install
 the first release that contains U1 by hand, once. Say so in that release's notes.
@@ -96,8 +96,8 @@ the first release that contains U1 by hand, once. Say so in that release's notes
 ## 2. What exists today
 
 - `.github/workflows/release.yml` publishes one GitHub Release per user-facing push to `main` with:
-  - `stillwave-vX.Y.Z-{universal,arm64-v8a,armeabi-v7a,x86_64}.apk` and `stillwave-vX.Y.Z.aab`
-  - `Stillwave-X.Y.Z-windows-x64-setup.exe` (Inno Setup) and `Stillwave-X.Y.Z-windows-x64.zip` (portable)
+  - `aria-vX.Y.Z-{universal,arm64-v8a,armeabi-v7a,x86_64}.apk` and `aria-vX.Y.Z.aab`
+  - `ARIA-X.Y.Z-windows-x64-setup.exe` (Inno Setup) and `ARIA-X.Y.Z-windows-x64.zip` (portable)
   - `SHA256SUMS.txt`
   - Tags with a suffix (`v2.0.0-beta.1`) are pre-releases.
 - APKs are signed in CI with the same release key as local builds (docs/RELEASE.md). So
@@ -108,7 +108,7 @@ the first release that contains U1 by hand, once. Say so in that release's notes
   `versionCode 2003`. The universal APK of build 4 has `versionCode 4`, and Android rejects it as
   a downgrade. **The updater must stay on the variant that is installed.**
 - Windows installer: `AppId` is fixed, per-user by default (`PrivilegesRequired=lowest`),
-  `AppMutex=Local\com.workwithafridi.stillwave`, `CloseApplications=yes`,
+  `AppMutex=Local\com.workwithafridi.aria`, `CloseApplications=yes`,
   `RestartApplications=no`. Its `[Run]` entry is `skipifsilent`, so a silent update would not
   start the app again yet.
 - The app cannot read its own version at runtime. Nothing in `lib/` knows it,
@@ -118,7 +118,7 @@ the first release that contains U1 by hand, once. Say so in that release's notes
   - The one-time Surface notice on Home (`exploreHint`)
   - The What's new sheet (`IntroViewModel.whatsNewVersion`)
   - Feature flags (`lib/core/platform/features.dart`)
-  - The `stillwave/*` method channels
+  - The `aria/*` method channels
   - Dart file I/O through the `io.` prefix (desktop downloads)
 
 ## 3. Design
@@ -128,7 +128,7 @@ the first release that contains U1 by hand, once. Say so in that release's notes
 CI writes a small manifest and attaches it to every release. Clients fetch:
 
 ```
-https://github.com/WorkWithAfridi/Stillwave/releases/latest/download/update.json
+https://github.com/WorkWithAfridi/ARIA/releases/latest/download/update.json
 ```
 
 - `releases/latest/download/<name>` is a stable redirect to the newest
@@ -146,7 +146,7 @@ https://github.com/WorkWithAfridi/Stillwave/releases/latest/download/update.json
   "build": 4,
   "tag": "v1.3.0",
   "publishedAt": "2026-12-22T10:00:00Z",
-  "notesUrl": "https://github.com/WorkWithAfridi/Stillwave/releases/tag/v1.3.0",
+  "notesUrl": "https://github.com/WorkWithAfridi/ARIA/releases/tag/v1.3.0",
   "notes": "### Features\n- …",          // RELEASE_NOTES.md without the Install section, capped at ~4 KB
   "minSupported": null,                   // U4: versions below this see a blocking prompt
   "rollout": 100,                         // U4: percent of installs offered this release
@@ -193,7 +193,7 @@ UpdateViewModel (Cubit, owned by MusicSession)
   ├─ ReleaseFeed               lib/data/datasources/release_feed.dart: fetch and parse update.json
   ├─ AppInfo                   current version, build, versionCode, ABI, install kind
   └─ UpdateInstaller (contract)
-       ├─ AndroidUpdateInstaller   channel `stillwave/updates` ↔ StillwaveUpdater.kt
+       ├─ AndroidUpdateInstaller   channel `aria/updates` ↔ AriaUpdater.kt
        └─ WindowsUpdateInstaller   Dart http download + io.Process.start(setup, detached)
 ```
 
@@ -215,7 +215,7 @@ readyToInstall → installing`. Also `upToDate`, `failed(reason)`, and
     only if the last check was more than 24 h ago.
   - A random 0–30 min delay spreads the load.
   - "Check for updates" in Settings checks right away.
-  - It never checks in demo mode (`STILLWAVE_DEMO`) or in offline mode, and it never runs from
+  - It never checks in demo mode (`ARIA_DEMO`) or in offline mode, and it never runs from
     playback progress events (AGENTS.md).
 - **Snapshot fields:** `updates.autoCheck` (default true), `updates.lastCheckAt`,
   `updates.skippedVersion`, `updates.rolloutBucket` (0–99, random once). New fields are
@@ -226,7 +226,7 @@ readyToInstall → installing`. Also `upToDate`, `failed(reason)`, and
 
 ### 3.4 UI (follow docs/design/DESIGN_SYSTEM.md)
 
-- **Home notice.** The same Surface notice as `exploreHint`: "Stillwave 1.3.0 is available ·
+- **Home notice.** The same Surface notice as `exploreHint`: "ARIA 1.3.0 is available ·
   Update · Later".
   - "Later" hides it until the next version.
   - "Skip this version" is in the sheet.
@@ -246,12 +246,12 @@ readyToInstall → installing`. Also `upToDate`, `failed(reason)`, and
   once. Store `updates.lastNotesShown`.
 - **Windows extras:** an "Update available" item in the tray menu. On a wide layout, the notice
   sits in the top bar.
-- **Playback:** installing ends the process. The sheet says "Playback will stop while Stillwave
+- **Playback:** installing ends the process. The sheet says "Playback will stop while ARIA
   updates." If music is playing, Install asks to confirm.
 
 ### 3.5 Android: download and install
 
-`StillwaveUpdater.kt` (channel `stillwave/updates`):
+`AriaUpdater.kt` (channel `aria/updates`):
 
 1. **Can this build update?**
    - The running signer is the release cert. Compare `signingInfo` SHA-256 with `android.signer`,
@@ -270,7 +270,7 @@ readyToInstall → installing`. Also `upToDate`, `failed(reason)`, and
 4. **Permission.**
    - If `packageManager.canRequestPackageInstalls()` is false, explain why first. Then open
      `Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES` with `package:` URI and continue in `onResume`.
-     This is the one-time "Install unknown apps" switch for Stillwave.
+     This is the one-time "Install unknown apps" switch for ARIA.
    - The manifest needs `REQUEST_INSTALL_PACKAGES`.
 5. **Install with `PackageInstaller` sessions**, not `ACTION_VIEW` + `FileProvider`.
    - Write the APK into a session. Commit it with a `PendingIntent` to a receiver.
@@ -278,7 +278,7 @@ readyToInstall → installing`. Also `upToDate`, `failed(reason)`, and
      "Do you want to update this app?" prompt.
    - Report `STATUS_SUCCESS` and the failure codes back to Dart.
    - On API 31+, `setRequireUserAction(USER_ACTION_NOT_REQUIRED)` can skip the prompt only when
-     Stillwave is the installer of record. Right after a browser install it is not, so the prompt
+     ARIA is the installer of record. Right after a browser install it is not, so the prompt
      still shows, which matches this feature.
    - On API 34+, `setRequestUpdateOwnership(true)` makes later updates smoother.
 6. After `STATUS_SUCCESS` the process is replaced. When the app next starts, it sees the new
@@ -288,8 +288,8 @@ readyToInstall → installing`. Also `upToDate`, `failed(reason)`, and
 than through Play. It also restricts `REQUEST_INSTALL_PACKAGES`. The AAB is built for Play, so
 Play builds must not include the updater:
 
-- Build the AAB with `--dart-define=STILLWAVE_DISTRIBUTION=play` and
-  `-Pstillwave.distribution=play`.
+- Build the AAB with `--dart-define=ARIA_DISTRIBUTION=play` and
+  `-Paria.distribution=play`.
 - Gradle then merges a manifest overlay that removes the permission
   (`tools:node="remove"`). Keep the overlay in a separate source set that Gradle adds only for
   Play builds, so there is no product flavor and the APK paths do not change.
@@ -301,11 +301,11 @@ Play builds must not include the updater:
 ### 3.6 Windows: download and install
 
 - **Install kind:**
-  - **Installed** when `unins000.exe` is next to `stillwave.exe` (Inno puts it in `{app}`).
+  - **Installed** when `unins000.exe` is next to `aria.exe` (Inno puts it in `{app}`).
   - **Portable** otherwise. A portable copy shows "Download" instead, which saves the ZIP to
     Downloads and shows it in Explorer. It cannot replace its own running files, and a helper
     process for that is not worth it.
-- **Download** `setup.exe` with `package:http` streaming to `%LOCALAPPDATA%\Stillwave\updates\`,
+- **Download** `setup.exe` with `package:http` streaming to `%LOCALAPPDATA%\ARIA\updates\`,
   using the `io.` prefix (platform guard rule), then check the SHA-256.
 - **Install:**
   - Run `io.Process.start(setup, ['/SILENT', '/SP-', '/SUPPRESSMSGBOXES', '/NORESTART', '/CLOSEAPPLICATIONS', '/RELAUNCH=1'], mode: detached)`.
@@ -313,11 +313,11 @@ Play builds must not include the updater:
     without minimising to the tray.
   - `/SILENT` shows only a progress window, which is the "installation window" the user expects.
     Use `/VERYSILENT` if no window is wanted.
-- **Installer changes (`installer/stillwave.iss`):**
+- **Installer changes (`installer/aria.iss`):**
   - Add a `[Run]` entry that starts the app after a silent update. The existing entry is
     `skipifsilent`:
     ```
-    Filename: "{app}\stillwave.exe"; Flags: nowait; Check: ShouldRelaunch
+    Filename: "{app}\aria.exe"; Flags: nowait; Check: ShouldRelaunch
     ```
     with `ShouldRelaunch` reading `ExpandConstant('{param:RELAUNCH|0}') = '1'`.
   - The mutex and `CloseApplications` already handle a copy that is still running.
@@ -326,10 +326,10 @@ Play builds must not include the updater:
 - **SmartScreen and Mark-of-the-Web.** A file saved by the app's own HTTP client has no
   `Zone.Identifier`, so SmartScreen does not show the "unknown publisher" warning that a browser
   download gets. The SHA-256 from `update.json` is then the only integrity check, so U4 adds a
-  signed manifest. Authenticode signing (`STILLWAVE_SIGN_PFX`, already supported by
+  signed manifest. Authenticode signing (`ARIA_SIGN_PFX`, already supported by
   `tool/build_windows.ps1`) stays the recommended long-term fix.
 - **Integration test:** extend the release checklist (docs/RELEASE.md) with "install N-1, start
-  it, point it at a local `update.json` with `--dart-define=STILLWAVE_UPDATE_URL=…`, update,
+  it, point it at a local `update.json` with `--dart-define=ARIA_UPDATE_URL=…`, update,
   confirm that N starts".
 
 ### 3.7 Other platforms
@@ -371,7 +371,7 @@ Signed manifest (U4):
 
 ### U0. Release manifest (CI only, small)
 - Generate `update.json` in `release.yml`, publish the release as a draft first, then make it public, and fail the run if the manifest is missing.
-- Add `STILLWAVE_UPDATE_URL` (dart-define) so tests and staging can point at a local manifest.
+- Add `ARIA_UPDATE_URL` (dart-define) so tests and staging can point at a local manifest.
 - Done when the next release has a valid `update.json` at `releases/latest/download/update.json`.
 
 ### U1. Check and notify (Android + Windows, `preview`)
@@ -390,13 +390,13 @@ Signed manifest (U4):
 - **Ship this to stable before U2/U3.** It is the bootstrap release, so users install it by hand once.
 
 ### U2. Android download and install
-- `StillwaveUpdater.kt`, channel `stillwave/updates`, `REQUEST_INSTALL_PACKAGES`, the unknown-sources flow, `PackageInstaller` session, signer and install-source checks.
-- Play build overlay (`STILLWAVE_DISTRIBUTION=play`) and its check in CI: run `aapt dump permissions` on the AAB's APK and assert the permission is absent.
+- `AriaUpdater.kt`, channel `aria/updates`, `REQUEST_INSTALL_PACKAGES`, the unknown-sources flow, `PackageInstaller` session, signer and install-source checks.
+- Play build overlay (`ARIA_DISTRIBUTION=play`) and its check in CI: run `aapt dump permissions` on the AAB's APK and assert the permission is absent.
 - Device check: install the previous release's `arm64-v8a` APK, update through the app, and confirm that data, downloads and widgets survive. Repeat for `universal`.
 
 ### U3. Windows download and install
 - Install kind detection, download, silent installer with `/RELAUNCH=1`, really quitting (tray), tray menu item, and the portable fallback.
-- `stillwave.iss` `[Run]` relaunch entry.
+- `aria.iss` `[Run]` relaunch entry.
 - Scratch-folder silent install test from N-1 to N (§3.6).
 
 ### U4. Hardening
@@ -414,7 +414,7 @@ Order: U0 → U1 (ship, bootstrap) → U2 and U3 in parallel → U4.
 
 ## 6. Decisions
 
-1. **Google Play: no.** Stillwave is distributed from GitHub only, so there is no Play overlay.
+1. **Google Play: no.** ARIA is distributed from GitHub only, so there is no Play overlay.
    If it ever ships on Play, that build must drop `REQUEST_INSTALL_PACKAGES` and the updater (§3.5).
 2. **Windows code signing: no certificate.** The signed manifest moved into U3.
 3. **Installer window: `/SILENT`** (Inno's progress window).

@@ -2,31 +2,31 @@
 
 # Claude Code quick context
 
-Stillwave is a Flutter music player (Bloc/Cubit, MVVM naming) that streams YouTube Music audio. Android is the main target for real streaming. It uses a native Media3 service, InnerTubeX for search and stream resolution, SABR, and FFmpegKit for MP3 downloads. Other platforms use `just_audio` / `media_kit`, and demo mode is fully offline.
+ARIA is a Flutter music player (Bloc/Cubit, MVVM naming) that streams YouTube Music audio. Android is the main target for real streaming. It uses a native Media3 service, InnerTubeX for search and stream resolution, SABR, and FFmpegKit for MP3 downloads. Other platforms use `just_audio` / `media_kit`, and demo mode is fully offline.
 
 The long-form docs are the source of truth. Read the relevant one before a non-trivial change:
 - `docs/ARCHITECTURE.md`: layers, which ViewModel owns which state, Home/Library feed ranking, persistence, UI/motion rules.
 - `docs/STREAMING.md`: provider strategy, playback boundaries, EQ, background playback, pagination, Android downloads.
 - `docs/RESEARCH.md`: background research notes.
 - `docs/HOME_RECOMMENDATIONS.md`: how Home ranking works today, known weaknesses, and the phased improvement plan. Read it before touching `home_feed.dart` or discovery.
-- `docs/design/DESIGN_SYSTEM.md`: Stillwave Studio, the visual rules (Afridi Studio baseline: monochrome Obsidian/Ivory roles, Manrope + Inter, spacing/radius tokens, button roles, rows, sections, motion, checklist). **Read it before any UI change** and follow it. Companions in `docs/design/`: `DESIGN_TOKENS.json`, `COMPONENT_CATALOG.md`, `SCREEN_INVENTORY.md`, `SCREEN_SPECIFICATIONS.md`, `MOTION_SYSTEM.md`, `PLATFORM_ADAPTATIONS.md`, `ACCESSIBILITY.md`, `DESIGN_DECISIONS.md` (product overrides D1–D12), `MIGRATION_STATUS.md` (verification log).
+- `docs/design/DESIGN_SYSTEM.md`: ARIA Studio, the visual rules (Afridi Studio baseline: monochrome Obsidian/Ivory roles, Manrope + Inter, spacing/radius tokens, button roles, rows, sections, motion, checklist). **Read it before any UI change** and follow it. Companions in `docs/design/`: `DESIGN_TOKENS.json`, `COMPONENT_CATALOG.md`, `SCREEN_INVENTORY.md`, `SCREEN_SPECIFICATIONS.md`, `MOTION_SYSTEM.md`, `PLATFORM_ADAPTATIONS.md`, `ACCESSIBILITY.md`, `DESIGN_DECISIONS.md` (product overrides D1–D12), `MIGRATION_STATUS.md` (verification log).
 - `docs/TASTE_ENGINE.md`: the on-device taste engine (T1–T6: song embeddings in `taste_model.dart`, learned ranker, vibes and daily mixes, optional OS language models) and playlist import from Spotify/YouTube/YouTube Music (I0–I4). Read it before touching `taste_model.dart`, ranking terms in `home_feed.dart` or import code.
 - `docs/SEARCH_LIBRARY.md`: how Search and Library work today, their gaps, and the phased plan (S1–S2, L1–L3). Read it before changing the search or library views, view models or `library_feed.dart`.
 - `docs/PLAYER_QUEUE.md`: how the player, queue, transitions and equalizer work today, their gaps, and the phased plan (Q1–Q5: endless autoplay queue, queue UI, gapless, loudness/EQ). Read it before touching `playback_view_model.dart`, `player_view.dart`, the streaming controller or the EQ.
-- `docs/WIDGETS.md`: Android home screen widget research and the phased plan (W1 plumbing + Now Playing, W2 Start listening, W3 polish). Read it before adding widget code, the `stillwave/widgets` channel or `ACTION_PREPARE`.
+- `docs/WIDGETS.md`: Android home screen widget research and the phased plan (W1 plumbing + Now Playing, W2 Start listening, W3 polish). Read it before adding widget code, the `aria/widgets` channel or `ACTION_PREPARE`.
 - `docs/NAVIGATION_SETTINGS.md`: the bottom-bar redesign (Home, Search, Player, Library, Explore; Settings behind a header gear) and fixes for the Backup, Hidden music and Widgets pages (N1–N2). Read it before touching `AppNavigation`, `Page`/`DetailFrame` headers or those settings pages.
-- `docs/EXPLORE.md`: the Explore swipe feed: free candidate sources, the on-device ranking/bandit engine, preview playback and the phased plan (E0–E4). Read it before adding Explore code or the `stillwave/preview` channel.
+- `docs/EXPLORE.md`: the Explore swipe feed: free candidate sources, the on-device ranking/bandit engine, preview playback and the phased plan (E0–E4). Read it before adding Explore code or the `aria/preview` channel.
 - `docs/PLATFORM_FEATURES.md`: the feature-flag table that keeps platforms apart. **Never read the platform outside `lib/core/platform/features.dart`**; use `Features.current.has(Feature.x)`. A guard test enforces it.
 - `docs/WINDOWS.md`: Windows parity research and the phased plan (D0–D6 + DL: shared Kotlin core in a JVM sidecar, libmpv engine with EQ/gapless, desktop layout and shortcuts, SMTC/tray/jump list, downloads, packaging, CI, flag rollout). Read it before any Windows or `native/` work.
-- `docs/MACOS.md`: macOS audit, parity matrix, architecture decisions (sidecar, WKWebView PoTokens, libmpv engine, shared `stillwave/desktop` host, no sandbox), risks, roadmap (M2–M13) and the verification log. Read it before any macOS or `macos/` work, and record checks there.
-- `docs/IOS.md`: iOS status, architecture (shared Kotlin core as a Kotlin/Native XCFramework behind `stillwave/catalog`, desktop `MpvAudioEngine` on media_kit_libs_ios_audio, `ios/StillwaveIOS` pod for Now Playing and the audio session), simulator limits, build and sideload steps, verification log. Read it before any `ios/`, `native/ios` or `native/core/src/ios` work.
+- `docs/MACOS.md`: macOS audit, parity matrix, architecture decisions (sidecar, WKWebView PoTokens, libmpv engine, shared `aria/desktop` host, no sandbox), risks, roadmap (M2–M13) and the verification log. Read it before any macOS or `macos/` work, and record checks there.
+- `docs/IOS.md`: iOS status, architecture (shared Kotlin core as a Kotlin/Native XCFramework behind `aria/catalog`, desktop `MpvAudioEngine` on media_kit_libs_ios_audio, `ios/AriaIOS` pod for Now Playing and the audio session), simulator limits, build and sideload steps, verification log. Read it before any `ios/`, `native/ios` or `native/core/src/ios` work.
 - `docs/DESKTOP_UI.md`: adapting touch/gesture UI for mouse and keyboard (audit of swipes, long-presses, sheets, shelves, hover, focus; phases U0–U7, flags `desktopInput`/`desktopMenus`/`desktopExplore`/`desktopPlayer`/`desktopLayouts`). Read it before changing desktop input or layouts.
 - `docs/DESKTOP_COMPACT.md`: the compact desktop scale (type, spacing, radius, icon and target tokens in `DesktopTokens`, icon-only rail, top bar search, track tables, desktop Equalizer; phases C0–C7, flag `desktopCompact`). Read it before changing desktop sizes or layouts.
 - `docs/AUDIO.md`: audio quality and equalizer research and plan (A0–A7: one `AudioPipelineSpec` rendered by every engine, own Media3 DSP on Android, fuller libmpv on Windows, parametric EQ, headphone correction, Original downloads). Read it before touching the EQ, `AfChain`, the playback service DSP or stream quality.
 - `docs/AUDIO_HIFI.md`: lossless and hi-fi listening research and plan (H0–H8: float decoding and overs, DRC, normalization 2.0, loudness compensation, dynamic and virtual bass, local FLAC/ALAC library, bit-perfect USB, OpenSubsonic server, Internet Archive). YouTube has no lossless; lossless means local files or the listener's own server. Read it before any lossless, decoder or output-path work.
-- `docs/DISCORD_PRESENCE.md`: Discord Rich Presence ("Listening to Stillwave") research and plan (D0–D4: local IPC on Windows/macOS/Linux, `Feature.discordPresence`, opt-in setting, mobile via Discord's Social SDK as a spike). Read it before any Discord code.
-- `docs/RELEASE.md`: application ID `com.workwithafridi.stillwave`, release signing from a folder outside the repo, and release build commands. Read it before changing signing or the package name.
-- `docs/UPDATES.md`: in-app updates from GitHub Releases (U0–U5: `update.json` release manifest, update check and notice, Android `PackageInstaller` updates, Windows silent Inno update, signed manifest). Read it before touching the release workflow, `installer/stillwave.iss` or any update code.
+- `docs/DISCORD_PRESENCE.md`: Discord Rich Presence ("Listening to ARIA") research and plan (D0–D4: local IPC on Windows/macOS/Linux, `Feature.discordPresence`, opt-in setting, mobile via Discord's Social SDK as a spike). Read it before any Discord code.
+- `docs/RELEASE.md`: application ID `com.workwithafridi.aria`, release signing from a folder outside the repo, and release build commands. Read it before changing signing or the package name.
+- `docs/UPDATES.md`: in-app updates from GitHub Releases (U0–U5: `update.json` release manifest, update check and notice, Android `PackageInstaller` updates, Windows silent Inno update, signed manifest). Read it before touching the release workflow, `installer/aria.iss` or any update code.
 - `docs/ONBOARDING.md`: the intro/onboarding audit and the phased plan (O1–O4: welcome and feature tour, artist taste picker, setup and building, What's new). Read it before touching `intro_view.dart`, `IntroViewModel` or `seedHomeFromSong`.
 - `.github/agents/*.agent.md`: focused guardrails for playback, discovery/catalog and Flutter UI work. Follow the one that matches the task.
 - `.claude/skills/`: `macos-platform`, `macos-release`, `desktop-sidecar`, `desktop-audio`. Load the matching one for macOS and shared desktop work. Design skills live in `.agents/skills/` (linked into `.claude/skills/`): `design-system`, `flutter-ui`, `motion-design`, `accessibility`, `design-qa`. Load them for any UI work.
@@ -36,11 +36,11 @@ The long-form docs are the source of truth. Read the relevant one before a non-t
 - **The whole of `lib/` is ONE Dart library.** `lib/app/app.dart` holds every `import` and declares every other file as a `part`. Each file starts with `part of '../../app/app.dart';` (or a similar relative path).
   - A new Dart file must be added as a `part` in `app/app.dart`, and package imports go only in `app/app.dart`.
   - Library-private `_names` are visible across all files, so search the whole of `lib/` before renaming or removing one.
-  - `lib/main.dart` only re-exports `app/app.dart`. Tests import `package:stillwave/main.dart` and can reach every public symbol.
-- Entry point: `main()` in `lib/app/app.dart`. `--dart-define=STILLWAVE_DEMO=true` selects `MusicSession()` (mock repo + timer). Otherwise it selects `MusicSession.live()`, which uses `YoutubeMusicRepository`, `NativeMedia3AudioEngine` on Android and `JustAudioEngine` elsewhere. `StillwaveApp()` without a session defaults to demo, and widget tests rely on that.
+  - `lib/main.dart` only re-exports `app/app.dart`. Tests import `package:aria/main.dart` and can reach every public symbol.
+- Entry point: `main()` in `lib/app/app.dart`. `--dart-define=ARIA_DEMO=true` selects `MusicSession()` (mock repo + timer). Otherwise it selects `MusicSession.live()`, which uses `YoutubeMusicRepository`, `NativeMedia3AudioEngine` on Android and `JustAudioEngine` elsewhere. `AriaApp()` without a session defaults to demo, and widget tests rely on that.
 - `MusicSession` (`lib/app/session/music_session.dart`) is the coordinator that creates and owns all feature ViewModels, persistence and the engine. Views get ViewModels through `SessionScope` / `SessionView` (`lib/presentation/widgets/session_scope.dart`) and use selectors.
 - ViewModels extend `Cubit`. `*Cubit` typedef aliases exist only for compatibility, so use the `*ViewModel` names in new code. State collections are unmodifiable snapshots.
-- Persistence is one JSON blob under the `shared_preferences` key `stillwave`, with debounced writes. Keep old snapshot fields backward compatible.
+- Persistence is one JSON blob under the `shared_preferences` key `aria`, with debounced writes. Keep old snapshot fields backward compatible.
 
 ## Key files
 
@@ -49,13 +49,13 @@ The long-form docs are the source of truth. Read the relevant one before a non-t
 | Domain contracts | `lib/domain/repositories/music_repository.dart`, `lib/domain/playback/audio_contracts.dart` |
 | Entities | `lib/domain/entities/music_entities.dart` |
 | Streaming catalog repo / discovery | `lib/data/repositories/youtube_music_repository.dart`, `lib/data/datasources/youtube_music_discovery.dart` |
-| Android provider bridge | `lib/data/datasources/catalog_platform.dart` ↔ `CatalogBridge.kt` (channel `stillwave/catalog`) |
-| Android playback | `lib/data/audio/native_media3_audio_engine.dart` ↔ `StillwaveMedia3Bridge.kt` / `StillwavePlaybackService.kt` (channels `stillwave/media3`, `stillwave/media3/events`) |
-| Android downloads | `DownloadsViewModel` ↔ `StillwaveDownloads.kt` / `StillwaveDownloadService.kt` / `StillwaveMp3Encoder.kt` (channel `stillwave/downloads`) |
-| SABR | `android/.../stillwave/sabr/` |
+| Android provider bridge | `lib/data/datasources/catalog_platform.dart` ↔ `CatalogBridge.kt` (channel `aria/catalog`) |
+| Android playback | `lib/data/audio/native_media3_audio_engine.dart` ↔ `AriaMedia3Bridge.kt` / `AriaPlaybackService.kt` (channels `aria/media3`, `aria/media3/events`) |
+| Android downloads | `DownloadsViewModel` ↔ `AriaDownloads.kt` / `AriaDownloadService.kt` / `AriaMp3Encoder.kt` (channel `aria/downloads`) |
+| SABR | `android/.../aria/sabr/` |
 | Play request lifecycle | `lib/app/playback/streaming_controller.dart` |
 | Home / Library projections | `lib/app/session/home_feed.dart` (pure ranking), `lib/app/session/listening_profile.dart` (decayed taste scores), `lib/app/session/taste_model.dart` (learned song embeddings, `MusicSession.tasteModel`), `lib/app/session/library_feed.dart`; `MusicSession.homeFeed` memoises Home |
-| Theme / motion | `lib/core/theme/studio_tokens.dart` (Studio palette, `StudioColors`, `Space`, `Radii`, `StudioMotion`), `lib/core/theme/app_theme.dart` (`stillwaveTheme` adapter; Manrope headings, Inter UI, SpaceGrotesk wordmark), `lib/core/motion/app_motion.dart` |
+| Theme / motion | `lib/core/theme/studio_tokens.dart` (Studio palette, `StudioColors`, `Space`, `Radii`, `StudioMotion`), `lib/core/theme/app_theme.dart` (`ariaTheme` adapter; Manrope headings, Inter UI, SpaceGrotesk wordmark), `lib/core/motion/app_motion.dart` |
 | Shared widgets | `lib/presentation/widgets/common_widgets.dart` (TrackRow, ArtworkCard, MiniPlayer, PhosphorAssetIcon…) |
 
 The biggest files are `common_widgets.dart`, `player_view.dart`, `library_view.dart`, `music_session.dart` and `home_view.dart`. For these, read targeted ranges instead of the whole file.

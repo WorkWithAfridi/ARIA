@@ -1,9 +1,9 @@
 ---
 name: macos-platform
-description: Build, run, debug and verify Stillwave on macOS. Use for any change to macos/Runner (Swift, AppKit, entitlements, Xcode project), the stillwave/desktop host channel on macOS, macOS feature flags, desktop UI checks on a Mac, or Apple Silicon/Intel questions.
+description: Build, run, debug and verify ARIA on macOS. Use for any change to macos/Runner (Swift, AppKit, entitlements, Xcode project), the aria/desktop host channel on macOS, macOS feature flags, desktop UI checks on a Mac, or Apple Silicon/Intel questions.
 ---
 
-# Stillwave on macOS
+# ARIA on macOS
 
 Read `docs/MACOS.md` first (status table, parity matrix, decisions D1–D6,
 verification log). `docs/WINDOWS.md` is the reference desktop
@@ -18,10 +18,10 @@ implementation; macOS reuses it wherever it is not Windows-specific.
 - A new macOS flag starts at `preview` on `TargetPlatform.macOS` only. Change
   `_shipped` in `test/platform_features_test.dart` in the same commit when a
   flag becomes `stable`.
-- The host channel is `stillwave/desktop` (shared with Windows). Dart client:
+- The host channel is `aria/desktop` (shared with Windows). Dart client:
   `DesktopPlatform` (`lib/data/datasources/desktop_platform.dart`). Swift
-  side: `macos/Runner/StillwaveHost.swift`. Keep the method names and JSON
-  identical to `windows/runner/stillwave_host.cpp`.
+  side: `macos/Runner/AriaHost.swift`. Keep the method names and JSON
+  identical to `windows/runner/aria_host.cpp`.
 - Do not fork screens or view models for macOS. Desktop layout comes from
   the existing desktop flags (`desktopShell`, `desktopCompact`, …).
 
@@ -37,16 +37,16 @@ flutter analyze && flutter test
 ```
 
 The debug app finds the sidecar by walking up from
-`build/macos/Build/Products/Debug/stillwave.app` to
-`native/desktop/build/install/stillwave-core/bin/stillwave-core`, or uses
-`STILLWAVE_CORE`.
+`build/macos/Build/Products/Debug/aria.app` to
+`native/desktop/build/install/aria-core/bin/aria-core`, or uses
+`ARIA_CORE`.
 
 ## Debugging
 
-- App logs: `log stream --process stillwave` or run with `flutter run -d macos`.
-- Sidecar alone: pipe JSON lines into `stillwave-core --data-dir=/tmp/x`
+- App logs: `log stream --process aria` or run with `flutter run -d macos`.
+- Sidecar alone: pipe JSON lines into `aria-core --data-dir=/tmp/x`
   (`{"id":1,"method":"search","args":{"query":"x"}}`).
-- Orphan check: `pgrep -fl stillwave-core` after quitting must print nothing.
+- Orphan check: `pgrep -fl aria-core` after quitting must print nothing.
 - Libraries in the bundle: `otool -L`, `lipo -info`, `vtool -show-build`.
 - Debug builds are arm64 only (`ONLY_ACTIVE_ARCH`); check universal output on
   a Release build.

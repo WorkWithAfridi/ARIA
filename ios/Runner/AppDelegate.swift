@@ -1,5 +1,5 @@
 import Flutter
-import StillwaveIOS
+import AriaIOS
 import UIKit
 
 @main
@@ -13,8 +13,8 @@ import UIKit
 
   func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
-    if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "StillwavePlugin") {
-      StillwavePlugin.register(with: registrar)
+    if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "AriaPlugin") {
+      AriaPlugin.register(with: registrar)
     }
   }
 }

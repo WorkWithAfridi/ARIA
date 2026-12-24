@@ -17,7 +17,7 @@ start and speak to over stdio. Read `docs/WINDOWS.md` §3.1–3.3 and
 | Protocol and process (Dart) | `lib/data/datasources/provider_transport.dart` (`CoreProcessTransport`, `locateCoreCommand`, `installProviderSidecar`) |
 | Calls (Dart) | `lib/data/datasources/catalog_platform.dart` |
 | Entry, protocol 1 | `native/desktop/.../desktop/Main.kt` |
-| Core methods | `native/core/.../core/StillwaveCore.kt` |
+| Core methods | `native/core/.../core/AriaCore.kt` |
 | Loopback ranges and SABR | `native/desktop/.../StreamServer.kt`, `native/core/.../sabr/` |
 | PoTokens | `DesktopTokenProvider.kt`, `DesktopBotGuard.kt`, `DesktopBrowser.kt` |
 | Hidden browser hosts | Windows `windows/runner/webview_host.cpp`, macOS `macos/Runner/PoTokenWebView.swift` |
@@ -44,6 +44,6 @@ flutter test test/provider_transport_test.dart test/provider_sidecar_live_test.d
 ```
 
 Live smoke test without the app: start
-`native/desktop/build/install/stillwave-core/bin/stillwave-core --data-dir=<tmp>`,
+`native/desktop/build/install/aria-core/bin/aria-core --data-dir=<tmp>`,
 wait for `{"event":"ready"}`, send `search` and `resolve`. `diagnostics.potoken`
 mints one token pair and reports only sizes and timing.

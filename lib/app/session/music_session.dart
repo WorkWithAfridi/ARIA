@@ -1326,8 +1326,12 @@ class MusicSession {
     if (persist) unawaited(save());
   }
 
+  /// Library backups this build reads: its own, and those written before the
+  /// app was renamed from Stillwave, so a library carries over to ARIA.
+  static const _backupFormats = {'aria-library', 'stillwave-library'};
+
   /// What a backup holds, read without changing anything. Null when [text]
-  /// is not a Stillwave backup.
+  /// is not a ARIA backup.
   static ({
     DateTime? exportedAt,
     int likes,
@@ -1338,7 +1342,7 @@ class MusicSession {
     try {
       final decoded = jsonDecode(text);
       if (decoded is! Map ||
-          decoded['format'] != 'stillwave-library' ||
+          !_backupFormats.contains(decoded['format']) ||
           decoded['version'] is! int ||
           (decoded['version'] as int) > 1) {
         return null;
@@ -1366,7 +1370,7 @@ class MusicSession {
       ...playlistTracks.values.expand((ids) => ids),
     };
     return {
-      'format': 'stillwave-library',
+      'format': 'aria-library',
       'version': 1,
       'exportedAt': _clock().toIso8601String(),
       'likes': likes.toList(),
@@ -1391,7 +1395,7 @@ class MusicSession {
   }
 
   /// Merges a backup into the library; nothing is removed or replaced.
-  /// Returns a summary, or null when [text] is not a Stillwave backup.
+  /// Returns a summary, or null when [text] is not a ARIA backup.
   LibraryImportResult? importLibrary(String text) {
     final Object? decoded;
     try {
@@ -1400,7 +1404,7 @@ class MusicSession {
       return null;
     }
     if (decoded is! Map ||
-        decoded['format'] != 'stillwave-library' ||
+        !_backupFormats.contains(decoded['format']) ||
         decoded['version'] is! int ||
         (decoded['version'] as int) > 1) {
       return null;
@@ -1661,7 +1665,7 @@ class MusicSession {
     final value = jsonEncode(_payload);
     _writes = _writes.catchError((Object _) {}).then((_) async {
       final prefs = await SharedPreferences.getInstance();
-      await prefs.setString('stillwave', value);
+      await prefs.setString('aria', value);
     });
     return _writes;
   }
@@ -1670,7 +1674,7 @@ class MusicSession {
     _restoring = true;
     try {
       final prefs = await SharedPreferences.getInstance();
-      final raw = prefs.getString('stillwave');
+      final raw = prefs.getString('aria');
       if (raw == null || _closed) return;
       final data = jsonDecode(raw) as Map<String, dynamic>;
       catalog.register((data['catalog'] as List? ?? [])

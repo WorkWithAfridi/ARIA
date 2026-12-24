@@ -2,7 +2,7 @@ part of '../../app/app.dart';
 
 /// Catalog bridge backed by the Android channel or Windows sidecar.
 class CatalogPlatform {
-  static ProviderTransport _channel = MethodChannelTransport('stillwave/catalog');
+  static ProviderTransport _channel = MethodChannelTransport('aria/catalog');
 
   /// Replaces how provider calls travel. Android keeps the method channel;
   /// Windows uses the sidecar process. Tests pass a fake.

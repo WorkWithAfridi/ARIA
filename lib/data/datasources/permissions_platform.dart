@@ -1,9 +1,9 @@
 part of '../../app/app.dart';
 
-/// Runtime permissions on Android (channel `stillwave/permissions`).
+/// Runtime permissions on Android (channel `aria/permissions`).
 class AppPermissions {
   const AppPermissions._();
-  static const _channel = MethodChannel('stillwave/permissions');
+  static const _channel = MethodChannel('aria/permissions');
 
   static bool get available =>
       Features.current.has(Feature.notificationPermission);

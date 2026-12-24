@@ -26,7 +26,7 @@ class AppDelegate: FlutterAppDelegate {
   override func applicationDockMenu(_ sender: NSApplication) -> NSMenu? {
     let menu = NSMenu()
     menu.autoenablesItems = false
-    let host = StillwaveHost.shared
+    let host = AriaHost.shared
     if host?.hasTrack == true {
       menu.addItem(item(host?.playing == true ? "Pause" : "Play", #selector(dockToggle)))
       let next = item("Next", #selector(dockNext))
@@ -53,14 +53,14 @@ class AppDelegate: FlutterAppDelegate {
     return item
   }
 
-  @objc private func dockToggle() { StillwaveHost.shared?.toggle() }
-  @objc private func dockNext() { StillwaveHost.shared?.button("next") }
-  @objc private func dockPrevious() { StillwaveHost.shared?.button("previous") }
+  @objc private func dockToggle() { AriaHost.shared?.toggle() }
+  @objc private func dockNext() { AriaHost.shared?.button("next") }
+  @objc private func dockPrevious() { AriaHost.shared?.button("previous") }
 
   @objc private func dockCommand(_ sender: NSMenuItem) {
     guard let argument = sender.representedObject as? String else { return }
     if argument.hasPrefix("--open=") { showWindow() }
-    StillwaveHost.shared?.launch(argument)
+    AriaHost.shared?.launch(argument)
   }
 
   private func showWindow() {

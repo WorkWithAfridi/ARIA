@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:media_kit/media_kit.dart' as mk;
-import 'package:stillwave/main.dart';
+import 'package:aria/main.dart';
 
 // A loopback stream that breaks mid-song reaches libmpv as an ordinary end of
 // file. On macOS that skipped to the next song about a minute into every

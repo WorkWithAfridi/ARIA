@@ -5,7 +5,7 @@
 header = """
 # Changelog
 
-All notable changes to Stillwave. Generated from commit messages by [git-cliff](https://git-cliff.org).
+All notable changes to ARIA. Generated from commit messages by [git-cliff](https://git-cliff.org).
 
 """
 body = """
@@ -18,7 +18,7 @@ body = """
 ### {{ group | striptags | trim | upper_first }}
 {% for commit in commits %}
 - {% if commit.scope %}**{{ commit.scope }}:** {% endif %}{{ commit.message | upper_first }} \
-([{{ commit.id | truncate(length=7, end="") }}](https://github.com/WorkWithAfridi/Stillwave/commit/{{ commit.id }}))\
+([{{ commit.id | truncate(length=7, end="") }}](https://github.com/WorkWithAfridi/ARIA/commit/{{ commit.id }}))\
 {% endfor %}
 {% endfor %}\n
 """
@@ -33,7 +33,7 @@ protect_breaking_commits = true
 tag_pattern = "v[0-9]+\\.[0-9]+\\.[0-9]+.*"
 sort_commits = "oldest"
 commit_preprocessors = [
-  { pattern = '\s*\(#([0-9]+)\)', replace = " ([#${1}](https://github.com/WorkWithAfridi/Stillwave/pull/${1}))" },
+  { pattern = '\s*\(#([0-9]+)\)', replace = " ([#${1}](https://github.com/WorkWithAfridi/ARIA/pull/${1}))" },
 ]
 commit_parsers = [
   { message = "^chore\\(release\\)", skip = true },

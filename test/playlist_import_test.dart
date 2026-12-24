@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:stillwave/main.dart';
+import 'package:aria/main.dart';
 
 Song _song(String id, {String title = 'Song', String artist = 'Artist'}) =>
     Song('yt:$id', '$title $id', artist, 'Album', Colors.black,
@@ -234,7 +234,7 @@ void main() {
       final session = MusicSession(persist: false, repository: repository);
       await session.ready;
       await tester.pumpWidget(MaterialApp(
-          theme: stillwaveTheme(Brightness.light),
+          theme: ariaTheme(Brightness.light),
           home: Scaffold(
               body: Builder(
                   builder: (context) => TextButton(
@@ -272,7 +272,7 @@ void main() {
       final session = MusicSession(persist: false, repository: repository);
       await session.ready;
       await tester.pumpWidget(MaterialApp(
-          theme: stillwaveTheme(Brightness.light),
+          theme: ariaTheme(Brightness.light),
           home: Scaffold(
               body: Builder(
                   builder: (context) => TextButton(
@@ -312,7 +312,7 @@ void main() {
       final session = MusicSession(persist: false, repository: _Repository({}));
       await session.ready;
       await tester.pumpWidget(MaterialApp(
-          theme: stillwaveTheme(Brightness.light),
+          theme: ariaTheme(Brightness.light),
           home: Scaffold(
               body: Builder(
                   builder: (context) => TextButton(

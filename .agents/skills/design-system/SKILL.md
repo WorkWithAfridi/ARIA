@@ -1,9 +1,9 @@
 ---
 name: design-system
-description: Apply Stillwave Studio (Afridi Studio) tokens, colour roles, typography, spacing, shape and iconography to any Stillwave UI change. Use before adding or restyling a screen, component, colour, font size, radius or icon.
+description: Apply ARIA Studio (Afridi Studio) tokens, colour roles, typography, spacing, shape and iconography to any ARIA UI change. Use before adding or restyling a screen, component, colour, font size, radius or icon.
 ---
 
-# Stillwave Studio design system
+# ARIA Studio design system
 
 Read first: `docs/design/DESIGN_SYSTEM.md`, `docs/design/DESIGN_TOKENS.json`,
 `docs/design/DESIGN_DECISIONS.md`, and `docs/design/COMPONENT_CATALOG.md`.

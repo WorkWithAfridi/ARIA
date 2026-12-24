@@ -118,7 +118,7 @@ class AudioEqualizerSettings {
   /// Balance, width and crossfeed. Mono stays in [mono] for old snapshots.
   final StereoSettings stereo;
 
-  /// Ask the engine for Stillwave's own DSP (Feature.dspEngine) instead of
+  /// Ask the engine for ARIA's own DSP (Feature.dspEngine) instead of
   /// the platform effects. Engines without it ignore the flag.
   final bool dsp;
 
@@ -472,7 +472,7 @@ String describeStream(AudioSourceCandidate source) {
       'ogg' => 'Ogg',
       _ => '',
     },
-    if (source.uri.scheme == 'stillwave-sabr')
+    if (source.uri.scheme == 'aria-sabr')
       'SABR'
     else if (source.uri.scheme == 'file' || source.uri.scheme == 'content')
       'Downloaded',

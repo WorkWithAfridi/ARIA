@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:stillwave/main.dart';
+import 'package:aria/main.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -90,8 +90,8 @@ void main() {
 
   test('native EQ coalesces updates, isolates failures and cancels on stop',
       () async {
-    const methods = MethodChannel('stillwave/media3');
-    const events = MethodChannel('stillwave/media3/events');
+    const methods = MethodChannel('aria/media3');
+    const events = MethodChannel('aria/media3/events');
     final messenger =
         TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
     final calls = <MethodCall>[];
@@ -157,7 +157,7 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
     final s = MusicSession(persist: false);
     await tester.pumpWidget(MaterialApp(
-        theme: stillwaveTheme(Brightness.dark),
+        theme: ariaTheme(Brightness.dark),
         builder: (context, child) => MediaQuery(
             data: MediaQuery.of(context)
                 .copyWith(textScaler: const TextScaler.linear(2)),
@@ -185,7 +185,7 @@ void main() {
       (tester) async {
     final s = MusicSession(persist: false);
     await tester.pumpWidget(MaterialApp(
-        theme: stillwaveTheme(Brightness.dark), home: NowPlaying(s: s)));
+        theme: ariaTheme(Brightness.dark), home: NowPlaying(s: s)));
     await tester.pumpAndSettle();
     expect(find.byTooltip('Equalizer'), findsOneWidget);
     expect(find.byTooltip('Open queue'), findsNothing);

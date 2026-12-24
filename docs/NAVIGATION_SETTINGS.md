@@ -2,7 +2,7 @@
 
 This plan covers:
 1. The new bottom navigation: Home, Search, Player, Library, Explore. Settings
-   moves to a gear icon in the page header, where the "Stillwave" wordmark is
+   moves to a gear icon in the page header, where the "ARIA" wordmark is
    today.
 2. Fixes for three settings pages that feel unfinished: **Library backup**,
    **Hidden from Home** and **Home screen widgets**.
@@ -24,14 +24,14 @@ wins.
   - `Page` shows a back button whenever its route can pop.
   - The Settings gear (`SettingsButton`, key `open-settings`) is only in the
     Library header, at every width. Every other page, Explore and detail
-    headers included, keeps the "Stillwave" wordmark in the top-right corner.
+    headers included, keeps the "ARIA" wordmark in the top-right corner.
   - Explore's blurred artwork is drawn by the shell behind the safe area, so
     it runs under the status bar.
   - No "Coming soon" placeholder: Explore shipped with N1.
 - **Library backup.**
   - A summary card with counts and "Last backed up".
   - "Save backup file" and "Restore from file" use the system file picker
-    through `stillwave/backup` (`StillwaveBackupFiles.kt`), which has no
+    through `aria/backup` (`AriaBackupFiles.kt`), which has no
     storage permission and can target Drive.
   - A restore preview dialog comes first.
   - Copy/paste lives in an expander.
@@ -74,7 +74,7 @@ wins.
   `AnimatedTabStack` of `HomePage`, `SearchPage`, `LibraryPage` and
   `SettingsPage`.
 - Every top-level `Page` and every `DetailFrame` header ends with
-  `Brand(showMark: false)`, the "Stillwave" wordmark. On a phone it is
+  `Brand(showMark: false)`, the "ARIA" wordmark. On a phone it is
   clipped ("Stillwa…") whenever the HyperOS edge panel is showing.
 - Tab numbers are also used by the widget open handler (`selectTab(1)` for
   Search), Home's "search" shortcuts, Library's "Find music" button and the
@@ -93,7 +93,7 @@ wins.
 - It is built with `DetailFrame(section: true)`, which has **no app bar, so
   there is no back button** on a pushed page.
 - Android Auto Backup is already on by default (no `allowBackup` in the
-  manifest). That copies the whole `stillwave` preferences blob to Google
+  manifest). That copies the whole `aria` preferences blob to Google
   Drive, including download URIs that are invalid on a new phone. Nothing in
   the app mentions or controls this.
 
@@ -135,12 +135,12 @@ wins.
 - **Files without plugins:** the Storage Access Framework (`ACTION_CREATE_DOCUMENT`
   / `ACTION_OPEN_DOCUMENT`) needs no permission and no new Flutter plugin.
   It goes through `MainActivity` with an activity-result callback on the
-  existing `stillwave/downloads` channel, or a small new `stillwave/files`
+  existing `aria/downloads` channel, or a small new `aria/files`
   channel. Sharing uses `ACTION_SEND` with a `FileProvider` URI. The downloads
   code already shares audio this way.
 - **Auto Backup:** `android:dataExtractionRules` (API 31+) and
   `android:fullBackupContent` (older) can include the library preferences and
-  exclude `stillwave_widgets`, caches, and the download-file map. Then a new
+  exclude `aria_widgets`, caches, and the download-file map. Then a new
   phone restored from Google backup gets likes and playlists back for free.
 - **Navigation:** Material 3 recommends a navigation bar of 3–5 destinations,
   each one top-level and peer. Settings is not a peer destination, so it goes
@@ -205,7 +205,7 @@ row and button roles.
   ago (file)" or "Never backed up".
 - **Primary actions:**
   - `FilledButton.icon` "Save backup file" opens the SAF create dialog and
-    writes `stillwave-backup-YYYY-MM-DD.json`;
+    writes `aria-backup-YYYY-MM-DD.json`;
   - `FilledButton.tonalIcon` "Share", for the share sheet (Drive, email, chat).
 - **Restore:**
   - `FilledButton.tonalIcon` "Restore from file" opens the SAF picker;
@@ -218,7 +218,7 @@ row and button roles.
 - **Automatic backup row:** "Android backs up your library to your Google
   account" (on/off reflects the system setting; tap opens backup settings).
   Backed by new `dataExtractionRules` / `fullBackupContent` XML that include
-  the `stillwave` preferences and exclude download URIs, widget state and caches.
+  the `aria` preferences and exclude download URIs, widget state and caches.
 - Fix the icon: map `copy_all_outlined` and add `file-arrow-down`,
   `file-arrow-up` and `share-network` SVGs.
 - Persist `lastBackupAt` (new optional snapshot field; old snapshots load
@@ -250,8 +250,8 @@ row and button roles.
   4. The card shows "Added ✓", a snackbar confirms, and the placed count
      updates.
   5. If nothing arrives in about 8 s, show an inline hint: "Didn't appear?
-     Long-press your home screen → Widgets → Stillwave". On Xiaomi devices
-     also show "Allow Stillwave to add to the home screen" with a button to
+     Long-press your home screen → Widgets → ARIA". On Xiaomi devices
+     also show "Allow ARIA to add to the home screen" with a button to
      the app's permission editor.
 - **Placed state:** a new bridge method `placed()` returns the count for each
   widget, checked on page open and on app resume. "On your home screen (2)"

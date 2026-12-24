@@ -1,7 +1,7 @@
 // The iOS provider: the shared core in ../core compiled with Kotlin/Native into
-// StillwaveCore.xcframework, which ios/StillwaveIOS links (docs/IOS.md).
+// AriaCore.xcframework, which ios/AriaIOS links (docs/IOS.md).
 // Build with the Android wrapper:
-//   ./android/gradlew -p native/ios assembleStillwaveCoreReleaseXCFramework
+//   ./android/gradlew -p native/ios assembleAriaCoreReleaseXCFramework
 import org.jetbrains.kotlin.gradle.plugin.mpp.apple.XCFramework
 
 plugins {
@@ -9,10 +9,10 @@ plugins {
 }
 
 kotlin {
-    val xcf = XCFramework("StillwaveCore")
+    val xcf = XCFramework("AriaCore")
     listOf(iosArm64(), iosSimulatorArm64()).forEach { target ->
         target.binaries.framework {
-            baseName = "StillwaveCore"
+            baseName = "AriaCore"
             isStatic = true
             xcf.add(this)
         }
@@ -36,9 +36,9 @@ kotlin {
     }
 }
 
-// Copies the release framework where the StillwaveIOS pod links it from.
+// Copies the release framework where the AriaIOS pod links it from.
 val installIosCore by tasks.registering(Sync::class) {
-    dependsOn("assembleStillwaveCoreReleaseXCFramework")
-    from(layout.buildDirectory.dir("XCFrameworks/release/StillwaveCore.xcframework"))
-    into(rootDir.resolve("../../ios/StillwaveIOS/Frameworks/StillwaveCore.xcframework"))
+    dependsOn("assembleAriaCoreReleaseXCFramework")
+    from(layout.buildDirectory.dir("XCFrameworks/release/AriaCore.xcframework"))
+    into(rootDir.resolve("../../ios/AriaIOS/Frameworks/AriaCore.xcframework"))
 }

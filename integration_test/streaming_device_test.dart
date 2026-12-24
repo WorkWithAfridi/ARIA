@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
-import 'package:stillwave/main.dart';
+import 'package:aria/main.dart';
 
 // Deliberately separate from deterministic unit tests: requires a connected
 // native target and a network connection. Never logs temporary stream URLs.
@@ -14,7 +14,7 @@ void main() {
       await tester.pumpWidget(SessionScope(
           session: session,
           child: MaterialApp(
-              theme: stillwaveTheme(Brightness.dark),
+              theme: ariaTheme(Brightness.dark),
               home: Shell(state: session))));
       session.selectTab(1);
       await tester.pump(const Duration(milliseconds: 400));
@@ -135,7 +135,7 @@ void main() {
       await tester.pumpWidget(SessionScope(
           session: session,
           child: MaterialApp(
-              theme: stillwaveTheme(Brightness.dark),
+              theme: ariaTheme(Brightness.dark),
               home: Shell(state: session))));
       session.selectTab(1);
       await tester.pump(const Duration(milliseconds: 400));

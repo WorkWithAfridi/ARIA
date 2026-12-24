@@ -189,14 +189,15 @@ class Brand extends StatelessWidget {
           const SizedBox(width: 8),
         ],
         Flexible(
-            child: Text('Stillwave',
+            child: Text('ARIA',
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
                     fontFamily: 'SpaceGrotesk',
                     fontSize: fontSize * 1.05,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: -.35)))
+                    fontWeight: FontWeight.w600,
+                    // Capitals need air: the wordmark is tracked out.
+                    letterSpacing: fontSize * .14)))
       ]);
 }
 

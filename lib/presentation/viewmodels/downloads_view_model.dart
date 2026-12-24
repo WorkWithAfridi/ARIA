@@ -120,7 +120,7 @@ class DownloadsViewModel extends Cubit<DownloadsState> {
         var direct = sources
             .where((source) =>
                 source.uri.scheme == 'https' ||
-                source.uri.scheme == 'stillwave-sabr')
+                source.uri.scheme == 'aria-sabr')
             .toList();
         if (direct.isEmpty &&
             resolver is YoutubeMusicRepository &&
@@ -129,7 +129,7 @@ class DownloadsViewModel extends Cubit<DownloadsState> {
           direct = sources
               .where((source) =>
                   source.uri.scheme == 'https' ||
-                  source.uri.scheme == 'stillwave-sabr')
+                  source.uri.scheme == 'aria-sabr')
               .toList();
         }
         if (_cancelled.contains(song.id)) return;

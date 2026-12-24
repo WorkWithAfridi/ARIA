@@ -1,11 +1,11 @@
 {
-    "name": "stillwave",
-    "short_name": "stillwave",
+    "name": "ARIA",
+    "short_name": "ARIA",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#141617",
-    "theme_color": "#141617",
-    "description": "Stillwave music player",
+    "background_color": "#080808",
+    "theme_color": "#080808",
+    "description": "ARIA music player",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

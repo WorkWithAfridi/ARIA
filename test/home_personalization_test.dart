@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:stillwave/main.dart';
+import 'package:aria/main.dart';
 
 const _nora = Song('remote-a', 'Soft Light', 'Nora Vale', 'Soft Light',
     Colors.black, Icons.music_note, 180,

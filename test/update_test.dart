@@ -9,7 +9,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:stillwave/main.dart';
+import 'package:aria/main.dart';
 
 String _sha(List<int> bytes) => crypto.sha256.convert(bytes).toString();
 
@@ -27,7 +27,7 @@ Map<String, Object?> _manifest({
       'build': build,
       'tag': 'v$version',
       'notesUrl':
-          'https://github.com/WorkWithAfridi/Stillwave/releases/tag/v$version',
+          'https://github.com/WorkWithAfridi/ARIA/releases/tag/v$version',
       'notes': '### Features\n- **ui:** a new [thing](https://x.y)\n',
       'minSupported': minSupported,
       'rollout': rollout,
@@ -531,7 +531,7 @@ void main() {
         WindowsUpdateInstaller(
             client: client,
             directory: dir,
-            executable: executable ?? File('${dir.path}/stillwave.exe'),
+            executable: executable ?? File('${dir.path}/aria.exe'),
             beforeExit: () async => events?.add('save'),
             start: (path, args) async {
               started?.add([path, ...args]);
@@ -540,7 +540,7 @@ void main() {
             },
             quit: () async => events?.add('quit'),
             packageInfo: () async => PackageInfo(
-                appName: 'Stillwave',
+                appName: 'ARIA',
                 packageName: 'x',
                 version: '1.2.0',
                 buildNumber: '3'));
@@ -635,7 +635,7 @@ void main() {
       final installer = WindowsUpdateInstaller(
           client: MockClient((_) async => http.Response('', 500)),
           directory: dir,
-          executable: File('${dir.path}/stillwave.exe'),
+          executable: File('${dir.path}/aria.exe'),
           beforeExit: () async => events.add('save'),
           start: (path, args) async {
             started.add([path, ...args]);
@@ -707,12 +707,12 @@ void main() {
       await session.updates!.check();
       await tester.pumpWidget(
           MaterialApp(home: Scaffold(body: UpdateNotice(s: session))));
-      expect(find.text('Stillwave 1.3.0 is available'), findsOneWidget);
+      expect(find.text('ARIA 1.3.0 is available'), findsOneWidget);
       await tester.tap(find.byKey(const ValueKey('update-action')));
       await tester.pump();
       expect(installer.log.where((l) => l != 'cleanup'),
           ['download wifiOnly=true', 'install /tmp/u.apk']);
-      expect(find.text('Installing Stillwave 1.3.0'), findsOneWidget);
+      expect(find.text('Installing ARIA 1.3.0'), findsOneWidget);
     });
 
     testWidgets('no notice when nothing is new or updates are off',

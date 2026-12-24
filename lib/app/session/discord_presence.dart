@@ -24,10 +24,10 @@ class DiscordPresence {
         _clock = clock ?? DateTime.now;
 
   /// The Discord application id, set at build time with
-  /// `--dart-define=STILLWAVE_DISCORD_CLIENT_ID=<id>`. Its name in the
+  /// `--dart-define=ARIA_DISCORD_CLIENT_ID=<id>`. Its name in the
   /// Discord Developer Portal is what profiles show: "Listening to <name>".
   static const configuredClientId =
-      String.fromEnvironment('STILLWAVE_DISCORD_CLIENT_ID');
+      String.fromEnvironment('ARIA_DISCORD_CLIENT_ID');
 
   /// Discord allows this many activity updates per [rateWindow].
   static const rateLimit = 5;
@@ -211,7 +211,7 @@ class DiscordPresence {
   /// What the profile shows for [song], or null to show nothing.
   ///
   /// Playing shows the song, artist, artwork and a progress bar; paused drops
-  /// the progress bar. [hideTitles] shows only "Listening to Stillwave".
+  /// the progress bar. [hideTitles] shows only "Listening to ARIA".
   static Map<String, Object?>? activityFor(Song song,
       {required bool playing,
       required int positionMs,
@@ -223,7 +223,7 @@ class DiscordPresence {
     if (hideTitles) {
       return {
         'type': 2,
-        'assets': {'large_image': 'stillwave', 'large_text': 'Stillwave'},
+        'assets': {'large_image': 'aria', 'large_text': 'ARIA'},
         if (!playing) 'state': 'Paused',
       };
     }
@@ -241,7 +241,7 @@ class DiscordPresence {
       if (playing && durationMs > 0 && positionMs <= durationMs)
         'timestamps': {'start': start, 'end': start + durationMs},
       'assets': {
-        'large_image': artwork.startsWith('https://') ? artwork : 'stillwave',
+        'large_image': artwork.startsWith('https://') ? artwork : 'aria',
         if (album != null) 'large_text': album,
         if (!playing) ...{'small_image': 'paused', 'small_text': 'Paused'},
       },

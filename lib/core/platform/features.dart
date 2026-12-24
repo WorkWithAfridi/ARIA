@@ -11,7 +11,7 @@ part of '../../app/app.dart';
 /// `kIsWeb`.
 enum Feature {
   /// Search, Home, collections and stream resolution through the shared
-  /// Kotlin core over the `stillwave/catalog` channel (Android in-process,
+  /// Kotlin core over the `aria/catalog` channel (Android in-process,
   /// iOS as a Kotlin/Native framework; Windows uses [providerSidecar]).
   nativeProvider,
 
@@ -75,15 +75,15 @@ enum Feature {
   /// music playing.
   trayPlayback,
 
-  /// "Listening to Stillwave" on the listener's Discord profile, through
+  /// "Listening to ARIA" on the listener's Discord profile, through
   /// the Discord desktop app's local IPC (docs/DISCORD_PRESENCE.md). Needs a
-  /// Discord application id at build time (`STILLWAVE_DISCORD_CLIENT_ID`).
+  /// Discord application id at build time (`ARIA_DISCORD_CLIENT_ID`).
   discordPresence,
 
   /// Window chrome that follows the app theme (dark title bar).
   windowChrome,
 
-  /// Taskbar jump list tasks that start Stillwave with a command.
+  /// Taskbar jump list tasks that start ARIA with a command.
   jumpList,
 
   /// Backup files through the Windows file dialogs.
@@ -124,7 +124,7 @@ enum Feature {
   /// keys (⌘Q, ⌘H, ⌘M, ⌘W, ⌘,) left to the system menu (docs/MACOS.md D6).
   commandKeyShortcuts,
 
-  /// Stillwave's own DSP in the Media3 sink (biquads, limiter, stereo) in
+  /// ARIA's own DSP in the Media3 sink (biquads, limiter, stereo) in
   /// place of DynamicsProcessing, which stays as the fallback (docs/AUDIO.md
   /// A2).
   dspEngine,
@@ -173,7 +173,7 @@ enum FeatureStage {
   off,
 
   /// Built but unproven. On only in debug/profile builds, or when asked for
-  /// with `--dart-define=STILLWAVE_FEATURES=+name`.
+  /// with `--dart-define=ARIA_FEATURES=+name`.
   preview,
 
   /// Shipped.
@@ -384,7 +384,7 @@ class Features {
 
   /// Resolves the table for [platform].
   ///
-  /// [overrides] is the `STILLWAVE_FEATURES` syntax: comma-separated
+  /// [overrides] is the `ARIA_FEATURES` syntax: comma-separated
   /// `+name` (force on) and `-name` (force off), using [Feature.name].
   /// [preview] says whether [FeatureStage.preview] features are on without
   /// being asked for; it defaults to debug and profile builds.
@@ -429,7 +429,7 @@ class Features {
   /// Short platform name for logs and diagnostics only. Do not branch on it.
   String get platformName => isWeb ? 'web' : platform.name;
 
-  static const _defined = String.fromEnvironment('STILLWAVE_FEATURES');
+  static const _defined = String.fromEnvironment('ARIA_FEATURES');
   static Features? _override;
   static Features? _cached;
 

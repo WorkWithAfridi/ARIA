@@ -3,7 +3,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:stillwave/main.dart';
+import 'package:aria/main.dart';
 
 List<double> _x({double tasteFit = 0, double skip = 0, double provider = 0}) {
   final x = List<double>.filled(RankFeature.count, 0);

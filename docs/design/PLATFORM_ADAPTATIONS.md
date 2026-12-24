@@ -15,7 +15,7 @@ visuals only; it adds no platform and claims no new platform support.
 
 ## Theme adapter inputs
 
-`stillwaveTheme(brightness, seedColor, ambience, pointer, compact, touch)`:
+`ariaTheme(brightness, seedColor, ambience, pointer, compact, touch)`:
 
 - `pointer` — hover/focus overlays and focus rings instead of pressed veils.
 - `compact` — desktop text theme, `DesktopTokens` extension, compact icon
@@ -27,9 +27,9 @@ visuals only; it adds no platform and claims no new platform support.
 ## Android specifics
 
 - Home screen widgets render native layouts; their previews in Settings are
-  monochrome. The widget seed colour stays brand (`defaultThemeSeedColor`).
+  monochrome. The widget seed colour is the brand ink (`defaultThemeSeedColor`).
 - Notification and Media3 controls are system UI and are not restyled.
-- The launcher icon keeps the brand green (D6).
+- The launcher icon is the black-and-white ARIA monogram (D6).
 
 ## Not verified here
 

@@ -19,13 +19,13 @@ Home, an album and the Equalizer at 1280 × 760.
 
 The flag is `stable` on Windows (shipped after a manual pass in December
 2026). To roll it back for a build, pass
-`--dart-define=STILLWAVE_FEATURES=-desktopCompact`. Phone and
+`--dart-define=ARIA_FEATURES=-desktopCompact`. Phone and
 Android output is unchanged: every compact path sits behind
 `DesktopTokens.enabled` / `_compact`.
 
 | Phase | State |
 | --- | --- |
-| C0 Tokens and theme | Done (`DesktopTokens`, `stillwaveTheme(compact:, touch:)`, `PhosphorAssetIcon` scaling). |
+| C0 Tokens and theme | Done (`DesktopTokens`, `ariaTheme(compact:, touch:)`, `PhosphorAssetIcon` scaling). |
 | C1 Shell | Done: icon-only 64 px rail with tooltips and pinned collections, 48 px top bar with back/forward and the global search field (Ctrl F), 72 px now playing bar, 320 px side panel. |
 | C2 Rows, cards, sections | Done: 52 px rows with hover play, numbered track tables, `ArtworkCard`, shelves, quick picks, `SelectButton` and `SegmentedTabs`, menu rows 32 px. "Pin to sidebar" is in a collection card's right-click menu. |
 | C3 Equalizer | Done: toolbar, draggable graph, fader bank (wheel, keys, double-click reset), parametric table with typed values, 288 px inspector. Presets stay a page ("Manage presets…" opens it), not a dialog. |
@@ -84,7 +84,7 @@ Captured at 1440 × 900 with every desktop flag on (demo session).
 ## 3. Tokens
 
 All values live in one `ThemeExtension`, `DesktopTokens`, installed by
-`stillwaveTheme(..., compact: true)`. Widgets read
+`ariaTheme(..., compact: true)`. Widgets read
 `DesktopTokens.of(context)`, which returns the phone values when the
 extension is absent, so shared widgets have one code path.
 
@@ -486,7 +486,7 @@ rename, duplicate and delete on hover, and per-output assignment.
 - `DesktopTokens` (`lib/core/theme/desktop_tokens.dart`, new `part`):
   `ThemeExtension` with the tables in §3 and a `comfortable` variant.
   `DesktopTokens.of(context)` returns phone values when absent.
-- `stillwaveTheme(brightness, pointer:, compact:)`: when `compact`, installs
+- `ariaTheme(brightness, pointer:, compact:)`: when `compact`, installs
   the extension and overrides `textTheme`, `filledButtonTheme`,
   `textButtonTheme`, `iconButtonTheme`, `chipTheme`, `inputDecorationTheme`,
   `listTileTheme`, `sliderTheme`, `switchTheme`, `navigationRailTheme`,
@@ -668,7 +668,7 @@ plan and lands in one of the phases in §12.
 
 | Page | Seen | Plan |
 | --- | --- | --- |
-| Downloads, Offline library | Heading twice ("Downloads" then "Your downloads"), a bare path line, empty state centred in 1,350 px. | Light hero: 24/700 title, meta "N tracks · 1.2 GB · Music/Stillwave", Open folder and Play buttons. Numbered table with a status column (progress ring, size). Left-aligned empty state. |
+| Downloads, Offline library | Heading twice ("Downloads" then "Your downloads"), a bare path line, empty state centred in 1,350 px. | Light hero: 24/700 title, meta "N tracks · 1.2 GB · Music/ARIA", Open folder and Play buttons. Numbered table with a status column (progress ring, size). Left-aligned empty state. |
 | Playlists (`PlaylistList`) | 82 px rows with silhouette art, play buttons at the far right edge, a pink "Create playlist" pill under the list. | Card grid (`gridColumns`, hover play) like Library, or a table (Title, Songs, Length, Updated) behind the grid/list toggle. Create playlist is a "+" top bar action. |
 | Liked Songs | Good numbered table, but no hero; the title is small and under the window edge (section page). | Collection hero (192 px heart artwork, "Playlist · N songs · length") and the shared action row. |
 | Grouped collections (Recently played) | Day groups as section titles on a section page. | Top bar (11.1); day headers 13/700 muted, sticky. |

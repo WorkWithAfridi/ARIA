@@ -9,7 +9,7 @@ class DesktopController extends ChangeNotifier {
   DesktopController._();
   static final DesktopController instance = DesktopController._();
 
-  static const _key = 'stillwave.desktop';
+  static const _key = 'aria.desktop';
 
   bool panelOpen = true;
 

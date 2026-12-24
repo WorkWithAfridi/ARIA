@@ -6,7 +6,7 @@
 
 #include <memory>
 
-#include "stillwave_host.h"
+#include "aria_host.h"
 #include "win32_window.h"
 
 // A window that does nothing but host a Flutter view.
@@ -30,8 +30,8 @@ class FlutterWindow : public Win32Window {
   // The Flutter instance hosted by this window.
   std::unique_ptr<flutter::FlutterViewController> flutter_controller_;
 
-  // Stillwave's Windows integration (media controls, tray, window state).
-  std::unique_ptr<StillwaveHost> host_;
+  // ARIA's Windows integration (media controls, tray, window state).
+  std::unique_ptr<AriaHost> host_;
 };
 
 #endif  // RUNNER_FLUTTER_WINDOW_H_

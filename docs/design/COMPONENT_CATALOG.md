@@ -14,7 +14,7 @@ colour/type, layout governed by DESKTOP_COMPACT.md.
 
 | Component | Contract | Status |
 | --- | --- | --- |
-| `stillwaveTheme(brightness, {seedColor, ambience, pointer, compact, touch})` | The only `ThemeData` factory. Monochrome `ColorScheme`, Studio `TextTheme`, component themes, `StudioColors` and (compact) `DesktopTokens` extensions | Migrated |
+| `ariaTheme(brightness, {seedColor, ambience, pointer, compact, touch})` | The only `ThemeData` factory. Monochrome `ColorScheme`, Studio `TextTheme`, component themes, `StudioColors` and (compact) `DesktopTokens` extensions | Migrated |
 | `studioColorScheme(brightness)` | Studio roles → Material slots (primary = ink/paper, secondary = grey, containers = surface ladder) | Migrated |
 | `StudioColors` / `context.studio` | Canvas, surface ladder, foreground ladder, borders, action, semantic hues, scrim, placeholder, `ambient`, `artworkAmbience` | Migrated |
 | `Space`, `Radii`, `StudioMotion`, `StudioFonts`, `studioMinTarget` | Token constants | Migrated |

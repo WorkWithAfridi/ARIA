@@ -2,7 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:stillwave/main.dart';
+import 'package:aria/main.dart';
 
 const _heard = Song('heard', 'Favorite Song', 'Favorite Artist',
     'Favorite Album', Colors.black, Icons.music_note, 180,
@@ -208,7 +208,7 @@ void main() {
         () async {
       debugDefaultTargetPlatformOverride = TargetPlatform.android;
       addTearDown(() => debugDefaultTargetPlatformOverride = null);
-      const channel = MethodChannel('stillwave/catalog');
+      const channel = MethodChannel('aria/catalog');
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
           .setMockMethodCallHandler(
               channel,

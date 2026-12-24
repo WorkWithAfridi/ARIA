@@ -2,10 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:media_kit/media_kit.dart' as mk;
-import 'package:stillwave/main.dart';
+import 'package:aria/main.dart';
 
 // iOS vertical slice (docs/IOS.md Phase 0): real search through the shared
-// Kotlin core (StillwaveCore.xcframework over `stillwave/catalog`), stream
+// Kotlin core (AriaCore.xcframework over `aria/catalog`), stream
 // resolution, libmpv playback, pause, seek, next, gapless auto-advance and the
 // Now Playing push. Needs network and the core framework
 // (./android/gradlew -p native/ios installIosCore).
@@ -27,7 +27,7 @@ void main() {
     expect(Features.current.has(Feature.mpvEngine), true);
     final player = mk.Player(
         configuration: const mk.PlayerConfiguration(
-            bufferSize: 64 * 1024 * 1024, title: 'Stillwave'));
+            bufferSize: 64 * 1024 * 1024, title: 'ARIA'));
     final native = player.platform! as mk.NativePlayer;
     await native.setProperty('ao', 'audiounit,null');
     final engine = MpvAudioEngine(player: player);

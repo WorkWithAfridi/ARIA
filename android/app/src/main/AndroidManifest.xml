@@ -13,19 +13,19 @@
     <!-- In-app updates: hand the downloaded release APK to the package installer (docs/UPDATES.md). -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <application
-        android:label="Stillwave"
-        android:name=".StillwaveApplication"
+        android:label="ARIA"
+        android:name=".AriaApplication"
         android:allowBackup="true"
         android:fullBackupContent="@xml/backup_rules"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:icon="@mipmap/ic_launcher">
-        <service android:name=".StillwaveDownloadService" android:exported="false" android:foregroundServiceType="dataSync" />
+        <service android:name=".AriaDownloadService" android:exported="false" android:foregroundServiceType="dataSync" />
         <service
-            android:name="com.workwithafridi.stillwave.provider.PoTokenService"
+            android:name="com.workwithafridi.aria.provider.PoTokenService"
             android:exported="false"
             android:process=":potoken" />
         <service
-            android:name=".StillwavePlaybackService"
+            android:name=".AriaPlaybackService"
             android:exported="true"
             android:foregroundServiceType="mediaPlayback">
             <intent-filter>

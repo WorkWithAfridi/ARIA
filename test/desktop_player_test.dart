@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:stillwave/main.dart';
+import 'package:aria/main.dart';
 
 const _desktop = {
   Feature.desktopInput,
@@ -26,7 +26,7 @@ Future<MusicSession> _pump(WidgetTester tester, Size size,
       session: s,
       child: MaterialApp(
           navigatorKey: key,
-          theme: stillwaveTheme(Brightness.dark),
+          theme: ariaTheme(Brightness.dark),
           builder: (context, child) =>
               DesktopShortcuts(s: s, navigatorKey: key, child: child!),
           home: Builder(
@@ -56,7 +56,7 @@ void main() {
   });
 
   testWidgets('F11 toggles the runner full-screen mode', (tester) async {
-    const channel = MethodChannel('stillwave/desktop');
+    const channel = MethodChannel('aria/desktop');
     final calls = <String>[];
     final messenger =
         TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;

@@ -22,7 +22,7 @@ class SpotifyEmbedSource {
         Uri.https('open.spotify.com', '/embed/$type/${link.id}'),
         headers: const {
           'Accept': 'text/html',
-          'User-Agent': 'Mozilla/5.0 (compatible; Stillwave)',
+          'User-Agent': 'Mozilla/5.0 (compatible; ARIA)',
         }).timeout(timeout);
     if (response.statusCode != 200) {
       throw StateError('Spotify returned ${response.statusCode}');

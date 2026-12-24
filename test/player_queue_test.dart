@@ -3,7 +3,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:stillwave/main.dart';
+import 'package:aria/main.dart';
 
 Song _t(String id, String artist) => Song('yt:$id', 'Song $id', artist,
     '$id album', Colors.black, Icons.music_note, 180,
@@ -48,7 +48,7 @@ class _RadioRepo
 Future<MusicSession> _session(MusicRepository repo,
     {Map<String, Object?> data = const {}}) async {
   SharedPreferences.setMockInitialValues({
-    'stillwave': jsonEncode({'playlists': <String>[], ...data})
+    'aria': jsonEncode({'playlists': <String>[], ...data})
   });
   final s = MusicSession(
       persist: false, repository: repo, clock: () => DateTime(2026, 12, 19, 9));
@@ -327,7 +327,7 @@ void main() {
         s.addToQueue(c);
       });
       await tester.pumpWidget(MaterialApp(
-          theme: stillwaveTheme(Brightness.dark), home: QueuePage(s: s)));
+          theme: ariaTheme(Brightness.dark), home: QueuePage(s: s)));
       await tester.pump();
       expect(find.text('Next in queue'), findsOneWidget);
       expect(find.text('Next from Album · Alpha'), findsOneWidget);
@@ -351,7 +351,7 @@ void main() {
         await _settle();
       });
       await tester.pumpWidget(MaterialApp(
-          theme: stillwaveTheme(Brightness.dark), home: QueuePage(s: s)));
+          theme: ariaTheme(Brightness.dark), home: QueuePage(s: s)));
       await tester.pump();
       expect(s.autoplay.seedFor(s.queue.last.id)?.id, b.id);
       expect(find.textContaining('Because you liked Song b'), findsWidgets);

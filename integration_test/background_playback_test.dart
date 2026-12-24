@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
-import 'package:stillwave/main.dart';
+import 'package:aria/main.dart';
 
 // Native/network check. The host sends Home and media-next after BACKGROUND_READY.
 void main() {

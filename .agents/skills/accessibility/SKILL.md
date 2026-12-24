@@ -1,9 +1,9 @@
 ---
 name: accessibility
-description: Keep Stillwave UI at WCAG 2.2 AA - contrast, focus, targets, semantics, text scaling and reduced motion. Use when adding colours, controls, icon buttons, custom painters or layouts.
+description: Keep ARIA UI at WCAG 2.2 AA - contrast, focus, targets, semantics, text scaling and reduced motion. Use when adding colours, controls, icon buttons, custom painters or layouts.
 ---
 
-# Accessibility in Stillwave
+# Accessibility in ARIA
 
 Read `docs/design/ACCESSIBILITY.md` (contrast tables and rules).
 

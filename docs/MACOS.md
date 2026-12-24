@@ -1,6 +1,6 @@
 # macOS: audit, architecture and plan for desktop parity
 
-Goal: Stillwave on macOS as the same product as Windows and Android. It uses
+Goal: ARIA on macOS as the same product as Windows and Android. It uses
 the same catalog, stream resolution, queue, gapless playback, EQ, downloads,
 Explore previews and desktop UI, with native macOS window behaviour and
 system media controls. This is a platform expansion. It reuses the Windows
@@ -30,15 +30,15 @@ the table wins.
 | --- | --- |
 | M0 Audit and baseline | Done (section 1, section 7) |
 | M1 Docs and agent infrastructure | Done: this document, agent profiles, `.claude/skills/` |
-| M2 Platform foundation | Done, runtime verified: name `Stillwave`, macOS 12 minimum, no sandbox, transparent title bar, frame autosave, hide on close and Dock reopen, Dock menu |
-| M3 Shared desktop host | Done: `stillwave/desktop` + `DesktopPlatform`, Swift `StillwaveHost`, `DesktopPaths`, bundle-aware sidecar locator. Windows C++ build not re-run (no Windows machine here) |
+| M2 Platform foundation | Done, runtime verified: name `ARIA`, macOS 12 minimum, no sandbox, transparent title bar, frame autosave, hide on close and Dock reopen, Dock menu |
+| M3 Shared desktop host | Done: `aria/desktop` + `DesktopPlatform`, Swift `AriaHost`, `DesktopPaths`, bundle-aware sidecar locator. Windows C++ build not re-run (no Windows machine here) |
 | M4 Catalog sidecar | Done, runtime verified in the app (`providerSidecar` preview) |
 | M5 Audio engine | Done, runtime verified: vertical slice passes (`integration_test/macos_playback_test.dart`) |
 | M6 PoTokens | Done, runtime verified: two mints in the app, SABR streams 206 (log 7) |
 | M7 Desktop UI | Implemented, build verified, Flutter captures checked: desktop flags at preview, title band (D7), ⌘ shortcuts and menu bar (D6). Menu clicks and full-screen switching not yet checked by hand |
 | M8–M11 | Not started |
 | M12 Packaging | In progress: `tool/build_macos.sh` bundles a jlink runtime and the sidecar jars in `Contents/Resources/core`, signs inside-out, builds the DMG/ZIP and notarizes when credentials exist. A packaged app run from outside the repository used its bundled runtime, searched and streamed (log 13). Still open: a check on a Mac with no Java, a Developer ID signed and notarized run |
-| M13 CI and updates | In progress: `macos.yml` (checks and the packaged DMG on every PR and `main` push) and a `macos` job in `release.yml`, so every release ships `Stillwave-<version>-macos-arm64.dmg` and `.zip`. Ad-hoc signed until the Developer ID secrets exist; no in-app updater |
+| M13 CI and updates | In progress: `macos.yml` (checks and the packaged DMG on every PR and `main` push) and a `macos` job in `release.yml`, so every release ships `ARIA-<version>-macos-arm64.dmg` and `.zip`. Ad-hoc signed until the Developer ID secrets exist; no in-app updater |
 
 Flags on macOS (all `stable` since 2026-12-23, promoted on request ahead of
 M12, so release builds have them too): `providerSidecar`, `webmAudio`,
@@ -77,13 +77,13 @@ checklist.
 `MusicSession`, every view model, `home_feed`, `listening_profile`,
 `library_feed`, `search_feed`, `explore_engine`, `explore_sources`,
 `StreamingPlaybackController`, `AutoplayViewModel`, persistence
-(`shared_preferences`, the `stillwave` blob), `CatalogPlatform`,
+(`shared_preferences`, the `aria` blob), `CatalogPlatform`,
 `CoreProcessTransport` and its JSON-lines protocol, `MpvAudioEngine`,
 `MediaKitPreviewEngine`, `AfChain`, `DesktopDownloads`, the desktop shell
 (`lib/presentation/desktop/`), `DesktopTokens`, `DesktopController`,
 `ReleaseFeed` and the signature check.
 
-**Shared Kotlin, already portable:** `native/core` (`StillwaveCore`, SABR,
+**Shared Kotlin, already portable:** `native/core` (`AriaCore`, SABR,
 DSP) and `native/desktop` (sidecar `Main.kt`, `DesktopPlatform`,
 `StreamServer`, `DesktopTokenProvider`, `DesktopBotGuard`, `DesktopBrowser`).
 `DesktopBrowser` only relays `load`/`eval`/`close` to the UI process, so
@@ -93,7 +93,7 @@ nothing in the sidecar knows about WebView2.
 
 | Piece | Windows | macOS counterpart |
 | --- | --- | --- |
-| Host channel (`media`, `tray`, `toggleFullscreen`, `dark`, `jumpList`, `pickFile`, `potoken`, `quit`, `launch`) | `windows/runner/stillwave_host.cpp` | Swift in `macos/Runner/` implementing the same channel |
+| Host channel (`media`, `tray`, `toggleFullscreen`, `dark`, `jumpList`, `pickFile`, `potoken`, `quit`, `launch`) | `windows/runner/aria_host.cpp` | Swift in `macos/Runner/` implementing the same channel |
 | Hidden browser for BotGuard | WebView2 (`webview_host.cpp`) | `WKWebView` (offscreen), same JSON events |
 | Media flyout and keys | SMTC | `MPNowPlayingInfoCenter` + `MPRemoteCommandCenter` |
 | Tray and close-to-tray | Notification area | Dock menu, then optionally a menu bar extra |
@@ -104,13 +104,13 @@ nothing in the sidecar knows about WebView2.
 | Single instance, launch args | Mutex + `WM_COPYDATA` | Free on macOS (LaunchServices); Dock menu sends commands in-process |
 | Sidecar locator | `core\runtime\bin\javaw.exe` | `Contents/Resources/core/runtime/bin/java` |
 | ffmpeg locator | `ffmpeg.exe` beside the app | `Contents/Resources/ffmpeg/ffmpeg` |
-| App data | `%LOCALAPPDATA%\Stillwave` | `~/Library/Application Support/Stillwave` |
+| App data | `%LOCALAPPDATA%\ARIA` | `~/Library/Application Support/ARIA` |
 | libmpv filter probe | `libmpv-2.dll` beside the exe | `Contents/Frameworks/Avfilter.framework` |
 | Installer and updates | Inno Setup, `installerUpdates` | DMG/ZIP; updater is later (M13) |
 
 **Android-only (not part of macOS parity):** Media3 service, home screen
 widgets, `PackageInstaller` updates, notification permission, the Android
-`DynamicsProcessing`/Stillwave DSP in the Media3 sink, the spectrum analyzer.
+`DynamicsProcessing`/ARIA DSP in the Media3 sink, the spectrum analyzer.
 
 ### 1.3 Findings that shape the design
 
@@ -136,7 +136,7 @@ widgets, `PackageInstaller` updates, notification permission, the Android
    and a blocking content rule list. Tokens are a fallback anyway: the
    extractor tries VISIONOS first, which needs none.
 5. **Desktop Dart code has a handful of Windows assumptions**, all small:
-   the channel name `stillwave/windows`, the sidecar and ffmpeg locators,
+   the channel name `aria/windows`, the sidecar and ffmpeg locators,
    `%LOCALAPPDATA%`/`%USERPROFILE%`, `explorer.exe`, the libmpv probe path.
 6. **Screen capture of the real window is not available** to the coding
    agent on this Mac (no Screen Recording permission). Flutter-rendered
@@ -172,7 +172,7 @@ unsupported. Risk: L/M/H.
 | Compact scale, menus, input, layouts, desktop player/Explore | — | Yes | No | Yes | C | Flags, ⌘ shortcuts | — | M |
 | Keyboard shortcuts | — | Ctrl-based | No | ⌘-based | A | Map Ctrl→⌘ via a flag | — | M |
 | Native window: traffic lights, full screen, drag | — | Win32 | Default | NSWindow | N | Transparent title bar, inset, drag region | AppKit | M |
-| Application menu | — | — | Default template | Stillwave menus | N | NSMenu items → channel | AppKit | L |
+| Application menu | — | — | Default template | ARIA menus | N | NSMenu items → channel | AppKit | L |
 | System media controls | Media3 | SMTC | None | Now Playing + remote commands | N | Swift `MediaPlayer` | MediaPlayer.framework | M |
 | Media keys | Media3 | SMTC | None | Remote commands | N | Same as above | — | M |
 | Close-to-tray / background playback | Service | Tray | Quits | Window close keeps playing; Dock reopens | N | `applicationShouldTerminateAfterLastWindowClosed` false | — | L |
@@ -203,7 +203,7 @@ The Swift host owns one `WKWebView` that is never shown. `load` builds a
 fresh web view with a non-persistent data store, a content rule list that
 blocks every URL, a user script defining `window.PoTokenBridge` as a Proxy
 that posts `{name, args}` to `webkit.messageHandlers`, and loads the HTML
-with base URL `https://www.youtube.com/__stillwave/potoken.html`. It reports
+with base URL `https://www.youtube.com/__aria/potoken.html`. It reports
 `ready` (with `navigator.userAgent`), `message`, `error` and `dead`
 (`webViewWebContentProcessDidTerminate`) with the same JSON as the Windows
 runner, so `DesktopBrowser` and `DesktopBotGuard` are unchanged. Validated by
@@ -223,10 +223,10 @@ framework. Rejected for now:
 - **just_audio on macOS (AVPlayer):** the current fallback. AAC only, no
   gapless contract, no EQ. Kept as the fallback when `mpvEngine` is off.
 
-### D4. One desktop host protocol: `stillwave/desktop`
+### D4. One desktop host protocol: `aria/desktop`
 
-The Windows runner's channel was renamed from `stillwave/windows` to
-`stillwave/desktop` (one string in `stillwave_host.cpp`), and the Dart client
+The Windows runner's channel was renamed from `aria/windows` to
+`aria/desktop` (one string in `aria_host.cpp`), and the Dart client
 from `WindowsPlatform` to `DesktopPlatform` (`desktop_platform.dart`). No
 alias is kept: nothing outside the repo uses them. The macOS runner implements the same
 methods in Swift. Methods a host does not have answer "not implemented" and
@@ -234,8 +234,8 @@ the Dart side already swallows that.
 
 ### D5. Distribution outside the Mac App Store; no App Sandbox
 
-Stillwave is distributed from GitHub Releases. It runs a bundled JVM child
-process, a loopback HTTP server, ffmpeg and writes to `~/Music/Stillwave`.
+ARIA is distributed from GitHub Releases. It runs a bundled JVM child
+process, a loopback HTTP server, ffmpeg and writes to `~/Music/ARIA`.
 The App Sandbox would require helper-tool entitlement inheritance for both
 child binaries and security-scoped bookmarks for the Music folder, and the
 Mac App Store would not accept the product anyway. So the release build uses
@@ -258,7 +258,7 @@ platform check. The macOS keys:
 - The queue moves from Ctrl+Q to ⌥⌘U (as in Music), Back is ⌘[, and full
   screen is ⌃⌘F from the View menu. Flutter never binds ⌘Q, ⌘H, ⌘M, ⌘W or
   ⌘,, so they reach the menu bar.
-- `StillwaveMenu.swift` builds the menu bar: the app menu (About, Settings…,
+- `AriaMenu.swift` builds the menu bar: the app menu (About, Settings…,
   Services, Hide, Quit), Edit, View (Refresh Home, Enter Full Screen),
   Controls, Go, Window and Help (Keyboard Shortcuts). A ⌘ key reaches Flutter
   first, so the app's items only show their keys; a click sends the action
@@ -313,7 +313,7 @@ window buttons are drawn.
 | Phase | Scope | Exit check |
 | --- | --- | --- |
 | M2 Foundation | Runner config: name, minimum macOS 12, entitlements, transparent title bar with traffic lights, window frame autosave, keep running when the window closes, Dock reopen | Debug app launches the desktop shell |
-| M3 Shared host | `stillwave/desktop`, `DesktopPlatform`, Swift host skeleton, app data directory helper | Unit tests green, Windows code path unchanged |
+| M3 Shared host | `aria/desktop`, `DesktopPlatform`, Swift host skeleton, app data directory helper | Unit tests green, Windows code path unchanged |
 | M4 Catalog | Sidecar locator and data dir, `providerSidecar` preview on macOS | Real search in the app |
 | M5 Engine | `media_kit_libs_macos_audio`, `mpvEngine` preview, probe path | Vertical slice: search → resolve → play → pause → seek → next (integration test) |
 | M6 Tokens | WKWebView host, `diagnostics.potoken` | Token minted on device |
@@ -338,7 +338,7 @@ Newest last. Each entry: what, how, result, status level.
 1. **Baseline** (2026-12-23): analyze clean; tests +450 ~3 −41 (list
    below); sidecar `installDist test` green on macOS; untouched macOS runner
    builds after a CocoaPods fix. *Build verified.*
-2. **Sidecar on macOS** (2026-12-23): `stillwave-core` from Gradle answers
+2. **Sidecar on macOS** (2026-12-23): `aria-core` from Gradle answers
    `search` and `resolve` against YouTube Music; loopback URL returned.
    *Runtime verified* (outside the app).
 3. **libmpv package** (2026-12-23): frameworks universal arm64+x86_64, minos
@@ -351,10 +351,10 @@ Newest last. Each entry: what, how, result, status level.
    platform gets them", which was updated on purpose (macOS may hold desktop
    features at preview; a new test pins the macOS preview set and an empty
    macOS release set). Windows runner: one string literal changed
-   (`stillwave/windows` → `stillwave/desktop`); **not compiled here**, owed a
+   (`aria/windows` → `aria/desktop`); **not compiled here**, owed a
    Windows CI run and `windows_playback_test`. *Build verified (Dart).*
 5. **Swift runner** (2026-12-23): `flutter build macos --debug` builds with
-   `StillwaveHost`, `NowPlayingController`, `PoTokenWebView`. *Build verified.*
+   `AriaHost`, `NowPlayingController`, `PoTokenWebView`. *Build verified.*
 6. **Vertical slice** (2026-12-23, Mac mini M4):
    `flutter test integration_test/macos_playback_test.dart -d macos` passes
    three runs in a row. Real search through the sidecar from the app (20
@@ -376,7 +376,7 @@ Newest last. Each entry: what, how, result, status level.
    *Runtime verified, device verified.*
 8. **Desktop UI** (2026-12-23): desktop flags, `nativeTitleBar` and
    `commandKeyShortcuts` at macOS preview. `flutter build macos --debug`
-   builds with `StillwaveMenu.swift`. Unit tests +460 ~3 −41, the same 41
+   builds with `AriaMenu.swift`. Unit tests +460 ~3 −41, the same 41
    baseline failures; new tests check ⌘S, that ⌘Q is left unhandled for the
    menu bar, ⌥⌘U for the queue, and the macOS labels. Flutter layer captures
    (`integration_test/macos_ui_capture_test.dart`, 1440×900, 1000×760,
@@ -430,7 +430,7 @@ Newest last. Each entry: what, how, result, status level.
    called media_kit's wakeup `NativeCallable` after the Dart isolate had
    gone: `abort` in `DLRT_GetFfiCallbackMetadata`, or `SIGSEGV` jumping to
    the freed trampoline. On macOS `FlutterAppDelegate` turns a quit into a
-   `requestAppExit`, so `_StillwaveAppState` now answers it with
+   `requestAppExit`, so `_AriaAppState` now answers it with
    `MusicSession.prepareExit()`: save, then dispose the libmpv engine and
    the Explore preview pool (media_kit clears the wakeup callback first),
    capped at 2 s. Release build, quit by menu and by ⌘Q, with a song and
@@ -439,7 +439,7 @@ Newest last. Each entry: what, how, result, status level.
 13. **Packaging and CI** (2026-12-23, Mac mini M4): `tool/build_macos.sh
    --dmg --zip` built a 122 MB app (49 MB of it the jlink runtime and jars),
    ad-hoc signed inside-out, `codesign --verify --deep --strict` clean,
-   plus `Stillwave-1.4.0-macos-arm64.dmg` and `.zip`. The app unzipped
+   plus `ARIA-1.4.0-macos-arm64.dmg` and `.zip`. The app unzipped
    outside the repository, launched without `JAVA_HOME`, started
    `Contents/Resources/core/runtime/bin/java`, searched and streamed, and
    quit with no crash report. The runtime is arm64 (jlinked from the
@@ -448,9 +448,9 @@ Newest last. Each entry: what, how, result, status level.
    job are not yet run on GitHub; Developer ID signing and notarization
    are wired but untested without credentials.
 14. **Gatekeeper on a downloaded build** (2026-12-23, Mac mini M4, macOS
-   27.2.1): the ad-hoc `Stillwave-1.4.0-macos-arm64.zip` with a Safari
+   27.2.1): the ad-hoc `ARIA-1.4.0-macos-arm64.zip` with a Safari
    quarantine flag, unzipped with every file inside quarantined. `spctl`
-   rejects it and `open` shows "Stillwave Not Opened" (Move to Trash /
+   rejects it and `open` shows "ARIA Not Opened" (Move to Trash /
    Done, no Open button). After approval (the bundle's quarantine flag
    marked user-approved, which is what Open Anyway records; the files
    inside stay quarantined) the app runs under App Translocation, starts
@@ -475,7 +475,7 @@ Pre-existing failing tests (baseline, not caused by macOS work):
 brew install cocoapods                    # Flutter's macOS plugins use CocoaPods
 ./android/gradlew -p native/desktop installDist   # the sidecar, found by the debug app
 flutter run -d macos                      # live
-flutter run -d macos --dart-define=STILLWAVE_DEMO=true   # offline demo
+flutter run -d macos --dart-define=ARIA_DEMO=true   # offline demo
 ```
 
 - JDK 17+ must be on the machine for the development sidecar (the packaged

@@ -2,7 +2,7 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:stillwave/main.dart';
+import 'package:aria/main.dart';
 
 Song _song(String id, String artist, {int duration = 200, String? title}) =>
     Song(id, title ?? 'Song $id', artist, 'Album $id', Colors.black,
