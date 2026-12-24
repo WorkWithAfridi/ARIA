@@ -4,7 +4,7 @@
 
 <p align="center">
   <a href="https://github.com/WorkWithAfridi/ARIA/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/WorkWithAfridi/ARIA?style=for-the-badge&color=F5F5F5&labelColor=080808"></a>
-  <a href="https://github.com/WorkWithAfridi/ARIA/releases"><img alt="Total downloads" src="https://img.shields.io/github/downloads/WorkWithAfridi/ARIA/total?style=for-the-badge&color=F5F5F5&labelColor=080808&label=downloads"></a>
+  <a href="https://github.com/WorkWithAfridi/ARIA/releases"><img alt="Total downloads" src="https://img.shields.io/github/downloads/WorkWithAfridi/ARIA/total?style=for-the-badge&color=F5F5F5&labelColor=080808&label=downloads&cacheSeconds=3600"></a>
   <a href="https://github.com/WorkWithAfridi/ARIA/actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/WorkWithAfridi/ARIA/ci.yml?branch=main&style=for-the-badge&labelColor=080808&label=CI"></a>
   <a href="LICENSE"><img alt="License: GPL-3.0" src="https://img.shields.io/badge/license-GPL--3.0-F5F5F5?style=for-the-badge&labelColor=080808"></a>
   <img alt="Built with Flutter" src="https://img.shields.io/badge/Flutter-02569B?style=for-the-badge&logo=flutter&logoColor=white">
