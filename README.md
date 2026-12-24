@@ -44,44 +44,13 @@ It looks like a modern streaming app, with big artwork, colours that follow the 
 
 ## Screenshots
 
-### Windows
-
 <p align="center">
-  <a href="docs/screenshots/windows/home.png"><img src="docs/screenshots/windows/home.png" width="48%" alt="Windows Home with quick picks and the Now playing sidebar"></a>
-  <a href="docs/screenshots/windows/player.png"><img src="docs/screenshots/windows/player.png" width="48%" alt="Windows full-screen player with synced lyrics and Up next"></a>
+  <img src="docs/assets/social/aria-01-meet.png" width="48%" alt="Meet ARIA: the monogram in sound rings, music that settles in, free with no account, no ads and no tracking">
+  <img src="docs/assets/social/aria-02-any-song.png" width="48%" alt="Almost any song, no account: Home, Now playing and Explore on iPhone">
 </p>
 <p align="center">
-  <a href="docs/screenshots/windows/explore.png"><img src="docs/screenshots/windows/explore.png" width="48%" alt="Windows Explore feed with a preview and upcoming tracks"></a>
-  <a href="docs/screenshots/windows/library.png"><img src="docs/screenshots/windows/library.png" width="48%" alt="Windows Library with filters and the playback queue"></a>
-</p>
-
-### macOS
-
-<p align="center">
-  <a href="docs/screenshots/macos/home.png"><img src="docs/screenshots/macos/home.png" width="48%" alt="macOS Home with quick picks, mixes and the Now playing panel"></a>
-  <a href="docs/screenshots/macos/player.png"><img src="docs/screenshots/macos/player.png" width="48%" alt="macOS full-window player with synced lyrics"></a>
-</p>
-<p align="center">
-  <a href="docs/screenshots/macos/explore.png"><img src="docs/screenshots/macos/explore.png" width="48%" alt="macOS Explore feed with a clip from a followed artist and Up next"></a>
-  <a href="docs/screenshots/macos/library.png"><img src="docs/screenshots/macos/library.png" width="48%" alt="macOS Library with filters, collections and mixes"></a>
-</p>
-
-### iOS
-
-<p align="center">
-  <img src="docs/screenshots/ios/home.jpg" width="23%" alt="iPhone Home with Curated and trending, Jump back in and Quick picks">
-  <img src="docs/screenshots/ios/player.jpg" width="23%" alt="iPhone Now playing with artwork colours and synced lyrics">
-  <img src="docs/screenshots/ios/explore.jpg" width="23%" alt="iPhone Explore swipe feed with Like, Follow and Play full song">
-  <img src="docs/screenshots/ios/library.jpg" width="23%" alt="iPhone Library with albums and artists in your collections">
-</p>
-
-### Android
-
-<p align="center">
-  <img src="docs/screenshots/home.jpg" width="23%" alt="Android Home">
-  <img src="docs/screenshots/player.jpg" width="23%" alt="Android Now playing with synced lyrics">
-  <img src="docs/screenshots/explore.jpg" width="23%" alt="Android Explore swipe feed">
-  <img src="docs/screenshots/library.jpg" width="23%" alt="Android Library">
+  <img src="docs/assets/social/aria-03-learns.png" width="48%" alt="It learns you, on your device: the taste engine, endless autoplay and the Explore swipe feed">
+  <img src="docs/assets/social/aria-04-everywhere.png" width="48%" alt="Everywhere you listen: ARIA on macOS and iPhone, also on Android and Windows">
 </p>
 
 ## ✨ Features
