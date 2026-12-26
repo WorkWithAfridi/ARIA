@@ -133,7 +133,8 @@ class _TvSearchPageState extends State<TvSearchPage>
                                   key: const ValueKey('tv-search-field'),
                                   focusNode: _field,
                                   autofocus: true,
-                                  scale: 1.02,
+                                  // Too wide to grow: the outline marks focus.
+                                  scale: 1,
                                   radius: 28,
                                   label: 'Search. Select to type.',
                                   onSelect: _openKeyboard,

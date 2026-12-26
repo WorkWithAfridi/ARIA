@@ -234,8 +234,10 @@ class _TvRail extends StatelessWidget {
                       duration: duration,
                       curve: StudioMotion.standard,
                       height: 48,
-                      padding:
-                          const EdgeInsets.symmetric(horizontal: Space.s12),
+                      // Collapsed, the pill is a circle with the icon in its
+                      // centre; open, the icon leads a label.
+                      padding: EdgeInsets.symmetric(
+                          horizontal: open ? Space.s12 : 0),
                       decoration: BoxDecoration(
                           color: focused
                               ? studio.action
@@ -245,26 +247,30 @@ class _TvRail extends StatelessWidget {
                           borderRadius: BorderRadius.circular(24)),
                       // The label shows once the growing rail has room.
                       child: LayoutBuilder(
-                          builder: (context, box) => Row(children: [
-                                PhosphorAssetIcon(
-                                    name: selected && !focused
-                                        ? _filled(icon)
-                                        : icon,
-                                    size: 24,
-                                    fixed: true,
-                                    color: focused || selected
-                                        ? ink
-                                        : studio.foregroundSecondary),
-                                if (open && box.maxWidth > 96) ...[
-                                  const SizedBox(width: Space.s16),
-                                  Expanded(
-                                      child: Text(label,
-                                          maxLines: 1,
-                                          overflow: TextOverflow.clip,
-                                          style: TvType.body(context)
-                                              .copyWith(color: ink))),
-                                ],
-                              ])));
+                          builder: (context, box) => Row(
+                                  mainAxisAlignment: open
+                                      ? MainAxisAlignment.start
+                                      : MainAxisAlignment.center,
+                                  children: [
+                                    PhosphorAssetIcon(
+                                        name: selected && !focused
+                                            ? _filled(icon)
+                                            : icon,
+                                        size: 24,
+                                        fixed: true,
+                                        color: focused || selected
+                                            ? ink
+                                            : studio.foregroundSecondary),
+                                    if (open && box.maxWidth > 96) ...[
+                                      const SizedBox(width: Space.s16),
+                                      Expanded(
+                                          child: Text(label,
+                                              maxLines: 1,
+                                              overflow: TextOverflow.clip,
+                                              style: TvType.body(context)
+                                                  .copyWith(color: ink))),
+                                    ],
+                                  ])));
                 }));
     return TvRegion(
         debugLabel: 'rail',
@@ -275,8 +281,13 @@ class _TvRail extends StatelessWidget {
                 curve: StudioMotion.standard,
                 width: TvShell.railInset +
                     (open ? TvTokens.railExpanded : TvTokens.railCollapsed),
-                padding: const EdgeInsets.fromLTRB(TvShell.railInset,
-                    TvTokens.safeVertical, Space.s12, TvTokens.safeVertical),
+                // Equal insets: the collapsed pill is a 48 circle with the
+                // icon in its centre, on the rail's centre line.
+                padding: const EdgeInsets.fromLTRB(
+                    TvShell.railInset,
+                    TvTokens.safeVertical,
+                    TvShell.railInset,
+                    TvTokens.safeVertical),
                 decoration: BoxDecoration(
                     color: open ? studio.surfaceElevated : studio.canvas,
                     border: Border(right: BorderSide(color: studio.border))),
@@ -316,6 +327,8 @@ class TvNowPlayingChip extends StatelessWidget {
   const TvNowPlayingChip({super.key, required this.s});
   final MusicSession s;
 
+  static const height = 56.0;
+
   @override
   Widget build(BuildContext context) {
     final studio = context.studio;
@@ -330,7 +343,7 @@ class TvNowPlayingChip extends StatelessWidget {
             outline: false,
             builder: (context, focused) => AnimatedContainer(
                 duration: motionDuration(context, TvTokens.focusMilliseconds),
-                height: 56,
+                height: TvNowPlayingChip.height,
                 constraints: const BoxConstraints(maxWidth: 300),
                 padding: const EdgeInsets.fromLTRB(
                     Space.s4, Space.s4, Space.s16, Space.s4),
@@ -372,17 +385,21 @@ class TvPage extends StatelessWidget {
   Widget build(BuildContext context) => Padding(
       padding: const EdgeInsets.only(top: TvTokens.safeVertical),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        // As tall as the now-playing chip and level with it, so content
+        // starts below the chip instead of running into it.
         Padding(
-            padding: const EdgeInsets.fromLTRB(TvShell.gutter, Space.s8,
-                TvTokens.safeHorizontal + 320, Space.s16),
-            child: Row(children: [
-              Expanded(
-                  child: Text(title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TvType.title(context))),
-              if (trailing != null) trailing!,
-            ])),
+            padding: const EdgeInsets.fromLTRB(
+                TvShell.gutter, 0, TvTokens.safeHorizontal + 320, Space.s24),
+            child: SizedBox(
+                height: TvNowPlayingChip.height,
+                child: Row(children: [
+                  Expanded(
+                      child: Text(title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TvType.title(context))),
+                  if (trailing != null) trailing!,
+                ]))),
         Expanded(child: child),
       ]));
 }
