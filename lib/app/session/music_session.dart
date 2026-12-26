@@ -1410,6 +1410,19 @@ class MusicSession {
     }
   }
 
+  /// Android 13+ hides download progress without the notification
+  /// permission. It is asked once, when the first download starts, where the
+  /// reason is plain; playback controls show either way.
+  bool _notificationsAsked = false;
+  Future<void> _askForDownloadNotifications() async {
+    if (_notificationsAsked || !AppPermissions.available) return;
+    _notificationsAsked = true;
+    if (persist) unawaited(save());
+    if (await AppPermissions.notificationStatus() == 'denied') {
+      await AppPermissions.requestNotifications();
+    }
+  }
+
   /// A one-time hint on Home that points new listeners to Explore.
   bool get showExploreHint => _exploreHintPending;
   bool _exploreHintPending = false;
@@ -1591,6 +1604,9 @@ class MusicSession {
       resolveIds(playlistTracks[name] ?? []);
   void download(Song song) {
     catalog.register([song]);
+    final starting = !downloads.state.progress.containsKey(song.id) &&
+        !downloads.state.files.containsKey(song.id);
+    if (starting) unawaited(_askForDownloadNotifications());
     unawaited(downloads.toggle(
         song,
         _downloadChain ??
@@ -1717,6 +1733,7 @@ class MusicSession {
         if (_extraSeeds.isNotEmpty)
           'tasteSeeds': [for (final song in _extraSeeds) song.toJson()],
         if (_exploreHintPending) 'exploreHint': true,
+        if (_notificationsAsked) 'notificationsAsked': true,
         if (updates != null) 'updates': updates!.persisted,
         'downloads': downloaded.toList(),
         'downloadFiles': downloads.state.files,
@@ -1815,6 +1832,7 @@ class MusicSession {
       ];
       catalog.register(_extraSeeds);
       _exploreHintPending = data['exploreHint'] == true;
+      _notificationsAsked = data['notificationsAsked'] == true;
       await providers.restore(data);
       matchCache.restore(data['providerMatches']);
       final savedUpdates = data['updates'];
