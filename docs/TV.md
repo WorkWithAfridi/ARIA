@@ -321,12 +321,17 @@ Rules:
 
 ### 5.5 TV scale and tokens
 
-`TvTokens`, like `DesktopTokens`, applies when `TvLayout` says TV. Values are
-for the 960 × 540 dp canvas that a 1080p TV reports at xhdpi.
+`TvTokens`, like `DesktopTokens`, applies when `TvLayout` says TV. A 1080p
+TV reports a 960 × 540 dp canvas at xhdpi. On a TV that scale looked too
+large (one and a half shelves on screen), so `TvZoom` draws the whole TV
+interface at `TvTokens.zoom` = 0.5: screens lay out on a 1920 × 1080
+canvas and are scaled down, with the media query to match. The values
+below are on that zoomed canvas.
 
 | Token | Value |
 | --- | --- |
-| Safe area | 48 dp left/right, 27 dp top/bottom; backgrounds bleed to the edge |
+| Zoom | 0.5 (`TvTokens.zoom`, `TvZoom` in `_tvFrame`) |
+| Safe area | 96 left/right, 54 top/bottom (5 %); backgrounds bleed to the edge |
 | Type | Display 40/700, title 28/700, section 22/700, body 18/500, meta 15/500 (Manrope headings, Inter UI) |
 | Shelf card | 168 dp square art, title and artist under it, 24 dp gap |
 | Row | 64 dp, 48 dp art |

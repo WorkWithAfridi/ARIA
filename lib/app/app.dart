@@ -261,10 +261,11 @@ class _AriaAppState extends State<AriaApp> {
     if (!Features.current.has(Feature.tvInput) && !TvLayout.of(context)) {
       return child;
     }
-    return TvFocusDebug(
+    final framed = TvFocusDebug(
         child: TvKeyMap(
             child: CallbackShortcuts(
                 bindings: tvAppKeys(state, _navigatorKey), child: child)));
+    return TvLayout.of(context) ? TvZoom(child: framed) : framed;
   }
 
   /// Desktop keyboard control, state and Windows shell integration around the

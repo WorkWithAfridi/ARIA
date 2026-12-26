@@ -37,8 +37,9 @@
   },
   "tv": {
     "source": "lib/presentation/tv/tv_focus.dart (TvTokens), lib/presentation/tv/tv_widgets.dart (TvType)",
-    "canvas": [960, 540],
-    "safe": { "horizontal": 48, "vertical": 27 },
+    "zoom": 0.5,
+    "canvas": [1920, 1080],
+    "safe": { "horizontal": 96, "vertical": 54 },
     "card": 168,
     "cardGap": 24,
     "row": 64,

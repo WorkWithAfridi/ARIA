@@ -143,7 +143,7 @@ class _TvIntroTaste extends StatelessWidget {
                           columns: tvGridColumns(box.maxWidth - Space.s24,
                               spacing: Space.s24),
                           itemCount: artists.length,
-                          mainExtent: TvTokens.card + 48,
+                          mainExtent: TvTokens.card + 64,
                           spacing: Space.s24,
                           padding: const EdgeInsets.all(Space.s12),
                           itemBuilder: (context, index, node) {

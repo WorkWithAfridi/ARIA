@@ -3,12 +3,17 @@ part of '../../app/app.dart';
 // The remote focus system (docs/TV.md §5.3–§5.5). Everything here is used
 // only under Feature.tvInput; phones, tablets and desktop never build it.
 
-/// The TV scale, on the 960 × 540 dp canvas a 1080p TV reports (docs/TV.md
-/// §5.5).
+/// The TV scale (docs/TV.md §5.5). A 1080p TV reports a 960 × 540 dp
+/// canvas; [TvZoom] draws the TV interface at [zoom] of that, so screens lay
+/// out on a 1920 × 1080 canvas.
 abstract final class TvTokens {
-  /// Overscan-safe margins: 5 % of the canvas. Backgrounds bleed past them.
-  static const safeHorizontal = 48.0;
-  static const safeVertical = 27.0;
+  /// How much smaller than the TV's own scale the interface is drawn.
+  static const zoom = 0.5;
+
+  /// Overscan-safe margins: 5 % of the zoomed 1920 × 1080 canvas.
+  /// Backgrounds bleed past them.
+  static const safeHorizontal = 96.0;
+  static const safeVertical = 54.0;
   static const safe =
       EdgeInsets.symmetric(horizontal: safeHorizontal, vertical: safeVertical);
 
@@ -27,6 +32,37 @@ abstract final class TvTokens {
 
   /// Holding select this long opens the item's actions instead.
   static const longSelect = Duration(milliseconds: 500);
+}
+
+/// Draws the TV interface at [TvTokens.zoom]: the child lays out on a canvas
+/// 1 / zoom times the screen and is scaled down to fit, with the media
+/// query (size, insets, pixel ratio) to match, so text stays sharp and
+/// images decode at the size they are shown.
+class TvZoom extends StatelessWidget {
+  const TvZoom({super.key, required this.child, this.zoom = TvTokens.zoom});
+  final Widget child;
+  final double zoom;
+
+  @override
+  Widget build(BuildContext context) {
+    if (zoom == 1) return child;
+    final media = MediaQuery.of(context);
+    final size = media.size / zoom;
+    return FittedBox(
+        fit: BoxFit.fill,
+        alignment: Alignment.topLeft,
+        child: SizedBox.fromSize(
+            size: size,
+            child: MediaQuery(
+                data: media.copyWith(
+                    size: size,
+                    devicePixelRatio: media.devicePixelRatio * zoom,
+                    padding: media.padding / zoom,
+                    viewPadding: media.viewPadding / zoom,
+                    viewInsets: media.viewInsets / zoom,
+                    systemGestureInsets: media.systemGestureInsets / zoom),
+                child: child)));
+  }
 }
 
 /// Opens the focused item's actions: Menu, gamepad Y, or a long select.
