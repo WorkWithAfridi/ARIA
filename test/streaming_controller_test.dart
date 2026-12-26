@@ -47,6 +47,7 @@ class _FakeEngine implements AudioEngine {
   final _snapshots = StreamController<PlaybackSnapshot>.broadcast();
   final stops = <int>[];
   final Set<int> failGenerations = {};
+  final Set<int> outputFailGenerations = {};
 
   @override
   Stream<PlaybackSnapshot> get snapshots => _snapshots.stream;
@@ -59,6 +60,14 @@ class _FakeEngine implements AudioEngine {
     required int generation,
   }) async {
     playCalls++;
+    if (outputFailGenerations.contains(generation)) {
+      _snapshots.add(PlaybackSnapshot(
+          generation: generation,
+          status: PlaybackStatus.error,
+          error: 'No audio output',
+          outputUnavailable: true));
+      return;
+    }
     if (failGenerations.contains(generation)) {
       _snapshots.add(
         PlaybackSnapshot(
@@ -159,6 +168,22 @@ void main() {
     expect(controller.current.error, isNull);
     controller.dispose();
     await engine.dispose();
+  });
+
+  test('an audio output failure neither re-resolves nor retries', () async {
+    final resolver = _CountingResolver();
+    final engine = _FakeEngine()..outputFailGenerations.add(1);
+    final controller = StreamingPlaybackController(resolver, engine);
+    addTearDown(engine.dispose);
+    addTearDown(controller.dispose);
+
+    await controller.play(_trackA);
+    await _flush();
+
+    expect(resolver.calls, 1);
+    expect(engine.playCalls, 1);
+    expect(controller.current.status, PlaybackStatus.error);
+    expect(controller.current.error, 'No audio output');
   });
 
   test('an exhausted resolver reports failure without repeating resolution',

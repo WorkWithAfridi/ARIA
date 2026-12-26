@@ -18,7 +18,11 @@ class MpvAudioEngine
         AudioDeviceAudioEngine,
         VolumeAudioEngine,
         ExclusiveAudioEngine {
-  MpvAudioEngine({Stream<AudioOutputDevice>? outputs, mk.Player? player}) {
+  MpvAudioEngine(
+      {Stream<AudioOutputDevice>? outputs,
+      mk.Player? player,
+      bool? silentOutputAllowed})
+      : _silentOutputAllowed = silentOutputAllowed ?? _inSimulator {
     _player = player ??
         mk.Player(
             configuration: const mk.PlayerConfiguration(
@@ -43,9 +47,12 @@ class MpvAudioEngine
     _subscriptions.add(_player.stream.playlist.listen(_onPlaylist));
     _subscriptions.add(_player.stream.completed.listen(_onCompleted));
     _subscriptions.add(_player.stream.error.listen((error) {
-      if (!_closed && _active && error.isNotEmpty) {
-        _advance(_operation, _position, StateError(error));
+      if (_closed || !_active || error.isEmpty) return;
+      if (isOutputError(error)) {
+        _failOutput();
+        return;
       }
+      _advance(_operation, _position, StateError(error));
     }));
   }
 
@@ -101,6 +108,42 @@ class MpvAudioEngine
     } catch (_) {
       // The defaults still play; gapless just becomes a short gap.
     }
+    try {
+      // Without an output libmpv ends the file, which looks exactly like a
+      // broken stream and burns every source and provider. Falling back to
+      // `null` keeps the file open so the output failure can be told apart
+      // (and reported) here; the app never plays silently on purpose.
+      await native.setProperty('audio-fallback-to-null', 'yes');
+      await native.observeProperty('current-ao', _onOutput);
+    } catch (_) {
+      // Older libmpv: output errors still arrive on the error stream.
+    }
+  }
+
+  /// The iOS simulator's libmpv has no `audiounit` driver at all, so it can
+  /// only play silently; a device that refuses its output still fails.
+  final bool _silentOutputAllowed;
+
+  static bool get _inSimulator {
+    try {
+      // Simulator apps run from the host's CoreSimulator folder; Dart sees
+      // no SIMULATOR_* environment on iOS.
+      return io.Platform.resolvedExecutable.contains('/CoreSimulator/Devices/');
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<void> _onOutput(String output) async {
+    if (output != 'null' || _closed || !_active || _silentOutputAllowed) {
+      return;
+    }
+    final native = _player.platform;
+    if (native is! mk.NativePlayer) return;
+    // A configured `null` (tests, the simulator check) is not a failure.
+    final configured = await native.getProperty('ao');
+    if (configured.split(',').map((e) => e.trim()).contains('null')) return;
+    if (!_closed && _active) _failOutput();
   }
 
   @override
@@ -177,7 +220,39 @@ class MpvAudioEngine
       position: _position,
       duration: _duration,
       error: error ?? _error,
+      outputUnavailable: _outputFailed,
     ));
+  }
+
+  /// libmpv could not open the audio output (on iOS: the audio session was
+  /// refused, or the simulator's libmpv has no `audiounit`). media_kit
+  /// reports it on the same error stream as a broken stream.
+  static bool isOutputError(String error) =>
+      error.contains('Could not open/initialize audio device');
+
+  static const outputUnavailableMessage =
+      'No audio output is available. Close other apps that use audio and '
+      'try again.';
+
+  bool _outputFailed = false;
+
+  /// Every source would fail the same way, so none is tried or reported.
+  void _failOutput() {
+    ++_operation;
+    _endTimer?.cancel();
+    _cancelWatchdog();
+    _active = false;
+    _loading = false;
+    _nextSource = null;
+    _nextGeneration = null;
+    _status = PlaybackStatus.error;
+    _error = outputUnavailableMessage;
+    _outputFailed = true;
+    _emit();
+    unawaited(_player
+        .stop()
+        .timeout(const Duration(seconds: 5))
+        .catchError((Object _) {}));
   }
 
   // --- player events ------------------------------------------------------
@@ -386,6 +461,7 @@ class MpvAudioEngine
     _position = position;
     _duration = null;
     _error = null;
+    _outputFailed = false;
     _active = true;
     _loading = false;
     _status = PlaybackStatus.loading;
@@ -560,6 +636,7 @@ class MpvAudioEngine
     _position = Duration.zero;
     _duration = null;
     _error = null;
+    _outputFailed = false;
     _status = PlaybackStatus.idle;
     _setEqStatus(EqualizerProcessingStatus.idle);
     _emit();

@@ -1741,7 +1741,10 @@ List<TrackAction> trackActions(
       }),
     if (s.downloaded.contains(song.id) && !song.isLocal)
       action('Share audio file', () => s.downloads.share(song.id)),
-    if (!song.isLocal)
+    // Without downloads here only an existing file can still be removed.
+    if (!song.isLocal &&
+        (Features.current.has(Feature.downloads) ||
+            s.downloaded.contains(song.id)))
       action(
           s.downloading.containsKey(song.id)
               ? 'Cancel download'

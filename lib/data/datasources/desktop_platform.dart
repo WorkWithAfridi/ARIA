@@ -155,7 +155,26 @@ class DesktopPaths {
 
   static String home([Map<String, String>? environment]) {
     final env = environment ?? io.Platform.environment;
-    return env['USERPROFILE'] ?? env['HOME'] ?? '.';
+    return env['USERPROFILE'] ??
+        env['HOME'] ??
+        (environment == null ? sandboxHome() : null) ??
+        '.';
+  }
+
+  /// The app's container when the process has no environment: Dart on iOS
+  /// sees none and runs in `/`, but its temporary folder is always
+  /// `<container>/tmp`.
+  static String? sandboxHome() {
+    try {
+      final temp = io.Directory.systemTemp;
+      final parent = temp.parent.path;
+      return temp.path.endsWith('${io.Platform.pathSeparator}tmp') &&
+              parent != io.Platform.pathSeparator
+          ? parent
+          : null;
+    } catch (_) {
+      return null;
+    }
   }
 
   /// Rebuildable app data (sidecar cache, update downloads).
@@ -167,7 +186,8 @@ class DesktopPaths {
     final sep = io.Platform.pathSeparator;
     final local = env['LOCALAPPDATA'];
     if (local != null && local.isNotEmpty) return '$local${sep}ARIA';
-    final user = env['HOME'];
+    final user =
+        env['HOME'] ?? (environment == null ? sandboxHome() : null);
     if (user != null && user.isNotEmpty) {
       final support = '$user${sep}Library${sep}Application Support';
       if (exists(support)) return '$support${sep}ARIA';

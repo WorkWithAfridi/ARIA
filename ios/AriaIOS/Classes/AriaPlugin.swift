@@ -8,6 +8,7 @@ import UIKit
 /// - `aria/desktop`: the subset of the desktop host contract iOS needs
 ///   (`media` → Now Playing; `button`/`seek` ← remote commands), so the Dart
 ///   client `DesktopPlatform` and `WindowsIntegration` are shared.
+/// - `aria/downloads`: background transfers ([DownloadController]).
 public final class AriaPlugin: NSObject {
   private static var instances: [AriaPlugin] = []
 
@@ -17,6 +18,7 @@ public final class AriaPlugin: NSObject {
   private init(messenger: FlutterBinaryMessenger) {
     catalog = CatalogBridge(messenger: messenger)
     host = AriaHost(messenger: messenger)
+    DownloadController.shared.attach(messenger: messenger)
     super.init()
   }
 

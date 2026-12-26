@@ -918,7 +918,8 @@ class _CollectionPageState extends State<CollectionPage> {
                                     done('Added ${chosen.length} to the queue');
                                   },
                             child: const Text('Add to queue')),
-                        if (!s.offline)
+                        if (!s.offline &&
+                            Features.current.has(Feature.downloads))
                           TextButton(
                               onPressed: none
                                   ? null
@@ -1394,7 +1395,9 @@ class _CollectionPageState extends State<CollectionPage> {
                               ? () =>
                                   s.library.removeSavedCollection(kind, saveId!)
                               : null,
-                          onDownload: (kind == 'Album' || kind == 'Playlist')
+                          onDownload: (kind == 'Album' ||
+                                      kind == 'Playlist') &&
+                                  Features.current.has(Feature.downloads)
                               ? _downloadCollection
                               : null,
                           onCopy: (kind == 'Album' || kind == 'Playlist') &&

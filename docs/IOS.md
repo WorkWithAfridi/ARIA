@@ -30,8 +30,8 @@ verified · **—** = not started.
 | PoTokens (WKWebView BotGuard) | — | clients that need no token are used meanwhile |
 | SABR | — | JVM-only today (`java.io` streams) |
 | Equalizer, AutoEQ, audio quality | Impl | `parametricEq`, `headphoneCorrection`, `audioQuality` stable (2026-12-26), not yet checked on a device; libmpv has `equalizer` only, so the 31-band peak rendering |
-| Local files | Impl | `filesAppLibrary`, stable, not yet checked on a device: the Documents folder in the Files app (docs/AUDIO_HIFI.md H4c) |
-| Downloads | — | |
+| Local files | Impl | `filesAppLibrary`, stable, not yet checked on a device: the Documents folder in the Files app (docs/AUDIO_HIFI.md H4c). Before Downloads D0 it read `/Documents`, not the app's |
+| Downloads | Sim | `downloads` + `containerDownloads` stable (2026-12-26, before the device checks): originals in the app container through a background `URLSession`, not in iCloud backup; see [Downloads](#downloads) |
 | Explore previews | Device | `pooledPreview` + `exclusiveAudioOutput`: libmpv pool, one output at a time |
 | Widgets, App Intents, CarPlay | — | |
 | Release IPA | Build | `tool/build_ios.sh` builds it, `tool/release_ios.sh` adds it to a published release from a Mac; `ios.yml` builds it as a check. Sideload of a release IPA pending |
@@ -119,6 +119,18 @@ Flutter UI and view models (unchanged)
   new one. The main player is a single libmpv instance and is unaffected,
   but anything that adds a second sounding libmpv player must follow the
   same rule.
+- **An output failure is not a stream failure.** When libmpv cannot open
+  `audiounit` (always in the simulator; on a device when iOS refuses the
+  session), it logs "Could not open/initialize audio device" and ends the
+  file. `MpvAudioEngine` took that for a broken stream: it failed every
+  candidate, then every provider ("Trying Built-in…"), cooling each one
+  down, and playback died within a second or two. The engine now sets
+  `audio-fallback-to-null` and watches `current-ao`; landing on `null`
+  (unless `ao` asked for it) stops with one "No audio output" error that
+  `StreamingPlaybackController` neither retries nor blames on a provider.
+  In the simulator (executable under `CoreSimulator/Devices`, since Dart
+  sees no `SIMULATOR_*` environment on iOS) the `null` fallback is
+  accepted, so the app plays silently there instead of failing.
 - **No PoTokens yet.** The extractor uses clients that need none (`VISIONOS`
   worked in testing). Port the macOS WKWebView BotGuard relay next.
 - **No SABR.** `SabrInputStream` uses `java.io`/`RandomAccessFile`.
@@ -143,6 +155,13 @@ flutter test integration_test/ios_playback_test.dart -d <simulator>
 ```
 
 Run step 1 again after any change under `native/core`.
+
+Step 1 must come before the first `pod install` (which any `flutter build ios`
+runs). CocoaPods links `AriaCore.xcframework` only if it exists at install
+time, so the `AriaIOS` podspec refuses to install without it. If `ios/Pods`
+was generated earlier without the framework, the build fails in Xcode with
+"Unable to resolve module dependency: 'AriaCore'". Run step 1, then
+`cd ios && pod install`.
 
 `flutter test integration_test/...` rewrites the git-ignored
 `ios/Flutter/Generated.xcconfig` to point at a temporary test entry
@@ -187,7 +206,63 @@ an iPhone; `test/platform_features_test.dart` pins the iOS set.
 | 2026-12-23 | iPhone 17 Pro simulator | `ios_preview_test.dart` (hand-over) | Pass. 3 parked clips on `null`/no output; playing clip holds the real output (`pcm` in the simulator), the previous one drops to `null` first |
 | 2026-12-23 | iPhone (user) | Explore after `pooledPreview` | Clips stopped after 1–2 s: parked libmpv outputs reconfiguring the shared session; fixed by `exclusiveAudioOutput`, device re-check pending |
 | 2026-12-23 | iPhone (user) | playback and Explore after `exclusiveAudioOutput` | Working; iOS flags promoted to `stable` |
+| 2026-12-26 | iPhone 18 Pro simulator, iOS 27.3 | app engine (default `ao`) | Before: "Could not open/initialize audio device" failed every source and provider in ~0.5 s. After: one "No audio output" error at 0.8 s, no re-resolve. `ios_playback_test.dart` passes; some runs stop on a song the core cannot resolve (resolution, unrelated) |
+| 2026-12-26 | iPhone 18 Pro simulator, iOS 27.3 | app engine, simulator `null` fallback | Plays (silently): position advances 1 → 9 s over 10 s, no error |
+| 2026-12-26 | iPhone 16 Pro (user), iOS 27.2.1, USB | `flutter run --profile` with the output fix | Playback works. A debug launch stayed on a white screen (LLDB never attached); profile starts without it |
+| 2026-12-26 | iPhone 18 Pro simulator, iOS 27.3 | Downloads D1 through `MusicSession` | Pass. "Get Lucky" saved in 1.5 s, 6.2 MB `.webm` in `Library/Application Support/ARIA/Downloads`; offline mode plays it from the file |
+| 2026-12-26 | iPhone 18 Pro simulator, iOS 27.3 | Downloads D2 (background `URLSession`) | Pass. "Around the World" 8.9 MB `.webm` in 2.6 s (4 MB ranges), no `.part` left; offline play; cancel mid-download leaves no file; folder has `com.apple.metadata:com_apple_backup_excludeItem` |
 | 2026-12-23 | macOS host | desktop sidecar tests, Android `compileDebugKotlin` | Pass (13/13) after the `CoreRuntime` refactor |
+
+## Downloads
+
+Research (2026-12-26):
+
+- **Reuse the desktop downloader.** `DesktopDownloads` is plain Dart: 4 MB
+  range requests (whole-file requests are throttled to playback speed),
+  progress, cancellation. With no ffmpeg it keeps the stream as it came
+  (`.webm` Opus or `.m4a` AAC). iOS cannot start processes, so that path is
+  the iOS one; libmpv plays both, through `LocalPlaybackResolver` as
+  `file://` URIs. No MP3: there is no encoder on the device.
+- **Dart sees no environment on iOS** (no `HOME`) and runs in `/`, so
+  `DesktopPaths.home()` was `.` and `FilesAppLocalLibrary` looked in
+  `/Documents`. `Directory.systemTemp` is always `<container>/tmp`.
+- **The container moves.** Every install or update (sideloads included)
+  gives the app a new `Data/Application/<UUID>` folder, so stored absolute
+  paths go stale. Saved files are re-rooted by name into today's folder.
+- **Where.** `Library/Application Support/ARIA/Downloads`: private to the
+  app, not in the Files app and not in the local library scan (both read
+  `Documents`), so nothing is listed twice. "Share audio file" opens the
+  share sheet (save to Files, AirDrop).
+- **Background.** Dart runs only while the app runs. iOS keeps ARIA running
+  while music plays (`audio` background mode); otherwise it suspends the
+  app about 30 s after leaving it. A transfer survives that only in a
+  background `URLSession`, so since D2 the host fetches
+  (`DownloadController.swift`) and Dart keeps naming and managing files
+  (`IosDownloads`). The session continues the song in flight while ARIA is
+  suspended or ended (its job state is in `UserDefaults`, and iOS relaunches
+  the app in the background to save each chunk). The next songs of a queue
+  start when ARIA runs again, because each needs a fresh stream from the
+  core; with music playing they keep going.
+- **Range size.** The stream servers throttle large ranges as well as whole
+  files: an 8.9 MB song took 34 s in 8 MB ranges and 1.8 s in 4 MB ones
+  (simulator, 2026-12-26). The host asks for 4 MB, like the desktop.
+- **Backup.** Downloads can be fetched again and would fill the listener's
+  iCloud storage, so the folder carries `isExcludedFromBackup`, which covers
+  everything in it (set on every start and before each download).
+- **Wi-Fi only and storage.** Each request sets `allowsCellularAccess`, so
+  with "Wi-Fi downloads only" a transfer waits for Wi-Fi instead of failing.
+  After the first range the total size is known; a song that would leave
+  less than 200 MB free fails with a clear message.
+- **Ended mid-download.** A transfer that finishes while no Dart call waits
+  is kept in `recovered` and adopted when the downloads restore at the next
+  start (`DownloadsGateway.recovered`).
+
+| Phase | What | State |
+| --- | --- | --- |
+| D0 | `DesktopPaths.home()`/`appData()` fall back to the container (`systemTemp`'s parent) when there is no environment; fixes Local files too | Done |
+| D1 | `downloads` + `containerDownloads` (preview, iOS only): the Dart downloader into the container, original only; `DownloadsGateway.locate` re-roots moved files on restore and on play; every Download action checks `Feature.downloads`; `reveal` on `aria/desktop` is the share sheet | Done, simulator checked |
+| D2 | Background `URLSession` transfers in 4 MB ranges through the host (`DownloadController.swift`, channel `aria/downloads`: `download`, `cancel`, `recovered`, `progress`), saved job state, relaunch hook in `AppDelegate`; Downloads folder out of iCloud backup; "Wi-Fi downloads only" via `allowsCellularAccess`; low-storage error | Done, simulator checked |
+| D3 | Device checks: download; lock or leave the app mid-song (it finishes); swipe ARIA away mid-song (it finishes and appears at the next start); Wi-Fi only on cellular (waits); offline play; share; reinstall keeps files | Promoted to `stable` on 2026-12-26 before these checks; checks open |
 
 ## Remaining milestones
 
@@ -200,8 +275,7 @@ an iPhone; `test/platform_features_test.dart` pins the iOS set.
    libmpv through a loopback server bound to `127.0.0.1`.
 5. **Equalizer**: expose the peak `equalizer` rendering; a fuller chain needs a
    custom libmpv/FFmpeg build.
-6. **Downloads**: original-format files in the app container, background
-   `URLSession`; MP3 off on iOS.
+6. **Downloads**: D0–D1 built, D2–D3 open; see [Downloads](#downloads).
 7. **UI**: safe areas, iPad layouts, haptics, Dynamic Type.
 8. **Release**: first `tool/release_ios.sh` upload; sideload a release IPA;
    optional AltStore/SideStore source JSON.
