@@ -92,3 +92,14 @@ to keep tab switches responsive.
 The `desktopCompact` scale (DESKTOP_COMPACT.md) keeps its sizes and radii;
 Studio supplies its colours, fonts and states. **Why:** a density change on
 desktop is a separate product decision.
+
+## D13 — Monochrome demo covers; onboarding wall on the welcome only
+
+The 12 bundled covers (`assets/artwork`, drawn by `tool/demo_covers.py`)
+are ink, paper and neutral greys with one geometric motif each, full-bleed
+and without text. They replace the first Stillwave set (flat colour
+shapes with baked-in titles). Onboarding shows the cover wall behind the
+welcome step only; the artist picker and the building state sit on the
+canvas. **Why:** a blurred colour wall tinted a black-and-white app (D5,
+D6) and lowered the contrast of the artist names. Demo song `color`
+values stay as data.
