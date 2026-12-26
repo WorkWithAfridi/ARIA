@@ -14,6 +14,72 @@ Planned 2026-12-26 from a review of the Android build (Pixel 10 Pro
 emulator). When this revision and the older sections below disagree, this
 revision wins.
 
+### Status (built 2026-12-26)
+
+O5–O8 are built. The plan below stands except where this list says
+otherwise.
+
+- **Flow.**
+  - `IntroStep` is `welcome, taste`; `IntroViewModel.pages` is 2.
+  - The taste step's primary action is "Build my home" (key
+    `intro-taste-continue`) and calls `finish`.
+  - `continueWithoutPicks` and `useRestoredTaste` (restore, and import
+    with `limit: 8`) now finish straight away.
+  - The tour and setup widgets are deleted.
+  - `finish` waits at most 10 s for seeding.
+  - The welcome shows "Import a playlist" when `Feature.spotifyImport` is
+    on and the repository is online, so not in demo mode.
+- **Chart.**
+  - The core method is `chartArtists` (`ChartArtists.kt` parses the
+    response; `AriaCore.loadChartArtists` posts the requests).
+  - The Dart side has `ChartArtistsRepository` / `ChartArtists`, and
+    `CatalogPlatform.chartArtists`.
+  - The market order is Global, then the device's country, then US, GB,
+    BR, KR, NG without repeats. So the listener's own market is always
+    second in the blend.
+  - `IntroViewModel.blendChartArtists` keeps 36 artists, and `countryChip`
+    hides the country chip for an unlisted country or one that returned
+    Global.
+- **Cache.**
+  - **Deviation:** the cache is its own preferences key,
+    `aria.chartArtists`, not a field in the `aria` snapshot. Like
+    `intro_version`, it is onboarding state that the session never needs.
+  - Entries are reused for 24 h. A cache that lacks the current country's
+    market is refetched.
+- **Prefetch.** `IntroFlow.initState` calls `loadGenres()`, so the chart
+  loads while the welcome is on screen.
+- **Genres.**
+  - Genre chips load on tap, through an Artists search for
+    "‹genre› artists". The genre page's own artist links fill in when
+    fewer than 6 come back.
+  - `_artistsFromSongs` is used only in demo mode and offline.
+- **Covers.**
+  - `tool/demo_covers.py` draws the new `assets/artwork` set (needs
+    Pillow).
+  - `_IntroBackdrop` has a fixed blur of 3 and is shown only on the
+    welcome. An `AnimatedSwitcher` fades it out on the other steps.
+  - Recorded as D13 in `design/DESIGN_DECISIONS.md`.
+- **Notifications.**
+  - `MusicSession.download` asks once, when the first download starts
+    (snapshot flag `notificationsAsked`), and only if the status is
+    `denied`.
+  - **Deviation:** there is no extra priming line. Tapping Download is the
+    context, and the system dialog is the whole ask.
+- **What's new v2.**
+  - `whatsNewVersion = 2`; `whatsNewRows()` builds the rows per flag. It
+    keeps a closing Explore row, because the sheet's action is "Try
+    Explore".
+  - `intro_version = 5`.
+- **Verified.**
+  - `onboarding_test` passes: 26 tests, including the blend, the country
+    chip, the cache and the two-step widget flow.
+  - `ChartArtistsTest` passes in the sidecar build.
+  - A live sidecar call returned 40 artists for each of ZZ, US, GB, BR, KR
+    and NG, plus 69 countries.
+  - Screenshots of the welcome and taste steps were reviewed in both
+    themes.
+  - **Not run:** an Android device or emulator, and iOS.
+
 ### What is wrong today
 
 1. **It is too long.**

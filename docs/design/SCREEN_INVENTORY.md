@@ -12,8 +12,8 @@ reviewed (`flutter test test/screen_audit_test.dart --dart-define=CAPTURE_UI=tru
 | Screen / component | Source | Before | Studio changes | Status | Verified |
 | --- | --- | --- | --- | --- | --- |
 | Splash | `intro/intro_view.dart` `SplashPage` | Artwork backdrop, wordmark | Theme type, monochrome surfaces | Migrated | Audit |
-| Onboarding welcome / tour / taste / setup / building | `intro_view.dart` `IntroFlow` + steps | Accent icons and progress | Foreground icons and progress, Inter/Manrope roles, Artwork ambience copy | Migrated | Audit (welcome), Tests (`onboarding_test`) |
-| What's new | `intro_view.dart` `showWhatsNew` | Sheet | Sheet theme | Migrated | Source |
+| Onboarding welcome / taste / building | `intro_view.dart` `IntroFlow` + steps | Accent icons and progress; four steps on a coloured cover wall | Two steps; monochrome cover wall on the welcome only (D13); Trending worldwide and Top in ‹country› chips; artist tiles show portraits or initials | Migrated | Audit (welcome), Tests (`onboarding_test`) |
+| What's new | `intro_view.dart` `showWhatsNew` | Sheet | Sheet theme; v2 rows per platform flag (`whatsNewRows`) | Migrated | Source, Tests (`onboarding_test`) |
 | Explore hint | `intro_view.dart` `ExploreHint` | Accent sparkle | Foreground | Inherits | Source |
 | Shell (tabs, bar, rail) | `app/app.dart` `Shell`, `AppNavigation` | Blurred artwork behind every tab, accent indicator | Canvas shell, filled selected glyphs, ink indicator | Migrated | Audit |
 | Home | `home/home_view.dart` `HomePage` | Artwork-coloured tiles and card, pink accents | Neutral quick picks, quiet curated wash, ink actions, 32 rhythm | Migrated | Audit, Tests |

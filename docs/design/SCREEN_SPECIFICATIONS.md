@@ -126,10 +126,14 @@ instant state changes.
 ## Onboarding
 
 - **Goal:** first launch to first song.
-- **Routes:** `IntroFlow` (welcome, tour, taste, setup, building).
+- **Routes:** `IntroFlow` (welcome, taste, building).
 - **Contract:** `IntroViewModel`; see [ONBOARDING.md](../ONBOARDING.md).
-- **Layout:** centred column, H1 title, Body copy, single ink Continue,
-  text Skip, step indicator (foreground dots).
-- **States:** per step; taste picker empty/selected/searching; building
-  progress.
+- **Layout:** centred column, H1 title, Body copy, one ink primary action
+  per step (Get started; Build my home), text Import a playlist and Restore
+  a backup on the welcome, two-segment step bar on the taste step. The
+  monochrome cover wall sits behind the welcome only; the taste and
+  building steps are on the canvas (D13).
+- **States:** taste picker chips (Trending worldwide, Top in ‹country›,
+  genres), artist grid with portraits or initials (never song covers),
+  selected/searching/offline; building progress.
 - **Acceptance:** audit `intro`; `onboarding_test`.

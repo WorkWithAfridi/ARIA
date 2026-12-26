@@ -39,6 +39,16 @@ At baseline `8779326` and now: `accessibility_test` (3), `collection_design_test
 `quick_picks_test` (2), `remote_artwork_test` (2), `state_test` (2),
 `widget_test` (2). Most share the pending-timer invariant in demo mode.
 
+## Onboarding revision (2026-12-26)
+
+| Check | Result |
+| --- | --- |
+| Demo covers | Redrawn in ink, paper and greys by `tool/demo_covers.py` (D13) |
+| Welcome capture (`--dart-define=CAPTURE_UI=true`, phone, both themes) | Reviewed: monochrome wall, three current lines |
+| Taste step (temporary capture with a fake chart, both themes) | Reviewed: plain canvas, Trending worldwide / Top in ‹country› chips, initials for missing portraits, footer side by side at 390 dp and stacked at 320 dp with 1.6× text |
+| `onboarding_test`, `cubit_motion_test` intro tests | Pass |
+| Device | Not run |
+
 ## Runtime verification
 
 "Audit" in the inventory means rendered by the widget-test harness at
