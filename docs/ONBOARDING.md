@@ -8,10 +8,288 @@ Read [DESIGN_SYSTEM.md](design/DESIGN_SYSTEM.md) first; every screen here follow
 Taste seeding feeds [HOME_RECOMMENDATIONS.md](HOME_RECOMMENDATIONS.md) and
 [EXPLORE.md](EXPLORE.md).
 
+## Revision 2 (O5–O8): shorter, current, worldwide
+
+Planned 2026-12-26 from a review of the Android build (Pixel 10 Pro
+emulator). When this revision and the older sections below disagree, this
+revision wins.
+
+### What is wrong today
+
+1. **It is too long.**
+   - The flow is welcome → tour → taste → setup → building: four screens and
+     a wait before Home.
+   - The tour is eight rows that nobody needs before their first song.
+   - Setup asks about defaults that are already right: theme follows the
+     system, quality is automatic, Wi-Fi-only is on.
+   - The notification prompt fires before there is any download to show
+     progress for.
+2. **The picker always opens on "African".**
+   - `IntroViewModel.loadGenres` takes the provider's "Genres" group, which
+     is sorted A–Z (African, Arabic, Bengali, Bhojpuri…).
+   - It then calls `selectGenre(tiles.first)`, so every listener everywhere
+     starts on African music.
+3. **The artist circles show song covers, not artists.**
+   - Genre pages are mostly songs and playlists.
+   - `selectGenre` turns songs into artists with `_artistsFromSongs`, which
+     keeps the song as `SearchHit.song`.
+   - `_ArtistTile` falls back to `Art(song: …)`, so the circles are cropped
+     album and video thumbnails.
+4. **The covers belong to an older theme.**
+   - The wall behind every step uses the 12 bundled `assets/artwork` covers.
+     These are from the first Stillwave commit (2026-12-16): flat
+     brown/blue/orange shapes with their titles baked into the image.
+   - Blurred behind the taste grid, they tint a monochrome app in colour,
+     which breaks D5/D6 in `design/DESIGN_DECISIONS.md` (the shell is black
+     and white; artwork colour only on Now Playing, headers and Explore).
+     They also lower the contrast of the artist names.
+5. **The copy is out of date.** The welcome, tour and What's new (v1) copy
+   predate these features:
+   - playlist import from Spotify, YouTube and YouTube Music (stable on
+     every platform);
+   - the parametric equalizer and headphone correction (it still says
+     "10-band");
+   - music files on the device (preview);
+   - backup sources and "Try another source" (preview);
+   - Discord on desktop.
+
+   What's new v1 still announces the old navigation change.
+
+### Research
+
+- **YouTube Music charts have a worldwide artist list.** Probed live on
+  2026-12-26 with an anonymous `browse` of `FEmusic_charts`:
+  - The page has two shelves: "Video charts" and **"Top artists"**.
+  - With no country selected it returns **Global**: 40 artists, each with a
+    circle-cropped portrait (`MUSIC_THUMBNAIL_CROP_CIRCLE`, an `lh3` URL
+    that resizes like other artwork) and a subscriber count.
+  - The country menu lists Global plus 68 countries.
+  - `formData: {selectedValues: ["GB"]}` returns that country's list (GB:
+    Eminem, Mariah Carey, Ariana Grande, Drake, The Weeknd…).
+  - A country that isn't listed (BD) silently returns Global.
+- **"Global" alone still reads as regional.** The chart is ranked by
+  YouTube views, so the global top 12 was mostly Indian and Latin artists
+  (Alka Yagnik, Arijit Singh, Udit Narayan, Shreya Ghoshal, Fuerza Regida,
+  Kumar Sanu, Anuel AA, Bad Bunny…). A "worldwide" row that feels
+  worldwide needs a blend of several markets.
+- **What we have today:**
+  - InnerTubeX's `charts(params)` is
+    `browsePage("FEmusic_charts", params)`. It has no `formData`, so it can
+    only fetch Global.
+  - The core's `loadHome` keeps only chart shelves that contain songs, so
+    the artist shelf is dropped today.
+  - The core already holds a ktor `httpClient`, so a direct charts POST
+    with `formData` is a small addition that runs wherever the core does
+    (Android, the desktop sidecar, iOS).
+- **Shorter is better.** The research in §2 still holds: aim for under
+  60 s, value first, ask only what changes the first screen.
+  - Taste is the only question that changes Home; everything in setup can
+    wait.
+  - Spotify and Apple Music both open on popular artists in your market,
+    not on a genre.
+  - Ask for notifications in context: Android recommends prompting when the
+    feature that needs them is used
+    ([Android docs](https://developer.android.com/develop/ui/views/notifications/notification-permission#best-practices)).
+- **Import beats questions** (Anghami, §2). Playlist import now exists and is
+  stable, so a listener arriving from Spotify can skip the picker entirely.
+
+### The new flow: two steps and a short wait
+
+```
+Splash → Welcome → Your artists → Building (≤ 10 s) → Home
+```
+
+Someone who taps Get started, picks three artists and taps Build my home
+makes five taps and reaches Home in about 20 s.
+
+**Step 1. Welcome**
+- `BrandIcon` and the wordmark on the new monochrome wall (see O7).
+- The title stays "All your music. Tuned to you."
+- Three current lines, each behind its feature flag:
+  - `music-notes`: "Millions of songs, no account needed"
+  - `sparkle`: "Learns your taste on this device"
+  - `queue`: "Bring your playlists from Spotify or
+    YouTube". With `localLibrary`, it becomes "…and play your own music
+    files".
+- Actions:
+  - `FilledButton.icon` "Get started";
+  - `TextButton.icon` "Import a playlist" (new; opens the existing import
+    sheet; when it finishes, its songs become the taste seeds and the flow
+    goes straight to building);
+  - `TextButton.icon` "Restore a backup" (as today; Android and desktop
+    backup only).
+- The chart request starts here in the background, so the grid is ready
+  when they tap Get started.
+
+**Step 2. Your artists** (needs at least one pick or "Continue without
+picks", as today)
+- Title "Pick a few artists you love". Subtitle "Three or more works best."
+- Search field as today (artists first, then songs).
+- **Chips, in this order:**
+  1. **Trending worldwide** (selected by default). The blended chart list
+     described below.
+  2. **Top in ‹country›**. Only when the device locale's country is one of
+     the chart countries and differs from Global. The country comes from
+     `PlatformDispatcher.instance.locale.countryCode`; that is a locale,
+     not a platform check, so the Features guard does not apply.
+  3. The provider's genres, in the provider's order, after these two.
+     Nothing loads until one is tapped.
+- **Artist tiles always show the artist.**
+  - Chart chips use the chart portraits.
+  - Genre chips get their artists from an Artists search for
+    "‹genre› artists" (`TypedMusicSearchRepository.searchItems(…,
+    'Artists')`), which returns portraits, instead of `_artistsFromSongs`.
+  - A hit with no portrait shows the initial, **never a song cover**. Drop
+    the `Art(song:)` fallback from `_ArtistTile`.
+- Related-artist expansion on pick stays as it is.
+- The "Follow the artists I pick" switch stays.
+- Footer: "3 picked" and `FilledButton.icon` "Build my home". This step now
+  finishes the flow; there is no setup step after it.
+- The grid sits on the plain canvas, with no wall behind it.
+
+**Building**
+- The same checklist, on canvas.
+- The cap drops from 20 s to 10 s; Home fills in as shelves arrive.
+
+**Moved out of the flow**
+- **The tour.** Removed. The Explore hint on Home stays. The tour's rows
+  become What's new v2 (O8) for existing users. A new listener finds each
+  feature where it lives.
+- **Setup.** Removed; the defaults stand:
+  - Theme follows the system and artwork colours stay on, both as today.
+  - The **notification** prompt moves to the first download, with the same
+    one-line priming (`Feature.notificationPermission`).
+  - The widgets row moves to What's new and Settings.
+- The step bar becomes two segments ("Step 1 of 2").
+
+### Trending worldwide: the data
+
+- **Core** (`native/core`, shared by every platform that runs it):
+  - New catalog method `chartArtists(countries: List<String>)`.
+  - For each country it POSTs `browse` with `browseId: FEmusic_charts` and
+    `formData.selectedValues = [country]` through the existing
+    `httpClient`. The context matches InnerTubeX's WEB_REMIX client.
+  - It parses the "Top artists" shelf: id, name, portrait through
+    `officialArtworkUrl()`, and subscribers.
+  - It returns `{country, artists}` per market, plus the chart's country
+    list (code and name), parsed from the response rather than
+    hard-coded.
+  - The requests run in parallel with the usual `REQUEST_TIMEOUT_MS`. A
+    failed market is skipped.
+  - If InnerTubeX gains `formData` support later, switch to it. Offering
+    it upstream is optional.
+- **Blend** (pure Dart, testable):
+  - Markets: Global (`ZZ`), US, GB, BR, KR, NG, plus the device country.
+    That is 6–7 requests, about 40 KB each compressed.
+  - Take the markets in turn, one artist from each, with Global first.
+    Deduplicate by artist id, then by normalised name.
+  - Keep 36.
+  - A market that came back identical to Global (an unlisted country) adds
+    nothing, and deduplication already handles it.
+- **Cache:**
+  - The blend and the device-country list go into the snapshot under
+    `chartArtists` with a timestamp, and are reused for 24 h.
+  - Replay introduction and a second install-day launch are instant.
+  - Old snapshots without the key load unchanged.
+- **Fallbacks:**
+  - Without the core (just_audio-only builds) or after a failure, use the
+    core's existing "popular artists worldwide" Artists search, which Home
+    already runs for "Artists to discover".
+  - Offline: the existing offline state, then "Continue without picks".
+  - Demo mode: the local catalogue's artists, deterministic as today.
+- **Contract:**
+  - New optional repository interface `ChartArtistsRepository`
+    (`chartArtists(countries)`), implemented by `YoutubeMusicRepository`
+    through `CatalogPlatform`. `IntroViewModel` checks for it like it
+    checks for `MoodsRepository`.
+  - Home can later reuse it for a "Trending artists" shelf; that is out of
+    scope here.
+
+### O7. Covers that match ARIA
+
+- **New monochrome set.**
+  - Replace the 12 bundled covers with ink-on-paper designs: geometric
+    rings, stems, waves and grids drawn from the logo's ring-and-stem
+    language, in greys from `StudioPalette` only.
+  - Square, with no baked-in titles (the UI already prints the song name)
+    and no rounded corners in the bitmap (`Art` clips).
+  - Generated by a checked-in `tool/demo_covers.py` next to
+    `tool/brand_icons.py`, so they can be regenerated.
+  - Two tones per cover so the light theme reads too.
+- **Where they appear:**
+  - the welcome wall;
+  - demo mode across the app (the screen-audit screenshots);
+  - placeholders where a provider has no artwork.
+
+  Because demo mode is what the audit captures, the audit images update
+  with this change.
+- **The wall:**
+  - Shown only on the welcome step (and the wide-window collage).
+  - The taste and building steps sit on the canvas, which drops the blur-30
+    pass. The `sharp` switch and the blur tween go.
+  - This replaces the §5 rule "never a plain surface", which predates D5.
+  - The drift stays, and stays static under reduced motion.
+- **Option, not planned:** once a chart blend is cached, the wall could
+  show those portraits in greyscale (`ColorFilter.matrix` with luminance
+  weights). Real faces may feel warmer than shapes, but nothing would show
+  on a first offline launch. Decide after O7.
+
+### O8. Copy and What's new v2
+
+- The welcome lines as above, each guarded by its feature flag.
+- `IntroViewModel.whatsNewVersion` becomes 2, so existing users see the
+  sheet once. It lists:
+  - playlist import;
+  - the new equalizer and headphone correction, behind `parametricEq`;
+  - music files on the device, behind `localLibrary`;
+  - backup sources and "Try another source", behind `providerChain`;
+  - widgets, behind `homeWidgets`;
+  - Discord, behind `discordPresence`.
+
+  Each row shows only where its flag is on. The old navigation line is
+  dropped.
+- `intro_version` becomes 5. `wasCompleted` stays at ≥ 2, so nobody redoes
+  onboarding.
+
+### Phases
+
+| Phase | Size | What | Tests |
+| --- | --- | --- | --- |
+| **O5** Shorter flow | medium | `IntroStep` becomes welcome, taste. Remove `_IntroTour` and `_IntroSetup` from the flow. Notification priming on first download. Import a playlist on welcome. Building cap 10 s. Step bar 1 of 2. | `onboarding_test`: two steps, back, Import path seeds and builds, restore path, permission asked on first download only, `wasCompleted` unchanged |
+| **O6** Trending worldwide | medium | Core `chartArtists` with `formData`. `ChartArtistsRepository` and `CatalogPlatform` method. Blend and 24 h snapshot cache. Chip order: worldwide, your country, genres (lazy). Artist search for genres. No song covers on artist tiles. Prefetch from welcome. | Blend: round-robin, dedupe, unlisted country, missing portraits. View model: default chip, no genre loads before a tap, country chip only for listed countries, cache reuse, fallback search, offline. Core unit test against a saved chart response. Live probe on Android and the sidecar. |
+| **O7** Monochrome covers | small–medium | `tool/demo_covers.py` and a new `assets/artwork` set. Wall on welcome only. Update `DESIGN_SYSTEM`/`SCREEN_SPECIFICATIONS`/`MIGRATION_STATUS`. | Screen audit `intro` in dark and light; reduced motion |
+| **O8** Copy and What's new v2 | small | Welcome lines and the v2 sheet behind flags. | Gate: fresh install never, upgrade once, already seen never. Rows per platform. |
+
+Order: O6 first, because it fixes the most visible problem and doesn't depend
+on the others. Then O5, then O7 and O8 together.
+
+### Guardrails for this revision
+
+- The §7 rules stand: never redo onboarding, never block on the network or a
+  permission, never start playback, and keep demo mode offline and
+  deterministic.
+- The chart requests carry no account or personal data. They are the same
+  anonymous `browse` calls the catalog already makes.
+- Never show an artist with a song or video thumbnail.
+- No artwork colour behind the taste grid.
+
+### Open questions
+
+1. **Worldwide = blend or pure Global?** The plan blends six markets so the
+   first row is not mostly one region. Pure Global is one request and is
+   what YouTube calls worldwide.
+2. **Drop setup entirely?** The plan moves notifications to the first
+   download and trusts the defaults. The alternative is one optional
+   "Theme" row on the taste step.
+3. **Demo covers everywhere or intro only?** The plan replaces them
+   everywhere, which is simpler and matches D6. The cost is an update to
+   the audit images.
+
 ## Status (as built)
 
 O1–O4 are built. Where the build differs from the plan below, this section
-wins.
+wins. Revision 2 above supersedes the step list, the background rule and the
+genre default.
 
 - **Flow.**
   - `IntroFlow` has four steps (`IntroStep`: welcome, tour, taste, setup) and
