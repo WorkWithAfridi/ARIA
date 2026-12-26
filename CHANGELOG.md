@@ -2,6 +2,115 @@
 
 All notable changes to ARIA. Generated from commit messages by [git-cliff](https://git-cliff.org).
 
+## [1.8.0] - 2026-12-26
+
+### Features
+
+- **library:** Play FLAC and other music files on the device (Android preview) ([76a9e4a](https://github.com/WorkWithAfridi/ARIA/commit/76a9e4ac1168c39e2e80861fdead2de22cef2231))
+- **library:** Show album covers for files on the device ([e950c45](https://github.com/WorkWithAfridi/ARIA/commit/e950c45b90eab2516d2f152f01a70637ed33a3d6))
+- **library:** List the albums and artists of files on the device ([bd24659](https://github.com/WorkWithAfridi/ARIA/commit/bd246597d0c7db4d8e840d446834c363dedb705a))
+- **search:** Find files on the device and mark local rows ([29d2d4d](https://github.com/WorkWithAfridi/ARIA/commit/29d2d4da0216bf26ec195775361722f8f2a4ed39))
+- **audio:** Read tags and ReplayGain from local files ([1c5604f](https://github.com/WorkWithAfridi/ARIA/commit/1c5604f66eb360280ef8f3d00a197eae9ab6b6f0))
+- **library:** Local music folders on Windows (preview) ([5dc4034](https://github.com/WorkWithAfridi/ARIA/commit/5dc403437542f69b637e98a28bbaf58d394e59b4))
+- **playback:** Resolve streams through a provider chain with failover ([3e1e6fe](https://github.com/WorkWithAfridi/ARIA/commit/3e1e6fe1a24d0f6ea7223299220fd37736269b6c))
+- **updates:** Stream provider kill switch in update.json ([bf0ee8c](https://github.com/WorkWithAfridi/ARIA/commit/bf0ee8c125d150da3e8a228fa5cb5717da53b1ed))
+- **core:** NewPipeExtractor as a second YouTube engine ([e02ff9a](https://github.com/WorkWithAfridi/ARIA/commit/e02ff9ac13437578b91a96aa7a85551178c0be96))
+- **core:** Top artists from the YouTube Music charts by country ([b70608b](https://github.com/WorkWithAfridi/ARIA/commit/b70608b08e19dfff7ed4c37da9cf546a5e960929))
+- **downloads:** Ask for notifications when the first download starts ([ba04c1c](https://github.com/WorkWithAfridi/ARIA/commit/ba04c1c3fcebc819a551f9cd9d2828dfd97a6618))
+- **onboarding:** Two steps and a Trending worldwide artist picker ([ea8cf15](https://github.com/WorkWithAfridi/ARIA/commit/ea8cf15fca49b4992f8ae53a2b1eeba712153202))
+- **lyrics:** Shift lyrics that run early or late ([61a172f](https://github.com/WorkWithAfridi/ARIA/commit/61a172ffd9cc6fd1e02f257e074348e3c6e540ab))
+- **platform:** Release local files and music sources ([a19a780](https://github.com/WorkWithAfridi/ARIA/commit/a19a7801cddb6be2f2f771e26b427872a2b2cd16))
+- **platform:** Port local files, downloads and audio to macOS and iOS ([d653e3b](https://github.com/WorkWithAfridi/ARIA/commit/d653e3b16b70c02efb7146ae8888626ac14c1596))
+- **platform:** Release the macOS and iOS ports before device checks ([3ae4984](https://github.com/WorkWithAfridi/ARIA/commit/3ae4984bf6d5aa9f5ecb8f42d5ea1cb79d91036c))
+- **lyrics:** Time lyrics per song only ([8ae643f](https://github.com/WorkWithAfridi/ARIA/commit/8ae643ff1fc66a7b60aa196c207354ad92a0c3a7))
+- **player:** Swipe down anywhere on the player to close it ([773c447](https://github.com/WorkWithAfridi/ARIA/commit/773c447d3a645217a6d6034fdab96e0eb4af130a))
+- **artists:** Choose which artist to open when a song credits several ([6db0606](https://github.com/WorkWithAfridi/ARIA/commit/6db06069db089c41de89c1ae686566763dc4fe4a))
+- **ios:** Download songs on iOS, in the background and out of iCloud ([d09712c](https://github.com/WorkWithAfridi/ARIA/commit/d09712cfbb733b115919e8f7e825dd693026f94d))
+- **tv:** TV form factor, flags and device detection ([9cc904c](https://github.com/WorkWithAfridi/ARIA/commit/9cc904c5edbee30628ad29fb842e19aa29a8f577))
+- **tv:** Interface setting and the TvLayout shell choice ([0ff381c](https://github.com/WorkWithAfridi/ARIA/commit/0ff381c921c13b365886769eff1f8adf14a442f4))
+- **tv:** Remote focus system with focus memory and lazy shelves ([7c43883](https://github.com/WorkWithAfridi/ARIA/commit/7c438839bae36f139d7b93286c9b31f1a8edf1f3))
+- **downloads:** Choose the download folder on macOS and Windows ([1324142](https://github.com/WorkWithAfridi/ARIA/commit/132414226528836a78413f431f586b8676f099dc))
+- **platform:** Release the download folder on macOS and Windows ([2e0fc10](https://github.com/WorkWithAfridi/ARIA/commit/2e0fc10f13fa15baa75c886f1d23a72aae8faed8))
+- **tv:** Voice search and screen hold over aria/tv ([24cd532](https://github.com/WorkWithAfridi/ARIA/commit/24cd5326e54f8ce589811f3f929606f43d718164))
+- **tv:** TV shell and screens for the remote ([17a932d](https://github.com/WorkWithAfridi/ARIA/commit/17a932de9ab4d248761fa303f377ffcbb734ebfe))
+- **tv:** Now-playing screensaver from the media session ([b5c7fb0](https://github.com/WorkWithAfridi/ARIA/commit/b5c7fb0476275ba7bf60e2462255d3366a48e348))
+- **tv:** Send searches, playlist links and backups from a phone ([7d1a9d7](https://github.com/WorkWithAfridi/ARIA/commit/7d1a9d7feb86da9750625ea7b61165ffe8350a79))
+- **tv:** Ship the TV interface and remote input as stable ([eca0d9b](https://github.com/WorkWithAfridi/ARIA/commit/eca0d9ba73b9795a5082ab1dea5ee57d428b4e84))
+
+### Bug fixes
+
+- **playback:** Catalog matches must credit the song's artist ([097f0a2](https://github.com/WorkWithAfridi/ARIA/commit/097f0a237261d6239b3044962fd1b67a025caca6))
+- **settings:** Source settings dialog owns its text controllers ([296bf42](https://github.com/WorkWithAfridi/ARIA/commit/296bf42feb66d4d2cbbacbad285beb550438e80f))
+- **android:** Keep rules so release builds pass R8 with NewPipe ([2804dfd](https://github.com/WorkWithAfridi/ARIA/commit/2804dfd558dbaacbf0b75785b8877e7590c57fbd))
+- **windows:** Replace the bundled sidecar on every build ([86b55a6](https://github.com/WorkWithAfridi/ARIA/commit/86b55a6efd35a87a9673c92bdddd79614a3ebb25))
+- **ios:** Refuse pod install without AriaCore.xcframework ([2fd5c6e](https://github.com/WorkWithAfridi/ARIA/commit/2fd5c6e6e3752a1ae80cc2251ab3b592d0477677))
+- **audio:** Tell an audio output failure from a broken stream ([432e1fd](https://github.com/WorkWithAfridi/ARIA/commit/432e1fdeb97f1c956b8621b9f9c983541ff507e4))
+- **ios:** Find the app container when Dart sees no environment ([f07dd69](https://github.com/WorkWithAfridi/ARIA/commit/f07dd696fd64fcc8a81a7766791993f4690d5ef8))
+- **downloads:** Show Download actions only where downloads exist ([757244b](https://github.com/WorkWithAfridi/ARIA/commit/757244b5b0e4dc346091c669839d6f3db0384640))
+- **downloads:** Fall back to the direct stream when sources give none ([fa57eae](https://github.com/WorkWithAfridi/ARIA/commit/fa57eae30c32773447ef2ada896324da3849f7d0))
+- **desktop:** Open the artist from the now playing bar ([ff84bba](https://github.com/WorkWithAfridi/ARIA/commit/ff84bbaf4a34b8650f94bf1fbedafc5f72fb403d))
+- **macos:** Draw the app icon on Apple's grid ([51d17f4](https://github.com/WorkWithAfridi/ARIA/commit/51d17f42f68de6d5f2c05a04b75cc4fcf66ad03b))
+
+### Design
+
+- **settings:** Music sources page and "Try another source" ([3fff175](https://github.com/WorkWithAfridi/ARIA/commit/3fff175afcbb4364649f16a8edf3704ea307a862))
+- **player:** Say which source plays next after one fails ([4a50f30](https://github.com/WorkWithAfridi/ARIA/commit/4a50f30aebb6186bdd93708f33eaf99e0346fb65))
+- **branding:** Monochrome demo covers ([f4c254d](https://github.com/WorkWithAfridi/ARIA/commit/f4c254ddbb7d754c139bc0d389203857cbb401ff))
+- **onboarding:** Drop import and restore from the welcome ([d3697ec](https://github.com/WorkWithAfridi/ARIA/commit/d3697ec59edafaaa62b1afde2faeee4ff1f55645))
+- **player:** Show Start radio on the player screen ([83c8bc3](https://github.com/WorkWithAfridi/ARIA/commit/83c8bc3f61f4157868b26009cb7413128b46ba28))
+- **lyrics:** Put lyrics timing in plain sight on the lyrics screen ([c3ba3e2](https://github.com/WorkWithAfridi/ARIA/commit/c3ba3e2f36092ce0364176ad1abc7103f7b95d89))
+- **player:** Smaller cover and a quiet secondary row with radio ([8884446](https://github.com/WorkWithAfridi/ARIA/commit/88844464b67d43731c731de00d9d83262a0e8048))
+- **mini-player:** Float the mini player as frosted glass above the bar ([080f7ba](https://github.com/WorkWithAfridi/ARIA/commit/080f7baef21f6c87dbbb80fdbf53b7c7c35797f8))
+- **layout:** Run sideways rows edge to edge ([b7b2245](https://github.com/WorkWithAfridi/ARIA/commit/b7b22456681fb76a8a460b8b097565c245e40062))
+- **layout:** Edge-to-edge rows on every platform's frame ([0e41cdd](https://github.com/WorkWithAfridi/ARIA/commit/0e41cdd6d29a5d66fbd858702de7c190a228b024))
+- **dialogs:** One Studio dialog for every popup ([98547fd](https://github.com/WorkWithAfridi/ARIA/commit/98547fdb353869e0eff2ae16d05025a7c0d99cee))
+- **lyrics:** Even padding on the timing button when its label wraps ([d5d7bdf](https://github.com/WorkWithAfridi/ARIA/commit/d5d7bdf182e7cd602e911d6b1109f0a8aa0c047f))
+- **player:** Centred two-column desktop full-screen player ([25f8e78](https://github.com/WorkWithAfridi/ARIA/commit/25f8e7894e175a3b822e16f1b4c550f6d1803943))
+- **tv:** Draw the TV interface at half scale ([afa90a4](https://github.com/WorkWithAfridi/ARIA/commit/afa90a437152b394a38a8258428f23a9aa7c8b62))
+- **tv:** Centre rail icons and keep page headers clear of the chip ([d843917](https://github.com/WorkWithAfridi/ARIA/commit/d8439172eb62701467f92542fc72024336c854e1))
+- **tv:** Show the ARIA wordmark in the open rail ([437f075](https://github.com/WorkWithAfridi/ARIA/commit/437f075927019693ca1782928c086d26db847095))
+
+### Performance
+
+- **tv:** No live blur and a smaller image cache on weak TVs ([d23bb6c](https://github.com/WorkWithAfridi/ARIA/commit/d23bb6c2d07deafc85032d3e93929aa15de47fc6))
+
+### Refactoring
+
+- Isolate listening models and scope playback rebuilds ([d01ebda](https://github.com/WorkWithAfridi/ARIA/commit/d01ebdac1ed9e04a6b22222b90a5719ec632e78c))
+- Give music domain an independent Dart library ([ad39418](https://github.com/WorkWithAfridi/ARIA/commit/ad3941809d367aaff0772ff3bf79e8a244439365))
+- Inject settings and platform adapters into feature ViewModels ([66dc076](https://github.com/WorkWithAfridi/ARIA/commit/66dc0766c066005f5e7c946cd87283d0e5986f35))
+- Split session coordination and enforce MVVM boundaries ([6c140d1](https://github.com/WorkWithAfridi/ARIA/commit/6c140d1201af2cd04e786d54eb86df9344a8bd23))
+
+### Documentation
+
+- **readme:** Refresh the downloads badge ([0548fc1](https://github.com/WorkWithAfridi/ARIA/commit/0548fc1accf0df96bbf9c1fb86e471043129ca0a))
+- **audio:** Plan local FLAC playback on Android (H4a) ([1c9924a](https://github.com/WorkWithAfridi/ARIA/commit/1c9924a4a32defaf8661369d438283845235e331))
+- **audio:** Record what H4b built and what is left ([acdf2de](https://github.com/WorkWithAfridi/ARIA/commit/acdf2de87923e3d0d754bb1d77c5ef11ff35073b))
+- **streaming:** Plan backup stream providers and failover ([344c875](https://github.com/WorkWithAfridi/ARIA/commit/344c875bfdc301a958291c3bd78b4364a6c4cd1b))
+- **streaming:** Record what the provider chain built and what is open ([0082888](https://github.com/WorkWithAfridi/ARIA/commit/0082888a7bc93b3bfcd02916e262ae134fbf0ad4))
+- **onboarding:** Plan a shorter flow with trending artists worldwide ([919172e](https://github.com/WorkWithAfridi/ARIA/commit/919172eda8756f7e56f561acb49feb38807d3a6a))
+- **onboarding:** Record what revision 2 built ([108d9b6](https://github.com/WorkWithAfridi/ARIA/commit/108d9b6143e84b02790aee5252b9175905a11eff))
+- **lyrics:** Plan lyrics timing and record what L1 built ([22a5432](https://github.com/WorkWithAfridi/ARIA/commit/22a543252ae29a9f2b72cd4dbeea4ebfdbab86b8))
+- **tv:** Plan the Android TV port and the remote focus system ([9648f10](https://github.com/WorkWithAfridi/ARIA/commit/9648f102a3180581d508dd0851c812a7b58d9f22))
+- **tv:** Record T1–T7, the TV components and tokens, and pending device checks ([3407529](https://github.com/WorkWithAfridi/ARIA/commit/34075299404c351279da8d73820c8205b42f04d3))
+- **readme:** List Android TV as a platform and how to build and test it ([6adf3f0](https://github.com/WorkWithAfridi/ARIA/commit/6adf3f0a8350c6d2d4c7e330e1f14401e200e2c2))
+- **readme:** Mark Android TV as ready ([a98b00f](https://github.com/WorkWithAfridi/ARIA/commit/a98b00f597d12312655eeb4261ced8b8f19f3fea))
+
+### Tests
+
+- **platform:** Require a reason for every platform gap ([9f759a0](https://github.com/WorkWithAfridi/ARIA/commit/9f759a0d8db4951b7574f321bc39f99bb01b905d))
+
+### Build and CI
+
+- **tv:** TV APK manifest overlay and launcher banner ([c300802](https://github.com/WorkWithAfridi/ARIA/commit/c3008024589a3be5026cef1118706535717dc351))
+- **tv:** Publish the TV APK and bundle with each release ([6157fd7](https://github.com/WorkWithAfridi/ARIA/commit/6157fd7f59714dc24a3c527f579e60ea4558453a))
+- **tv:** Build, check and keep the TV APK on every push and PR ([935448d](https://github.com/WorkWithAfridi/ARIA/commit/935448d4a4dd0f058f7d28081bd08b68363b7d51))
+
+### Maintenance
+
+- **playback:** Remove the Jamendo provider ([6cddd91](https://github.com/WorkWithAfridi/ARIA/commit/6cddd91d4d46606ef870bd093cb73aeb90e8333c))
+- **ios,macos:** Update pod lockfiles and Xcode project from local builds ([59ee8ba](https://github.com/WorkWithAfridi/ARIA/commit/59ee8ba6f1b3bb852c20b25e3fdb5a7bc2b9de69))
+
 ## [1.7.0] - 2026-12-24
 
 ### Features
