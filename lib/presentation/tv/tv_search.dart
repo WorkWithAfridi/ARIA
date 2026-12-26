@@ -182,6 +182,14 @@ class _TvSearchPageState extends State<TvSearchPage>
                                 icon: 'waveform',
                                 iconOnly: true,
                                 onSelect: () => unawaited(_voice())),
+                            const SizedBox(width: Space.s12),
+                            TvButton(
+                                key: const ValueKey('tv-search-phone'),
+                                label: 'Send from phone',
+                                icon: 'device-mobile',
+                                iconOnly: true,
+                                onSelect: () =>
+                                    unawaited(showTvSendFromPhone(context, s))),
                           ]))),
                   Expanded(
                       child: SingleChildScrollView(

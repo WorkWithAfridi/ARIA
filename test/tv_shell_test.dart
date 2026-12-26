@@ -1,10 +1,13 @@
 import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:aria/main.dart';
+import 'package:aria/data/datasources/phone_relay.dart';
 
 /// The TV shell driven by remote keys at 960 × 540 (docs/TV.md §8): the
 /// shell choice, initial focus, the rail, D6's Back chain, collection pages,
@@ -408,4 +411,43 @@ void main() {
     await key(LogicalKeyboardKey.escape);
     expect(find.byKey(const ValueKey('tv-intro-start')), findsOneWidget);
   });
+
+  testWidgets('send from phone: a backup restores, text searches',
+      (tester) async {
+    await pumpTv(tester);
+    final relay =
+        (await tester.runAsync(() => PhoneRelay.start(host: '127.0.0.1')))!;
+    final context = tester.element(find.byType(TvShell));
+    unawaited(showTvSendFromPhone(context, s, start: () async => relay));
+    await tester.pumpAndSettle();
+    expect(find.byType(TvQrCode), findsOneWidget);
+    expect(find.text(relay.url), findsOneWidget);
+
+    Future<void> send(String text, {bool file = false}) async {
+      await tester.runAsync(() async {
+        // The test binding fakes HttpClient; the relay is a real server.
+        final client =
+            HttpOverrides.runWithHttpOverrides(HttpClient.new, _RealHttp());
+        final request = await client.postUrl(Uri.parse('${relay.url}/send'));
+        request.write(jsonEncode({'text': text, 'file': file}));
+        await (await request.close()).drain<void>();
+        client.close();
+      });
+      await tester.pumpAndSettle();
+    }
+
+    await send('not a backup', file: true);
+    expect(find.text('That file is not a ARIA backup.'), findsOneWidget);
+
+    await send(s.exportLibrary());
+    expect(find.byKey(const ValueKey('tv-send-result')), findsOneWidget);
+    expect(find.text('That file is not a ARIA backup.'), findsNothing);
+
+    await send('nightcall');
+    expect(find.byType(TvSendFromPhone), findsNothing);
+    expect(s.tab, NavigationViewModel.search);
+    expect(s.search.state.query, 'nightcall');
+  });
 }
+
+class _RealHttp extends HttpOverrides {}

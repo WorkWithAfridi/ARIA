@@ -145,6 +145,11 @@ class _TvSettingsPaneState extends State<TvSettingsPane> {
               toggle: s.offline,
               onSelect: () => s.setOffline(!s.offline)),
           TvSettingRow(
+              key: const ValueKey('tv-setting-send'),
+              title: 'Send from phone',
+              subtitle: 'Searches, playlist links and backups',
+              onSelect: () => unawaited(showTvSendFromPhone(context, s))),
+          TvSettingRow(
               title: 'Hidden music',
               value: hidden == 0 ? 'None' : '$hidden hidden',
               onSelect: () =>
