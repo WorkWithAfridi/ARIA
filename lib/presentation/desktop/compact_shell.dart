@@ -744,59 +744,10 @@ void openSetting(BuildContext context, Widget page, String title) {
   }
 }
 
-/// The compact desktop dialog: 400 or 560 px wide, an 18/700 title, 24 px
-/// padding and right-aligned actions.
-class DesktopDialog extends StatelessWidget {
-  const DesktopDialog(
-      {super.key,
-      required this.title,
-      required this.child,
-      this.actions = const [],
-      this.width = 400});
-  final String title;
-  final Widget child;
-  final List<Widget> actions;
-  final double width;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Dialog(
-        backgroundColor: theme.colorScheme.surfaceContainerHigh,
-        insetPadding: const EdgeInsets.all(24),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-        child: ConstrainedBox(
-            constraints: BoxConstraints(maxWidth: width, maxHeight: 640),
-            child: Padding(
-                padding: const EdgeInsets.all(24),
-                child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(title,
-                          style: theme.textTheme.titleLarge
-                              ?.copyWith(fontSize: 18)),
-                      const SizedBox(height: 16),
-                      Flexible(child: child),
-                      if (actions.isNotEmpty) ...[
-                        const SizedBox(height: 20),
-                        Row(
-                            mainAxisAlignment: MainAxisAlignment.end,
-                            children: [
-                              for (final (i, a) in actions.indexed) ...[
-                                if (i > 0) const SizedBox(width: 8),
-                                a,
-                              ]
-                            ]),
-                      ],
-                    ]))));
-  }
-}
-
 /// Add [tracks] to a playlist: a search field and one 40 px row per playlist.
 Future<void> showCompactPlaylistPicker(
     BuildContext context, MusicSession s, List<Song> tracks) {
-  return showDialog<void>(
+  return showAppDialog<void>(
       context: context,
       builder: (c) {
         var query = '';
@@ -811,23 +762,18 @@ Future<void> showCompactPlaylistPicker(
             _addTracksToPlaylist(context, s, name, tracks);
           }
 
-          return DesktopDialog(
+          return AppDialog(
               title: 'Add to playlist',
               width: 400,
-              actions: [
-                TextButton(
-                    onPressed: () => Navigator.pop(c),
-                    child: const Text('Cancel')),
-                FilledButton.icon(
-                    icon: const PhosphorAssetIcon(name: 'plus', size: 20),
-                    onPressed: () async {
-                      Navigator.pop(c);
-                      final name = await playlistNameDialog(context, s);
-                      if (name != null) s.addPlaylistTracks(name, tracks);
-                    },
-                    label: const Text('New playlist')),
-              ],
-              child: Column(mainAxisSize: MainAxisSize.min, children: [
+              scrollable: false,
+              secondary: DialogAction.close(c),
+              primary: DialogAction('New playlist', icon: 'plus',
+                  onPressed: () async {
+                Navigator.pop(c);
+                final name = await playlistNameDialog(context, s);
+                if (name != null) s.addPlaylistTracks(name, tracks);
+              }),
+              content: Column(mainAxisSize: MainAxisSize.min, children: [
                 TextField(
                     autofocus: true,
                     decoration: const InputDecoration(
@@ -913,7 +859,7 @@ Future<void> showCompactPlaylistPicker(
 
 /// Equalizer presets: pick one, or delete one of your own.
 Future<void> showPresetsDialog(BuildContext context, MusicSession s) =>
-    showDialog<void>(
+    showAppDialog<void>(
         context: context,
         builder: (c) => SessionView(
             session: s,
@@ -961,14 +907,11 @@ Future<void> showPresetsDialog(BuildContext context, MusicSession s) =>
                               icon: const PhosphorAssetIcon(
                                   name: 'trash', size: 20)),
                       ])));
-              return DesktopDialog(
+              return AppDialog(
                   title: 'Equalizer presets',
-                  actions: [
-                    TextButton(
-                        onPressed: () => Navigator.pop(c),
-                        child: const Text('Close'))
-                  ],
-                  child: ListView(shrinkWrap: true, children: [
+                  scrollable: false,
+                  secondary: DialogAction.close(c, label: 'Close'),
+                  content: ListView(shrinkWrap: true, children: [
                     Text('Built in', style: theme.textTheme.labelSmall),
                     for (final name in [
                       ...EqualizerViewModel.presets.keys,
@@ -983,42 +926,6 @@ Future<void> showPresetsDialog(BuildContext context, MusicSession s) =>
                     ],
                   ]));
             }));
-
-/// An [AlertDialog] on the phone and a [DesktopDialog] on the compact desktop,
-/// so call sites keep one shape. [title] must be a [Text].
-class AppDialog extends StatelessWidget {
-  const AppDialog(
-      {super.key,
-      this.title,
-      this.content,
-      this.actions = const [],
-      this.contentPadding,
-      this.width = 400});
-  final Widget? title;
-  final Widget? content;
-  final List<Widget> actions;
-  final EdgeInsetsGeometry? contentPadding;
-  final double width;
-
-  @override
-  Widget build(BuildContext context) {
-    if (!_compact) {
-      return AlertDialog(
-          title: title,
-          content: content,
-          contentPadding: contentPadding,
-          actions: actions);
-    }
-    final label = title is Text ? (title! as Text).data ?? '' : '';
-    return DesktopDialog(
-        title: label,
-        width: width,
-        actions: actions,
-        child: content == null
-            ? const SizedBox.shrink()
-            : SingleChildScrollView(child: content));
-  }
-}
 
 /// A 64 × 24 outline of a preset's band gains.
 class _PresetSparkPainter extends CustomPainter {

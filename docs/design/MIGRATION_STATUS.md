@@ -68,6 +68,18 @@ At baseline `8779326` and now: `accessibility_test` (3), `collection_design_test
 | Full `flutter test` | No new failures against the baseline |
 | Device | Not run |
 
+## Studio dialogs (2026-12-26, D15)
+
+| Check | Result |
+| --- | --- |
+| `app_dialog_test`: confirm returns true/false, frame and route semantics, phone actions side by side, stacking at 1.6× text, long list without overflow | Pass |
+| `equalizer_test` small screen with large text (320 × 700): Save preset dialog | Pass: header and field scroll, actions stay pinned |
+| `desktop_compact_test`, `library_test`, `artist_picker_test` | Pass, apart from the existing baseline failures |
+| Captures of the confirm, name and picker dialogs, both themes | Reviewed |
+| `grep` for `showDialog`, `AlertDialog`, `SimpleDialog` outside `app_dialog.dart` | None |
+| Full `flutter test` | No new failures against the baseline |
+| Device | Not run |
+
 ## Runtime verification
 
 "Audit" in the inventory means rendered by the widget-test harness at

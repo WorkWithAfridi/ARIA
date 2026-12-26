@@ -827,8 +827,9 @@ All of C8–C14 is built behind `desktopCompact` (tests in
 - **Menus:** grouped with icons and the playlist submenu. The only shortcut
   hint is Enter on "Play now"; Ctrl+L likes the current song, not the row, so
   it is not shown on rows.
-- **Dialogs:** `AppDialog` renders a `DesktopDialog` on the compact desktop
-  and an `AlertDialog` elsewhere; every dialog in the app uses it.
+- **Dialogs:** every dialog in the app is the Studio `AppDialog`
+  (`widgets/app_dialog.dart`), which switches to compact density (12 radius,
+  20 padding, `titleLarge`, right-aligned actions) on the compact desktop.
 - **Equalizer presets:** the dialog draws each preset's band curve as a
   64 × 24 outline.
 - **Player:** the wide player's right column has Lyrics, Up next and Related.

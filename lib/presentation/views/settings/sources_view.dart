@@ -151,7 +151,7 @@ class _SourceRow extends StatelessWidget {
 /// A source's settings: its fields, a Test button and Save.
 Future<void> showSourceSettings(
         BuildContext context, MusicSession s, ProviderEntry entry) =>
-    showDialog<void>(
+    showAppDialog<void>(
         context: context,
         builder: (_) => _SourceSettingsDialog(s: s, entry: entry));
 
@@ -205,10 +205,11 @@ class _SourceSettingsDialogState extends State<_SourceSettingsDialog> {
   }
 
   @override
-  Widget build(BuildContext context) => AlertDialog(
-          title: Text(entry.label),
-          content: SingleChildScrollView(
-              child: Column(
+  Widget build(BuildContext context) => AppDialog(
+      title: entry.label,
+      message: 'Test checks these settings before you save them.',
+      width: 480,
+      content: Column(
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -237,16 +238,14 @@ class _SourceSettingsDialogState extends State<_SourceSettingsDialog> {
                   const SizedBox(height: Space.s12),
                   Semantics(
                       liveRegion: true,
-                      child: Text(checking ? 'Checking…' : result!)),
+                      child: Text(checking ? 'Checking…' : result!,
+                          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                              color: context.studio.foreground))),
                 ],
-              ])),
-          actions: [
-            TextButton(
-                onPressed: checking ? null : () => unawaited(_test()),
-                child: const Text('Test')),
-            FilledButton(
-                onPressed: () => unawaited(_save()), child: const Text('Save')),
-          ]);
+              ]),
+      secondary: DialogAction(checking ? 'Testing…' : 'Test',
+          onPressed: checking ? null : () => unawaited(_test())),
+      primary: DialogAction('Save', onPressed: () => unawaited(_save())));
 }
 
 /// "Try another source": the other sources that might play [song], with

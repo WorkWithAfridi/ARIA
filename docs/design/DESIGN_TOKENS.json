@@ -100,6 +100,7 @@
     { "token": "themes.*.focus", "upstream": "#345B46 / #A1C9AA (forest)", "aria": "foreground", "reason": "Monochrome shell; focus ring is 2 px foreground with canvas gap" },
     { "token": "themes.dark.borderStrong", "upstream": "#778078", "aria": "#737373", "reason": "Neutral; 3.3:1 on interactive, 4.0:1 on surface" },
     { "token": "layout.contentMax", "upstream": 1280, "aria": 1120, "reason": "Existing ARIA content width kept" },
-    { "token": "typography.scale.row/rowSubtitle", "upstream": "not defined", "aria": "15/22, 13/18", "reason": "Dense song rows between body and secondary" }
+    { "token": "typography.scale.row/rowSubtitle", "upstream": "not defined", "aria": "15/22, 13/18", "reason": "Dense song rows between body and secondary" },
+    { "token": "components.dialog.destructive", "upstream": "negative filled button", "aria": "ink button, negative badge glyph", "reason": "Monochrome shell; see DESIGN_DECISIONS.md D15" }
   ]
 }

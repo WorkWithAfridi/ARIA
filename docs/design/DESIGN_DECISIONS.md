@@ -125,3 +125,17 @@ take it as padding and `EdgeToEdge` widgets take it inside the scroll
 the cut cards on Home. The row cannot simply overflow a padded page,
 because Flutter delivers a touch only inside every ancestor's box, so a
 swipe starting in the gutter would be lost.
+
+## D15 — One Studio dialog; destructive is a glyph, not a red button
+
+Every dialog is `AppDialog` (`lib/presentation/widgets/app_dialog.dart`):
+badge, Manrope title, message, content, actions, on the elevated surface
+with a border. `AlertDialog` and the compact-only `DesktopDialog` are gone.
+On a phone the actions are equal-width buttons side by side (Cancel tonal,
+the action ink), stacked when large text no longer fits them; the compact
+desktop keeps them right-aligned. A destructive confirm keeps the ink
+button and marks danger with the `negative` glyph in the badge and a label
+that names the action. **Why:** the owner asked for dialogs that follow the
+studio system instead of generic Material ones. ARIA has no brand hue, and
+a red filled button would be the loudest colour in the app; text buttons
+under a left-aligned title were small targets on phones.

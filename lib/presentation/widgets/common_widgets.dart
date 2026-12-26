@@ -1676,21 +1676,14 @@ class _DownloadMotionIcon extends StatelessWidget {
 Future<void> requestTrackDownload(
     BuildContext context, MusicSession s, Song song) async {
   if (s.downloaded.contains(song.id)) {
-    final remove = await showDialog<bool>(
-        context: context,
-        builder: (dialog) => AppDialog(
-                title: const Text('Delete downloaded file?'),
-                content: Text(
-                    'Remove “${song.title}” from device storage? Other apps will also lose access to this copy.'),
-                actions: [
-                  TextButton(
-                      onPressed: () => Navigator.pop(dialog, false),
-                      child: const Text('Cancel')),
-                  TextButton(
-                      onPressed: () => Navigator.pop(dialog, true),
-                      child: const Text('Delete'))
-                ]));
-    if (remove != true) return;
+    final remove = await showConfirmDialog(context,
+        title: 'Delete downloaded file?',
+        message: 'Remove “${song.title}” from device storage? Other apps will '
+            'also lose access to this copy.',
+        icon: 'trash',
+        destructive: true,
+        confirmLabel: 'Delete file');
+    if (!remove) return;
   }
   s.download(song);
 }
@@ -2035,40 +2028,40 @@ Future<String?> playlistNameDialog(BuildContext context, MusicSession s,
     {String? current}) async {
   final controller = TextEditingController(text: current);
   final form = PlaylistFormViewModel();
-  final result = await showDialog<String>(
+  final result = await showAppDialog<String>(
       context: context,
       builder: (c) => BlocBuilder<PlaylistFormViewModel, String?>(
           bloc: form,
-          builder: (c, error) => AppDialog(
-                  title: Text(
-                      current == null ? 'Create playlist' : 'Rename playlist'),
-                  content: TextField(
-                      autofocus: true,
-                      controller: controller,
-                      maxLength: 60,
-                      decoration: InputDecoration(
-                          labelText: 'Playlist name', errorText: error),
-                      onChanged: (_) {
-                        form.validate(null);
-                      }),
-                  actions: [
-                    TextButton(
-                        onPressed: () => Navigator.pop(c),
-                        child: const Text('Cancel')),
-                    FilledButton(
-                        onPressed: () {
-                          final name = controller.text.trim();
-                          final problem = current == null
-                              ? s.createPlaylist(name)
-                              : s.renamePlaylist(current, name);
-                          if (problem != null) {
-                            form.validate(problem);
-                          } else {
-                            Navigator.pop(c, name);
-                          }
-                        },
-                        child: Text(current == null ? 'Create' : 'Save'))
-                  ])));
+          builder: (c, error) {
+            void submit() {
+              final name = controller.text.trim();
+              final problem = current == null
+                  ? s.createPlaylist(name)
+                  : s.renamePlaylist(current, name);
+              if (problem != null) {
+                form.validate(problem);
+              } else {
+                Navigator.pop(c, name);
+              }
+            }
+
+            return AppDialog(
+                title: current == null ? 'Create playlist' : 'Rename playlist',
+                icon: current == null ? 'list-plus' : null,
+                width: 480,
+                content: TextField(
+                    autofocus: true,
+                    controller: controller,
+                    maxLength: 60,
+                    textInputAction: TextInputAction.done,
+                    decoration: InputDecoration(
+                        labelText: 'Playlist name', errorText: error),
+                    onChanged: (_) => form.validate(null),
+                    onSubmitted: (_) => submit()),
+                secondary: DialogAction.close(c),
+                primary: DialogAction(current == null ? 'Create' : 'Save',
+                    onPressed: submit));
+          }));
   // Dispose after the dialog's closing transition has released its text field.
   Future<void>.delayed(const Duration(milliseconds: 300), controller.dispose);
   await form.close();

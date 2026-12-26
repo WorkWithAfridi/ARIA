@@ -23,11 +23,20 @@ Future<T?> showAdaptiveSheet<T>({
         isScrollControlled: isScrollControlled,
         builder: builder);
   }
-  return showDialog<T>(
+  // The sheet's content in the Studio dialog frame (AppDialog's surface,
+  // border and radius), opened with the dialog motion.
+  return showAppDialog<T>(
       context: context,
       builder: (c) => Dialog(
+          backgroundColor: c.studio.surfaceElevated,
+          surfaceTintColor: Colors.transparent,
+          elevation: 0,
           clipBehavior: Clip.antiAlias,
-          insetPadding: const EdgeInsets.all(24),
+          insetPadding: const EdgeInsets.all(Space.s24),
+          shape: RoundedRectangleBorder(
+              borderRadius:
+                  BorderRadius.circular(_compact ? Radii.control : Radii.sheet),
+              side: BorderSide(color: c.studio.border)),
           child: ConstrainedBox(
               constraints: BoxConstraints(
                   maxWidth: 480, maxHeight: size.height * .8),

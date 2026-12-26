@@ -848,22 +848,14 @@ class HiddenRecommendationsPage extends StatelessWidget {
     final library = s.library.state;
     final artists = Map<String, String>.from(library.hiddenArtists);
     final tracks = Map<String, String>.from(library.hiddenTracks);
-    final ok = await showDialog<bool>(
-        context: context,
-        builder: (c) => AppDialog(
-                title: const Text('Restore everything?'),
-                content: Text(
-                    '${_count(artists.length, 'artist')} and ${_count(tracks.length, 'song')} '
-                    'can show up in Home, Explore and radio again.'),
-                actions: [
-                  TextButton(
-                      onPressed: () => Navigator.pop(c, false),
-                      child: const Text('Cancel')),
-                  FilledButton(
-                      onPressed: () => Navigator.pop(c, true),
-                      child: const Text('Restore all')),
-                ]));
-    if (ok != true || !context.mounted) return;
+    final ok = await showConfirmDialog(context,
+        title: 'Restore everything?',
+        message: '${_count(artists.length, 'artist')} and '
+            '${_count(tracks.length, 'song')} can show up in Home, Explore '
+            'and radio again.',
+        icon: 'arrow-counter-clockwise',
+        confirmLabel: 'Restore all');
+    if (!ok || !context.mounted) return;
     for (final key in artists.keys) {
       s.unhideArtist(key);
     }
@@ -1515,44 +1507,74 @@ class _LibraryBackupPageState extends State<LibraryBackupPage> {
 
 /// Shows what a backup holds, then merges it. Returns the message to show,
 /// or null when the listener cancelled. Restoring never removes anything.
+/// What a backup holds, for the restore confirmation: a quiet block of
+/// counts with the date it was made.
+class _BackupSummary extends StatelessWidget {
+  const _BackupSummary({required this.made, required this.rows});
+  final String? made;
+  final List<(String, int)> rows;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final studio = context.studio;
+    final number = theme.textTheme.bodyMedium?.copyWith(
+        color: studio.foreground,
+        fontFeatures: StudioFonts.tabular);
+    return DecoratedBox(
+        decoration: BoxDecoration(
+            color: studio.surface,
+            borderRadius: BorderRadius.circular(Radii.control)),
+        child: Padding(
+            padding: const EdgeInsets.symmetric(
+                horizontal: Space.s16, vertical: Space.s12),
+            child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (made != null)
+                    Padding(
+                        padding: const EdgeInsets.only(bottom: Space.s8),
+                        child: Text('Made $made',
+                            style: theme.textTheme.bodySmall?.copyWith(
+                                color: studio.foregroundSecondary))),
+                  for (final (label, count) in rows)
+                    Padding(
+                        padding:
+                            const EdgeInsets.symmetric(vertical: Space.s4),
+                        child: Row(children: [
+                          Expanded(
+                              child: Text(label,
+                                  style: theme.textTheme.bodyMedium
+                                      ?.copyWith(color: studio.foreground))),
+                          Text('$count', style: number),
+                        ])),
+                ])));
+  }
+}
+
 Future<String?> confirmBackupRestore(
     BuildContext context, MusicSession s, String text) async {
   final preview = MusicSession.previewBackup(text.trim());
   if (preview == null) return 'That is not a ARIA backup.';
   final date = preview.exportedAt;
-  final ok = await showDialog<bool>(
-      context: context,
-      builder: (c) => AppDialog(
-              title: const Text('Restore this backup?'),
-              content: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    if (date != null)
-                      Text(
-                          'Made ${_LibraryBackupPageState._formatDate(date.toLocal())}'),
-                    const SizedBox(height: 8),
-                    Text([
-                      '${preview.likes} liked songs',
-                      '${preview.playlists} playlists',
-                      '${preview.saved} saved albums and artists',
-                      if (preview.hidden > 0) '${preview.hidden} hidden',
-                    ].join('\n')),
-                    const SizedBox(height: 12),
-                    const Text(
-                        'Anything new is added to your library. Nothing is '
-                        'removed or replaced.'),
-                  ]),
-              actions: [
-                TextButton(
-                    onPressed: () => Navigator.pop(c, false),
-                    child: const Text('Cancel')),
-                FilledButton(
-                    key: const ValueKey('backup-confirm'),
-                    onPressed: () => Navigator.pop(c, true),
-                    child: const Text('Restore')),
-              ]));
-  if (ok != true) return null;
+  final ok = await showConfirmDialog(context,
+      title: 'Restore this backup?',
+      icon: 'arrow-counter-clockwise',
+      message: 'Anything new is added to your library. Nothing is removed or '
+          'replaced.',
+      content: _BackupSummary(
+          made: date == null
+              ? null
+              : _LibraryBackupPageState._formatDate(date.toLocal()),
+          rows: [
+            ('Liked songs', preview.likes),
+            ('Playlists', preview.playlists),
+            ('Saved albums and artists', preview.saved),
+            if (preview.hidden > 0) ('Hidden', preview.hidden),
+          ]),
+      confirmKey: const ValueKey('backup-confirm'),
+      confirmLabel: 'Restore');
+  if (!ok) return null;
   final result = s.importLibrary(text.trim());
   return result == null
       ? 'That is not a ARIA backup.'

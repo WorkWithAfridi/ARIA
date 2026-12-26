@@ -91,7 +91,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Delete'));
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(FilledButton, 'Delete'));
+    await tester.tap(find.widgetWithText(FilledButton, 'Delete playlist'));
     await tester.pumpAndSettle();
     expect(s.playlists.contains('Midnight drive'), false);
     expect(find.text('Midnight drive'), findsNothing);

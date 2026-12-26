@@ -115,6 +115,7 @@ part '../presentation/views/search/search_view.dart';
 part '../presentation/views/settings/settings_view.dart';
 part '../presentation/views/settings/sources_view.dart';
 part '../presentation/views/settings/update_view.dart';
+part '../presentation/widgets/app_dialog.dart';
 part '../presentation/widgets/collection_preview_grid.dart';
 part '../presentation/widgets/common_widgets.dart';
 part '../presentation/widgets/page_gutter.dart';

@@ -37,7 +37,8 @@ reviewed (`flutter test test/screen_audit_test.dart --dart-define=CAPTURE_UI=tru
 | Mini player | `common_widgets.dart` `MiniPlayer` | Glass blur + artwork | Floating frosted glass over the page, spinning record cover, ink play (D8) | Migrated | Tests (`mini_player_gestures_test`) |
 | Lyrics dock | `player_view.dart` `MiniPlaybackDock` | Container fill, accent progress | Elevated surface, theme progress | Migrated | Source |
 | Track actions sheet / menu | `common_widgets.dart` `showTrackActions`, `showActionMenu` | Sheet/menu | Elevated surface, border | Migrated (theme) | Audit (`track-menu`) |
-| Playlist name dialog / picker | `common_widgets.dart` | Dialog | Dialog theme | Migrated (theme) | Tests |
+| Playlist name dialog / picker | `common_widgets.dart` | Dialog | `AppDialog` (480, list-plus badge on create, Enter submits) | Migrated | Tests |
+| Confirm dialogs (delete playlist, remove downloads, delete file, delete preset, restore everything, restore backup) | `library_view.dart`, `common_widgets.dart`, `audio_view.dart`, `settings_view.dart` | Alert dialogs | `showConfirmDialog`: badge, message, tonal Cancel + ink action named for what it does; backup shows a summary block | Migrated | Tests (`app_dialog_test`, `library_test`) |
 | Settings | `settings/settings_view.dart` `SettingsPage` | Accent icons | Theme rows; Desktop group adds *Show what I'm listening to on Discord* (status subtitle) and *Hide song titles on Discord* when a Discord presence exists (`desktop_shortcuts.dart` `_discordSettings`) | Migrated | Audit, Tests (`discord_presence_test`) |
 | Appearance | `settings_view.dart` `AppearancePage` | "Dynamic track colors" | Theme then Artwork, Studio names | Migrated | Audit, Tests |
 | Playback preferences | `settings_view.dart` `PlaybackPreferences` | — | Theme | Inherits | Audit |
@@ -51,11 +52,11 @@ reviewed (`flutter test test/screen_audit_test.dart --dart-define=CAPTURE_UI=tru
 | Equalizer | `audio/audio_view.dart` `EqualizerPage`, `eq_editor.dart` | Accent curves | Foreground curve, theme chips/sliders | Migrated (theme) | Audit |
 | EQ presets / devices | `audio_view.dart` `PresetsPage`, `DevicesPage` | — | Theme | Inherits | Audit |
 | Desktop EQ | `audio/eq_desktop.dart` | — | Compact | Compact | Tests (`eq_editor_test`) |
-| AutoEQ search, import/export dialogs | `eq_editor.dart` | Dialogs | Dialog theme | Inherits | Source |
+| AutoEQ search, import/export dialogs, save preset | `eq_editor.dart`, `audio_view.dart` | Dialogs | `AppDialog`: headphones / equalizer / sliders badges, monospace export block with Copy | Migrated | Tests (`equalizer_test`) |
 | Explore | `explore/explore_view.dart` `ExplorePage` | Artwork feed | Unchanged artwork feed, theme chips/rail | Migrated (theme) | Audit, Tests |
 | Explore actions sheet | `explore_view.dart` `_showExploreActions` | Sheet | Sheet theme | Inherits | Source |
 | Desktop top bar, rail, panel, bar | `presentation/desktop/*` | Black circles, muted accents | Interactive circles, foreground states, ToggleGlyph | Compact | Tests (`desktop_*_test`) |
-| Desktop dialogs (presets, playlist picker, output, shortcuts) | `compact_shell.dart`, `output_picker.dart`, `desktop_shortcuts.dart` | — | Dialog theme | Compact | Tests |
+| Desktop dialogs (presets, playlist picker, output, shortcuts) | `compact_shell.dart`, `output_picker.dart`, `desktop_shortcuts.dart` | — | `AppDialog` at compact density; shortcuts drawn as keycaps | Compact | Tests (`desktop_compact_test`) |
 | macOS title band | `app/app.dart` → `MacTitleBand` | — | Unchanged | Compact | Not runtime-verified here |
 
 Screens added to the audit during this migration: Settings, Widgets, Hidden

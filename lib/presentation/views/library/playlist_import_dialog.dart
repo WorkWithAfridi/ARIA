@@ -6,7 +6,7 @@ part of '../../../app/app.dart';
 /// import.
 Future<String?> playlistImportDialog(BuildContext context, MusicSession s) {
   s.playlistImport.reset();
-  return showDialog<String>(
+  return showAppDialog<String>(
       context: context,
       barrierDismissible: false,
       builder: (c) => _PlaylistImportDialog(s: s));
@@ -66,27 +66,19 @@ class _PlaylistImportDialogState extends State<_PlaylistImportDialog> {
             final kept =
                 state.sureCount + state.unsure.length - _rejected.length;
             return AppDialog(
-                title: Text(review ? 'Check the matches' : 'Import playlist'),
+                title: review ? 'Check the matches' : 'Import playlist',
+                icon: review ? null : 'list-plus',
                 width: 480,
-                // A fixed width: the review list has no intrinsic width, and
-                // AlertDialog asks its content for one.
-                content: SizedBox(
-                    width: double.maxFinite,
-                    child: review ? _review(c, state) : _form(c, state)),
-                actions: [
-                  TextButton(
-                      onPressed: () {
-                        if (state.loading || review) _import.cancel();
-                        Navigator.pop(c);
-                      },
-                      child: const Text('Cancel')),
-                  FilledButton(
-                      onPressed: state.loading || review && kept <= 0
-                          ? null
-                          : () => _submit(state),
-                      child:
-                          Text(review ? 'Create playlist ($kept)' : 'Import')),
-                ]);
+                content: review ? _review(c, state) : _form(c, state),
+                secondary: DialogAction('Cancel', onPressed: () {
+                  if (state.loading || review) _import.cancel();
+                  Navigator.pop(c);
+                }),
+                primary: DialogAction(
+                    review ? 'Create playlist ($kept)' : 'Import',
+                    onPressed: state.loading || review && kept <= 0
+                        ? null
+                        : () => _submit(state)));
           });
 
   Widget _form(BuildContext c, PlaylistImportState state) {

@@ -342,26 +342,47 @@ class _DesktopHostState extends State<DesktopHost> {
 }
 
 /// The shortcut list as a dialog.
-void showShortcutHelp(BuildContext context) => showDialog<void>(
+void showShortcutHelp(BuildContext context) => showAppDialog<void>(
     context: context,
     builder: (c) => AppDialog(
-            title: const Text('Keyboard shortcuts'),
-            content: SizedBox(
-                width: 420,
-                child: SingleChildScrollView(
-                    child: Column(mainAxisSize: MainAxisSize.min, children: [
-                  for (final row in desktopShortcutHelp)
-                    Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 4),
-                        child: Row(children: [
-                          Expanded(child: Text(row.$2)),
-                          Text(row.$1, style: Theme.of(c).textTheme.labelLarge),
-                        ])),
-                ]))),
-            actions: [
-              TextButton(
-                  onPressed: () => Navigator.pop(c), child: const Text('Close'))
-            ]));
+        title: 'Keyboard shortcuts',
+        width: 420,
+        content: Column(mainAxisSize: MainAxisSize.min, children: [
+          for (final row in desktopShortcutHelp)
+            Padding(
+                padding: const EdgeInsets.symmetric(vertical: Space.s4),
+                child: Row(children: [
+                  Expanded(
+                      child: Text(row.$2,
+                          style: Theme.of(c)
+                              .textTheme
+                              .bodyMedium
+                              ?.copyWith(color: c.studio.foreground))),
+                  const SizedBox(width: Space.s12),
+                  _ShortcutKeys(row.$1),
+                ])),
+        ]),
+        secondary: DialogAction.close(c, label: 'Close')));
+
+/// A shortcut ("Ctrl+P") as a quiet key cap.
+class _ShortcutKeys extends StatelessWidget {
+  const _ShortcutKeys(this.keys);
+  final String keys;
+
+  @override
+  Widget build(BuildContext context) => DecoratedBox(
+      decoration: BoxDecoration(
+          color: context.studio.surfaceInteractive,
+          borderRadius: BorderRadius.circular(Radii.compact)),
+      child: Padding(
+          padding: const EdgeInsets.symmetric(
+              horizontal: Space.s8, vertical: Space.s4),
+          child: Text(keys,
+              style: Theme.of(context)
+                  .textTheme
+                  .labelMedium
+                  ?.copyWith(color: context.studio.foreground))));
+}
 
 /// Settings that only exist on desktop.
 class DesktopSettingsSection extends StatelessWidget {

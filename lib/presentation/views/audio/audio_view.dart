@@ -323,7 +323,7 @@ class _EqualizerPageState extends State<EqualizerPage> {
                                 Icons.bookmark_border),
                             label: const Text('Save preset')),
                         TextButton.icon(
-                            onPressed: () => showDialog<void>(
+                            onPressed: () => showAppDialog<void>(
                                 context: context,
                                 builder: (_) =>
                                     _SaveEqualizerPresetDialog(s: s)),
@@ -501,31 +501,32 @@ class _SaveEqualizerPresetDialogState
     super.dispose();
   }
 
+  void _save() {
+    final error = widget.s.equalizer.saveCurve(_name.text);
+    if (error != null) {
+      setState(() => _error = error);
+      return;
+    }
+    Navigator.pop(context);
+  }
+
   @override
   Widget build(BuildContext context) => AppDialog(
-          title: const Text('Save band preset'),
-          content: TextField(
-              controller: _name,
-              autofocus: true,
-              maxLength: 40,
-              decoration:
-                  InputDecoration(labelText: 'Preset name', errorText: _error),
-              onChanged: (_) => setState(() => _error = null)),
-          actions: [
-            TextButton(
-                onPressed: () => Navigator.pop(context),
-                child: const Text('Cancel')),
-            FilledButton(
-                onPressed: () {
-                  final error = widget.s.equalizer.saveCurve(_name.text);
-                  if (error != null) {
-                    setState(() => _error = error);
-                    return;
-                  }
-                  Navigator.pop(context);
-                },
-                child: const Text('Save'))
-          ]);
+      title: 'Save band preset',
+      icon: 'sliders-horizontal',
+      message: 'Keeps the current band curve under a name.',
+      width: 480,
+      content: TextField(
+          controller: _name,
+          autofocus: true,
+          maxLength: 40,
+          textInputAction: TextInputAction.done,
+          decoration:
+              InputDecoration(labelText: 'Preset name', errorText: _error),
+          onChanged: (_) => setState(() => _error = null),
+          onSubmitted: (_) => _save()),
+      secondary: DialogAction.close(context),
+      primary: DialogAction('Save', onPressed: _save));
 }
 
 /// An inline status strip (offline, catalog error, notices): a quiet
@@ -585,21 +586,14 @@ class PresetsPage extends StatelessWidget {
                           tooltip: 'Delete preset $name',
                           icon: PhosphorAssetIcon.fromMaterialIcon(Icons.delete_outline),
                           onPressed: () async {
-                            final confirmed = await showDialog<bool>(
-                                context: context,
-                                builder: (dialog) => AppDialog(
-                                        title: Text('Delete "$name"?'),
-                                        actions: [
-                                          TextButton(
-                                              onPressed: () =>
-                                                  Navigator.pop(dialog, false),
-                                              child: const Text('Cancel')),
-                                          FilledButton(
-                                              onPressed: () =>
-                                                  Navigator.pop(dialog, true),
-                                              child: const Text('Delete'))
-                                        ]));
-                            if (confirmed == true)
+                            final confirmed = await showConfirmDialog(context,
+                                title: 'Delete "$name"?',
+                                message:
+                                    'This removes the preset from this device.',
+                                icon: 'trash',
+                                destructive: true,
+                                confirmLabel: 'Delete preset');
+                            if (confirmed)
                               s.equalizer.deletePreset(name);
                           }),
                     ])),

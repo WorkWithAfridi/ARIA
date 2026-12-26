@@ -107,7 +107,7 @@ class EqualizerDesktop extends StatelessWidget {
       MenuAnchor(
           menuChildren: [
             MenuItemButton(
-                onPressed: () => showDialog<void>(
+                onPressed: () => showAppDialog<void>(
                     context: context,
                     builder: (_) => _SaveEqualizerPresetDialog(s: s)),
                 child: const Text('Save as…')),

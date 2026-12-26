@@ -607,68 +607,63 @@ Widget _labelledSlider(BuildContext context, String label, String value,
 Future<void> _showImport(BuildContext context, MusicSession s) async {
   final controller = TextEditingController();
   String? error;
-  await showDialog<void>(
+  await showAppDialog<void>(
       context: context,
       builder: (context) => StatefulBuilder(
           builder: (context, setState) => AppDialog(
-                  title: const Text('Import a profile'),
-                  content: SizedBox(
-                      width: 480,
-                      child: Column(mainAxisSize: MainAxisSize.min, children: [
-                        const Text(
-                            'Paste Equalizer APO or AutoEQ ParametricEQ.txt text.'),
-                        const SizedBox(height: 12),
-                        TextField(
-                            controller: controller,
-                            minLines: 6,
-                            maxLines: 12,
-                            style: const TextStyle(fontFamily: 'monospace', fontSize: 12),
-                            decoration: InputDecoration(
-                                border: const OutlineInputBorder(),
-                                hintText:
-                                    'Preamp: -6 dB\nFilter 1: ON PK Fc 105 Hz Gain 3 dB Q 0.7',
-                                errorText: error)),
-                      ])),
-                  actions: [
-                    TextButton(
-                        onPressed: () => Navigator.pop(context),
-                        child: const Text('Cancel')),
-                    FilledButton(
-                        onPressed: () {
-                          final message = s.equalizer.importText(controller.text);
-                          if (message == null) {
-                            Navigator.pop(context);
-                          } else {
-                            setState(() => error = message);
-                          }
-                        },
-                        child: const Text('Import')),
-                  ])));
+              title: 'Import a profile',
+              icon: 'equalizer',
+              message: 'Paste Equalizer APO or AutoEQ ParametricEQ.txt text.',
+              width: 480,
+              content: TextField(
+                  controller: controller,
+                  autofocus: true,
+                  minLines: 6,
+                  maxLines: 12,
+                  style: _monospace(context),
+                  decoration: InputDecoration(
+                      hintText:
+                          'Preamp: -6 dB\nFilter 1: ON PK Fc 105 Hz Gain 3 dB Q 0.7',
+                      errorText: error)),
+              secondary: DialogAction.close(context),
+              primary: DialogAction('Import', onPressed: () {
+                final message = s.equalizer.importText(controller.text);
+                if (message == null) {
+                  Navigator.pop(context);
+                } else {
+                  setState(() => error = message);
+                }
+              }))));
   controller.dispose();
 }
 
 Future<void> _showExport(BuildContext context, MusicSession s) {
   final text = s.equalizer.exportText();
-  return showDialog<void>(
+  return showAppDialog<void>(
       context: context,
       builder: (context) => AppDialog(
-              title: const Text('Export'),
-              content: SizedBox(
-                  width: 480,
-                  child: SelectableText(text,
-                      style: const TextStyle(fontFamily: 'monospace', fontSize: 12))),
-              actions: [
-                TextButton(
-                    onPressed: () async {
-                      await Clipboard.setData(ClipboardData(text: text));
-                      if (context.mounted) Navigator.pop(context);
-                    },
-                    child: const Text('Copy')),
-                FilledButton(
-                    onPressed: () => Navigator.pop(context),
-                    child: const Text('Done')),
-              ]));
+          title: 'Export',
+          message: 'Equalizer APO text for these settings.',
+          width: 480,
+          content: DecoratedBox(
+              decoration: BoxDecoration(
+                  color: context.studio.surface,
+                  borderRadius: BorderRadius.circular(Radii.control)),
+              child: Padding(
+                  padding: const EdgeInsets.all(Space.s12),
+                  child: SelectableText(text, style: _monospace(context)))),
+          secondary: DialogAction.close(context, label: 'Done'),
+          primary: DialogAction('Copy', icon: 'copy', onPressed: () async {
+            await Clipboard.setData(ClipboardData(text: text));
+            if (context.mounted) Navigator.pop(context);
+          })));
 }
+
+/// Profile text (filters, gains) in a fixed-width face at body-small size.
+TextStyle? _monospace(BuildContext context) => Theme.of(context)
+    .textTheme
+    .bodySmall
+    ?.copyWith(fontFamily: 'monospace', color: context.studio.foreground);
 
 /// Bass and treble shelves, balance, width and crossfeed.
 class EqToneSection extends StatelessWidget {
@@ -743,7 +738,7 @@ class EqCorrectionSection extends StatelessWidget {
       const SizedBox(height: 8),
       Wrap(spacing: 8, runSpacing: 8, children: [
         FilledButton.tonal(
-            onPressed: () => showDialog<void>(
+            onPressed: () => showAppDialog<void>(
                 context: context,
                 builder: (_) => _AutoEqSearchDialog(s: s)),
             child: Text(profile == null ? 'Find your headphones' : 'Change')),
@@ -817,10 +812,13 @@ class _AutoEqSearchDialogState extends State<_AutoEqSearchDialog> {
 
   @override
   Widget build(BuildContext context) => AppDialog(
-          title: const Text('Headphone correction'),
-          content: SizedBox(
-              width: 480,
-              height: 420,
+      title: 'Headphone correction',
+      icon: 'headphones',
+      message: 'Find your headphones to even out how they sound.',
+      width: 480,
+      scrollable: false,
+      content: SizedBox(
+              height: 360,
               child: Column(children: [
                 TextField(
                     controller: _query,
@@ -837,7 +835,8 @@ class _AutoEqSearchDialogState extends State<_AutoEqSearchDialog> {
                   Padding(
                       padding: const EdgeInsets.all(8),
                       child: Text(_error!,
-                          style: TextStyle(color: Theme.of(context).colorScheme.error))),
+                          style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                              color: context.studio.negative))),
                 Expanded(
                     child: ListView(children: [
                   for (final entry in _results)
@@ -851,12 +850,10 @@ class _AutoEqSearchDialogState extends State<_AutoEqSearchDialog> {
                             : null,
                         onTap: _applying == null ? () => _apply(entry) : null),
                 ])),
+                const SizedBox(height: Space.s8),
                 Text('Profiles: AutoEQ by Jaakko Pasanen (MIT), fetched from GitHub.',
-                    style: Theme.of(context).textTheme.bodySmall),
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: context.studio.foregroundMuted)),
               ])),
-          actions: [
-            TextButton(
-                onPressed: () => Navigator.pop(context),
-                child: const Text('Close')),
-          ]);
+      secondary: DialogAction.close(context, label: 'Close'));
 }

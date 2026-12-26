@@ -189,7 +189,7 @@ The full contracts are in [COMPONENT_CATALOG.md](COMPONENT_CATALOG.md).
 | Secondary beside it | `FilledButton.tonalIcon` / `IconButton.filledTonal` | Interactive surface, foreground text |
 | Tertiary / inline | `TextButton(.icon)` | Foreground text, no fill |
 | Icon only | `IconButton` | 48 dp, secondary glyph, tooltip |
-| Destructive confirm | `FilledButton` in an `AppDialog` | Label names the action |
+| Destructive confirm | `showConfirmDialog(destructive: true)`: ink `FilledButton` beside a tonal Cancel, `negative` glyph in the badge | Label names the action ("Delete playlist", not "OK") |
 
 - One primary per group. No `OutlinedButton` in new code (the theme keeps a
   quiet bordered fallback).
@@ -229,8 +229,9 @@ non-empty.
 - `SessionView(aspects: ...)` with only the aspects shown.
 - States: `EmptyView`, centred `CircularProgressIndicator`, error `EmptyView`
   or `StatePanel` with a recovery action. Inline notices use `Surface`.
-- Feedback: floating `SnackBar` (ink on canvas). Destructive confirmation:
-  `AppDialog`. Pickers: modal bottom sheet (24 radius, drag handle).
+- Feedback: floating `SnackBar` (ink on canvas). Dialogs: always `AppDialog`
+  through `showAppDialog` / `showConfirmDialog` (never `AlertDialog` or a raw
+  `showDialog`); see the catalog for anatomy and action layout. Pickers: modal bottom sheet (24 radius, drag handle).
 
 ### Featured block ("Top result")
 Flat artwork-led row: 96 art, `titleLarge` title, `Kind · detail`, compact

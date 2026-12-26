@@ -798,26 +798,22 @@ class _CollectionPageState extends State<CollectionPage> {
   Future<void> _editDescription() async {
     final controller =
         TextEditingController(text: s.playlistMeta(title).description);
-    final text = await showDialog<String>(
+    final text = await showAppDialog<String>(
         context: context,
         builder: (c) => AppDialog(
-                title: const Text('Playlist description'),
-                content: TextField(
-                    autofocus: true,
-                    controller: controller,
-                    maxLength: 240,
-                    minLines: 2,
-                    maxLines: 5,
-                    decoration:
-                        const InputDecoration(labelText: 'Description')),
-                actions: [
-                  TextButton(
-                      onPressed: () => Navigator.pop(c),
-                      child: const Text('Cancel')),
-                  FilledButton(
-                      onPressed: () => Navigator.pop(c, controller.text),
-                      child: const Text('Save description')),
-                ]));
+            title: 'Playlist description',
+            message: 'Shown under the playlist name.',
+            width: 480,
+            content: TextField(
+                autofocus: true,
+                controller: controller,
+                maxLength: 240,
+                minLines: 2,
+                maxLines: 5,
+                decoration: const InputDecoration(labelText: 'Description')),
+            secondary: DialogAction.close(c),
+            primary: DialogAction('Save',
+                onPressed: () => Navigator.pop(c, controller.text))));
     Future<void>.delayed(const Duration(milliseconds: 300), controller.dispose);
     if (text != null && mounted) s.setPlaylistDescription(title, text);
   }
@@ -1315,21 +1311,14 @@ class _CollectionPageState extends State<CollectionPage> {
     final songs =
         tracks.where((song) => s.downloaded.contains(song.id)).toList();
     if (songs.isEmpty) return;
-    final confirmed = await showDialog<bool>(
-        context: context,
-        builder: (c) => AppDialog(
-                title: const Text('Remove all downloads?'),
-                content: Text(
-                    'This deletes ${songs.length} files from this device. Your library is not changed.'),
-                actions: [
-                  TextButton(
-                      onPressed: () => Navigator.pop(c, false),
-                      child: const Text('Cancel')),
-                  FilledButton(
-                      onPressed: () => Navigator.pop(c, true),
-                      child: const Text('Remove all')),
-                ]));
-    if (confirmed != true || !mounted) return;
+    final confirmed = await showConfirmDialog(context,
+        title: 'Remove all downloads?',
+        message: 'This deletes ${songs.length} files from this device. Your '
+            'library is not changed.',
+        icon: 'trash',
+        destructive: true,
+        confirmLabel: 'Remove all');
+    if (!confirmed || !mounted) return;
     for (final song in songs) {
       await s.downloads.toggle(song);
     }
@@ -1633,23 +1622,14 @@ class _CollectionPageState extends State<CollectionPage> {
                       } else if (v == 'Change cover') {
                         _chooseCover();
                       } else {
-                        final confirmed = await showDialog<bool>(
-                            context: context,
-                            builder: (c) => AppDialog(
-                                    title: Text('Delete "$title"?'),
-                                    content: const Text(
-                                        'This removes the playlist. Your songs stay in your library.'),
-                                    actions: [
-                                      TextButton(
-                                          onPressed: () =>
-                                              Navigator.pop(c, false),
-                                          child: const Text('Cancel')),
-                                      FilledButton(
-                                          onPressed: () =>
-                                              Navigator.pop(c, true),
-                                          child: const Text('Delete'))
-                                    ]));
-                        if (confirmed == true && mounted) {
+                        final confirmed = await showConfirmDialog(context,
+                            title: 'Delete "$title"?',
+                            message: 'This removes the playlist. Your songs '
+                                'stay in your library.',
+                            icon: 'trash',
+                            destructive: true,
+                            confirmLabel: 'Delete playlist');
+                        if (confirmed && mounted) {
                           s.deletePlaylist(title);
                           Navigator.pop(context);
                         }

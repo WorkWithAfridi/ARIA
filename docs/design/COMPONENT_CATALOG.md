@@ -112,12 +112,12 @@ colour/type, layout governed by DESKTOP_COMPACT.md.
 | `UpdateNotice`, `UpdateSheet` | Update availability | Inherits |
 | `ExploreHint` | One-time hint | Inherits |
 | `SnackBar` | Floating ink-on-canvas, 12 radius | Migrated (theme) |
-| `AlertDialog`, `AppDialog`, `DesktopDialog` | Elevated surface, 24 (phone) / 12 (compact) radius, scrim | Migrated (theme) |
+| `AppDialog`, `DialogAction`, `showAppDialog`, `showConfirmDialog` (`widgets/app_dialog.dart`) | The one dialog for every platform. Elevated surface, subtle border, 24 (phone) / 12 (compact) radius, scrim; enters at navigation speed with a .96→1 scale (none under reduced motion). Anatomy: optional 48 dp badge (interactive circle, glyph `negative` when destructive), Manrope H3 title (`titleLarge` compact) as a header, secondary `bodyMedium` message, content, actions. Padding 24 (phone) / 20 (compact); width 400 by default, 480 forms, 560 search lists; max 85 % of the screen. Forms and text scroll with their header, lists (`scrollable: false`) keep it fixed; `bleed` runs list rows edge to edge with text on the title's line. Actions: primary is ink `FilledButton`, secondary tonal; phone puts one action full width, two side by side at equal width, and stacks them (primary on top) when the labels don't fit; compact desktop aligns them right. `showConfirmDialog` returns a bool and names the action on the button | New |
 | Bottom sheets (`showModalBottomSheet`, `showAdaptiveSheet`) | Elevated surface, 24 top radius, drag handle | Migrated (theme) |
 | `showActionMenu`, `ActionMenuArea`, `_TrackMenuAnchor`, `PopupMenuButton`, `MenuAnchor` | Elevated surface, subtle border, 12 radius | Migrated (theme) |
 | `Tooltip` | Ink with canvas text, 8 radius | Migrated (theme) |
 | `LinearProgressIndicator`, `CircularProgressIndicator` | Foreground on 14 % track | Migrated (theme) |
-| `playlistNameDialog`, `playlistImportDialog`, `showPlaylistPicker`, `confirmBackupRestore` | Dialog/sheet flows | Inherits |
+| `playlistNameDialog`, `playlistImportDialog`, `showPlaylistPicker`, `confirmBackupRestore` | Dialog/sheet flows on `AppDialog`; backup restore shows a `_BackupSummary` block (date, tabular counts) | Migrated |
 
 ## Motion primitives (`lib/core/motion/app_motion.dart`)
 

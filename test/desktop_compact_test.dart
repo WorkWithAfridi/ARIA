@@ -238,11 +238,11 @@ void main() {
       final ctx = tester.element(find.byType(Shell));
       showPlaylistPicker(ctx, s, s.availableTracks.first);
       await tester.pumpAndSettle();
-      expect(find.byType(DesktopDialog), findsOneWidget);
+      expect(find.byType(AppDialog), findsOneWidget);
       expect(find.text('New playlist'), findsOneWidget);
       await tester.tap(find.text('Cancel'));
       await tester.pumpAndSettle();
-      expect(find.byType(DesktopDialog), findsNothing);
+      expect(find.byType(AppDialog), findsNothing);
       await _finish(tester, s);
     });
 
@@ -254,7 +254,7 @@ void main() {
       await tester.tap(find.text('Bass'));
       await tester.pumpAndSettle();
       expect(s.equalizer.state.preset, 'Bass');
-      expect(find.byType(DesktopDialog), findsNothing);
+      expect(find.byType(AppDialog), findsNothing);
       await _finish(tester, s);
     });
   });
@@ -279,8 +279,7 @@ void main() {
           session: s,
           child: MaterialApp(
               debugShowCheckedModeBanner: false,
-              theme:
-                  ariaTheme(Brightness.dark, pointer: true, compact: true),
+              theme: ariaTheme(Brightness.dark, pointer: true, compact: true),
               home: DesktopInputHost(child: EqualizerPage(s: s)))));
       await tester.pump(const Duration(seconds: 2));
       return s;
