@@ -86,9 +86,8 @@ class _BarTrack extends StatelessWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: style.titleSmall),
-                Text(s.sourceNote.isNotEmpty ? s.sourceNote : song.artist,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
+                _BarArtist(
+                    s: s,
                     style: style.bodySmall?.copyWith(
                         color: Theme.of(context).colorScheme.onSurfaceVariant)),
               ])),
@@ -393,6 +392,31 @@ class _CompactWideBar extends StatelessWidget {
       ]));
 }
 
+/// The artist under the song title: opens the artist (a picker when the
+/// song credits several), as on the Now playing panel. A source note shown
+/// in its place is plain text.
+class _BarArtist extends StatelessWidget {
+  const _BarArtist({required this.s, this.style});
+  final MusicSession s;
+  final TextStyle? style;
+
+  @override
+  Widget build(BuildContext context) {
+    final song = s.current;
+    final note = s.sourceNote;
+    final text = Text(note.isNotEmpty ? note : song.artist,
+        maxLines: 1, overflow: TextOverflow.ellipsis, style: style);
+    if (note.isNotEmpty || song.artist.trim().isEmpty) return text;
+    return Tooltip(
+        message: 'Go to artist',
+        child: InkWell(
+            borderRadius: BorderRadius.circular(4),
+            mouseCursor: SystemMouseCursors.click,
+            onTap: () => openArtist(context, s, song),
+            child: text));
+  }
+}
+
 class _CompactBarTrack extends StatelessWidget {
   const _CompactBarTrack({required this.s});
   final MusicSession s;
@@ -422,10 +446,7 @@ class _CompactBarTrack extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
                 style: theme.textTheme.titleSmall),
             const SizedBox(height: 2),
-            Text(s.sourceNote.isNotEmpty ? s.sourceNote : song.artist,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: theme.textTheme.bodySmall),
+            _BarArtist(s: s, style: theme.textTheme.bodySmall),
           ])),
       const SizedBox(width: 4),
       IconButton(
