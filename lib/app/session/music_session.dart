@@ -27,6 +27,7 @@ class MusicSession {
       ReleaseFeed? releaseFeed,
       DiscordPresence? discord,
       LocalLibrarySource? localFiles,
+      List<StreamProvider>? streamProviders,
       DateTime Function()? clock})
       : _clock = clock ?? DateTime.now {
     catalog = CatalogViewModel(repository);
@@ -36,7 +37,7 @@ class MusicSession {
                 ? FolderLocalLibrary()
                 : const MethodChannelLocalLibrary()),
         onTracks: catalog.register);
-    _setUpProviders();
+    _setUpProviders(streamProviders);
     homeChips = HomeChipViewModel(repository,
         clock: _clock, tasteSections: _tasteChipSections);
     search = SearchViewModel(
@@ -708,12 +709,13 @@ class MusicSession {
   ProviderChainResolver? _downloadChain;
   final ProviderMatchCache matchCache = ProviderMatchCache();
 
-  void _setUpProviders() {
+  /// [given] replaces the built-in providers (tests).
+  void _setUpProviders(List<StreamProvider>? given) {
     final youtube = repository;
-    final chain = youtube is YoutubeMusicRepository &&
-        Features.current.has(Feature.providerChain);
+    final chain = Features.current.has(Feature.providerChain) &&
+        (given != null || youtube is YoutubeMusicRepository);
     providers = ProvidersViewModel(
-        chain
+        given ?? (chain && youtube is YoutubeMusicRepository
             ? [
                 SubsonicProvider(matchCache),
                 JellyfinProvider(matchCache),
@@ -727,7 +729,7 @@ class MusicSession {
                 InternetArchiveProvider(matchCache),
                 JamendoProvider(matchCache),
               ]
-            : const [],
+            : const []),
         clock: _clock,
         secrets: persist ? const ProviderSecretStore() : null);
     if (!chain) return;

@@ -150,89 +150,103 @@ class _SourceRow extends StatelessWidget {
 
 /// A source's settings: its fields, a Test button and Save.
 Future<void> showSourceSettings(
-    BuildContext context, MusicSession s, ProviderEntry entry) {
-  final vm = s.providers;
-  final controllers = {
+        BuildContext context, MusicSession s, ProviderEntry entry) =>
+    showDialog<void>(
+        context: context,
+        builder: (_) => _SourceSettingsDialog(s: s, entry: entry));
+
+class _SourceSettingsDialog extends StatefulWidget {
+  const _SourceSettingsDialog({required this.s, required this.entry});
+  final MusicSession s;
+  final ProviderEntry entry;
+  @override
+  State<_SourceSettingsDialog> createState() => _SourceSettingsDialogState();
+}
+
+class _SourceSettingsDialogState extends State<_SourceSettingsDialog> {
+  ProvidersViewModel get vm => widget.s.providers;
+  ProviderEntry get entry => widget.entry;
+  late final Map<String, TextEditingController> controllers = {
     for (final field in entry.fields)
       field.key: TextEditingController(text: vm.valueOf(entry.id, field)),
   };
-  return showDialog<void>(
-      context: context,
-      builder: (dialog) {
-        String? result;
-        var checking = false;
-        return StatefulBuilder(builder: (dialog, setState) {
-          Map<String, String> values() => {
-                for (final entry in controllers.entries)
-                  entry.key: entry.value.text,
-              };
-          Future<void> test() async {
-            setState(() {
-              checking = true;
-              result = null;
-            });
-            await vm.configure(entry.id, values());
-            final error = await vm.check(entry.id);
-            if (!dialog.mounted) return;
-            setState(() {
-              checking = false;
-              result = error ?? 'Connected.';
-            });
-          }
+  String? result;
+  var checking = false;
 
-          return AlertDialog(
-              title: Text(entry.label),
-              content: SingleChildScrollView(
-                  child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                    for (final field in entry.fields) ...[
-                      TextField(
-                          controller: controllers[field.key],
-                          obscureText: field.secret,
-                          autocorrect: false,
-                          enableSuggestions: !field.secret,
-                          keyboardType: field.key == 'url'
-                              ? TextInputType.url
-                              : TextInputType.text,
-                          decoration: InputDecoration(
-                              labelText: field.optional
-                                  ? '${field.label} (optional)'
-                                  : field.label,
-                              hintText:
-                                  field.hint.isEmpty ? null : field.hint)),
-                      const SizedBox(height: Space.s12),
-                    ],
-                    if (entry.fields.any((field) => field.secret))
-                      Text(
-                          'Passwords stay on this device and are left out '
-                          'of library backups.',
-                          style: Theme.of(dialog).textTheme.bodySmall),
-                    if (checking || result != null) ...[
-                      const SizedBox(height: Space.s12),
-                      Semantics(
-                          liveRegion: true,
-                          child: Text(checking ? 'Checking…' : result!)),
-                    ],
-                  ])),
-              actions: [
-                TextButton(
-                    onPressed: checking ? null : () => unawaited(test()),
-                    child: const Text('Test')),
-                FilledButton(
-                    onPressed: () async {
-                      await vm.configure(entry.id, values());
-                      if (dialog.mounted) Navigator.pop(dialog);
-                    },
-                    child: const Text('Save')),
-              ]);
-        });
-      }).whenComplete(() {
+  @override
+  void dispose() {
     for (final controller in controllers.values) {
       controller.dispose();
     }
-  });
+    super.dispose();
+  }
+
+  Map<String, String> get values => {
+        for (final entry in controllers.entries) entry.key: entry.value.text,
+      };
+
+  Future<void> _test() async {
+    setState(() {
+      checking = true;
+      result = null;
+    });
+    await vm.configure(entry.id, values);
+    final error = await vm.check(entry.id);
+    if (!mounted) return;
+    setState(() {
+      checking = false;
+      result = error ?? 'Connected.';
+    });
+  }
+
+  Future<void> _save() async {
+    await vm.configure(entry.id, values);
+    if (mounted) Navigator.pop(context);
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+          title: Text(entry.label),
+          content: SingleChildScrollView(
+              child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                for (final field in entry.fields) ...[
+                  TextField(
+                      controller: controllers[field.key],
+                      obscureText: field.secret,
+                      autocorrect: false,
+                      enableSuggestions: !field.secret,
+                      keyboardType: field.key == 'url'
+                          ? TextInputType.url
+                          : TextInputType.text,
+                      decoration: InputDecoration(
+                          labelText: field.optional
+                              ? '${field.label} (optional)'
+                              : field.label,
+                          hintText: field.hint.isEmpty ? null : field.hint)),
+                  const SizedBox(height: Space.s12),
+                ],
+                if (entry.fields.any((field) => field.secret))
+                  Text(
+                      'Passwords stay on this device and are left out of '
+                      'library backups.',
+                      style: Theme.of(context).textTheme.bodySmall),
+                if (checking || result != null) ...[
+                  const SizedBox(height: Space.s12),
+                  Semantics(
+                      liveRegion: true,
+                      child: Text(checking ? 'Checking…' : result!)),
+                ],
+              ])),
+          actions: [
+            TextButton(
+                onPressed: checking ? null : () => unawaited(_test()),
+                child: const Text('Test')),
+            FilledButton(
+                onPressed: () => unawaited(_save()), child: const Text('Save')),
+          ]);
 }
 
 /// "Try another source": the other sources that might play [song], with
