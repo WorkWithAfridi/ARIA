@@ -58,10 +58,13 @@ class DownloadsViewModel extends Cubit<DownloadsState>
   late final StreamSubscription<TrackDownloadProgress> _progressSubscription;
 
   /// The format sent to the platform. Without `originalDownloads` every
-  /// download is the original MP3 at 192 kbps.
-  DownloadFormat get format => Features.current.has(Feature.originalDownloads)
-      ? state.format
-      : DownloadFormat.mp3;
+  /// download is the original MP3 at 192 kbps; with `containerDownloads`
+  /// (no encoder on the device) it is always the original stream.
+  DownloadFormat get format => Features.current.has(Feature.containerDownloads)
+      ? DownloadFormat.original
+      : Features.current.has(Feature.originalDownloads)
+          ? state.format
+          : DownloadFormat.mp3;
 
   void setFormat(DownloadFormat value) => emit(state.copyWith(format: value));
 
@@ -186,16 +189,31 @@ class DownloadsViewModel extends Cubit<DownloadsState>
   Future<String?> findFile(String id) async {
     final file = state.files[id];
     if (file == null) return null;
-    if (await _gateway.exists(file)) return file;
-    if (!isClosed && state.files[id] == file) forget(id);
-    return null;
+    final current = await _gateway.locate(file);
+    if (isClosed || state.files[id] != file) return current;
+    if (current == null) {
+      forget(id);
+    } else if (current != file) {
+      emit(state.copyWith(files: {...state.files, id: current}));
+    }
+    return current;
   }
 
   Future<void> restore(Map<String, dynamic> data) async {
     final stored = Map<String, String>.from(data['downloadFiles'] ?? {});
     final files = <String, String>{};
     for (final entry in stored.entries) {
-      if (await _gateway.exists(entry.value)) files[entry.key] = entry.value;
+      final current = await _gateway.locate(entry.value);
+      if (current != null) files[entry.key] = current;
+    }
+    // Finished in a background transfer after the app was ended (only the
+    // iOS host transfers in the background).
+    final recovered = Features.current.has(Feature.containerDownloads)
+        ? await _gateway.recovered()
+        : const <String, String>{};
+    for (final entry in recovered.entries) {
+      final current = await _gateway.locate(entry.value);
+      if (current != null) files[entry.key] = current;
     }
     final format = DownloadFormat.values
         .where((value) => value.name == data['downloadFormat'])

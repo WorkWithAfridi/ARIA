@@ -67,6 +67,11 @@ enum Feature {
   /// Downloads saved by Dart file I/O and a bundled ffmpeg (desktop).
   desktopDownloads,
 
+  /// Downloads of the original stream into the app's own container: the
+  /// host fetches through a background URLSession, Dart names and manages
+  /// the files. No ffmpeg, so no MP3 (iOS, docs/IOS.md).
+  containerDownloads,
+
   /// System media controls (the Windows media flyout, media keys, lock
   /// screen and headset buttons) for the current song.
   systemMediaControls,
@@ -250,6 +255,9 @@ const _featureTable = <Feature, Map<TargetPlatform, FeatureStage>>{
     TargetPlatform.windows: FeatureStage.stable,
     // Ported to macOS: the same Dart as Windows (docs/MACOS.md M8).
     TargetPlatform.macOS: FeatureStage.stable,
+    // iOS: originals in the app container (docs/IOS.md, Downloads), released
+    // on 2026-12-26 before the device checks (D3).
+    TargetPlatform.iOS: FeatureStage.stable,
   },
   Feature.homeWidgets: {
     TargetPlatform.android: FeatureStage.stable,
@@ -305,6 +313,11 @@ const _featureTable = <Feature, Map<TargetPlatform, FeatureStage>>{
     TargetPlatform.windows: FeatureStage.stable,
     // Ported to macOS: the same Dart as Windows (docs/MACOS.md M8).
     TargetPlatform.macOS: FeatureStage.stable,
+  },
+  Feature.containerDownloads: {
+    // docs/IOS.md, Downloads; released on 2026-12-26 before the device
+    // checks (D3).
+    TargetPlatform.iOS: FeatureStage.stable,
   },
   Feature.systemMediaControls: {
     TargetPlatform.windows: FeatureStage.stable,
@@ -488,8 +501,6 @@ const featureGaps = <Feature, String>{
       'pooledPreview.',
   Feature.equalizer: "The engine EQ on Android's players. libmpv platforms "
       'render the EQ through AfChain.',
-  Feature.downloads: 'iOS: no background download service or ffmpeg yet '
-      '(docs/IOS.md).',
   Feature.homeWidgets: 'Android widgets. WidgetKit (iOS, macOS) is later '
       '(docs/WIDGETS.md); Windows has none.',
   Feature.backupFiles: "Android's system file picker. Desktop uses "
@@ -505,7 +516,10 @@ const featureGaps = <Feature, String>{
   Feature.exclusiveAudioOutput: "Only iOS's libmpv output owns the single "
       'audio session.',
   Feature.desktopDownloads: 'Desktop downloader (Dart and ffmpeg). Android '
-      'has a native service; iOS has no downloads yet.',
+      'has a native service; iOS uses containerDownloads.',
+  Feature.containerDownloads: 'iOS form of desktopDownloads: originals in the '
+      'app container through a background URLSession, since iOS cannot run '
+      'ffmpeg. Android has a native service.',
   Feature.systemMediaControls: "Android's Media3 session provides them.",
   Feature.trayPlayback: 'Desktop only.',
   Feature.discordPresence: "Discord's local IPC exists only on desktop; "
@@ -528,7 +542,8 @@ const featureGaps = <Feature, String>{
   Feature.desktopDsp: "Needs libmpv's fuller FFmpeg filters; the stock "
       'macOS and iOS builds have only `equalizer` (docs/AUDIO.md A3).',
   Feature.audioAnalyzer: "Needs a sample tap; only Android's DSP has one.",
-  Feature.originalDownloads: 'Follows downloads: iOS has none yet.',
+  Feature.originalDownloads: 'The Original or MP3 choice. iOS has no MP3 '
+      'encoder, so it always keeps the original (containerDownloads).',
   Feature.packageUpdates: "Android's PackageInstaller.",
   Feature.installerUpdates: 'The Windows Inno Setup installer. macOS '
       'updates are later (docs/MACOS.md M13); iOS is sideloaded.',

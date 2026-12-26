@@ -127,6 +127,8 @@ const _iosShipped = <Feature>{
   Feature.parametricEq,
   Feature.headphoneCorrection,
   Feature.audioQuality,
+  Feature.downloads,
+  Feature.containerDownloads,
   ..._providers,
 };
 
@@ -161,9 +163,6 @@ void main() {
   // Ports that are built and wait for a device check (docs/PLATFORM_FEATURES.md,
   // "Keeping the platforms in sync"). Promote them to stable and remove them
   // here once checked on a Mac or an iPhone.
-  // Ports that are built and wait for a device check (docs/PLATFORM_FEATURES.md,
-  // "Keeping the platforms in sync"). Promote them to stable and remove them
-  // here once checked. Empty: everything ships.
   const awaitingDeviceCheck = <TargetPlatform, Set<Feature>>{};
 
   test('only listed ports wait in preview', () {

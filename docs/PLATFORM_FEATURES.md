@@ -105,7 +105,7 @@ The web gets only `webmAudio`.
 | `nativePlayback` | stable | — | — | — | — | Android's Media3 service. iOS and desktop play through mpvEngine. |
 | `nativePreview` | stable | — | — | — | — | Android's Explore pool. iOS and desktop use pooledPreview. |
 | `equalizer` | stable | — | — | — | — | The engine EQ on Android's players. libmpv platforms render the EQ through AfChain. |
-| `downloads` | stable | — | stable | stable | — | iOS: no background download service or ffmpeg yet (docs/IOS.md). |
+| `downloads` | stable | stable | stable | stable | — |  |
 | `homeWidgets` | stable | — | — | — | — | Android widgets. WidgetKit (iOS, macOS) is later (docs/WIDGETS.md); Windows has none. |
 | `backupFiles` | stable | — | — | — | — | Android's system file picker. Desktop uses desktopBackup; iOS backs up through the clipboard. |
 | `notificationPermission` | stable | — | — | — | — | Only Android 13+ asks before download notifications. |
@@ -115,7 +115,8 @@ The web gets only `webmAudio`.
 | `mpvEngine` | — | stable | stable | stable | — | Android plays through Media3 (nativePlayback). |
 | `pooledPreview` | — | stable | stable | stable | — | Android uses nativePreview. |
 | `exclusiveAudioOutput` | — | stable | — | — | — | Only iOS's libmpv output owns the single audio session. |
-| `desktopDownloads` | — | — | stable | stable | — | Desktop downloader (Dart and ffmpeg). Android has a native service; iOS has no downloads yet. |
+| `desktopDownloads` | — | — | stable | stable | — | Desktop downloader (Dart and ffmpeg). Android has a native service; iOS uses containerDownloads. |
+| `containerDownloads` | — | stable | — | — | — | iOS form of desktopDownloads: originals in the app container through a background URLSession, since iOS cannot run ffmpeg. Android has a native service. |
 | `systemMediaControls` | — | stable | stable | stable | — | Android's Media3 session provides them. |
 | `trayPlayback` | — | — | stable | stable | — | Desktop only. |
 | `discordPresence` | — | — | stable | stable | stable | Discord's local IPC exists only on desktop; mobile needs Discord's Social SDK (docs/DISCORD_PRESENCE.md). |
@@ -137,7 +138,7 @@ The web gets only `webmAudio`.
 | `headphoneCorrection` | stable | stable | stable | stable | — |  |
 | `audioAnalyzer` | stable | — | — | — | — | Needs a sample tap; only Android's DSP has one. |
 | `audioQuality` | stable | stable | stable | stable | — |  |
-| `originalDownloads` | stable | — | stable | stable | — | Follows downloads: iOS has none yet. |
+| `originalDownloads` | stable | — | stable | stable | — | The Original or MP3 choice. iOS has no MP3 encoder, so it always keeps the original (containerDownloads). |
 | `packageUpdates` | stable | — | — | — | — | Android's PackageInstaller. |
 | `installerUpdates` | — | — | stable | — | — | The Windows Inno Setup installer. macOS updates are later (docs/MACOS.md M13); iOS is sideloaded. |
 | `spotifyImport` | stable | stable | stable | stable | stable |  |
@@ -197,6 +198,11 @@ ship `parametricEq`, `headphoneCorrection` and `audioQuality`, and macOS also
 ships `downloads`, `desktopDownloads`, `originalDownloads` and
 `desktopBackup`: the same Dart as Windows (docs/MACOS.md M8), released on 2026-12-26 before a device check, on the `develop` branch for testing
 before it merges into `main`.
+
+iOS ships `downloads` and `containerDownloads` (docs/IOS.md, Downloads;
+released on 2026-12-26 before the device checks): the host fetches the
+original stream through a background URLSession into the app container. iOS cannot run ffmpeg, so it has no MP3 option and no
+`originalDownloads` switch.
 
 ## Discord presence (docs/DISCORD_PRESENCE.md)
 

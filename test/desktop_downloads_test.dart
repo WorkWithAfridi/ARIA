@@ -79,6 +79,46 @@ void main() {
         'duration': 10,
       };
 
+  test('locate re-roots a file whose app container moved', () async {
+    // iOS gives the app a new container folder on every install.
+    final downloads =
+        DesktopDownloads(musicDirectory: music, findFfmpeg: false);
+    final saved = File('${music.path}/Artist - Song [abc].opus')
+      ..writeAsBytesSync([1, 2, 3]);
+    final stale = 'file:///var/mobile/Containers/Data/Application/OLD/'
+        'Library/Application%20Support/ARIA/Downloads/'
+        'Artist%20-%20Song%20%5Babc%5D.opus';
+    expect(await downloads.invokeMethod<String>('locate', {'uri': stale}),
+        saved.uri.toString());
+    expect(
+        await downloads
+            .invokeMethod<String>('locate', {'uri': saved.uri.toString()}),
+        saved.uri.toString());
+    saved.deleteSync();
+    expect(await downloads.invokeMethod<String>('locate', {'uri': stale}),
+        isNull);
+  });
+
+  test('container downloads keep the original and re-root on restore',
+      () async {
+    Features.debugUse(Features.resolve(TargetPlatform.iOS, preview: true));
+    addTearDown(() => Features.debugUse(null));
+    final vm = DownloadsViewModel(ChannelDownloadsGateway(
+        DesktopDownloads(musicDirectory: music, findFfmpeg: false)));
+    addTearDown(vm.close);
+    expect(vm.format, DownloadFormat.original);
+    final saved = File('${music.path}/A - B [x].webm')
+      ..writeAsBytesSync([1, 2, 3]);
+    await vm.restore({
+      'downloadFiles': {
+        'x': 'file:///old/container/Downloads/A%20-%20B%20%5Bx%5D.webm',
+        'gone': 'file:///old/container/Downloads/missing.webm',
+      }
+    });
+    expect(vm.state.files, {'x': saved.uri.toString()});
+    expect(await vm.findFile('x'), saved.uri.toString());
+  });
+
   test('saves the audio under a safe name and reports progress', () async {
     final downloads =
         DesktopDownloads(musicDirectory: music, findFfmpeg: false);

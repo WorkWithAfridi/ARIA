@@ -29,10 +29,12 @@ class MusicSession {
       refreshAge: relatedRefreshAge,
       maxSeeds: maxRelatedSeeds,
     );
-    downloads = DownloadsViewModel(downloadGateway ?? ChannelDownloadsGateway(
-        Features.current.has(Feature.desktopDownloads)
+    downloads = DownloadsViewModel(downloadGateway ??
+        ChannelDownloadsGateway(Features.current.has(Feature.desktopDownloads)
             ? DesktopDownloads()
-            : const MethodChannelDownloads()));
+            : Features.current.has(Feature.containerDownloads)
+                ? IosDownloads()
+                : const MethodChannelDownloads()));
     localLibrary = LocalLibraryViewModel(
         source: localFiles ??
             (Features.current.has(Feature.localFolders)

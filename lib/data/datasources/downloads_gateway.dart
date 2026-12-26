@@ -59,6 +59,31 @@ class ChannelDownloadsGateway implements DownloadsGateway {
       await _channel.invokeMethod<bool>('exists', {'uri': uri}) == true;
 
   @override
+  Future<String?> locate(String uri) async {
+    if (await exists(uri)) return uri;
+    try {
+      // Only a platform that moves files (iOS) answers this.
+      return await _channel.invokeMethod<String>('locate', {'uri': uri});
+    } on MissingPluginException {
+      return null;
+    }
+  }
+
+  @override
+  Future<Map<String, String>> recovered() async {
+    try {
+      final found = await _channel.invokeMethod<Map>('recovered');
+      return {
+        for (final entry in (found ?? const {}).entries)
+          if (entry.key is String && entry.value is String)
+            entry.key as String: entry.value as String
+      };
+    } on MissingPluginException {
+      return const {};
+    }
+  }
+
+  @override
   Future<bool> delete(String uri) async =>
       await _channel.invokeMethod<bool>('delete', {'uri': uri}) == true;
 

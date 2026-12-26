@@ -55,6 +55,63 @@ String? locateFfmpeg() {
   return null;
 }
 
+/// Where [Feature.containerDownloads] saves: inside the app's container, in
+/// Application Support so the Files app and the local library scan (which
+/// read Documents) do not list the files twice.
+io.Directory containerDownloadsFolder() => io.Directory([
+      DesktopPaths.home(),
+      'Library',
+      'Application Support',
+      'ARIA',
+      'Downloads'
+    ].join(io.Platform.pathSeparator));
+
+/// iOS ([Feature.containerDownloads]): the host fetches through a background
+/// `URLSession` (`DownloadController.swift` on `aria/downloads`), so the song
+/// in flight finishes while ARIA is suspended. Naming the file and every
+/// file question (exists, locate, size, delete, share) stay in the shared
+/// Dart of [DesktopDownloads]. The original stream is kept as it came.
+class IosDownloads implements DownloadsChannel {
+  IosDownloads(
+      {io.Directory? folder,
+      MethodChannel channel = const MethodChannel('aria/downloads')})
+      : _folder = folder ?? containerDownloadsFolder(),
+        _channel = channel {
+    _files = DesktopDownloads(musicDirectory: _folder, findFfmpeg: false);
+  }
+
+  final io.Directory _folder;
+  final MethodChannel _channel;
+  late final DesktopDownloads _files;
+
+  /// Where the host saves [args]: the desktop name, the stream's own type.
+  String destination(Map<String, Object?> args) {
+    final name = DesktopDownloads._fileName(
+        args['artist'] as String? ?? 'Unknown artist',
+        args['title'] as String? ?? 'Unknown',
+        args['id'] as String? ?? '');
+    final extension = args['container'] == 'webm' ? 'webm' : 'm4a';
+    return '${_folder.path}${io.Platform.pathSeparator}$name.$extension';
+  }
+
+  @override
+  Future<T?> invokeMethod<T>(String method, [Object? arguments]) {
+    final args = arguments is Map
+        ? Map<String, Object?>.from(arguments)
+        : <String, Object?>{};
+    return switch (method) {
+      'download' => _channel.invokeMethod<T>(
+          'download', {...args, 'path': destination(args)}),
+      'cancel' || 'recovered' => _channel.invokeMethod<T>(method, arguments),
+      _ => _files.invokeMethod<T>(method, arguments),
+    };
+  }
+
+  @override
+  void onProgress(void Function(Map<String, Object?> event) handler) =>
+      MethodChannelDownloads(_channel).onProgress(handler);
+}
+
 /// File extension for a saved download: MP3, or the original stream's codec
 /// in its own container (`.opus` for WebM/Opus, `.m4a` for AAC).
 String downloadExtension(String format, bool webm) =>
@@ -149,6 +206,7 @@ class DesktopDownloads implements DownloadsChannel {
       'download' => await _download(args),
       'cancel' => _cancel(args['id'] as String? ?? ''),
       'exists' => await _exists(_path(args['uri'])),
+      'locate' => await _locate(args['uri'] as String? ?? ''),
       'size' => await _size(_path(args['uri'])),
       'delete' => await _delete(_path(args['uri'])),
       'share' => await _reveal(_path(args['uri'])),
@@ -172,6 +230,18 @@ class DesktopDownloads implements DownloadsChannel {
     } catch (_) {
       return false;
     }
+  }
+
+  /// The stored file, or the file of the same name in today's folder: iOS
+  /// moves the app container on every install, which breaks stored paths.
+  Future<String?> _locate(String uri) async {
+    if (uri.isEmpty) return null;
+    final path = _path(uri);
+    if (await _exists(path)) return uri;
+    final name = path.split(RegExp(r'[\\/]')).last;
+    if (name.isEmpty) return null;
+    final moved = io.File('${_folder.path}${io.Platform.pathSeparator}$name');
+    return await _exists(moved.path) ? moved.uri.toString() : null;
   }
 
   Future<int> _size(String path) async {
