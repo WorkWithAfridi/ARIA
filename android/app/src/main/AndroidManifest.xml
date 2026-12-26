@@ -28,6 +28,17 @@
             android:name="com.workwithafridi.aria.provider.PoTokenService"
             android:exported="false"
             android:process=":potoken" />
+        <!-- The screensaver (docs/TV.md T7): what is playing, from the media session. -->
+        <service
+            android:name=".AriaDreamService"
+            android:exported="true"
+            android:label="ARIA now playing"
+            android:permission="android.permission.BIND_DREAM_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.dreams.DreamService" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </service>
         <service
             android:name=".AriaPlaybackService"
             android:exported="true"
