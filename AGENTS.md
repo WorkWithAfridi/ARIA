@@ -2,10 +2,10 @@
 
 ## Project map
 
-- `lib/domain/` contains music entities, repository contracts, and playback contracts. Keep it independent of Flutter widgets and platform APIs.
+- `lib/domain/domain.dart` exposes music entities, repository contracts, and playback contracts. Keep the domain independent of Flutter and platform APIs.
 - `lib/data/` implements discovery, persistence, repositories, and audio engines.
 - `lib/app/` composes repositories and view models into the application session and playback orchestration.
-- `lib/presentation/` contains view models, screens, and reusable widgets. Follow the existing `part`/`part of` structure when editing Dart files.
+- `lib/presentation/` contains ViewModels, screens, and reusable widgets. Standalone ViewModels import contracts and application use cases. Existing shared-library files keep their `part` structure until their dependencies are extracted.
 - `android/app/src/main/kotlin/com/workwithafridi/aria/` contains the Android platform bridge, Media3 service, and SABR data source. `provider/` contains the proof-of-origin token helpers.
 - `native/core` is the shared Kotlin catalog and DSP; `native/desktop` runs it as the JVM sidecar for Windows and macOS. `windows/runner` (C++) and `macos/Runner` (Swift) implement the shared `aria/desktop` host channel.
 - `native/ios` compiles `native/core` with Kotlin/Native into `AriaCore.xcframework`; `ios/AriaIOS` (a local pod) bridges it to `aria/catalog` and implements Now Playing and the audio session. JVM-only runtime pieces live in `native/core/src/jvm`, their iOS twins in `native/core/src/ios` (see `docs/IOS.md`).

@@ -36,12 +36,11 @@ The long-form docs are the source of truth. Read the relevant one before a non-t
 
 ## Non-obvious structure (read this first)
 
-- **The whole of `lib/` is ONE Dart library.** `lib/app/app.dart` holds every `import` and declares every other file as a `part`. Each file starts with `part of '../../app/app.dart';` (or a similar relative path).
-  - A new Dart file must be added as a `part` in `app/app.dart`, and package imports go only in `app/app.dart`.
-  - Library-private `_names` are visible across all files, so search the whole of `lib/` before renaming or removing one.
-  - `lib/main.dart` only re-exports `app/app.dart`. Tests import `package:aria/main.dart` and can reach every public symbol.
+- **Domain and migrated ViewModels use explicit library boundaries.** Import `lib/domain/domain.dart` for music models and contracts. Standalone ViewModels depend on those contracts and the application's ports and use cases.
+  - Files that still declare `part of '../../app/app.dart';` share the composition library's imports and private names. Check other parts before changing shared helpers.
+  - The public Flutter entry point is `lib/main.dart`, which re-exports the app API for existing callers. Boundary tests can import standalone libraries directly.
 - Entry point: `main()` in `lib/app/app.dart`. `--dart-define=ARIA_DEMO=true` selects `MusicSession()` (mock repo + timer). Otherwise it selects `MusicSession.live()`, which uses `YoutubeMusicRepository`, `NativeMedia3AudioEngine` on Android and `JustAudioEngine` elsewhere. `AriaApp()` without a session defaults to demo, and widget tests rely on that.
-- `MusicSession` (`lib/app/session/music_session.dart`) is the coordinator that creates and owns all feature ViewModels, persistence and the engine. Views get ViewModels through `SessionScope` / `SessionView` (`lib/presentation/widgets/session_scope.dart`) and use selectors.
+- `MusicSession` composes and closes the ViewModels, engine bindings, related-track cache and persistence. Views get ViewModels through `SessionScope` / `SessionView` (`lib/presentation/widgets/session_scope.dart`) and use selectors.
 - ViewModels extend `Cubit`. `*Cubit` typedef aliases exist only for compatibility, so use the `*ViewModel` names in new code. State collections are unmodifiable snapshots.
 - Persistence is one JSON blob under the `shared_preferences` key `aria`, with debounced writes. Keep old snapshot fields backward compatible.
 

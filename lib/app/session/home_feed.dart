@@ -139,16 +139,16 @@ extension HomeFeedSession on MusicSession {
     final topSeeds = profile.rankedTrackIds().take(8).toList();
     final similar = <String>{
       for (final id in topSeeds)
-        for (final hit in _relatedArtistsBySeed[id] ?? const <SearchHit>[])
+        for (final hit in _related.artists[id] ?? const <SearchHit>[])
           ...homeArtistParts(hit.title)
     };
     final relatedSongIds = <String>{
       for (final id in topSeeds)
-        for (final song in _relatedTracksBySeed[id] ?? const <Song>[]) song.id
+        for (final song in _related.tracks[id] ?? const <Song>[]) song.id
     };
     final relatedArtists = <String>{
       for (final id in topSeeds)
-        for (final song in _relatedTracksBySeed[id] ?? const <Song>[])
+        for (final song in _related.tracks[id] ?? const <Song>[])
           ...homeArtistParts(homeArtistKey(song))
     };
     final hasTaste = played.isNotEmpty || similar.isNotEmpty;
@@ -325,7 +325,7 @@ extension HomeFeedSession on MusicSession {
 
   Iterable<String> _interleavedRelated(List<Song> seeds) sync* {
     final lists = [
-      for (final seed in seeds) _relatedTracksBySeed[seed.id] ?? const <Song>[]
+      for (final seed in seeds) _related.tracks[seed.id] ?? const <Song>[]
     ];
     final longest = lists.fold<int>(0, (a, l) => max(a, l.length));
     for (var i = 0; i < longest; i++) {
@@ -348,7 +348,7 @@ extension HomeFeedSession on MusicSession {
           .where((section) => section.id == 'taste-seed')
           .expand((section) => section.tracks)
           .map((song) => song.id),
-      ...(_relatedTracksBySeed[tasteSeed?.id] ?? const <Song>[])
+      ...(_related.tracks[tasteSeed?.id] ?? const <Song>[])
           .map((song) => song.id),
       // Further onboarding picks, then their radios taken in turn.
       ..._extraSeeds.map((song) => song.id),
@@ -379,7 +379,7 @@ extension HomeFeedSession on MusicSession {
       // The repository's own starting catalog (the demo library, for example).
       ...repository.tracks.map((song) => song.id),
       ...homeSections.expand((section) => section.tracks).map((s) => s.id),
-      ..._relatedTracksBySeed.values
+      ..._related.tracks.values
           .expand((tracks) => tracks)
           .map((s) => s.id),
     };
@@ -475,7 +475,7 @@ extension HomeFeedSession on MusicSession {
     final relatedArtists = <String>{};
     for (final seed in familiarTracks.take(5)) {
       final weight = 12 + max(0, familiarity(seed) / 4).round();
-      for (final song in _relatedTracksBySeed[seed.id] ?? const <Song>[]) {
+      for (final song in _related.tracks[seed.id] ?? const <Song>[]) {
         relatedScores.update(identity(song), (value) => value + weight,
             ifAbsent: () => weight);
         if (artist(song).isNotEmpty) relatedArtists.add(artist(song));
@@ -484,7 +484,7 @@ extension HomeFeedSession on MusicSession {
     // Artists the provider names as similar to what the listener plays.
     final similarArtists = <String>{
       for (final seed in familiarTracks.take(5))
-        for (final hit in _relatedArtistsBySeed[seed.id] ?? const <SearchHit>[])
+        for (final hit in _related.artists[seed.id] ?? const <SearchHit>[])
           hit.title.trim().toLowerCase()
     }..removeWhere((key) => key.isEmpty || hiddenArtistKeys.contains(key));
     num relatedArtistBoost(Song song) => similarArtists.contains(artist(song))
@@ -661,7 +661,7 @@ extension HomeFeedSession on MusicSession {
     if (!offline) {
       for (final seed in familiarTracks) {
         if (seedArtists.length >= 2) break;
-        final relatedIds = (_relatedTracksBySeed[seed.id] ?? const <Song>[])
+        final relatedIds = (_related.tracks[seed.id] ?? const <Song>[])
             .map(identity)
             .toSet();
         if (relatedIds.isEmpty ||
@@ -920,8 +920,8 @@ extension HomeFeedSession on MusicSession {
         ...homeSections.expand((section) => section.artists),
         ...homeSections.expand((section) => section.collections),
         for (final seed in familiar.take(5)) ...[
-          ...?_relatedArtistsBySeed[seed.id],
-          ...?_relatedCollectionsBySeed[seed.id],
+          ...?_related.artists[seed.id],
+          ...?_related.collections[seed.id],
         ],
       ];
       for (final item in items) {

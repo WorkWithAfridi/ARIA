@@ -9,13 +9,18 @@ class _YoutubeDownloadResolver implements PlaybackResolver {
 
   @override
   Future<List<AudioSourceCandidate>> resolve(Song song) async {
-    final sources = await _repository.resolve(song);
-    final videoId = song.videoId;
-    if (videoId == null || sources.any((source) =>
-        source.uri.scheme == 'https' || source.uri.scheme == 'aria-sabr')) {
-      return sources;
+    try {
+      final sources = await _repository.resolve(song);
+      final videoId = song.videoId;
+      if (videoId == null ||
+          sources.any((source) =>
+              source.uri.scheme == 'https' || source.uri.scheme == 'aria-sabr')) {
+        return sources;
+      }
+      return await _repository._resolveVideo(videoId, {});
+    } on PlatformException catch (error) {
+      throw DownloadFailure(error.message);
     }
-    return _repository._resolveVideo(videoId, {});
   }
 }
 

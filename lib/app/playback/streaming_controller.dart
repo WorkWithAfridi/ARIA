@@ -1,4 +1,6 @@
-part of '../app.dart';
+import 'dart:async';
+
+import '../../domain/domain.dart';
 
 /// Ui-facing state for the compact player bar.
 class StreamingPlaybackState {

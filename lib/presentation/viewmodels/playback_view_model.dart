@@ -1,4 +1,12 @@
-part of '../../app/app.dart';
+import 'dart:async';
+import 'dart:collection';
+import 'dart:math';
+
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:meta/meta.dart';
+
+import '../../app/playback/streaming_controller.dart';
+import '../../domain/domain.dart';
 
 // Playback state is copied on every progress tick. These wrappers copy a
 // collection once and then keep its identity, so listeners can detect real

@@ -1,4 +1,6 @@
-part of '../app.dart';
+import 'dart:async';
+
+import '../../domain/domain.dart';
 
 /// Resolves a song through every enabled provider in turn
 /// (docs/PROVIDERS.md §4.2): the listener's order, providers cooling down

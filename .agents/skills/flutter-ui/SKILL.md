@@ -5,7 +5,7 @@ description: Implement ARIA Flutter screens and widgets on the Studio theme adap
 
 # Flutter UI in ARIA
 
-Read `CLAUDE.md` (single-library `part` structure), `docs/ARCHITECTURE.md`
+Read `CLAUDE.md` (standalone ViewModels and remaining app parts), `docs/ARCHITECTURE.md`
 (UI rules), `docs/design/DESIGN_SYSTEM.md`, and the feature doc for the screen
 (`docs/SEARCH_LIBRARY.md`, `docs/PLAYER_QUEUE.md`, …). Follow
 `.github/agents/flutter-ui.agent.md`.

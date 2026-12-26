@@ -2140,9 +2140,7 @@ class _PlayerTabsState extends State<_PlayerTabs> {
                         SessionAspect.catalog
                       ],
                       builder: (context) {
-                        final related =
-                            s._relatedTracksBySeed[s.current.id] ??
-                                const <Song>[];
+                        final related = s.relatedTracksFor(s.current);
                         if (related.isEmpty) {
                           return Padding(
                               padding: const EdgeInsets.all(8),

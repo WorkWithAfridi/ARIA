@@ -280,7 +280,7 @@ extension SearchFeedSession on MusicSession {
     final out = <Song>[];
     // Newest additions first: they describe where the playlist is heading.
     for (final id in inside.toList().reversed) {
-      for (final song in _relatedTracksBySeed[id] ?? const <Song>[]) {
+      for (final song in _related.tracks[id] ?? const <Song>[]) {
         if (inside.contains(song.id) ||
             hiddenTracks.contains(song.id) ||
             hiddenArtists.contains(homeArtistKey(song)) ||

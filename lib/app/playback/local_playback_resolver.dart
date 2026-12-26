@@ -1,4 +1,5 @@
-part of '../app.dart';
+import '../contracts/downloads_gateway.dart';
+import '../../domain/domain.dart';
 
 class LocalPlaybackResolver
     implements

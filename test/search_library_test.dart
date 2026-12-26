@@ -244,7 +244,7 @@ void main() {
           {'kind': 'song', 'id': 'yt:gone', 'title': 'Gone'},
         ]
       })) as Map<String, dynamic>;
-      final fresh = SearchViewModel();
+      final fresh = SearchViewModel(repository: const MockMusicRepository());
       fresh.restore(payload, lookup: (id) => id == song.id ? song : null);
       expect(
           fresh.state.recentItems.map((hit) => hit.title), ['Band', 'Song A']);

@@ -1,4 +1,9 @@
-part of '../../app/app.dart';
+import 'dart:async';
+
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:meta/meta.dart';
+
+import 'playback_view_model.dart';
 
 @immutable
 class SleepTimerState {

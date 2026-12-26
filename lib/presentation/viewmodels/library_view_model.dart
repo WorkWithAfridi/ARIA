@@ -1,4 +1,7 @@
-part of '../../app/app.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:meta/meta.dart';
+
+import '../../domain/domain.dart';
 
 /// Where an imported playlist came from (docs/TASTE_ENGINE.md, section 5).
 @immutable

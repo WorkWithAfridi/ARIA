@@ -6,8 +6,8 @@ ARIA is organized in Clean Architecture layers with MVVM-style presentation stat
 
 | Layer | Location | Responsibility |
 | --- | --- | --- |
-| App | `lib/app/` | Composition root (`app.dart`), `MusicSession` coordination, the playback request lifecycle (`playback/`) and pure feed/ranking projections (`session/*_feed.dart`, `listening_profile.dart`, `explore_engine.dart`) |
-| Core | `lib/core/` | Shared visual theme and motion behavior |
+| App | `lib/app/` | Composition root, `MusicSession` lifecycle, application ports, playback use cases, session persistence and discovery coordination |
+| Core | `lib/core/` | Platform feature flags, shared theme, and motion behavior |
 | Domain | `lib/domain/` | Music entities (including their JSON/row factories), repository contracts, and audio engine, resolver and preview contracts. Depends on nothing else in `lib/` |
 | Data | `lib/data/` | `repositories/` implement the domain contracts (streaming catalog, lyrics, demo); `datasources/` wrap platform channels and HTTP (`catalog_platform.dart`, widgets, permissions, backup files, discovery); `audio/` adapts the native Media3, just_audio and media_kit engines |
 | Presentation | `lib/presentation/` | `viewmodels/` (Cubits, one per feature), `views/` (screens by feature) and `widgets/` (shared UI) |
@@ -15,9 +15,11 @@ ARIA is organized in Clean Architecture layers with MVVM-style presentation stat
 ```mermaid
 flowchart LR
   UI[Views] --> VM[Feature ViewModels]
-  VM --> APP[MusicSession / playback coordinator]
-  APP --> PORTS[Domain contracts]
-  DATA[Data adapters] --> PORTS
+  VM --> APP[Application use cases and ports]
+  VM --> DOMAIN[Domain models and contracts]
+  APP --> DOMAIN
+  DATA[Data adapters] --> APP
+  DATA --> DOMAIN
   ROOT[App composition root] --> UI
   ROOT --> VM
   ROOT --> APP
@@ -26,19 +28,21 @@ flowchart LR
 
 `presentation/views` are UI-only page and widget trees. `presentation/viewmodels` owns screen state and user actions through Cubits. The old `*Cubit` type names remain as aliases for source compatibility; new code should use the `*ViewModel` names. `SessionScope` provides the feature ViewModels to views, and views use selectors for targeted rebuilds.
 
-Most remaining app, data, and presentation files are `part`s of `app/app.dart` and share its imports and private helpers. Domain uses its own Dart library at `lib/domain/domain.dart` and has no Flutter dependency. The listening profile and the onboarding, providers, downloads, and local library ViewModels use explicit imports. The app re-exports these APIs through `main.dart`. The intended dependencies are:
+Domain uses its own Dart library at `lib/domain/domain.dart` and has no Flutter dependency. Playback, autoplay, sleep timer, catalog, Home chips, search, library, library browsing, onboarding, providers, downloads and local library state have ViewModels with explicit imports. The app re-exports their public APIs through `main.dart`. Existing screens and several adapters still use the `app/app.dart` part library.
 
 - `domain` never references `data`, `app` or `presentation` types.
-- `data` depends on domain contracts and nonvisual core utilities.
-- `presentation` talks to the session and domain types, never to platform channels directly.
+- `data` implements domain contracts and application ports using platform or persistence adapters.
+- Views read ViewModel state and call actions, including cross-feature actions exposed by the session. Standalone ViewModels depend on domain, application use cases and ports, and nonvisual core utilities.
 - Only `app` composes concrete data implementations.
 
-## Clean MVVM migration
+## Session boundaries
 
-1. Establish standalone boundaries with the listening model and profile, and keep progress processing local to transport subscribers. This pass preserves the existing imports, queue order and listening history behavior. Use the Windows test baseline of 719 passing, 3 skipped and 44 failing when checking the migration; compare failure identities as well as counts.
-2. Move the domain models, playback and repository contracts, and track matching behind the domain library. `Song` stores metadata and artwork identifiers. Studio owns the curated card's fallback colours. Provider rows and persisted songs keep the same fields, including the bundled demo artwork IDs.
-3. Compose the `IntroStore`, `ProviderSecretStore`, `SettingsStore`, `DownloadsGateway` and `LocalLibrarySource` adapters in the app. Onboarding, providers, downloads, local library and desktop state depend on contracts. The download adapter translates the existing channel protocol while playback reads offline files through `DownloadedTracks`.
-4. Split `MusicSession` by feature as dependencies become explicit. Separate feed coordination from playback and persistence, and migrate a feature from its view through its ViewModel and repositories at a time. Enforce import direction once each boundary has standalone libraries.
+- `PlaybackEngineBindings` connects optional equalizer, output, and transport capabilities to playback state and hides duplicate updates. `StreamingPlaybackController` owns request generations and engine state. `LocalPlaybackResolver` reads offline files through `DownloadedTracks`.
+- `RelatedTrackCache` owns freshness, in-flight deduplication, fallbacks and bounded caching behind the catalog contracts. Home refresh combines those results with catalog and chip ViewModels in `home_refresh.dart`. Explore has its own session adapter in `explore_host.dart`.
+- `session_snapshot.dart` assembles and restores feature state. `SessionPersistence` debounces encoding, serializes writes, and uses a `SettingsStore`. `LibraryBackupCodec` reads both the current and legacy library formats. `library_backup.dart` merges entries through library and catalog state owners.
+- `IntroStore`, `ProviderSecretStore`, `DownloadsGateway` and `LocalLibrarySource` are composed in the app. The data adapters own preference keys, method-channel payloads and platform errors. `Song` stores artwork identifiers while Studio owns visual fallback colours.
+
+`test/architecture_test.dart` enforces the independent domain and the import direction of standalone ViewModels. Apply these boundaries when converting features that still use the app's shared library.
 
 ## State ownership
 
@@ -48,7 +52,7 @@ Most remaining app, data, and presentation files are `part`s of `app/app.dart` a
 | AutoplayViewModel | Endless queue: pages the seed's radio when fewer than five songs are left, filters and spaces artists, reseeds after skips, remembers each song's seed. See `docs/PLAYER_QUEUE.md` |
 | SleepTimerViewModel | Timed (15–60 min) or end-of-track sleep timer |
 | LibraryViewModel | Likes, playlists, stable playlist IDs, track membership, songs/artists hidden from Home |
-| DownloadsViewModel | Completed downloads, progress, cancellable simulation timers |
+| DownloadsViewModel | Saved files, download options, transfer progress, cancellation, and errors |
 | PreferencesViewModel | Theme, quality, offline mode, Wi-Fi download preference |
 | EqualizerViewModel | Enabled state, live processing status, ten-band curves, named presets, preamp, automatic headroom, mono, hold-to-compare, current output and per-output presets |
 | SearchViewModel | Debounced query, loading/results/errors, result category, search history and recently opened items (`recentItems`) |
@@ -57,7 +61,7 @@ Most remaining app, data, and presentation files are `part`s of `app/app.dart` a
 | TrackThemeViewModel | Current artwork palette, bounded seed cache and stale-extraction guards |
 | HomeChipViewModel | Provider mood/activity chips on Home, the selected chip and its shelves |
 | NavigationViewModel | Active primary tab: Home, Search, Library or Explore. Player is a bar slot that opens its route; Settings opens from the header gear |
-| ExploreViewModel | The Explore feed: card buffer and index, preview status, mode, loop, seen songs and Thompson-sampling arm statistics. Plays clips through a `PreviewEngine`; reads taste through the `ExploreHost` that `MusicSession` implements. See `docs/EXPLORE.md` |
+| ExploreViewModel | The Explore feed: card buffer and index, preview status, mode, loop, seen songs and Thompson-sampling arm statistics. Plays clips through a `PreviewEngine` and reads taste through the session's `ExploreHost` adapter. See `docs/EXPLORE.md` |
 | IntroViewModel | First-launch routing; onboarding steps (welcome, tour, taste, setup); genre artist grid, artist and song search and picks; building progress; completion; What's new; replay. See `docs/ONBOARDING.md` |
 | PlaylistFormViewModel | Create/rename validation feedback |
 

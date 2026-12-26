@@ -17,7 +17,7 @@ listed in DESIGN_DECISIONS.md and the tokens file).
 - Type from `Theme.of(context).textTheme` (Manrope headings via `displaySmall…titleLarge`, Inter UI). No raw `fontSize` in screens.
 - Spacing `Space.s4…s96`; radii `Radii` (8 compact, 12 control, 16 card, 24 sheet) and `artworkRadius(size)`; artists are circles.
 - Icons: Phosphor light through `PhosphorAssetIcon`; selected states use the fill/bold variant (`ToggleGlyph` for on/off).
-- Reuse catalog components; extend with a parameter before creating a sibling. New Dart files are `part`s of `lib/app/app.dart`.
+- Reuse catalog components and extend their existing APIs. Follow the target library's imports or `part` structure.
 - Platform differences only through `Features.current.has(...)`; desktop sizes from `DesktopTokens` when `desktopCompact`.
 - Record any new product override as the next D-number in DESIGN_DECISIONS.md and in the tokens `overrides` list.
 

@@ -1,4 +1,7 @@
-part of '../../app/app.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:meta/meta.dart';
+
+import '../../domain/domain.dart';
 
 enum LibraryFilter { all, playlists, albums, artists }
 

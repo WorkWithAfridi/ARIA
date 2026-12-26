@@ -1,4 +1,7 @@
-part of '../../app/app.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:meta/meta.dart';
+
+import '../../domain/domain.dart';
 
 bool _isRegionalHomeShelf(String title) =>
     RegExp(r'\bindian\s+music\b', caseSensitive: false).hasMatch(title);

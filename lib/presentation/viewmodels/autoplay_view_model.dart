@@ -1,4 +1,8 @@
-part of '../../app/app.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:meta/meta.dart';
+
+import 'playback_view_model.dart';
+import '../../domain/domain.dart';
 
 @immutable
 class AutoplayState {

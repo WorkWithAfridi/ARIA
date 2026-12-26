@@ -1,4 +1,9 @@
-part of '../../app/app.dart';
+import 'dart:async';
+
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:meta/meta.dart';
+
+import '../../domain/domain.dart';
 
 @immutable
 class SearchState {
@@ -67,7 +72,7 @@ class SearchState {
 
 class SearchViewModel extends Cubit<SearchState> {
   SearchViewModel(
-      {this.repository = const MockMusicRepository(),
+      {required this.repository,
       this.register,
       this.canSearch})
       : super(SearchState(results: repository.tracks));
