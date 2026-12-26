@@ -97,6 +97,7 @@ the first release that contains U1 by hand, once. Say so in that release's notes
 
 - `.github/workflows/release.yml` publishes one GitHub Release per user-facing push to `main` with:
   - `aria-vX.Y.Z-{universal,arm64-v8a,armeabi-v7a,x86_64}.apk` and `aria-vX.Y.Z.aab`
+  - `aria-vX.Y.Z-tv.apk` and `aria-vX.Y.Z-tv.aab`, the TV build (docs/TV.md D2)
   - `ARIA-X.Y.Z-windows-x64-setup.exe` (Inno Setup) and `ARIA-X.Y.Z-windows-x64.zip` (portable)
   - `SHA256SUMS.txt`
   - Tags with a suffix (`v2.0.0-beta.1`) are pre-releases.
@@ -155,7 +156,8 @@ https://github.com/WorkWithAfridi/ARIA/releases/latest/download/update.json
       "universal":   { "url": "…universal.apk",   "sha256": "…", "size": 0, "versionCode": 4 },
       "arm64-v8a":   { "url": "…arm64-v8a.apk",   "sha256": "…", "size": 0, "versionCode": 2004 },
       "armeabi-v7a": { "url": "…armeabi-v7a.apk", "sha256": "…", "size": 0, "versionCode": 1004 },
-      "x86_64":      { "url": "…x86_64.apk",      "sha256": "…", "size": 0, "versionCode": 4004 }
+      "x86_64":      { "url": "…x86_64.apk",      "sha256": "…", "size": 0, "versionCode": 4004 },
+      "tv":          { "url": "…tv.apk",          "sha256": "…", "size": 0, "versionCode": 4 }
     },
     "signer": "88bbf5887250938ccbbd63e3b8b2f38e9707efb7c0589ec3c5cfd143624679b4"
   },
@@ -269,6 +271,9 @@ readyToInstall → installing`. Also `upToDate`, `failed(reason)`, and
    - `versionCode >= 1000`: use the split APK for `versionCode / 1000`. Map 1 → armeabi-v7a,
      2 → arm64-v8a, 4 → x86_64.
    - Otherwise, use `universal`.
+   - The TV APK (`ARIA_BUILD=tv`) uses `tv` only, so it never updates itself into the
+     universal APK (docs/TV.md T6). `packageUpdates` stays off on TV until the install flow
+     passes on a TV, so today the TV build only reads the manifest.
    - Check that the chosen `versionCode` is greater than the installed one.
 3. **Download** with `HttpURLConnection` into `cacheDir/updates/`, resumable, reporting progress
    over the event channel. Follow the existing "Wi-Fi downloads only" setting, and allow a

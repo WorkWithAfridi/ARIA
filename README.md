@@ -117,6 +117,7 @@ Grab the latest APK from **[GitHub Releases](https://github.com/WorkWithAfridi/A
 | `aria-vX.Y.Z-arm64-v8a.apk` | You have a phone from the last ~8 years (most people) |
 | `aria-vX.Y.Z-universal.apk` | You're not sure; it runs everywhere, it's just bigger |
 | `aria-vX.Y.Z-armeabi-v7a.apk` | You have an older 32-bit phone |
+| `aria-vX.Y.Z-tv.apk` | You're installing on an Android TV, Google TV or TV box (the universal APK also works there) |
 
 It needs Android 7.0 or newer. Every push to `main` with user-facing changes ships a new release automatically, with notes in the [changelog](CHANGELOG.md).
 

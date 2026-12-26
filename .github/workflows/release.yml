@@ -132,6 +132,7 @@ jobs:
             echo "### Install"
             echo
             echo "- Android: \`aria-$TAG-arm64-v8a.apk\` for most phones, or \`aria-$TAG-universal.apk\`."
+            echo "- Android TV / Google TV: \`aria-$TAG-tv.apk\` on a TV or TV box. The universal APK also works on a TV."
             echo "- Google Play: \`aria-$TAG.aab\` (build $BUILD)."
             echo "- Windows x64: run \`ARIA-$VERSION-windows-x64-setup.exe\`, or extract \`ARIA-$VERSION-windows-x64.zip\` and run \`aria.exe\`."
             echo "- macOS (Apple Silicon): open \`ARIA-$VERSION-macos-arm64.dmg\` and drag ARIA to Applications, or unzip \`ARIA-$VERSION-macos-arm64.zip\`."
@@ -187,6 +188,29 @@ jobs:
           cp build/app/outputs/flutter-apk/app-release.apk dist-universal.apk
           flutter build apk --release --split-per-abi
           flutter build appbundle --release
+          cp build/app/outputs/bundle/release/app-release.aab dist-universal.aab
+          # The TV APK and bundle (docs/TV.md D2): same commit, version code
+          # and key, with the TV manifest overlay and ARIA_BUILD=tv.
+          tv=(--dart-define=ARIA_BUILD=tv --android-project-arg=aria.tv=true)
+          flutter build apk --release "${tv[@]}"
+          cp build/app/outputs/flutter-apk/app-release.apk dist-tv.apk
+          flutter build appbundle --release "${tv[@]}"
+          cp build/app/outputs/bundle/release/app-release.aab dist-tv.aab
+
+      - name: Check the TV APK is TV-only
+        run: |
+          aapt2=$(ls -d "$ANDROID_HOME"/build-tools/*/aapt2 | sort -V | tail -1)
+          badging=$("$aapt2" dump badging dist-tv.apk)
+          grep -q "leanback-launchable-activity" <<<"$badging"
+          grep -q "uses-feature: name='android.software.leanback'" <<<"$badging"
+          if grep -q "^launchable-activity" <<<"$badging"; then
+            echo "::error::The TV APK still has a phone launcher entry."
+            exit 1
+          fi
+          universal=$("$aapt2" dump badging dist-universal.apk)
+          grep -q "^launchable-activity" <<<"$universal"
+          grep -q "leanback-launchable-activity" <<<"$universal"
+          echo "TV APK: leanback only. Universal APK: phone and TV launchers."
 
       - name: Verify the ARIA signing certificate
         env:
@@ -194,7 +218,7 @@ jobs:
           EXPECTED: 9f900ffd6d97f11c22d674d62c9ac9cec22f6e5240642636e90a4dc45bdd374c
         run: |
           apksigner=$(ls -d "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
-          for apk in dist-universal.apk build/app/outputs/flutter-apk/app-*-release.apk; do
+          for apk in dist-universal.apk dist-tv.apk build/app/outputs/flutter-apk/app-*-release.apk; do
             actual=$("$apksigner" verify --print-certs "$apk" \
               | sed -n 's/.*certificate SHA-256 digest: //p' | head -1)
             if [ "$actual" != "$EXPECTED" ]; then
@@ -214,7 +238,9 @@ jobs:
           for abi in arm64-v8a armeabi-v7a x86_64; do
             cp "$out/flutter-apk/app-$abi-release.apk" "dist/aria-$TAG-$abi.apk"
           done
-          cp "$out/bundle/release/app-release.aab" "dist/aria-$TAG.aab"
+          cp dist-universal.aab "dist/aria-$TAG.aab"
+          cp dist-tv.apk "dist/aria-$TAG-tv.apk"
+          cp dist-tv.aab "dist/aria-$TAG-tv.aab"
       - uses: actions/upload-artifact@v4
         with:
           name: release-package-android
@@ -386,10 +412,11 @@ jobs:
           set -euo pipefail
           packages="$RUNNER_TEMP/release-packages"
           assets=$(mktemp -d "$RUNNER_TEMP/release-assets.XXXXXX")
-          for abi in universal arm64-v8a armeabi-v7a x86_64; do
+          for abi in universal arm64-v8a armeabi-v7a x86_64 tv; do
             cp "$packages/release-package-android/aria-$TAG-$abi.apk" "$assets/"
           done
           cp "$packages/release-package-android/aria-$TAG.aab" "$assets/"
+          cp "$packages/release-package-android/aria-$TAG-tv.aab" "$assets/"
           cp "$packages/release-package-windows/ARIA-$VERSION-windows-x64-setup.exe" "$assets/"
           cp "$packages/release-package-windows/ARIA-$VERSION-windows-x64.zip" "$assets/"
           if [[ -d "$packages/release-package-macos" ]]; then

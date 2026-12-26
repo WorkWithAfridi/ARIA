@@ -90,6 +90,20 @@ flutter build appbundle --release   # Play Store: build/app/outputs/bundle/relea
 flutter build apk --release         # sideload:   build/app/outputs/flutter-apk/app-release.apk
 ```
 
+The TV APK and bundle (docs/TV.md D2) come from the same project with the TV
+manifest overlay and the TV define. They keep the application ID, signing key
+and version code, and land at the same output paths, so copy each before the
+next build:
+
+```sh
+flutter build apk --release --dart-define=ARIA_BUILD=tv --android-project-arg=aria.tv=true
+flutter build appbundle --release --dart-define=ARIA_BUILD=tv --android-project-arg=aria.tv=true
+```
+
+The release workflow publishes them as `aria-vX.Y.Z-tv.apk` and
+`aria-vX.Y.Z-tv.aab`, and checks with `aapt2 dump badging` that the TV APK has
+only the leanback launcher.
+
 Run without `--no-pub` for release builds: the generated plugin registrant must
 be regenerated, otherwise the dev-only `integration_test` plugin breaks the build.
 

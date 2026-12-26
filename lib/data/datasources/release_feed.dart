@@ -210,11 +210,14 @@ class ReleaseInfo {
 /// Picks the APK for this install. Split APKs add `1000 * abi` to the
 /// version code (armeabi-v7a 1, arm64-v8a 2, x86_64 4), so an install stays
 /// on its own variant: the universal APK of the next build would look like a
-/// downgrade to Android. Returns null when nothing installable is offered.
-UpdateAsset? pickAndroidAsset(ReleaseInfo release, int installedVersionCode) {
+/// downgrade to Android. The TV APK ([tv], `ARIA_BUILD=tv`) only ever takes
+/// the `tv` asset, never the universal one (docs/TV.md T6). Returns null
+/// when nothing installable is offered.
+UpdateAsset? pickAndroidAsset(ReleaseInfo release, int installedVersionCode,
+    {bool tv = false}) {
   const abis = {1: 'armeabi-v7a', 2: 'arm64-v8a', 4: 'x86_64'};
   final abi = abis[installedVersionCode ~/ 1000];
-  final asset = release.androidVariants[abi ?? 'universal'];
+  final asset = release.androidVariants[tv ? 'tv' : abi ?? 'universal'];
   if (asset == null) return null;
   final offered = asset.versionCode;
   if (offered != null && offered <= installedVersionCode) return null;

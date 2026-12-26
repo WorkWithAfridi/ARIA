@@ -37,7 +37,9 @@ if [[ -n "$notes_file" && -f "$notes_file" ]]; then
 fi
 
 # Split APKs add 1000 * abi to the version code: armeabi-v7a 1, arm64-v8a 2,
-# x86_64 4. The universal APK keeps the build number (see pickAndroidAsset).
+# x86_64 4. The universal APK keeps the build number (see pickAndroidAsset),
+# and so does the TV APK, which only ever updates to the tv asset
+# (docs/TV.md T6).
 jq -n \
   --arg version "$version" --argjson build "$build" --arg tag "$tag" \
   --arg published "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
@@ -50,6 +52,8 @@ jq -n \
   --argjson arm64 "$(asset "aria-$tag-arm64-v8a.apk" "$((2000 + build))")" \
   --argjson arm32 "$(asset "aria-$tag-armeabi-v7a.apk" "$((1000 + build))")" \
   --argjson x64 "$(asset "aria-$tag-x86_64.apk" "$((4000 + build))")" \
+  --argjson tv "$(if [[ -f "$dir/aria-$tag-tv.apk" ]]; then
+      asset "aria-$tag-tv.apk" "$build"; else echo null; fi)" \
   --argjson installer "$(asset "ARIA-$version-windows-x64-setup.exe")" \
   --argjson portable "$(asset "ARIA-$version-windows-x64.zip")" \
   --argjson mac "$(if [[ -f "$dir/ARIA-$version-macos-arm64.dmg" ]]; then
@@ -60,7 +64,8 @@ jq -n \
     schema: 1, version: $version, build: $build, tag: $tag, publishedAt: $published,
     notesUrl: $notesUrl, notes: $notes, rollout: $rollout,
     minSupported: (if $minSupported == "" then null else $minSupported end),
-    android: {variants: {universal: $universal, "arm64-v8a": $arm64, "armeabi-v7a": $arm32, "x86_64": $x64}},
+    android: {variants: ({universal: $universal, "arm64-v8a": $arm64, "armeabi-v7a": $arm32, "x86_64": $x64}
+      + (if $tv == null then {} else {tv: $tv} end))},
     windows: {installer: $installer, portable: $portable}
   } + (if $mac == null then {} else {macos: $mac} end)
     + (if $providers == null then {} else {providers: $providers} end)' > "$dir/update.json"

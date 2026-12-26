@@ -128,7 +128,8 @@ class AndroidUpdateInstaller implements UpdateInstaller {
 
   @override
   UpdateAsset? assetFor(ReleaseInfo release, AppInfo info) =>
-      pickAndroidAsset(release, info.versionCode ?? 0);
+      pickAndroidAsset(release, info.versionCode ?? 0,
+          tv: Features.tvBuild);
 
   @override
   Future<String> download(UpdateAsset asset,

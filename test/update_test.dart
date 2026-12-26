@@ -212,6 +212,29 @@ void main() {
       expect(pickAndroidAsset(release, 3)!.fileName, 'u.apk');
     });
 
+    test('the TV APK takes only the tv asset', () {
+      expect(pickAndroidAsset(release, 3, tv: true), isNull);
+      final withTv = ReleaseInfo.tryParse(_manifest(android: {
+        'variants': {
+          'universal': {
+            'url': 'https://x/u.apk',
+            'sha256': '0' * 64,
+            'size': 1,
+            'versionCode': 4
+          },
+          'tv': {
+            'url': 'https://x/t.apk',
+            'sha256': '0' * 64,
+            'size': 1,
+            'versionCode': 4
+          },
+        }
+      }))!;
+      expect(pickAndroidAsset(withTv, 3, tv: true)!.fileName, 't.apk');
+      expect(pickAndroidAsset(withTv, 3)!.fileName, 'u.apk');
+      expect(pickAndroidAsset(withTv, 4, tv: true), isNull);
+    });
+
     test('never offers the same or an older build', () {
       expect(pickAndroidAsset(release, 2004), isNull);
       expect(pickAndroidAsset(release, 2010), isNull);
