@@ -134,13 +134,22 @@ void main() {
         {..._shipped[TargetPlatform.android]!, ..._androidPreview});
   });
 
-  test('local files are an Android preview only', () {
+  test('local files are an Android and Windows preview only', () {
     for (final platform in TargetPlatform.values) {
+      final features = Features.resolve(platform, preview: true);
       expect(
-          Features.resolve(platform, preview: true).has(Feature.localLibrary),
-          platform == TargetPlatform.android,
+          features.has(Feature.localLibrary),
+          platform == TargetPlatform.android ||
+              platform == TargetPlatform.windows,
+          reason: platform.name);
+      expect(features.has(Feature.localFolders),
+          platform == TargetPlatform.windows,
           reason: platform.name);
     }
+    expect(
+        Features.resolve(TargetPlatform.windows, preview: false)
+            .has(Feature.localLibrary),
+        isFalse);
     expect(
         Features.resolve(TargetPlatform.android, preview: false)
             .has(Feature.localLibrary),

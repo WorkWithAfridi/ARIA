@@ -8,11 +8,16 @@ class LocalLibraryState {
       {this.access = LocalLibraryAccess.unknown,
       this.scanning = false,
       Iterable<Song> tracks = const [],
+      Iterable<String> folders = const [],
       this.error = ''})
-      : tracks = List.unmodifiable(tracks);
+      : tracks = List.unmodifiable(tracks),
+        folders = List.unmodifiable(folders);
   final LocalLibraryAccess access;
   final bool scanning;
   final List<Song> tracks;
+
+  /// The chosen music folders (desktop); empty on Android.
+  final List<String> folders;
   final String error;
 
   int get losslessCount =>
@@ -22,11 +27,13 @@ class LocalLibraryState {
           {LocalLibraryAccess? access,
           bool? scanning,
           Iterable<Song>? tracks,
+          Iterable<String>? folders,
           String? error}) =>
       LocalLibraryState(
           access: access ?? this.access,
           scanning: scanning ?? this.scanning,
           tracks: tracks ?? this.tracks,
+          folders: folders ?? this.folders,
           error: error ?? this.error);
 }
 
@@ -60,12 +67,21 @@ class LocalLibraryViewModel extends Cubit<LocalLibraryState> {
       granted = false;
     }
     if (isClosed) return;
+    final source = _source;
+    final folders = source is FolderLibrarySource ? source.folders : null;
     if (!granted) {
-      emit(state.copyWith(access: LocalLibraryAccess.denied, scanning: false));
+      emit(state.copyWith(
+          access: LocalLibraryAccess.denied,
+          scanning: false,
+          tracks: folders == null ? null : const [],
+          folders: folders));
       return;
     }
     emit(state.copyWith(
-        access: LocalLibraryAccess.granted, scanning: true, error: ''));
+        access: LocalLibraryAccess.granted,
+        scanning: true,
+        folders: folders,
+        error: ''));
     try {
       final tracks = await _source.scan();
       if (isClosed) return;
@@ -124,6 +140,33 @@ class LocalLibraryViewModel extends Cubit<LocalLibraryState> {
     }
     if (_tags.length > 300) _tags.remove(_tags.keys.first);
     return _tags[song.id] = tags;
+  }
+
+  /// True when the library comes from chosen folders (desktop).
+  bool get usesFolders => _source is FolderLibrarySource;
+
+  /// Asks for another music folder, then rescans.
+  Future<void> addFolder() async {
+    final source = _source;
+    if (source is! FolderLibrarySource || isClosed) return;
+    try {
+      if (!await source.addFolder()) return;
+    } catch (_) {
+      return;
+    }
+    await refresh();
+  }
+
+  /// Forgets a music folder and its songs, then rescans.
+  Future<void> removeFolder(String path) async {
+    final source = _source;
+    if (source is! FolderLibrarySource || isClosed) return;
+    try {
+      await source.removeFolder(path);
+    } catch (_) {
+      return;
+    }
+    await refresh();
   }
 
   /// Shows the system prompt, then scans when access was given.

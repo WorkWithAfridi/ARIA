@@ -113,13 +113,15 @@ local IPC, and the browser can't reach it.
 
 | Flag | Android | iOS | Windows | macOS | Linux | Web |
 | --- | --- | --- | --- | --- | --- | --- |
-| `localLibrary` | preview | — | — | — | — | — |
+| `localLibrary` | preview | — | preview | — | — | — |
+| `localFolders` | — | — | preview | — | — | — |
 
 Library ▸ On this device lists the music files MediaStore knows (FLAC, ALAC,
 WAV, MP3, AAC, Opus) and plays them from their `content://` URI through the
 downloads route. It asks for `READ_MEDIA_AUDIO` only from that page. It is
 the only Android flag at `preview`; `platform_features_test.dart` lists it in
-`_androidPreview`.
+`_androidPreview`. With `localFolders` the library comes from folders the
+listener picks instead, scanned in Dart (docs/AUDIO_HIFI.md §4.8).
 
 ## Playlist import (docs/TASTE_ENGINE.md)
 

@@ -11,21 +11,28 @@
 namespace {
 
 std::optional<std::wstring> Run(HWND owner, bool save,
-                                const std::wstring& suggested_name) {
+                                const std::wstring& suggested_name,
+                                bool folder = false) {
   try {
     auto dialog = save ? winrt::create_instance<IFileDialog>(CLSID_FileSaveDialog)
                        : winrt::create_instance<IFileDialog>(CLSID_FileOpenDialog);
     DWORD options = 0;
     winrt::check_hresult(dialog->GetOptions(&options));
     options |= FOS_FORCEFILESYSTEM | FOS_PATHMUSTEXIST;
-    options |= save ? FOS_OVERWRITEPROMPT : FOS_FILEMUSTEXIST;
+    if (folder) {
+      options |= FOS_PICKFOLDERS;
+    } else {
+      options |= save ? FOS_OVERWRITEPROMPT : FOS_FILEMUSTEXIST;
+    }
     winrt::check_hresult(dialog->SetOptions(options));
-    const COMDLG_FILTERSPEC filters[] = {
-        {L"ARIA backup (*.json)", L"*.json"},
-        {L"All files", L"*.*"},
-    };
-    winrt::check_hresult(dialog->SetFileTypes(2, filters));
-    winrt::check_hresult(dialog->SetDefaultExtension(L"json"));
+    if (!folder) {
+      const COMDLG_FILTERSPEC filters[] = {
+          {L"ARIA backup (*.json)", L"*.json"},
+          {L"All files", L"*.*"},
+      };
+      winrt::check_hresult(dialog->SetFileTypes(2, filters));
+      winrt::check_hresult(dialog->SetDefaultExtension(L"json"));
+    }
     if (save && !suggested_name.empty()) {
       winrt::check_hresult(dialog->SetFileName(suggested_name.c_str()));
     }
@@ -54,4 +61,8 @@ std::optional<std::wstring> PickSavePath(HWND owner,
 
 std::optional<std::wstring> PickOpenPath(HWND owner) {
   return Run(owner, false, L"");
+}
+
+std::optional<std::wstring> PickFolderPath(HWND owner) {
+  return Run(owner, false, L"", true);
 }

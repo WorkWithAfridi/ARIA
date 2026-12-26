@@ -144,11 +144,13 @@ void AriaHost::OnMethod(
     }
     result->Success();
   } else if (name == "pickFile" && args) {
-    // Dart reads or writes the file; this only asks where.
+    // Dart reads or writes the file; this only asks where. `folder` asks for
+    // a music folder instead (docs/AUDIO_HIFI.md H4b).
     const bool save = GetBool(*args, "save");
     try {
-      auto path = save ? PickSavePath(window_, GetString(*args, "name"))
-                       : PickOpenPath(window_);
+      auto path = GetBool(*args, "folder") ? PickFolderPath(window_)
+                  : save ? PickSavePath(window_, GetString(*args, "name"))
+                         : PickOpenPath(window_);
       if (path) {
         result->Success(Value(Utf8FromUtf16(path->c_str())));
       } else {

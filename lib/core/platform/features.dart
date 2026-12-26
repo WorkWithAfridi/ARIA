@@ -169,6 +169,11 @@ enum Feature {
   /// in Library ▸ On this device, played from their MediaStore URI
   /// (docs/AUDIO_HIFI.md H4a).
   localLibrary,
+
+  /// The local library comes from folders the listener picks, scanned in
+  /// Dart with the shared tag reader and indexed in `aria.library.json`,
+  /// instead of Android's MediaStore (docs/AUDIO_HIFI.md H4b).
+  localFolders,
 }
 
 /// How far a feature has rolled out on one platform.
@@ -380,9 +385,14 @@ const _featureTable = <Feature, Map<TargetPlatform, FeatureStage>>{
     TargetPlatform.macOS: FeatureStage.stable,
     TargetPlatform.linux: FeatureStage.stable,
   },
-  // Lossless (docs/AUDIO_HIFI.md H4a): MediaStore scan, Android only.
+  // Lossless (docs/AUDIO_HIFI.md H4a/H4b): MediaStore on Android, chosen
+  // folders on Windows.
   Feature.localLibrary: {
     TargetPlatform.android: FeatureStage.preview,
+    TargetPlatform.windows: FeatureStage.preview,
+  },
+  Feature.localFolders: {
+    TargetPlatform.windows: FeatureStage.preview,
   },
 };
 

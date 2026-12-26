@@ -32,6 +32,15 @@ class _LocalFilesPageState extends State<LocalFilesPage> {
               title: 'On this device',
               section: true,
               actions: [
+                if (s.localLibrary.usesFolders &&
+                    state.access == LocalLibraryAccess.granted)
+                  IconButton(
+                      tooltip: 'Add a music folder',
+                      onPressed: state.scanning
+                          ? null
+                          : () => unawaited(s.localLibrary.addFolder()),
+                      icon: PhosphorAssetIcon.fromMaterialIcon(
+                          Icons.folder_outlined)),
                 if (state.access == LocalLibraryAccess.granted)
                   IconButton(
                       tooltip: 'Scan again',
@@ -43,14 +52,52 @@ class _LocalFilesPageState extends State<LocalFilesPage> {
               child: ListView(
                   padding: pagePadding, children: _children(context, state)))));
 
+  /// The chosen folders, each with a remove button (desktop).
+  List<Widget> _folders(BuildContext context, LocalLibraryState state) {
+    if (state.folders.isEmpty) return const [];
+    final theme = Theme.of(context);
+    return [
+      for (final folder in state.folders)
+        Row(children: [
+          PhosphorAssetIcon.fromMaterialIcon(Icons.folder_outlined, size: 16),
+          const SizedBox(width: Space.s8),
+          Expanded(
+              child: Text(folder,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.bodySmall)),
+          IconButton(
+              tooltip: 'Remove $folder',
+              onPressed: state.scanning
+                  ? null
+                  : () => unawaited(s.localLibrary.removeFolder(folder)),
+              icon: PhosphorAssetIcon.fromMaterialIcon(Icons.close, size: 16)),
+        ]),
+      const SizedBox(height: Space.s8),
+    ];
+  }
+
   List<Widget> _children(BuildContext context, LocalLibraryState state) {
     final theme = Theme.of(context);
+    final folders = s.localLibrary.usesFolders;
     if (state.access == LocalLibraryAccess.unknown ||
         state.scanning && state.tracks.isEmpty) {
       return const [
         Padding(
             padding: EdgeInsets.all(Space.s32),
             child: Center(child: CircularProgressIndicator())),
+      ];
+    }
+    if (state.access == LocalLibraryAccess.denied && folders) {
+      return [
+        EmptyView(
+            title: 'Add your music folders',
+            message: 'Choose a folder with FLAC, ALAC, WAV or other music '
+                'files. ARIA reads it on this computer only.',
+            icon: Icons.folder_outlined,
+            action: FilledButton(
+                onPressed: () => unawaited(s.localLibrary.addFolder()),
+                child: const Text('Choose a folder'))),
       ];
     }
     if (state.access == LocalLibraryAccess.denied) {
@@ -77,17 +124,22 @@ class _LocalFilesPageState extends State<LocalFilesPage> {
       ];
     }
     if (state.tracks.isEmpty) {
-      return const [
+      return [
+        ..._folders(context, state),
         EmptyView(
             title: 'No music files found',
-            message: 'Copy music to your phone, for example into the Music '
-                'folder, and it will show up here.',
-            icon: Icons.phone_android),
+            message: folders
+                ? 'These folders have no FLAC, ALAC, WAV, MP3, AAC or Opus '
+                    'files. Add another folder.'
+                : 'Copy music to your phone, for example into the Music '
+                    'folder, and it will show up here.',
+            icon: folders ? Icons.folder_outlined : Icons.phone_android),
       ];
     }
     final tracks = state.tracks;
     final lossless = state.losslessCount;
     return [
+      ..._folders(context, state),
       Text(
           [
             '${tracks.length} song${tracks.length == 1 ? '' : 's'}',

@@ -31,7 +31,10 @@ class MusicSession {
       : _clock = clock ?? DateTime.now {
     catalog = CatalogViewModel(repository);
     localLibrary = LocalLibraryViewModel(
-        source: localFiles ?? const MethodChannelLocalLibrary(),
+        source: localFiles ??
+            (Features.current.has(Feature.localFolders)
+                ? FolderLocalLibrary()
+                : const MethodChannelLocalLibrary()),
         onTracks: catalog.register);
     homeChips = HomeChipViewModel(repository,
         clock: _clock, tasteSections: _tasteChipSections);

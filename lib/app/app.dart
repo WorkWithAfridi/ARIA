@@ -48,6 +48,7 @@ part '../data/datasources/backup_files.dart';
 part '../data/datasources/permissions_platform.dart';
 part '../data/datasources/audio_tags.dart';
 part '../data/datasources/local_library_platform.dart';
+part '../data/datasources/local_folders.dart';
 part '../data/datasources/release_feed.dart';
 part '../data/datasources/discord_ipc.dart';
 part '../data/datasources/spotify_embed.dart';
