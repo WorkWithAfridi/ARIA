@@ -12,6 +12,11 @@ Future<T?> showAdaptiveSheet<T>({
   bool isScrollControlled = false,
   bool showDragHandle = false,
 }) {
+  // TV: a side panel; focus stays inside and Back closes it (docs/TV.md §5.6).
+  if (TvLayout.of(context)) {
+    return showTvPanel<T>(context,
+        builder: (c) => SingleChildScrollView(child: Builder(builder: builder)));
+  }
   final size = MediaQuery.sizeOf(context);
   final dialog = Features.current.has(Feature.desktopMenus) &&
       InputModality.pointerFirst &&

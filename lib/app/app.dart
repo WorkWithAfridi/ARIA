@@ -124,6 +124,17 @@ part '../presentation/viewmodels/track_theme_view_model.dart';
 part '../presentation/viewmodels/update_view_model.dart';
 part '../presentation/desktop/adaptive_modal.dart';
 part '../presentation/tv/tv_focus.dart';
+part '../presentation/tv/tv_collection.dart';
+part '../presentation/tv/tv_equalizer.dart';
+part '../presentation/tv/tv_explore.dart';
+part '../presentation/tv/tv_home.dart';
+part '../presentation/tv/tv_intro.dart';
+part '../presentation/tv/tv_library.dart';
+part '../presentation/tv/tv_player.dart';
+part '../presentation/tv/tv_search.dart';
+part '../presentation/tv/tv_settings.dart';
+part '../presentation/tv/tv_shell.dart';
+part '../presentation/tv/tv_widgets.dart';
 part '../presentation/desktop/compact_shell.dart';
 part '../presentation/desktop/desktop_pager.dart';
 part '../presentation/desktop/desktop_shortcuts.dart';
@@ -208,6 +219,7 @@ Future<void> main([List<String> arguments = const []]) async {
   if (Features.shouldDetectTv) {
     final signals = await TvDeviceSignals.read();
     Features.configureDevice(tvDevice: signals.isTv);
+    TvDeviceSignals.lowRamDevice = signals.lowRam;
   }
   // Keep decoded artwork from crowding the rest of the app on image-heavy feeds.
   PaintingBinding.instance.imageCache
@@ -238,11 +250,16 @@ class _AriaAppState extends State<AriaApp> {
   final _navigatorKey = GlobalKey<NavigatorState>();
   final _desktopHistory = _DesktopHistory();
 
-  /// The remote key map and the focus debug overlay (docs/TV.md §5.3–§5.4),
-  /// only for the TV form factor.
-  Widget _tvFrame(Widget child) {
-    if (!Features.current.has(Feature.tvInput)) return child;
-    return TvFocusDebug(child: TvKeyMap(child: child));
+  /// The remote key map, the app's remote keys and the focus debug overlay
+  /// (docs/TV.md §5.3–§5.4): on a TV, or wherever the TV shell shows.
+  Widget _tvFrame(BuildContext context, Widget child) {
+    if (!Features.current.has(Feature.tvInput) && !TvLayout.of(context)) {
+      return child;
+    }
+    return TvFocusDebug(
+        child: TvKeyMap(
+            child: CallbackShortcuts(
+                bindings: tvAppKeys(state, _navigatorKey), child: child)));
   }
 
   /// Desktop keyboard control, state and Windows shell integration around the
@@ -387,10 +404,15 @@ class _AriaAppState extends State<AriaApp> {
                             },
                             child: Shortcuts(
                                 shortcuts: const {SingleActivator(LogicalKeyboardKey.select): ActivateIntent()},
-                                child: _tvFrame(FocusTraversalGroup(
-                                    // TV: rows, columns and focus memory (docs/TV.md §5.3).
-                                    policy: Features.current.has(Feature.tvInput) ? TvTraversalPolicy() : null,
-                                    child: _desktopFrame(DisplayFeatureSubScreen(child: child!))))))),
+                                child: Builder(
+                                    builder: (context) => _tvFrame(
+                                        context,
+                                        FocusTraversalGroup(
+                                            // TV: rows, columns and focus memory (docs/TV.md §5.3).
+                                            policy: Features.current.has(Feature.tvInput) || TvLayout.of(context)
+                                                ? TvTraversalPolicy()
+                                                : null,
+                                            child: _desktopFrame(DisplayFeatureSubScreen(child: child!)))))))),
                     home: EntryPage(s: state)));
               })));
 }
@@ -399,7 +421,13 @@ class Shell extends StatelessWidget {
   const Shell({super.key, required this.state});
   final MusicSession state;
   @override
-  Widget build(BuildContext context) => SessionView(
+  Widget build(BuildContext context) {
+    // docs/TV.md D1: the TV shell on a TV (or when asked), in landscape.
+    if (TvLayout.of(context)) return TvShell(s: state);
+    return _phoneShell(context);
+  }
+
+  Widget _phoneShell(BuildContext context) => SessionView(
       session: state,
       aspects: const [SessionAspect.navigation, SessionAspect.track],
       builder: (context) {

@@ -9,8 +9,8 @@ abstract final class TvTokens {
   /// Overscan-safe margins: 5 % of the canvas. Backgrounds bleed past them.
   static const safeHorizontal = 48.0;
   static const safeVertical = 27.0;
-  static const safe = EdgeInsets.symmetric(
-      horizontal: safeHorizontal, vertical: safeVertical);
+  static const safe =
+      EdgeInsets.symmetric(horizontal: safeHorizontal, vertical: safeVertical);
 
   static const card = 168.0;
   static const cardGap = Space.s24;
@@ -73,18 +73,14 @@ class TvKeyMap extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Shortcuts(
       shortcuts: shortcuts,
-      child: Actions(
-          actions: {
-            TvBackIntent: CallbackAction<TvBackIntent>(onInvoke: (_) {
-              final focused = FocusManager.instance.primaryFocus?.context;
-              final navigator = focused == null
-                  ? null
-                  : Navigator.maybeOf(focused);
-              unawaited(navigator?.maybePop());
-              return null;
-            }),
-          },
-          child: child));
+      child: Actions(actions: {
+        TvBackIntent: CallbackAction<TvBackIntent>(onInvoke: (_) {
+          final focused = FocusManager.instance.primaryFocus?.context;
+          final navigator = focused == null ? null : Navigator.maybeOf(focused);
+          unawaited(navigator?.maybePop());
+          return null;
+        }),
+      }, child: child));
 }
 
 /// One actionable element on TV: focusable, activated on select release,
@@ -93,7 +89,8 @@ class TvKeyMap extends StatelessWidget {
 class TvFocusable extends StatefulWidget {
   const TvFocusable({
     super.key,
-    required this.child,
+    this.child,
+    this.builder,
     required this.onSelect,
     this.onMenu,
     this.focusNode,
@@ -101,10 +98,21 @@ class TvFocusable extends StatefulWidget {
     this.scale = TvTokens.focusScale,
     this.radius = Radii.control,
     this.label,
-  });
+    this.outline = true,
+    this.onFocusChange,
+  }) : assert(child != null || builder != null);
 
-  final Widget child;
+  final Widget? child;
+
+  /// Builds the content with the focus state, for elements that draw focus
+  /// themselves (a card outlines only its artwork and raises its label).
+  final Widget Function(BuildContext context, bool focused)? builder;
   final VoidCallback? onSelect;
+
+  /// Draws the outline around the whole element. Off when [builder] draws
+  /// its own.
+  final bool outline;
+  final ValueChanged<bool>? onFocusChange;
 
   /// Item actions: Menu, gamepad Y or a long select.
   final VoidCallback? onMenu;
@@ -163,6 +171,7 @@ class _TvFocusableState extends State<TvFocusable> {
 
   void _onFocusChange(bool focused) {
     setState(() => _focused = focused);
+    widget.onFocusChange?.call(focused);
     if (!focused) {
       _pressed = false;
       _longTimer?.cancel();
@@ -198,21 +207,31 @@ class _TvFocusableState extends State<TvFocusable> {
                 autofocus: widget.autofocus,
                 onKeyEvent: _onKey,
                 onFocusChange: _onFocusChange,
-                child: AnimatedScale(
-                    scale: _focused ? widget.scale : 1,
-                    duration: duration,
-                    curve: StudioMotion.standard,
-                    child: AnimatedContainer(
+                // Touch still works where the TV shell was asked for on a
+                // touch screen (Interface: TV).
+                child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: widget.onSelect,
+                    onLongPress: widget.onMenu,
+                    child: AnimatedScale(
+                        scale: _focused ? widget.scale : 1,
                         duration: duration,
                         curve: StudioMotion.standard,
-                        foregroundDecoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(widget.radius),
-                            border: Border.all(
-                                width: TvTokens.focusOutline,
-                                color: _focused
-                                    ? ink
-                                    : ink.withValues(alpha: 0))),
-                        child: widget.child)))));
+                        child: AnimatedContainer(
+                            duration: duration,
+                            curve: StudioMotion.standard,
+                            foregroundDecoration: widget.outline
+                                ? BoxDecoration(
+                                    borderRadius:
+                                        BorderRadius.circular(widget.radius),
+                                    border: Border.all(
+                                        width: TvTokens.focusOutline,
+                                        color: _focused
+                                            ? ink
+                                            : ink.withValues(alpha: 0)))
+                                : null,
+                            child: widget.builder?.call(context, _focused) ??
+                                widget.child))))));
   }
 }
 
@@ -298,6 +317,15 @@ class TvTraversalPolicy extends ReadingOrderTraversalPolicy {
         TraversalDirection.right => to.left >= from.right - 1,
       };
 
+  /// How far [value] lies outside [low]–[high]; zero inside.
+  static double _outside(double value, double low, double high) =>
+      value < low ? low - value : (value > high ? value - high : 0);
+
+  static bool _overlapsAcross(Rect a, Rect b, TraversalDirection direction) =>
+      _vertical(direction)
+          ? a.left < b.right - 1 && b.left < a.right - 1
+          : a.top < b.bottom - 1 && b.top < a.bottom - 1;
+
   static bool _vertical(TraversalDirection direction) =>
       direction == TraversalDirection.up ||
       direction == TraversalDirection.down;
@@ -315,8 +343,8 @@ class TvTraversalPolicy extends ReadingOrderTraversalPolicy {
     return along + across * 2;
   }
 
-  static FocusNode? _best(Iterable<FocusNode> nodes, Rect from,
-      TraversalDirection direction) {
+  static FocusNode? _best(
+      Iterable<FocusNode> nodes, Rect from, TraversalDirection direction) {
     FocusNode? best;
     var bestScore = double.infinity;
     for (final node in nodes) {
@@ -338,8 +366,8 @@ class TvTraversalPolicy extends ReadingOrderTraversalPolicy {
     final from = currentNode.rect;
     final region = _regionOf(currentNode);
     if (region == null) return super.inDirection(currentNode, direction);
-    final inside = region._node.traversalDescendants
-        .where((node) => node != currentNode);
+    final inside =
+        region._node.traversalDescendants.where((node) => node != currentNode);
     final near = _best(inside, from, direction);
     if (near != null) {
       _focus(near, direction);
@@ -360,13 +388,18 @@ class TvTraversalPolicy extends ReadingOrderTraversalPolicy {
           !_ahead(from, node.rect, direction)) {
         continue;
       }
+      // Rows stack and columns sit side by side: up and down only reach a
+      // region that shares some width, left and right one that shares some
+      // height. The top of the rail never jumps to a chip in the far corner.
+      if (!_overlapsAcross(edge, node.rect, direction)) continue;
       final score = _score(from, node.rect, direction);
       if (score < nextScore) {
         nextScore = score;
         next = entry.value;
       }
     }
-    if (next == null) return super.inDirection(currentNode, direction);
+    // Nothing beside this region: focus stays (an edge of the screen).
+    if (next == null) return false;
     final target = next.remembered ??
         _nearestOnAxis(next._node.traversalDescendants, from, direction);
     if (target == null) return false;
@@ -381,9 +414,15 @@ class TvTraversalPolicy extends ReadingOrderTraversalPolicy {
     FocusNode? best;
     var bestDistance = double.infinity;
     for (final node in nodes) {
+      // Off the axis first, measured to the element's span so cards of
+      // different heights count as one row; then the nearest along it (the
+      // first card of a row, not one at its far end).
+      final rect = node.rect;
       final distance = _vertical(direction)
-          ? (node.rect.center.dx - from.center.dx).abs()
-          : (node.rect.center.dy - from.center.dy).abs();
+          ? _outside(from.center.dx, rect.left, rect.right) +
+              (rect.center.dy - from.center.dy).abs() * .01
+          : _outside(from.center.dy, rect.top, rect.bottom) +
+              (rect.center.dx - from.center.dx).abs() * .01;
       if (distance < bestDistance) {
         bestDistance = distance;
         best = node;
@@ -395,9 +434,11 @@ class TvTraversalPolicy extends ReadingOrderTraversalPolicy {
   void _focus(FocusNode node, TraversalDirection direction) {
     requestFocusCallback(node,
         alignmentPolicy: switch (direction) {
-          TraversalDirection.up || TraversalDirection.left =>
+          TraversalDirection.up ||
+          TraversalDirection.left =>
             ScrollPositionAlignmentPolicy.keepVisibleAtStart,
-          TraversalDirection.down || TraversalDirection.right =>
+          TraversalDirection.down ||
+          TraversalDirection.right =>
             ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
         });
   }
@@ -414,6 +455,8 @@ class TvShelf extends StatefulWidget {
     required this.itemBuilder,
     this.itemExtent = TvTokens.card + TvTokens.cardGap,
     this.height = TvTokens.card + 64,
+    this.padding =
+        const EdgeInsets.symmetric(horizontal: TvTokens.safeHorizontal),
     this.debugLabel,
   });
 
@@ -426,6 +469,9 @@ class TvShelf extends StatefulWidget {
   /// Card width plus the gap: every card is this wide.
   final double itemExtent;
   final double height;
+
+  /// Room at the ends; cards scale on focus and need it.
+  final EdgeInsets padding;
   final String? debugLabel;
 
   @override
@@ -436,8 +482,8 @@ class _TvShelfState extends State<TvShelf> {
   final _controller = ScrollController();
   final Map<int, FocusNode> _nodes = {};
 
-  FocusNode _nodeFor(int index) => _nodes.putIfAbsent(
-      index, () => FocusNode(debugLabel: '${widget.debugLabel ?? 'shelf'}#$index'));
+  FocusNode _nodeFor(int index) => _nodes.putIfAbsent(index,
+      () => FocusNode(debugLabel: '${widget.debugLabel ?? 'shelf'}#$index'));
 
   int? get _focusedIndex {
     for (final entry in _nodes.entries) {
@@ -502,14 +548,11 @@ class _TvShelfState extends State<TvShelf> {
               child: ListView.builder(
                   controller: _controller,
                   scrollDirection: Axis.horizontal,
-                  // Cards scale on focus; leave them room at the ends.
-                  padding: const EdgeInsets.symmetric(
-                      horizontal: TvTokens.safeHorizontal),
+                  padding: widget.padding,
                   itemExtent: widget.itemExtent,
                   itemCount: widget.itemCount,
                   itemBuilder: (context, index) => Padding(
-                      padding:
-                          const EdgeInsets.only(right: TvTokens.cardGap),
+                      padding: const EdgeInsets.only(right: TvTokens.cardGap),
                       child: widget.itemBuilder(
                           context, index, _nodeFor(index)))))));
 }

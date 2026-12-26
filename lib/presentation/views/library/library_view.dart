@@ -1327,7 +1327,10 @@ class _CollectionPageState extends State<CollectionPage> {
   }
 
   @override
-  Widget build(BuildContext context) => SessionView(
+  Widget build(BuildContext context) =>
+      TvLayout.of(context) ? tvBody(context) : _phoneBody(context);
+
+  Widget _phoneBody(BuildContext context) => SessionView(
       session: s,
       builder: (context) {
         final list = tracks;

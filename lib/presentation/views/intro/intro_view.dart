@@ -101,8 +101,9 @@ class _IntroFlowState extends State<IntroFlow> {
   }
 
   @override
-  Widget build(BuildContext context) =>
-      _onboardingScope(context, _flow(context));
+  Widget build(BuildContext context) => TvLayout.of(context)
+      ? tvBody(context)
+      : _onboardingScope(context, _flow(context));
 
   Widget _flow(BuildContext context) => BlocBuilder<IntroViewModel, IntroState>(
       bloc: vm,

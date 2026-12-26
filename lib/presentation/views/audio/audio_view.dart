@@ -53,7 +53,10 @@ class _EqualizerPageState extends State<EqualizerPage> {
                       : 'Ready when playback starts';
 
   @override
-  Widget build(BuildContext context) => SessionView(
+  Widget build(BuildContext context) =>
+      TvLayout.of(context) ? TvEqualizer(s: s) : _phoneBody(context);
+
+  Widget _phoneBody(BuildContext context) => SessionView(
       session: s,
       aspects: const [SessionAspect.equalizer],
       builder: (context) {

@@ -136,13 +136,15 @@ Future<void> openPlayer(BuildContext context, MusicSession s,
     Navigator.of(context).push(PageRouteBuilder<void>(
         // On a phone the page underneath shows while the player is
         // dragged down to close.
-        opaque: Features.current.has(Feature.desktopPlayer),
+        opaque: Features.current.has(Feature.desktopPlayer) ||
+            TvLayout.of(context),
         pageBuilder: (_, __, ___) => NowPlaying(s: s, artworkTag: artworkTag),
         transitionDuration: motionDuration(context, StudioMotion.player),
         reverseTransitionDuration: motionDuration(context, StudioMotion.player),
         transitionsBuilder: (context, animation, _, child) =>
-            // A window fades the player in; a phone slides it up like a sheet.
-            Features.current.has(Feature.desktopPlayer)
+            // A window or a TV fades the player in; a phone slides it up
+            // like a sheet.
+            Features.current.has(Feature.desktopPlayer) || TvLayout.of(context)
                 ? FadeTransition(
                     opacity: CurvedAnimation(
                         parent: animation, curve: StudioMotion.enter),
@@ -277,8 +279,11 @@ class SettingsButton extends StatelessWidget {
       icon: const PhosphorAssetIcon(name: 'gear-six'));
 }
 
-void openSettings(BuildContext context, MusicSession s) =>
-    openScreen(context, SettingsPage(s: s));
+void openSettings(BuildContext context, MusicSession s) => openScreen(
+    context,
+    TvLayout.of(context)
+        ? TvSettingsPane(s: s, standalone: true)
+        : SettingsPage(s: s));
 
 class TrackBackdrop extends StatelessWidget {
   const TrackBackdrop(
@@ -298,6 +303,7 @@ class TrackBackdrop extends StatelessWidget {
         if (!context.studio.artworkAmbience) {
           return ColoredBox(color: surface);
         }
+
         // A phone fades the cover into a solid page 58% of the way down. A
         // wide window is mostly short and wide, so that band reads as a hard
         // edge: there the cover runs the full height and only the very
@@ -1756,6 +1762,10 @@ List<TrackAction> trackActions(
 }
 
 void showTrackActions(BuildContext context, MusicSession s, Song song) {
+  if (TvLayout.of(context)) {
+    unawaited(showTvTrackActions(context, s, song));
+    return;
+  }
   final actions = trackActions(context, s, song);
   showAdaptiveSheet<void>(
       context: context,

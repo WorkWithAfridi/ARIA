@@ -181,7 +181,10 @@ class _NowPlayingState extends State<NowPlaying> {
           ]))));
 
   @override
-  Widget build(BuildContext context) => SessionView(
+  Widget build(BuildContext context) =>
+      TvLayout.of(context) ? tvBody(context) : _phoneBody(context);
+
+  Widget _phoneBody(BuildContext context) => SessionView(
       session: s,
       aspects: const [
         SessionAspect.track,
