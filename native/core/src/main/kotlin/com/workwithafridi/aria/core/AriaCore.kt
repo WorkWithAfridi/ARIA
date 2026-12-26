@@ -376,8 +376,35 @@ class AriaCore(private val platform: CorePlatform) : AutoCloseable {
 
             "resolve" -> {
                 val videoId = call.argument<String>("videoId")?.trim().orEmpty()
+                val engineName = call.argument<String>("engine")?.takeIf { it.isNotBlank() } ?: "innertubex"
+                val engine = if (engineName == "innertubex") null else coreStreamEngine(engineName)
                 if (videoId.isEmpty()) {
                     result.error("invalid_track", "A track ID is required.", null)
+                } else if (engineName != "innertubex") {
+                    // Another extractor (docs/PROVIDERS.md P2): no InnerTubeX cache or health.
+                    if (engine == null) {
+                        result.error("engine_unavailable", "The $engineName engine is not available here.", null)
+                    } else {
+                        launch(result) {
+                            val highQuality = call.argument<Boolean>("highQuality") != false
+                            val failedUrls = call.argument<List<String>>("failedUrls").orEmpty().toSet()
+                            engine.resolve(videoId, highQuality, failedUrls).map { stream ->
+                                mapOf(
+                                    "url" to platform.wrapDirectStream(stream.url, stream.headers, stream.mimeType),
+                                    "headers" to stream.headers,
+                                    "container" to stream.mimeType.substringBefore(';').substringAfter('/', "audio"),
+                                    "mimeType" to stream.mimeType,
+                                    "codec" to stream.codec,
+                                    "bitrate" to stream.bitrate,
+                                    "expiresAtMillis" to stream.expiresAtMillis,
+                                    "clientName" to engineName,
+                                    "profileId" to null,
+                                    "videoId" to videoId,
+                                    "sabr" to false,
+                                )
+                            }
+                        }
+                    }
                 } else {
                     launch(result) {
                         val highQuality = call.argument<Boolean>("highQuality") != false

@@ -11,6 +11,8 @@ dependencies {
     implementation("dev.ffmpegkit-maintained:ffmpeg-kit-audio:8.1.9")
     // InnerTubeX (GPL-3.0) powers search, browse and stream resolution; pinned to a known-good revision.
     implementation("com.github.MetrolistGroup.innertubex:innertubex:1956379e0a4518760b667e673e5ab60460314842")
+    // NewPipeExtractor (GPL-3.0): the second YouTube engine (docs/PROVIDERS.md P2); keep both builds on one tag.
+    implementation("com.github.TeamNewPipe:NewPipeExtractor:v0.27.2")
     implementation("io.ktor:ktor-client-okhttp:3.6.2")
     implementation("com.squareup.okhttp3:okhttp:5.5.1")
     implementation("androidx.media3:media3-exoplayer:1.12.0-rc01")

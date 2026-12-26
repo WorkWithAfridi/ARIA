@@ -22,6 +22,8 @@ java {
 dependencies {
     // Same pinned revision as android/app/build.gradle.kts; keep them in step.
     implementation("com.github.MetrolistGroup.innertubex:innertubex-desktop:1956379e0a4518760b667e673e5ab60460314842")
+    // NewPipeExtractor (GPL-3.0): the second YouTube engine (docs/PROVIDERS.md P2); keep both builds on one tag.
+    implementation("com.github.TeamNewPipe:NewPipeExtractor:v0.27.2")
     implementation("io.ktor:ktor-client-okhttp:3.6.2")
     implementation("com.squareup.okhttp3:okhttp:5.5.1")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.10.2")

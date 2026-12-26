@@ -47,3 +47,22 @@ interface CorePlatform {
      */
     fun wrapDirectStream(url: String, headers: Map<String, String>, mimeType: String): String = url
 }
+
+/**
+ * A second YouTube extractor the runtime offers next to InnerTubeX
+ * (docs/PROVIDERS.md P2). [coreStreamEngine] returns null where there is
+ * none (Kotlin/Native).
+ */
+internal interface CoreStreamEngine {
+    suspend fun resolve(videoId: String, highQuality: Boolean, failedUrls: Set<String>): List<CoreAudioStream>
+}
+
+/** One progressive audio stream from a [CoreStreamEngine]. */
+internal data class CoreAudioStream(
+    val url: String,
+    val headers: Map<String, String>,
+    val mimeType: String,
+    val codec: String,
+    val bitrate: Int,
+    val expiresAtMillis: Long?,
+)

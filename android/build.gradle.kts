@@ -6,6 +6,9 @@ allprojects {
             content {
                 includeGroup("com.github.MetrolistGroup.innertubex")
                 includeGroup("com.github.MetrolistGroup.quackjs")
+                // NewPipeExtractor and its modules (docs/PROVIDERS.md P2).
+                includeGroup("com.github.TeamNewPipe")
+                includeGroup("com.github.TeamNewPipe.NewPipeExtractor")
             }
         }
     }

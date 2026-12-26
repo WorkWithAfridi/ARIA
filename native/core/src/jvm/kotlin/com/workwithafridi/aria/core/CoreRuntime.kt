@@ -29,3 +29,7 @@ internal class ConcurrentTable<K : Any, V : Any> {
     fun remove(key: K, value: V): Boolean = map.remove(key, value)
     fun removeKeysIf(predicate: (K) -> Boolean) { map.keys.removeIf(predicate) }
 }
+
+/** The extractors this runtime adds to InnerTubeX: NewPipeExtractor. */
+internal fun coreStreamEngine(name: String): CoreStreamEngine? =
+    if (name == "newpipe") NewPipeEngine else null

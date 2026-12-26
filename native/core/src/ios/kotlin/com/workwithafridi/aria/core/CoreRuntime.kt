@@ -38,3 +38,6 @@ internal class ConcurrentTable<K : Any, V : Any> {
     }
     fun removeKeysIf(predicate: (K) -> Boolean) = locked { map.keys.removeAll(predicate); Unit }
 }
+
+/** NewPipeExtractor is Java and does not run under Kotlin/Native. */
+internal fun coreStreamEngine(name: String): CoreStreamEngine? = null
