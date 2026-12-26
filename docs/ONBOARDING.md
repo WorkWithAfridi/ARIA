@@ -115,8 +115,8 @@ otherwise.
      every platform);
    - the parametric equalizer and headphone correction (it still says
      "10-band");
-   - music files on the device (preview);
-   - backup sources and "Try another source" (preview);
+   - music files on the device;
+   - backup sources and "Try another source";
    - Discord on desktop.
 
    What's new v1 still announces the old navigation change.

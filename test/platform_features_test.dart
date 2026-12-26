@@ -2,15 +2,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:aria/main.dart';
 
-/// Android features at `preview`: on in debug and profile builds only.
-const _androidPreview = {
-  Feature.localLibrary,
-  ..._providerPreview,
-  Feature.newPipeEngine
-};
-
-/// Stream providers (docs/PROVIDERS.md): preview where the shared core runs.
-const _providerPreview = {
+/// Stream providers (docs/PROVIDERS.md): released where the shared core runs.
+const _providers = {
   Feature.providerChain,
   Feature.pipedSource,
   Feature.catalogSources,
@@ -40,6 +33,9 @@ const _shipped = <TargetPlatform, Set<Feature>>{
     Feature.originalDownloads,
     Feature.packageUpdates,
     Feature.spotifyImport,
+    Feature.localLibrary,
+    ..._providers,
+    Feature.newPipeEngine,
   },
   TargetPlatform.windows: {
     Feature.discordPresence,
@@ -69,6 +65,11 @@ const _shipped = <TargetPlatform, Set<Feature>>{
     Feature.originalDownloads,
     Feature.installerUpdates,
     Feature.spotifyImport,
+    Feature.localLibrary,
+    Feature.localFolders,
+    ..._providers,
+    Feature.newPipeEngine,
+    Feature.ytDlpEngine,
   },
   TargetPlatform.linux: {
     Feature.discordPresence,
@@ -96,6 +97,9 @@ const _shipped = <TargetPlatform, Set<Feature>>{
     Feature.nativeTitleBar,
     Feature.commandKeyShortcuts,
     Feature.spotifyImport,
+    ..._providers,
+    Feature.newPipeEngine,
+    Feature.ytDlpEngine,
   },
   TargetPlatform.fuchsia: {Feature.webmAudio},
 };
@@ -109,6 +113,7 @@ const _iosShipped = <Feature>{
   Feature.pooledPreview,
   Feature.exclusiveAudioOutput,
   Feature.spotifyImport,
+  ..._providers,
 };
 
 const _audioFeatures = <Feature>{
@@ -139,14 +144,15 @@ void main() {
     });
   });
 
-  test('a change to one platform does not move another', () {
-    // Android's behaviour must not depend on any other platform's row.
-    final android = Features.resolve(TargetPlatform.android, preview: true);
-    expect(android.enabled,
-        {..._shipped[TargetPlatform.android]!, ..._androidPreview});
+  test('nothing waits in preview: debug and release builds match', () {
+    for (final platform in TargetPlatform.values) {
+      expect(Features.resolve(platform, preview: true).enabled,
+          Features.resolve(platform, preview: false).enabled,
+          reason: platform.name);
+    }
   });
 
-  test('stream providers are a preview where the core runs', () {
+  test('stream providers ship where the core runs', () {
     const core = {
       TargetPlatform.android,
       TargetPlatform.iOS,
@@ -156,27 +162,27 @@ void main() {
     for (final platform in TargetPlatform.values) {
       final preview = Features.resolve(platform, preview: true);
       final release = Features.resolve(platform, preview: false);
-      for (final feature in _providerPreview) {
+      for (final feature in _providers) {
         expect(preview.has(feature), core.contains(platform),
             reason: '${feature.name} on ${platform.name}');
-        expect(release.has(feature), isFalse,
+        expect(release.has(feature), core.contains(platform),
             reason: '${feature.name} on ${platform.name}');
       }
       // NewPipe needs the JVM; yt-dlp needs a desktop.
-      expect(preview.has(Feature.newPipeEngine),
+      expect(release.has(Feature.newPipeEngine),
           core.contains(platform) && platform != TargetPlatform.iOS,
           reason: platform.name);
       expect(
-          preview.has(Feature.ytDlpEngine),
+          release.has(Feature.ytDlpEngine),
           platform == TargetPlatform.windows ||
               platform == TargetPlatform.macOS,
           reason: platform.name);
     }
   });
 
-  test('local files are an Android and Windows preview only', () {
+  test('local files ship on Android and Windows only', () {
     for (final platform in TargetPlatform.values) {
-      final features = Features.resolve(platform, preview: true);
+      final features = Features.resolve(platform, preview: false);
       expect(
           features.has(Feature.localLibrary),
           platform == TargetPlatform.android ||
@@ -186,14 +192,6 @@ void main() {
           platform == TargetPlatform.windows,
           reason: platform.name);
     }
-    expect(
-        Features.resolve(TargetPlatform.windows, preview: false)
-            .has(Feature.localLibrary),
-        isFalse);
-    expect(
-        Features.resolve(TargetPlatform.android, preview: false)
-            .has(Feature.localLibrary),
-        isFalse);
   });
 
   test('audio rollout is limited to Android and Windows', () {
@@ -252,22 +250,18 @@ void main() {
   });
 
   test('iOS ships the shared core, libmpv and Now Playing (docs/IOS.md)', () {
-    expect(Features.resolve(TargetPlatform.iOS, preview: true).enabled,
-        {..._iosShipped, ..._providerPreview});
     expect(Features.resolve(TargetPlatform.iOS, preview: false).enabled,
         _iosShipped);
+    expect(_iosShipped.contains(Feature.newPipeEngine), isFalse,
+        reason: 'NewPipe needs the JVM');
   });
 
   test('macOS ships its desktop features in release builds (docs/MACOS.md)',
       () {
     final release = Features.resolve(TargetPlatform.macOS, preview: false);
     expect(release.enabled, _shipped[TargetPlatform.macOS]);
-    expect(Features.resolve(TargetPlatform.macOS, preview: true).enabled, {
-      ...release.enabled,
-      ..._providerPreview,
-      Feature.newPipeEngine,
-      Feature.ytDlpEngine,
-    });
+    expect(Features.resolve(TargetPlatform.macOS, preview: true).enabled,
+        release.enabled);
   });
 
   test('Discord presence ships on desktop only (docs/DISCORD_PRESENCE.md)', () {

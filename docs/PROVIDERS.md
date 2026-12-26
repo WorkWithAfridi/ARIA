@@ -77,7 +77,7 @@ across services (§4.3). Rows are listed by how safe they are to ship.
 | Source | Access | Catalog | Audio | Terms / risk | Verdict |
 | --- | --- | --- | --- | --- | --- |
 | **Your own server** (Subsonic/OpenSubsonic, Navidrome, Jellyfin) | Official, user-run | Whatever the user owns | Up to lossless | None for us | **Ship.** Already planned as H6 in `AUDIO_HIFI.md` |
-| **Local files** | Device | User's files | Lossless | None | **Shipped** (H4a/H4b, preview) |
+| **Local files** | Device | User's files | Lossless | None | **Shipped** (H4a/H4b, stable) |
 | **Audius** | Official free API; API key needed; `GET /v1/tracks/:id/stream` returns MP3 with Range ([docs](https://docs.audius.org/developers/api/stream-track)) | Independent artists, decentralised | 320 kbps MP3 | Some tracks gated | **Ship** as an opt-in source |
 | **Internet Archive** (Live Music Archive and others) | Keyless `advancedsearch.php` + `/metadata/<id>`, files from the item's download URLs ([search help](https://archive.org/help/aboutsearch.htm), [LMA](https://help.archive.org/help/live-music-archive-etree-org/)) | 250k+ live recordings, public domain, netlabels | Often FLAC | Permissive; be polite with rate | **Ship** as an opt-in source (H8 in `AUDIO_HIFI.md`) |
 | **Jamendo** | Official API, free for non-commercial use ([terms](https://devportal.jamendo.com/api_terms_of_use)) | Creative Commons indie | MP3 / OGG | Commercial use needs a quote | **Dropped** (Dec 2026): built, then removed because it did not work in practice |
@@ -259,16 +259,17 @@ These follow ARIA Studio (`docs/design/DESIGN_SYSTEM.md`).
 ### 4.7 Platform flags
 
 `Feature.providerChain` turns on the chain and the Sources page. Each group of providers has
-its own flag. All start at **preview** (debug/profile only) on the platforms that can run them:
+its own flag. All started at preview and were promoted to **stable** on 2026-12-26 on the
+platforms that can run them:
 
 | Flag | Android | Windows | macOS | iOS | Linux |
 | --- | --- | --- | --- | --- | --- |
-| `providerChain` | preview | preview | preview | preview | off |
-| `newPipeEngine` | preview | preview | preview | off (no K/N) | off |
-| `pipedSource` | preview | preview | preview | preview | off |
-| `catalogSources` | preview | preview | preview | preview | off |
-| `serverSources` | preview | preview | preview | preview | off |
-| `ytDlpEngine` | off | preview | preview | off | off |
+| `providerChain` | stable | stable | stable | stable | off |
+| `newPipeEngine` | stable | stable | stable | off (no K/N) | off |
+| `pipedSource` | stable | stable | stable | stable | off |
+| `catalogSources` | stable | stable | stable | stable | off |
+| `serverSources` | stable | stable | stable | stable | off |
+| `ytDlpEngine` | off | stable | stable | off | off |
 
 ## 5. Phases
 
@@ -288,7 +289,8 @@ practice. P3 and P4 next. P5–P7 are extras.
 
 ## 6. Status (December 2026)
 
-Every phase is built behind preview flags. What was built, how it was checked, and what is
+Every phase is built. The flags were promoted from preview to stable on 2026-12-26
+(release builds have the chain, NewPipe, Piped/Invidious, catalogs, servers and yt-dlp). What was built, how it was checked, and what is
 still open:
 
 | Phase | Built | Checked | Open |

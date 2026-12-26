@@ -113,31 +113,33 @@ local IPC, and the browser can't reach it.
 
 | Flag | Android | iOS | Windows | macOS | Linux | Web |
 | --- | --- | --- | --- | --- | --- | --- |
-| `localLibrary` | preview | — | preview | — | — | — |
-| `localFolders` | — | — | preview | — | — | — |
+| `localLibrary` | stable | — | stable | — | — | — |
+| `localFolders` | — | — | stable | — | — | — |
 
 Library ▸ On this device lists the music files MediaStore knows (FLAC, ALAC,
 WAV, MP3, AAC, Opus) and plays them from their `content://` URI through the
 downloads route. It asks for `READ_MEDIA_AUDIO` only from that page. It is
-at `preview` on Android with the stream provider flags below;
-`platform_features_test.dart` lists them in `_androidPreview`. With `localFolders` the library comes from folders the
+stable on Android and Windows (promoted from preview on 2026-12-26). With
+`localFolders` the library comes from folders the
 listener picks instead, scanned in Dart (docs/AUDIO_HIFI.md §4.8).
 
 ## Stream providers (docs/PROVIDERS.md)
 
 | Flag | Android | iOS | Windows | macOS | Linux | Web |
 | --- | --- | --- | --- | --- | --- | --- |
-| `providerChain` | preview | preview | preview | preview | — | — |
-| `newPipeEngine` | preview | — | preview | preview | — | — |
-| `pipedSource` | preview | preview | preview | preview | — | — |
-| `catalogSources` | preview | preview | preview | preview | — | — |
-| `serverSources` | preview | preview | preview | preview | — | — |
-| `ytDlpEngine` | — | — | preview | preview | — | — |
+| `providerChain` | stable | stable | stable | stable | — | — |
+| `newPipeEngine` | stable | — | stable | stable | — | — |
+| `pipedSource` | stable | stable | stable | stable | — | — |
+| `catalogSources` | stable | stable | stable | stable | — | — |
+| `serverSources` | stable | stable | stable | stable | — | — |
+| `ytDlpEngine` | — | — | stable | stable | — | — |
 
 With `providerChain` every song resolves through an ordered chain of providers with health,
 failover and Settings ▸ Music sources. The other flags add providers to the chain. NewPipe
 needs the JVM, so iOS has none. `platform_features_test.dart` pins these sets
-(`_providerPreview`).
+(`_providers`). All were promoted from preview to stable on 2026-12-26; a
+source can still be turned off remotely through the signed `update.json`
+kill switch (docs/UPDATES.md).
 
 ## Playlist import (docs/TASTE_ENGINE.md)
 

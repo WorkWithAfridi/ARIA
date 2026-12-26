@@ -409,33 +409,33 @@ const _featureTable = <Feature, Map<TargetPlatform, FeatureStage>>{
   // Lossless (docs/AUDIO_HIFI.md H4a/H4b): MediaStore on Android, chosen
   // folders on Windows.
   Feature.localLibrary: {
-    TargetPlatform.android: FeatureStage.preview,
-    TargetPlatform.windows: FeatureStage.preview,
+    TargetPlatform.android: FeatureStage.stable,
+    TargetPlatform.windows: FeatureStage.stable,
   },
   Feature.localFolders: {
-    TargetPlatform.windows: FeatureStage.preview,
+    TargetPlatform.windows: FeatureStage.stable,
   },
-  // Stream providers (docs/PROVIDERS.md): preview where the core runs.
+  // Stream providers (docs/PROVIDERS.md): released where the core runs.
   Feature.providerChain: _providerPlatforms,
   Feature.newPipeEngine: {
-    TargetPlatform.android: FeatureStage.preview,
-    TargetPlatform.windows: FeatureStage.preview,
-    TargetPlatform.macOS: FeatureStage.preview,
+    TargetPlatform.android: FeatureStage.stable,
+    TargetPlatform.windows: FeatureStage.stable,
+    TargetPlatform.macOS: FeatureStage.stable,
   },
   Feature.pipedSource: _providerPlatforms,
   Feature.catalogSources: _providerPlatforms,
   Feature.serverSources: _providerPlatforms,
   Feature.ytDlpEngine: {
-    TargetPlatform.windows: FeatureStage.preview,
-    TargetPlatform.macOS: FeatureStage.preview,
+    TargetPlatform.windows: FeatureStage.stable,
+    TargetPlatform.macOS: FeatureStage.stable,
   },
 };
 
 const _providerPlatforms = <TargetPlatform, FeatureStage>{
-  TargetPlatform.android: FeatureStage.preview,
-  TargetPlatform.iOS: FeatureStage.preview,
-  TargetPlatform.windows: FeatureStage.preview,
-  TargetPlatform.macOS: FeatureStage.preview,
+  TargetPlatform.android: FeatureStage.stable,
+  TargetPlatform.iOS: FeatureStage.stable,
+  TargetPlatform.windows: FeatureStage.stable,
+  TargetPlatform.macOS: FeatureStage.stable,
 };
 
 /// The resolved features for one platform. Immutable.
