@@ -20,7 +20,7 @@ class TasteSelection {
 }
 
 /// Steps of the first-run flow. Building is shown while [IntroState.seeding].
-enum IntroStep { welcome, tour, taste, setup }
+enum IntroStep { welcome, taste }
 
 @immutable
 class IntroState {
@@ -54,7 +54,7 @@ class IntroState {
   final bool loading, complete, searching, seeding, searched;
   final bool gridLoading, follow, withoutPicks, whatsNew;
 
-  /// 0 welcome, 1 tour, 2 taste, 3 setup (see [IntroStep]).
+  /// 0 welcome, 1 taste (see [IntroStep]).
   final int page;
 
   /// Building progress: 0 artists, 1 mix, 2 Explore, 3 done.
@@ -119,16 +119,24 @@ class IntroState {
           error: error ?? this.error);
 }
 
-/// The first-run flow: welcome, a feature tour, a taste picker (artists and
-/// songs), setup, then building Home. Also decides when existing listeners
-/// see "What's new".
+/// The first-run flow: welcome, then a taste picker (artists and songs),
+/// then building Home. Also decides when existing listeners see "What's new".
 class IntroViewModel extends Cubit<IntroState> {
   IntroViewModel(
       {this.repository = const MockMusicRepository(),
       this.seedTaste,
-      this.onFinished})
-      : super(IntroState());
+      this.onFinished,
+      String? country})
+      : _country = country,
+        super(IntroState());
   final MusicRepository repository;
+
+  /// The device's country (ISO code), for the "Top in …" chip. Read from the
+  /// locale unless given.
+  final String? _country;
+  String get country =>
+      (_country ?? ui.PlatformDispatcher.instance.locale.countryCode ?? '')
+          .toUpperCase();
 
   /// Seeds Home and Explore; reports progress through the callback (0–2).
   final Future<void> Function(
@@ -137,11 +145,22 @@ class IntroViewModel extends Cubit<IntroState> {
   /// Runs once onboarding completes (the session arms the Explore hint).
   final void Function()? onFinished;
 
-  static const version = 4;
+  static const version = 5;
 
   /// Bump when there is something new to tell existing listeners.
-  static const whatsNewVersion = 1;
-  static const pages = 4;
+  static const whatsNewVersion = 2;
+  static const pages = 2;
+
+  /// The chip that shows the blended worldwide chart.
+  static const trendingChip = MoodTile('Trending worldwide', 'chart:trending');
+
+  /// Markets blended into "Trending worldwide", Global first. The global
+  /// chart is ranked by views and leans on a few regions, so a handful of
+  /// large markets on other continents balance it.
+  static const chartMarkets = ['ZZ', 'US', 'GB', 'BR', 'KR', 'NG'];
+  static const chartCacheKey = 'aria.chartArtists';
+  static const chartCacheAge = Duration(days: 1);
+  static const trendingCount = 36;
   static const minimumPicks = 1;
   static const recommendedPicks = 3;
 
@@ -153,6 +172,7 @@ class IntroViewModel extends Cubit<IntroState> {
   int _gridGeneration = 0;
   final _artistPages = <String, List<Song>>{};
   bool _genresLoaded = false;
+  ChartArtists? _chart;
 
   Future<void> initialize(Future<void> ready) async {
     await Future.wait(
@@ -171,20 +191,14 @@ class IntroViewModel extends Cubit<IntroState> {
   void selectPage(int page) {
     if (state.seeding) return;
     final next = page.clamp(0, pages - 1);
-    // The taste step needs a pick (or an explicit "without picks") first.
-    if (next > IntroStep.taste.index &&
-        state.page <= IntroStep.taste.index &&
-        !state.canContinueTaste) {
-      emit(state.copyWith(
-          page: IntroStep.taste.index,
-          error: 'Pick at least one artist or song to continue.'));
-      return;
-    }
     emit(state.copyWith(page: next, error: ''));
     if (next == IntroStep.taste.index) unawaited(loadGenres());
   }
 
-  /// Genre chips and the first genre's artists for the picker grid.
+  /// The picker's chips and its first grid: "Trending worldwide" (the
+  /// blended chart), "Top in ‹country›" when the chart lists the device's
+  /// country, then the provider's genres, which load only when tapped.
+  /// Safe to call early (the welcome step prefetches it) and more than once.
   Future<void> loadGenres() async {
     if (_genresLoaded) return;
     _genresLoaded = true;
@@ -194,51 +208,236 @@ class IntroViewModel extends Cubit<IntroState> {
       emit(state.copyWith(gridArtists: _artistsFromSongs(repo.tracks)));
       return;
     }
-    if (repo is! MoodsRepository) return;
+    final generation = ++_gridGeneration;
     emit(state.copyWith(gridLoading: true));
+    final genresFuture = _loadGenreTiles();
+    var chart = await _loadChart();
+    if (isClosed) return;
+    var chips = <MoodTile>[];
+    var trending = const <SearchHit>[];
+    if (chart != null) {
+      trending = blendChartArtists(chart, markets: _markets);
+      if (trending.isNotEmpty) {
+        chips = [trendingChip, ...countryChip(chart, country)];
+      }
+    }
+    if (trending.isEmpty) {
+      chart = null;
+      trending = await _searchArtists('popular artists worldwide');
+      if (isClosed) return;
+      if (trending.isNotEmpty) chips = [trendingChip];
+    }
+    _chart = chart;
+    if (generation == _gridGeneration) {
+      emit(state.copyWith(
+          genres: chips,
+          genre: chips.firstOrNull,
+          gridLoading: false,
+          gridArtists: _merge(state.pickedArtists, trending)));
+    } else {
+      emit(state.copyWith(genres: [...chips, ...state.genres]));
+    }
+    final genres = await genresFuture;
+    if (isClosed) return;
+    emit(state.copyWith(genres: [
+      ...state.genres.where(_isChartChip),
+      ...genres,
+    ]));
+    if (state.genres.isEmpty && state.gridArtists.isEmpty) {
+      _genresLoaded = false;
+    }
+  }
+
+  /// Global, then the listener's own country, then the other markets.
+  List<String> get _markets {
+    final own = RegExp(r'^[A-Z]{2}$').hasMatch(country) ? country : 'ZZ';
+    return {chartMarkets.first, own, ...chartMarkets.skip(1)}.toList();
+  }
+
+  static bool _isChartChip(MoodTile tile) => tile.browseId.startsWith('chart:');
+
+  /// "Top in ‹country›", when the chart lists [country] and has its own
+  /// list for it (an unlisted country silently gets the Global one).
+  static List<MoodTile> countryChip(ChartArtists chart, String country) {
+    final name = chart.countries[country];
+    final own = chart.markets[country];
+    final global = chart.markets['ZZ'];
+    if (country == 'ZZ' || name == null || name.isEmpty) return const [];
+    if (own == null || own.isEmpty) return const [];
+    if (global != null &&
+        own.length == global.length &&
+        Iterable.generate(own.length).every((i) => own[i].id == global[i].id)) {
+      return const [];
+    }
+    return [MoodTile('Top in $name', 'chart:$country')];
+  }
+
+  /// Takes one artist from each market in turn, first market first, and
+  /// drops repeats by id and by name.
+  static List<SearchHit> blendChartArtists(ChartArtists chart,
+      {List<String> markets = chartMarkets, int limit = trendingCount}) {
+    final lists = [
+      for (final code in markets)
+        if (chart.markets[code]?.isNotEmpty == true) chart.markets[code]!,
+    ];
+    final ids = <String>{}, names = <String>{};
+    final blended = <SearchHit>[];
+    for (var i = 0; blended.length < limit; i++) {
+      var any = false;
+      for (final list in lists) {
+        if (i >= list.length) continue;
+        any = true;
+        final hit = list[i];
+        final name = hit.title.trim().toLowerCase();
+        if (hit.id.isEmpty || name.isEmpty) continue;
+        if (!ids.add(hit.id) || !names.add(name)) continue;
+        blended.add(hit);
+        if (blended.length >= limit) break;
+      }
+      if (!any) break;
+    }
+    return blended;
+  }
+
+  Future<ChartArtists?> _loadChart() async {
+    final repo = repository;
+    if (repo is! ChartArtistsRepository) return null;
+    final prefs = await SharedPreferences.getInstance();
+    final cached = _readChart(prefs.getString(chartCacheKey));
+    if (cached != null) return cached;
+    try {
+      final chart = await (repo as ChartArtistsRepository)
+          .chartArtists(_markets)
+          .timeout(const Duration(seconds: 15));
+      if (!chart.isEmpty) {
+        await prefs.setString(chartCacheKey, jsonEncode(_chartJson(chart)));
+      }
+      return chart;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  ChartArtists? _readChart(String? text) {
+    if (text == null) return null;
+    try {
+      final json = jsonDecode(text) as Map<String, Object?>;
+      final at = DateTime.tryParse(json['at'] as String? ?? '');
+      if (at == null || DateTime.now().difference(at) > chartCacheAge) {
+        return null;
+      }
+      // A cache from another country lacks that country's market.
+      final markets = (json['markets'] as Map?)?.cast<String, Object?>() ?? {};
+      if (!_markets.every(markets.containsKey)) return null;
+      return ChartArtists(
+          markets: {
+            for (final entry in markets.entries)
+              entry.key: [
+                for (final row in (entry.value as List? ?? const [])
+                    .whereType<Map<Object?, Object?>>())
+                  SearchHit(
+                      kind: 'artist',
+                      id: row['id'] as String? ?? '',
+                      title: row['title'] as String? ?? '',
+                      subtitle: row['subtitle'] as String? ?? '',
+                      artworkUrl: row['artworkUrl'] as String?)
+              ]
+          },
+          countries:
+              (json['countries'] as Map?)?.cast<String, String>() ?? const {});
+    } catch (_) {
+      return null;
+    }
+  }
+
+  static Map<String, Object?> _chartJson(ChartArtists chart) => {
+        'at': DateTime.now().toIso8601String(),
+        'markets': {
+          for (final entry in chart.markets.entries)
+            entry.key: [
+              for (final hit in entry.value)
+                {
+                  'id': hit.id,
+                  'title': hit.title,
+                  'subtitle': hit.subtitle,
+                  'artworkUrl': hit.artworkUrl,
+                }
+            ]
+        },
+        'countries': chart.countries,
+      };
+
+  Future<List<MoodTile>> _loadGenreTiles() async {
+    final repo = repository;
+    if (repo is! MoodsRepository) return const [];
     try {
       final groups = await (repo as MoodsRepository)
           .moodGroups()
           .timeout(const Duration(seconds: 15));
-      if (isClosed) return;
       final group = groups
               .where((g) => g.title.toLowerCase().contains('genre'))
               .firstOrNull ??
           groups.firstOrNull;
-      final tiles = group?.tiles ?? const <MoodTile>[];
-      emit(state.copyWith(genres: tiles, gridLoading: tiles.isNotEmpty));
-      if (tiles.isNotEmpty) await selectGenre(tiles.first);
+      return group?.tiles ?? const [];
     } catch (_) {
-      _genresLoaded = false;
-      if (!isClosed) emit(state.copyWith(gridLoading: false));
+      return const [];
+    }
+  }
+
+  Future<List<SearchHit>> _searchArtists(String query) async {
+    final repo = repository;
+    if (repo is! TypedMusicSearchRepository) return const [];
+    try {
+      final page = await (repo as TypedMusicSearchRepository)
+          .searchItems(query, 'Artists')
+          .timeout(const Duration(seconds: 15));
+      return page.items
+          .where((hit) => hit.kind == 'artist' && hit.id.isNotEmpty)
+          .toList();
+    } catch (_) {
+      return const [];
     }
   }
 
   Future<void> selectGenre(MoodTile tile) async {
-    final repo = repository;
-    if (repo is! MoodsRepository) return;
     final generation = ++_gridGeneration;
     // Picked artists stay at the front so switching genre never loses them.
     emit(state.copyWith(
         genre: tile, gridLoading: true, gridArtists: state.pickedArtists));
+    final List<SearchHit> artists;
+    if (tile == trendingChip) {
+      artists = _chart != null
+          ? blendChartArtists(_chart!, markets: _markets)
+          : await _searchArtists('popular artists worldwide');
+    } else if (_isChartChip(tile)) {
+      artists = _chart?.markets[tile.browseId.substring(6)] ?? const [];
+    } else {
+      artists = await _genreArtists(tile);
+    }
+    if (isClosed || generation != _gridGeneration) return;
+    emit(state.copyWith(
+        gridLoading: false,
+        gridArtists: _merge(state.pickedArtists, artists).take(24)));
+  }
+
+  /// A genre's artists with portraits: an Artists search for the genre,
+  /// then the artists the genre page itself links to.
+  Future<List<SearchHit>> _genreArtists(MoodTile tile) async {
+    final searched = await _searchArtists('${tile.title} artists');
+    if (searched.length >= 6) return searched;
+    final repo = repository;
+    if (repo is! MoodsRepository) return searched;
     try {
       final sections = await (repo as MoodsRepository)
           .moodSections(tile)
           .timeout(const Duration(seconds: 15));
-      if (isClosed || generation != _gridGeneration) return;
-      final artists = <SearchHit>[
+      return _merge(searched, [
         for (final section in sections)
           for (final hit in section.artists)
             if (hit.id.isNotEmpty) hit,
-        ..._artistsFromSongs(sections.expand((s) => s.tracks)),
-      ];
-      emit(state.copyWith(
-          gridLoading: false,
-          gridArtists: _merge(state.pickedArtists, artists).take(24)));
+      ]);
     } catch (_) {
-      if (!isClosed && generation == _gridGeneration) {
-        emit(state.copyWith(gridLoading: false));
-      }
+      return searched;
     }
   }
 
@@ -411,18 +610,21 @@ class IntroViewModel extends Cubit<IntroState> {
   void setFollow(bool value) => emit(state.copyWith(follow: value));
 
   /// Offline or failed: go on without a starting taste.
-  void continueWithoutPicks() {
+  Future<void> continueWithoutPicks() async {
     if (state.seeding) return;
     emit(state.copyWith(withoutPicks: true, error: ''));
-    selectPage(IntroStep.setup.index);
+    await finish();
   }
 
-  /// A backup was restored: its likes become the starting taste.
-  void useRestoredTaste(List<Song> songs) {
+  /// A backup was restored, or a playlist imported: its songs become the
+  /// starting taste and Home is built from them.
+  Future<void> useRestoredTaste(List<Song> songs, {int limit = 5}) async {
     if (state.seeding) return;
     emit(state.copyWith(
-        pickedSongs: songs.take(5), withoutPicks: songs.isEmpty, error: ''));
-    selectPage(IntroStep.setup.index);
+        pickedSongs: songs.take(limit),
+        withoutPicks: songs.isEmpty,
+        error: ''));
+    await finish();
   }
 
   Future<void> finish() async {
@@ -448,7 +650,7 @@ class IntroViewModel extends Cubit<IntroState> {
                   }
                 }) ??
                 Future<void>.value())
-            .timeout(const Duration(seconds: 20), onTimeout: () {});
+            .timeout(const Duration(seconds: 10), onTimeout: () {});
       }
       if (isClosed) return;
       final prefs = await SharedPreferences.getInstance();

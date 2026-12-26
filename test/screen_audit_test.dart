@@ -258,25 +258,25 @@ void main() {
     await tester.pumpWidget(MaterialApp(
         debugShowCheckedModeBanner: false,
         theme: ariaTheme(Brightness.light),
+        // The welcome wall drifts forever; settle with reduced motion.
+        builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(disableAnimations: true),
+            child: child!),
         home: EntryPage(s: s)));
     await tester.pump(const Duration(milliseconds: 800));
     await tester.pumpAndSettle();
-    expect(find.text('A home that gets you.'), findsOneWidget);
-    await tester.tap(find.text('Next'));
+    expect(find.text('All your music.\nTuned to you.'), findsOneWidget);
+    await tester.tap(find.text('Get started'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Next'));
-    await tester.pumpAndSettle();
-    expect(find.text('Choose a song'), findsOneWidget);
-    await tester.tap(find.text('Choose a song'));
-    await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextFormField), 'Glass');
-    await tester.pump(const Duration(milliseconds: 400));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Glass Tides'));
+    expect(find.text('Pick a few artists you love'), findsOneWidget);
+    await tester.tap(find.text('Nora Vale'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Build my home'));
     await tester.pumpAndSettle();
     expect(find.text('Home'), findsWidgets);
+    expect(tester.takeException(), isNull);
+    // Home's artwork colours time out after 12 s; let that timer finish.
+    await tester.pump(const Duration(seconds: 13));
     await tester.pumpWidget(const SizedBox());
     s.dispose();
   });

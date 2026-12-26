@@ -74,20 +74,15 @@ void main() {
     await tester.tap(find.text('Get started'));
     await tester.pumpAndSettle();
     expect(session.intro.state.page, 1);
-    expect(find.text('What’s inside'), findsOneWidget);
+    expect(find.text('Pick a few artists you love'), findsOneWidget);
     await tester.tap(find.byTooltip('Back'));
     await tester.pumpAndSettle();
     expect(session.intro.state.page, 0);
     await tester.tap(find.text('Get started'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Continue'));
-    await tester.pumpAndSettle();
-    expect(session.intro.state.page, 2);
+    expect(session.intro.state.page, 1);
     await tester.tap(find.text('Nora Vale'));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('intro-taste-continue')));
-    await tester.pumpAndSettle();
-    expect(session.intro.state.page, 3);
     await tester.tap(find.text('Build my home'));
     await tester.pumpAndSettle();
     expect(session.intro.state.complete, true);
@@ -104,8 +99,7 @@ void main() {
     await tester.pumpWidget(const SizedBox());
     session.dispose();
   });
-  testWidgets('intro skip and transitions respect reduced motion',
-      (tester) async {
+  testWidgets('intro transitions respect reduced motion', (tester) async {
     SharedPreferences.setMockInitialValues({});
     final session = MusicSession(persist: false);
     session.intro.replay();
@@ -121,9 +115,7 @@ void main() {
     await tester.tap(find.text('Get started'));
     await tester.pumpAndSettle();
     expect(session.intro.state.page, 1);
-    await tester.tap(find.text('Skip'));
-    await tester.pumpAndSettle();
-    expect(session.intro.state.page, 2);
+    expect(find.text('Skip'), findsNothing, reason: 'two steps need no skip');
     expect(session.intro.state.complete, false);
     expect(find.text('Pick a few artists you love'), findsOneWidget);
     await tester.pumpWidget(const SizedBox());

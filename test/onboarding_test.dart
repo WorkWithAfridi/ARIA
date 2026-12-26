@@ -204,18 +204,26 @@ void main() {
     await vm.close();
   });
 
-  test('the taste step loads genres and picking an artist adds related ones',
+  test('without a chart the picker opens on popular artists, genres wait',
       () async {
-    final vm = IntroViewModel(repository: _ArtistRepository());
-    vm.selectPage(2);
+    final repository = _ArtistRepository();
+    final vm = IntroViewModel(repository: repository);
+    vm.selectPage(1);
     await Future<void>.delayed(const Duration(milliseconds: 10));
-    expect(vm.state.genres.map((g) => g.title), ['Pop', 'Rock']);
-    expect(vm.state.genre?.title, 'Pop');
-    expect(vm.state.gridArtists.map((a) => a.title), ['Pop One', 'Pop Two']);
-    await vm.toggleArtist(vm.state.gridArtists.first);
+    expect(vm.state.genres.map((g) => g.title),
+        ['Trending worldwide', 'Pop', 'Rock']);
+    expect(vm.state.genre, IntroViewModel.trendingChip);
+    expect(repository.typedQueries, ['popular artists worldwide']);
+    expect(repository.moodPages, isEmpty, reason: 'no genre loads untapped');
+    expect(vm.state.gridArtists.map((a) => a.title), ['Seed Artists']);
+    await vm.selectGenre(const MoodTile('Pop', 'pop'));
+    expect(repository.typedQueries.last, 'Pop artists');
+    expect(vm.state.gridArtists.map((a) => a.title),
+        ['Seed Artists', 'Pop One', 'Pop Two']);
+    await vm.toggleArtist(vm.state.gridArtists[1]);
     expect(vm.state.pickCount, 1);
     expect(vm.state.gridArtists.map((a) => a.title),
-        ['Pop One', 'Friend of pop-1', 'Pop Two']);
+        ['Seed Artists', 'Pop One', 'Friend of pop-1', 'Pop Two']);
     await vm.selectGenre(const MoodTile('Rock', 'rock'));
     expect(vm.state.gridArtists.first.title, 'Pop One',
         reason: 'picks stay when the genre changes');
@@ -224,14 +232,75 @@ void main() {
     await vm.close();
   });
 
-  test('the setup step is out of reach until something is picked', () async {
-    final vm = IntroViewModel(repository: _SeedRepository());
-    vm.selectPage(3);
-    expect(vm.state.page, 2);
-    expect(vm.state.error, isNotEmpty);
-    vm.continueWithoutPicks();
-    expect(vm.state.page, 3);
+  test('Trending worldwide blends the chart markets and offers the country',
+      () async {
+    final repository = _ChartRepository();
+    final vm = IntroViewModel(repository: repository, country: 'gb');
+    await vm.loadGenres();
+    expect(repository.chartCalls, [
+      ['ZZ', 'GB', 'US', 'BR', 'KR', 'NG']
+    ]);
+    expect(vm.state.genres.map((g) => g.title),
+        ['Trending worldwide', 'Top in United Kingdom', 'Pop', 'Rock']);
+    expect(vm.state.gridArtists.map((a) => a.id).take(6),
+        ['ZZ-0', 'GB-0', 'US-0', 'BR-0', 'KR-0', 'NG-0']);
+    expect(vm.state.gridArtists.where((a) => a.title == 'Shared'), hasLength(1),
+        reason: 'an artist in two charts shows once');
+    await vm.selectGenre(vm.state.genres[1]);
+    expect(vm.state.gridArtists.first.id, 'GB-0');
     await vm.close();
+    // A second run the same day reads the cache.
+    final again = IntroViewModel(repository: repository, country: 'GB');
+    await again.loadGenres();
+    expect(repository.chartCalls, hasLength(1));
+    expect(again.state.gridArtists.first.id, 'ZZ-0');
+    await again.close();
+  });
+
+  test('no country chip for an unlisted country or one that got Global',
+      () async {
+    final chart = ChartArtists(markets: {
+      'ZZ': const [SearchHit(kind: 'artist', id: 'a', title: 'A')],
+      'BD': const [SearchHit(kind: 'artist', id: 'a', title: 'A')],
+      'GB': const [SearchHit(kind: 'artist', id: 'b', title: 'B')],
+    }, countries: const {
+      'ZZ': 'Global',
+      'GB': 'United Kingdom',
+      'BD': 'Bangladesh'
+    });
+    expect(IntroViewModel.countryChip(chart, 'BD'), isEmpty);
+    expect(IntroViewModel.countryChip(chart, 'FR'), isEmpty);
+    expect(IntroViewModel.countryChip(chart, 'ZZ'), isEmpty);
+    expect(IntroViewModel.countryChip(chart, 'GB').single.title,
+        'Top in United Kingdom');
+  });
+
+  test('the blend takes markets in turn and skips repeats', () {
+    SearchHit hit(String id, String title) =>
+        SearchHit(kind: 'artist', id: id, title: title);
+    final chart = ChartArtists(markets: {
+      'ZZ': [hit('1', 'One'), hit('2', 'Two'), hit('3', 'Three')],
+      'US': [hit('2', 'Two'), hit('4', 'four'), hit('5', 'Five')],
+      'GB': [hit('6', 'FOUR'), hit('', 'No id')],
+    });
+    expect(
+        IntroViewModel.blendChartArtists(chart,
+            markets: ['ZZ', 'US', 'GB', 'KR']).map((a) => a.id),
+        ['1', '2', '6', '3', '5'],
+        reason: '"four" repeats "FOUR"; an artist with no id is skipped');
+    expect(
+        IntroViewModel.blendChartArtists(chart, markets: ['ZZ'], limit: 2)
+            .map((a) => a.id),
+        ['1', '2']);
+  });
+
+  test('going on without picks builds Home at once', () async {
+    final s = MusicSession(persist: false, repository: _SeedRepository());
+    await s.ready;
+    s.intro.selectPage(1);
+    await s.intro.continueWithoutPicks();
+    expect(s.intro.state.complete, isTrue);
+    await s.close();
   });
 
   test('artists and songs seed Home, follow the artists and survive restart',
@@ -277,8 +346,7 @@ void main() {
   test('going on without picks finishes without a seed', () async {
     final s = MusicSession(persist: false, repository: _SeedRepository());
     await s.ready;
-    s.intro.continueWithoutPicks();
-    await s.intro.finish();
+    await s.intro.continueWithoutPicks();
     expect(s.intro.state.complete, isTrue);
     expect(s.tasteSeed, isNull);
     await s.close();
@@ -287,7 +355,8 @@ void main() {
   for (final (prefs, expected) in [
     (<String, Object>{}, false),
     ({'intro_version': 3}, true),
-    ({'intro_version': 3, 'whats_new_version': 1}, false),
+    ({'intro_version': 3, 'whats_new_version': 1}, true),
+    ({'intro_version': 4, 'whats_new_version': 2}, false),
   ]) {
     test('What\'s new for $prefs', () async {
       SharedPreferences.setMockInitialValues(prefs);
@@ -308,8 +377,7 @@ void main() {
   test('finishing onboarding marks What\'s new as seen', () async {
     final s = MusicSession(repository: _SeedRepository());
     await s.ready;
-    s.intro.continueWithoutPicks();
-    await s.intro.finish();
+    await s.intro.continueWithoutPicks();
     expect((await SharedPreferences.getInstance()).getInt('whats_new_version'),
         IntroViewModel.whatsNewVersion);
     expect(s.showExploreHint, isTrue);
@@ -329,11 +397,8 @@ void main() {
     expect(find.text('All your music.\nTuned to you.'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('intro-start')));
     await tester.pumpAndSettle();
-    expect(find.text('What’s inside'), findsOneWidget);
-    expect(find.bySemanticsLabel('Step 2 of 4'), findsOneWidget);
-    await tester.tap(find.byKey(const ValueKey('intro-tour-continue')));
-    await tester.pumpAndSettle();
     expect(find.text('Pick a few artists you love'), findsOneWidget);
+    expect(find.bySemanticsLabel('Step 2 of 2'), findsOneWidget);
     expect(
         tester
             .widget<FilledButton>(
@@ -349,16 +414,14 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('intro-song-seed')));
     await tester.pumpAndSettle();
     expect(find.text('1 picked'), findsOneWidget);
-    await tester.tap(find.byKey(const ValueKey('intro-taste-continue')));
-    await tester.pumpAndSettle();
-    expect(find.text('Make it yours'), findsOneWidget);
     // System back steps back through the flow instead of leaving it.
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
-    expect(find.text('Pick a few artists you love'), findsOneWidget);
-    await tester.tap(find.byKey(const ValueKey('intro-taste-continue')));
+    expect(find.text('All your music.\nTuned to you.'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('intro-start')));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('intro-build')));
+    expect(find.text('1 picked'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('intro-taste-continue')));
     await tester.pumpAndSettle();
     expect(find.byType(Shell), findsOneWidget);
     expect(s.homeFeed.mix, contains(_seed));
@@ -376,7 +439,7 @@ void main() {
       (tester) async {
     final repository = _SeedRepository()..fail = true;
     final s = MusicSession(persist: false, repository: repository);
-    s.intro.selectPage(2);
+    s.intro.selectPage(1);
     await tester
         .pumpWidget(MaterialApp(builder: _still, home: IntroFlow(s: s)));
     await tester.pumpAndSettle();
@@ -414,15 +477,9 @@ void main() {
           home: IntroFlow(s: s)));
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull, reason: 'welcome');
-      for (final step in [1, 2]) {
-        s.intro.selectPage(step);
-        await tester.pumpAndSettle();
-        expect(tester.takeException(), isNull, reason: 'step $step');
-      }
-      s.intro.continueWithoutPicks();
+      s.intro.selectPage(1);
       await tester.pumpAndSettle();
-      expect(find.text('Make it yours'), findsOneWidget);
-      expect(tester.takeException(), isNull, reason: 'setup');
+      expect(tester.takeException(), isNull, reason: 'taste');
       await tester.pumpWidget(const SizedBox());
       s.dispose();
     });
@@ -432,6 +489,7 @@ void main() {
 class _ArtistRepository extends _SeedRepository
     implements ProviderCollectionRepository, MoodsRepository {
   final collections = <String>[];
+  final moodPages = <String>[];
   @override
   Future<ProviderCollectionPage?> loadProviderCollection(String kind, String id,
       {String? pageToken}) async {
@@ -455,7 +513,12 @@ class _ArtistRepository extends _SeedRepository
       ];
 
   @override
-  Future<List<DiscoverySection>> moodSections(MoodTile tile) async => [
+  Future<List<DiscoverySection>> moodSections(MoodTile tile) async {
+    moodPages.add(tile.browseId);
+    return _moodSections(tile);
+  }
+
+  List<DiscoverySection> _moodSections(MoodTile tile) => [
         DiscoverySection('a', tile.title, const [], artists: [
           SearchHit(
               kind: 'artist',
@@ -475,4 +538,30 @@ class _DelayedRepository extends _SeedRepository {
   @override
   Future<List<Song>> search(String query) =>
       query == 'old' ? oldSearch.future : newSearch.future;
+}
+
+class _ChartRepository extends _ArtistRepository
+    implements ChartArtistsRepository {
+  final chartCalls = <List<String>>[];
+  @override
+  Future<ChartArtists> chartArtists(List<String> countries) async {
+    chartCalls.add(countries);
+    return ChartArtists(markets: {
+      for (final code in countries)
+        code: [
+          SearchHit(
+              kind: 'artist',
+              id: '$code-0',
+              title: 'Top of $code',
+              artworkUrl: 'https://example.com/$code=s0'),
+          const SearchHit(kind: 'artist', id: 'shared', title: 'Shared'),
+          for (var i = 1; i < 8; i++)
+            SearchHit(kind: 'artist', id: '$code-$i', title: '$code $i'),
+        ]
+    }, countries: const {
+      'ZZ': 'Global',
+      'GB': 'United Kingdom',
+      'US': 'United States'
+    });
+  }
 }

@@ -75,7 +75,7 @@ class SplashPage extends StatelessWidget {
       });
 }
 
-/// The first-run flow: welcome, what's inside, taste, setup, then building.
+/// The first-run flow: welcome, then taste, then building.
 class IntroFlow extends StatefulWidget {
   const IntroFlow({super.key, required this.s});
   final MusicSession s;
@@ -91,7 +91,8 @@ class _IntroFlowState extends State<IntroFlow> {
   @override
   void initState() {
     super.initState();
-    if (vm.state.page == IntroStep.taste.index) unawaited(vm.loadGenres());
+    // Start the chart early so the grid is ready when they tap Get started.
+    unawaited(vm.loadGenres());
   }
 
   void go(int page) {
@@ -113,8 +114,18 @@ class _IntroFlowState extends State<IntroFlow> {
         ?.showSnackBar(SnackBar(content: Text(message)));
     if (message.startsWith('Restored') || s.likes.isNotEmpty) {
       _direction = 1;
-      vm.useRestoredTaste(s.favoriteTracks.take(5).toList());
+      unawaited(vm.useRestoredTaste(s.favoriteTracks.take(5).toList()));
     }
+  }
+
+  /// A playlist from Spotify or YouTube becomes the starting taste.
+  Future<void> _importPlaylist() async {
+    final name = await playlistImportDialog(context, s);
+    if (name == null || !mounted) return;
+    final imported = s.tracksForPlaylist(name);
+    if (imported.isEmpty) return;
+    _direction = 1;
+    unawaited(vm.useRestoredTaste(imported, limit: 8));
   }
 
   @override
@@ -133,24 +144,24 @@ class _IntroFlowState extends State<IntroFlow> {
           content = switch (IntroStep.values[page]) {
             IntroStep.welcome => _IntroWelcome(
                 key: const ValueKey('welcome'),
-                onStart: () => go(1),
+                onStart: () => go(IntroStep.taste.index),
+                onImport: Features.current.has(Feature.spotifyImport) &&
+                        s.repository.isOnline
+                    ? _importPlaylist
+                    : null,
                 onRestore: BackupFiles.available ? _restoreBackup : null),
-            IntroStep.tour =>
-              _IntroTour(key: const ValueKey('tour'), onContinue: () => go(2)),
             IntroStep.taste => _IntroTaste(
                 key: const ValueKey('taste'),
                 s: s,
                 state: state,
-                onContinue: () => go(3)),
-            IntroStep.setup => _IntroSetup(
-                key: const ValueKey('setup'), s: s, onBuild: vm.finish),
+                onContinue: vm.finish),
           };
         }
         final slide = motionDuration(context) == Duration.zero ? 0.0 : 24.0;
         final desktopCard = Features.current.has(Feature.desktopLayouts) &&
             MediaQuery.sizeOf(context).width >= 900;
-        final twoColumn = _compact && desktopCard &&
-            MediaQuery.sizeOf(context).width >= 1000;
+        final twoColumn =
+            _compact && desktopCard && MediaQuery.sizeOf(context).width >= 1000;
         final step = AnimatedSwitcher(
             duration: motionDuration(context, StudioMotion.navigation),
             switchInCurve: StudioMotion.enter,
@@ -174,12 +185,7 @@ class _IntroFlowState extends State<IntroFlow> {
             child: content);
         final panel = Column(children: [
           if (page > 0 && !state.seeding)
-            _IntroHeader(
-                page: page,
-                onBack: () => go(page - 1),
-                onSkip: page == IntroStep.tour.index
-                    ? () => go(IntroStep.taste.index)
-                    : null),
+            _IntroHeader(page: page, onBack: () => go(page - 1)),
           Expanded(child: step),
         ]);
         return PopScope(
@@ -190,7 +196,13 @@ class _IntroFlowState extends State<IntroFlow> {
             child: Scaffold(
                 backgroundColor: Theme.of(context).colorScheme.surface,
                 body: Stack(fit: StackFit.expand, children: [
-                  _IntroBackdrop(sharp: page == 0 && !state.seeding),
+                  // The wall is the welcome's alone; the picker and the
+                  // building state sit on the plain canvas.
+                  AnimatedSwitcher(
+                      duration: motionDuration(context, StudioMotion.player),
+                      child: page == 0 && !state.seeding
+                          ? const _IntroBackdrop()
+                          : const SizedBox.expand()),
                   SafeArea(
                       child: desktopCard
                           ? Center(
@@ -211,8 +223,8 @@ class _IntroFlowState extends State<IntroFlow> {
                                               ? Row(children: [
                                                   Expanded(
                                                       flex: 5,
-                                                      child: _IntroCollage(
-                                                          s: s)),
+                                                      child:
+                                                          _IntroCollage(s: s)),
                                                   Expanded(
                                                       flex: 6, child: panel),
                                                 ])
@@ -222,13 +234,11 @@ class _IntroFlowState extends State<IntroFlow> {
       });
 }
 
-/// Step bar and the back and skip actions above steps 2–4.
+/// Step bar and the back action above the taste step.
 class _IntroHeader extends StatelessWidget {
-  const _IntroHeader(
-      {required this.page, required this.onBack, required this.onSkip});
+  const _IntroHeader({required this.page, required this.onBack});
   final int page;
   final VoidCallback onBack;
-  final VoidCallback? onSkip;
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
@@ -249,7 +259,8 @@ class _IntroHeader extends StatelessWidget {
                       if (i > 0) const SizedBox(width: 6),
                       Expanded(
                           child: AnimatedContainer(
-                              duration: motionDuration(context, StudioMotion.state),
+                              duration:
+                                  motionDuration(context, StudioMotion.state),
                               height: 4,
                               decoration: BoxDecoration(
                                   color: i <= page
@@ -258,25 +269,16 @@ class _IntroHeader extends StatelessWidget {
                                   borderRadius: BorderRadius.circular(2)))),
                     ],
                   ])))),
-          // At least the back button's width keeps the bar centred; the
-          // desktop button padding needs more, so it may grow.
-          ConstrainedBox(
-              constraints: const BoxConstraints(minWidth: 72),
-              child: onSkip == null
-                  ? null
-                  : TextButton(
-                      onPressed: onSkip,
-                      child: const Text('Skip', maxLines: 1, softWrap: false))),
+          // The back button's width keeps the bar centred.
+          const SizedBox(width: 48),
         ]));
   }
 }
 
-/// A wall of album art behind the flow: crisp on the welcome step, blurred
-/// on the rest (like every other screen's artwork backdrop). It drifts
-/// slowly unless reduced motion is on.
+/// A wall of the bundled monochrome covers behind the welcome step. It
+/// drifts slowly unless reduced motion is on.
 class _IntroBackdrop extends StatefulWidget {
-  const _IntroBackdrop({required this.sharp});
-  final bool sharp;
+  const _IntroBackdrop();
   @override
   State<_IntroBackdrop> createState() => _IntroBackdropState();
 }
@@ -335,14 +337,8 @@ class _IntroBackdropState extends State<_IntroBackdrop>
       return ExcludeSemantics(
           child: Stack(fit: StackFit.expand, children: [
         ClipRect(
-            child: TweenAnimationBuilder<double>(
-                tween: Tween(end: widget.sharp ? 3 : 30),
-                duration: motionDuration(context, StudioMotion.player),
-                curve: StudioMotion.enter,
-                builder: (context, sigma, child) => ImageFiltered(
-                    imageFilter:
-                        ui.ImageFilter.blur(sigmaX: sigma, sigmaY: sigma),
-                    child: child),
+            child: ImageFiltered(
+                imageFilter: ui.ImageFilter.blur(sigmaX: 3, sigmaY: 3),
                 child: AnimatedBuilder(
                     animation: _drift,
                     builder: (context, _) => wall(_drift.value)))),
@@ -358,8 +354,8 @@ class _IntroBackdropState extends State<_IntroBackdrop>
               1
             ],
                     colors: [
-              surface.withValues(alpha: widget.sharp ? .45 : .62),
-              surface.withValues(alpha: widget.sharp ? .6 : .74),
+              surface.withValues(alpha: .45),
+              surface.withValues(alpha: .6),
               surface.withValues(alpha: .9),
               surface,
             ]))),
@@ -469,8 +465,10 @@ class _FeatureRow extends StatelessWidget {
 }
 
 class _IntroWelcome extends StatelessWidget {
-  const _IntroWelcome({super.key, required this.onStart, this.onRestore});
+  const _IntroWelcome(
+      {super.key, required this.onStart, this.onImport, this.onRestore});
   final VoidCallback onStart;
+  final Future<void> Function()? onImport;
   final Future<void> Function()? onRestore;
   @override
   Widget build(BuildContext context) => _IntroStepFrame(
@@ -486,6 +484,14 @@ class _IntroWelcome extends StatelessWidget {
                     icon:
                         const PhosphorAssetIcon(name: 'arrow-right', size: 20),
                     label: const Text('Get started')),
+                if (onImport != null) ...[
+                  const SizedBox(height: 8),
+                  TextButton.icon(
+                      key: const ValueKey('intro-import'),
+                      onPressed: onImport,
+                      icon: const PhosphorAssetIcon(name: 'queue', size: 20),
+                      label: const Text('Import a playlist')),
+                ],
                 if (onRestore != null) ...[
                   const SizedBox(height: 8),
                   TextButton.icon(
@@ -512,99 +518,23 @@ class _IntroWelcome extends StatelessWidget {
                 order: 1),
             const _FeatureRow(
                 icon: 'sparkle',
-                title: 'A home and a feed that learn what you love',
+                title: 'Learns your taste on this device',
                 order: 2),
-            _FeatureRow(
-                icon: 'download-simple',
-                title: Features.current.has(Feature.downloads)
-                    ? 'Downloads, lyrics and a 10-band equalizer'
-                    : 'Lyrics and a 10-band equalizer',
-                order: 3),
+            _FeatureRow(icon: 'queue', title: _welcomeLastLine(), order: 3),
           ]);
 }
 
-class _IntroTour extends StatelessWidget {
-  const _IntroTour({super.key, required this.onContinue});
-  final VoidCallback onContinue;
-  @override
-  Widget build(BuildContext context) {
-    final features = Features.current;
-    final theme = Theme.of(context);
-    return _IntroStepFrame(
-        actions: SizedBox(
-            width: double.infinity,
-            child: FilledButton.icon(
-                key: const ValueKey('intro-tour-continue'),
-                onPressed: onContinue,
-                icon: const PhosphorAssetIcon(name: 'arrow-right', size: 20),
-                label: const Text('Continue'))),
-        children: [
-          const _IntroTitle('What’s inside',
-              'Everything works from the first song you play.'),
-          const SizedBox(height: 24),
-          const SectionTitle('Listen'),
-          const _FeatureRow(
-              icon: 'house',
-              title: 'Home',
-              subtitle: 'Mixes and shelves built from your listening, '
-                  'refreshed every day',
-              order: 1),
-          _FeatureRow(
-              icon: 'sparkle',
-              title: 'Explore',
-              subtitle: '${touchOrDesktop('Swipe', 'Scroll')} through clips of '
-                  'songs picked for you. Like, follow or play the full song',
-              order: 2),
-          const _FeatureRow(
-              icon: 'infinity',
-              title: 'Endless radio',
-              subtitle: 'Every song keeps going with similar music',
-              order: 3),
-          const _FeatureRow(
-              icon: 'text-aa',
-              title: 'Lyrics and equalizer',
-              subtitle: 'Synced lyrics, and a 10-band equalizer with presets',
-              order: 4),
-          const SizedBox(height: 16),
-          const SectionTitle('Keep'),
-          const _FeatureRow(
-              icon: 'music-notes',
-              title: 'Library',
-              subtitle: 'Likes, playlists, and the albums and artists you '
-                  'follow',
-              order: 5),
-          if (features.has(Feature.downloads))
-            const _FeatureRow(
-                icon: 'download-simple',
-                title: 'Downloads',
-                subtitle: 'Save songs as MP3 to play offline',
-                order: 6),
-          if (features.has(Feature.homeWidgets))
-            const _FeatureRow(
-                icon: 'squares-four',
-                title: 'Widgets',
-                subtitle: 'Control music from your home screen',
-                order: 7),
-          const _FeatureRow(
-              icon: 'file-arrow-down',
-              title: 'Backup',
-              subtitle: 'Save your library to a file and restore it anywhere',
-              order: 8),
-          const SizedBox(height: 16),
-          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            PhosphorAssetIcon(
-                name: 'lock-simple',
-                size: 18,
-                color: theme.colorScheme.onSurfaceVariant),
-            const SizedBox(width: 8),
-            Expanded(
-                child: Text(
-                    'Your listening history and taste stay on this device. '
-                    'ARIA has no servers and no account.',
-                    style: theme.textTheme.bodySmall)),
-          ]),
-        ]);
+/// The welcome's third line, from what this platform can do.
+String _welcomeLastLine() {
+  final features = Features.current;
+  final import = features.has(Feature.spotifyImport);
+  final files = features.has(Feature.localLibrary);
+  if (import && files) {
+    return 'Bring playlists from Spotify or YouTube, and play your own files';
   }
+  if (import) return 'Bring your playlists from Spotify or YouTube';
+  if (files) return 'Play your own music files too';
+  return 'Synced lyrics and an equalizer';
 }
 
 class _IntroTaste extends StatelessWidget {
@@ -627,9 +557,15 @@ class _IntroTaste extends StatelessWidget {
     final offline = s.offline && s.repository.isOnline;
     final count = state.pickCount;
     return _IntroStepFrame(
-        actions: Row(children: [
-          Expanded(
-              child: Semantics(
+        // Side by side when they fit; stacked on a narrow screen or with
+        // large text.
+        actions: OverflowBar(
+            alignment: MainAxisAlignment.spaceBetween,
+            overflowAlignment: OverflowBarAlignment.end,
+            overflowSpacing: 8,
+            spacing: 12,
+            children: [
+              Semantics(
                   liveRegion: true,
                   child: Text(
                       count == 0
@@ -639,13 +575,13 @@ class _IntroTaste extends StatelessWidget {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: theme.textTheme.bodyMedium
-                          ?.copyWith(color: scheme.onSurfaceVariant)))),
-          FilledButton.icon(
-              key: const ValueKey('intro-taste-continue'),
-              onPressed: state.canContinueTaste ? onContinue : null,
-              icon: const PhosphorAssetIcon(name: 'arrow-right', size: 20),
-              label: const Text('Continue')),
-        ]),
+                          ?.copyWith(color: scheme.onSurfaceVariant))),
+              FilledButton.icon(
+                  key: const ValueKey('intro-taste-continue'),
+                  onPressed: state.canContinueTaste ? onContinue : null,
+                  icon: const PhosphorAssetIcon(name: 'sparkle', size: 20),
+                  label: const Text('Build my home')),
+            ]),
         children: [
           const _IntroTitle('Pick a few artists you love',
               'Three or more works best. Your listening shapes it from here.'),
@@ -886,9 +822,8 @@ class _ArtistTile extends StatelessWidget {
             fit: BoxFit.cover,
             errorWidget: (_, __, ___) => _initials(scheme, avatar),
             placeholder: (_, __) => _initials(scheme, avatar))
-        : artist.song != null
-            ? Art(song: artist.song!, size: avatar)
-            : _initials(scheme, avatar);
+        // Never a song or video cover: a missing portrait shows the initial.
+        : _initials(scheme, avatar);
     return Semantics(
         button: true,
         selected: picked,
@@ -902,7 +837,8 @@ class _ArtistTile extends StatelessWidget {
                   child: Stack(children: [
                     Positioned.fill(
                         child: AnimatedContainer(
-                            duration: motionDuration(context, StudioMotion.state),
+                            duration:
+                                motionDuration(context, StudioMotion.state),
                             padding: EdgeInsets.all(picked ? 3 : 0),
                             decoration: BoxDecoration(
                                 shape: BoxShape.circle,
@@ -948,115 +884,6 @@ class _ArtistTile extends StatelessWidget {
                   fontSize: 20,
                   fontWeight: FontWeight.w700,
                   color: scheme.onSecondaryContainer))));
-}
-
-class _IntroSetup extends StatefulWidget {
-  const _IntroSetup({super.key, required this.s, required this.onBuild});
-  final MusicSession s;
-  final Future<void> Function() onBuild;
-  @override
-  State<_IntroSetup> createState() => _IntroSetupState();
-}
-
-class _IntroSetupState extends State<_IntroSetup> {
-  MusicSession get s => widget.s;
-  String? _notifications;
-
-  @override
-  void initState() {
-    super.initState();
-    AppPermissions.notificationStatus().then((status) {
-      if (mounted) setState(() => _notifications = status);
-    });
-  }
-
-  Future<void> _allowNotifications() async {
-    final granted = await AppPermissions.requestNotifications();
-    if (mounted)
-      setState(() => _notifications = granted ? 'granted' : 'denied');
-  }
-
-  @override
-  Widget build(BuildContext context) => SessionView(
-      session: s,
-      aspects: const [SessionAspect.preferences],
-      builder: (context) {
-        final theme = Theme.of(context);
-        final scheme = theme.colorScheme;
-        final downloads = Features.current.has(Feature.downloads);
-        return _IntroStepFrame(
-            actions: SizedBox(
-                width: double.infinity,
-                child: FilledButton.icon(
-                    key: const ValueKey('intro-build'),
-                    onPressed: widget.onBuild,
-                    icon: const PhosphorAssetIcon(name: 'sparkle', size: 20),
-                    label: const Text('Build my home'))),
-            children: [
-              const _IntroTitle('Make it yours',
-                  'All optional. You can change these later in Settings.'),
-              const SizedBox(height: 24),
-              const SectionTitle('Look'),
-              const SizedBox(height: 4),
-              Wrap(spacing: 8, runSpacing: 8, children: [
-                for (final (mode, label) in const [
-                  (ThemeMode.dark, 'Dark'),
-                  (ThemeMode.light, 'Light'),
-                  (ThemeMode.system, 'System'),
-                ])
-                  ChoiceChip(
-                      key: ValueKey('intro-theme-${mode.name}'),
-                      label: Text(label),
-                      selected: s.theme == mode,
-                      onSelected: (_) => s.setTheme(mode)),
-              ]),
-              const SizedBox(height: 4),
-              SwitchListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: const Text('Artwork ambience'),
-                  subtitle: const Text(
-                      'The player and album headers take on the artwork’s colours'),
-                  value: s.dynamicTheme,
-                  onChanged: s.setDynamicTheme),
-              const SizedBox(height: 16),
-              const SectionTitle('Sound and data'),
-              SwitchListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: const Text('High quality audio'),
-                  subtitle: const Text('Uses more data on mobile networks'),
-                  value: s.quality,
-                  onChanged: s.setQuality),
-              if (downloads)
-                SwitchListTile(
-                    contentPadding: EdgeInsets.zero,
-                    title: const Text('Download over Wi-Fi only'),
-                    value: s.wifiOnly,
-                    onChanged: s.setWifiOnly),
-              if (_notifications == 'denied' || _notifications == 'granted')
-                ListTile(
-                    key: const ValueKey('intro-notifications'),
-                    contentPadding: EdgeInsets.zero,
-                    leading: const PhosphorAssetIcon(name: 'bell'),
-                    title: const Text('Show download progress'),
-                    subtitle: const Text('Playback controls show either way'),
-                    trailing: _notifications == 'granted'
-                        ? PhosphorAssetIcon(
-                            name: 'check-circle', color: scheme.primary)
-                        : FilledButton.tonalIcon(
-                            onPressed: _allowNotifications,
-                            icon:
-                                const PhosphorAssetIcon(name: 'bell', size: 20),
-                            label: const Text('Allow'))),
-              if (s.hasWidgets)
-                ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    leading: const PhosphorAssetIcon(name: 'squares-four'),
-                    title: const Text('Add a home screen widget'),
-                    subtitle: const Text('Now playing and Start listening'),
-                    trailing: const PhosphorAssetIcon(name: 'caret-right'),
-                    onTap: () => openScreen(context, WidgetsPage(s: s))),
-            ]);
-      });
 }
 
 /// Shown while Home and Explore are being prepared.
@@ -1128,9 +955,56 @@ class _IntroBuilding extends StatelessWidget {
   }
 }
 
+/// What's new since the intro was last rebuilt (version 2), for this
+/// platform: icon, title, subtitle.
+List<(String, String, String)> whatsNewRows() {
+  final features = Features.current;
+  return [
+    if (features.has(Feature.spotifyImport))
+      (
+        'queue',
+        'Import playlists',
+        'Bring playlists from Spotify, YouTube or YouTube Music into your '
+            'library'
+      ),
+    if (features.has(Feature.parametricEq))
+      (
+        'equalizer',
+        'A new equalizer',
+        'Parametric bands, and correction for your headphones'
+      ),
+    if (features.has(Feature.localLibrary))
+      (
+        'folder-simple',
+        'Your own music files',
+        'Play FLAC and other files on this device'
+      ),
+    if (features.has(Feature.providerChain))
+      (
+        'arrow-clockwise',
+        'Backup sources',
+        'If a song will not play, ARIA tries another source. Choose them in '
+            'Settings'
+      ),
+    if (features.has(Feature.homeWidgets))
+      (
+        'squares-four',
+        'Widgets',
+        'Now playing and Start listening on your home screen'
+      ),
+    if (features.has(Feature.discordPresence))
+      ('user', 'Discord', 'Show what you are listening to on your profile'),
+    (
+      'sparkle',
+      'Explore',
+      '${touchOrDesktop('Swipe', 'Scroll')} through clips of songs picked for '
+          'your taste'
+    ),
+  ];
+}
+
 /// Once per update: what changed since the listener last looked.
 Future<void> showWhatsNew(BuildContext context, MusicSession s) async {
-  final widgets = Features.current.has(Feature.homeWidgets);
   final tryExplore = await showAdaptiveSheet<bool>(
       context: context,
       showDragHandle: true,
@@ -1145,31 +1019,8 @@ Future<void> showWhatsNew(BuildContext context, MusicSession s) async {
                     Text('What’s new',
                         style: Theme.of(c).textTheme.headlineLarge),
                     const SizedBox(height: 12),
-                    _FeatureRow(
-                        icon: 'sparkle',
-                        title: 'Explore',
-                        subtitle:
-                            '${touchOrDesktop('Swipe', 'Scroll')} through clips of songs picked for your taste'),
-                    const _FeatureRow(
-                        icon: 'vinyl-record',
-                        title: 'A new bar',
-                        subtitle: 'Home, Search, Player, Library and Explore. '
-                            'Settings is now in Library'),
-                    const _FeatureRow(
-                        icon: 'file-arrow-down',
-                        title: 'Backup files',
-                        subtitle: 'Save your library to Drive or a file, and '
-                            'see what a backup holds before restoring'),
-                    const _FeatureRow(
-                        icon: 'eye-slash',
-                        title: 'Hidden music',
-                        subtitle: 'Bring back songs and artists you hid'),
-                    if (widgets)
-                      const _FeatureRow(
-                          icon: 'squares-four',
-                          title: 'Widgets',
-                          subtitle: 'Previews, and a confirmation when one '
-                              'is added'),
+                    for (final (icon, title, subtitle) in whatsNewRows())
+                      _FeatureRow(icon: icon, title: title, subtitle: subtitle),
                     const SizedBox(height: 16),
                     Wrap(spacing: 8, runSpacing: 8, children: [
                       FilledButton.icon(
@@ -1264,8 +1115,7 @@ class _IntroCollage extends StatelessWidget {
     // A fresh install has no catalog yet: fill from the bundled artwork the
     // backdrop uses, so the wall is never a grid of blank tiles.
     final tiles = [
-      ...s.availableTracks
-          .where((song) => song.artworkUrl?.isNotEmpty == true),
+      ...s.availableTracks.where((song) => song.artworkUrl?.isNotEmpty == true),
       ...songs,
     ].take(9).toList();
     final fill = Theme.of(context).colorScheme.surfaceContainerHigh;

@@ -37,8 +37,11 @@ void main() {
     testWidgets('screens at ${size.width.toInt()}x${size.height.toInt()}',
         (tester) async {
       // In-memory preferences with onboarding done, so nothing real is touched.
-      SharedPreferences.setMockInitialValues(
-          {'welcomed': true, 'intro_version': 4, 'whats_new_version': 1});
+      SharedPreferences.setMockInitialValues({
+        'welcomed': true,
+        'intro_version': 4,
+        'whats_new_version': IntroViewModel.whatsNewVersion
+      });
       tester.view.physicalSize = size * tester.view.devicePixelRatio;
       addTearDown(tester.view.resetPhysicalSize);
       final s = MusicSession(persist: false);
