@@ -1,16 +1,19 @@
 part of '../../app/app.dart';
 
-/// Retains the direct video fallback when downloads use the YouTube repository
-/// without a provider chain.
+/// Download sources: a file the downloader can fetch directly. Playback on
+/// desktop may get only the sidecar's loopback (SABR) stream, so without a
+/// direct source this asks YouTube for the plain stream URL instead.
+/// [_primary] is the provider chain when there is one.
 class _YoutubeDownloadResolver implements PlaybackResolver {
-  const _YoutubeDownloadResolver(this._repository);
+  const _YoutubeDownloadResolver(this._repository, [this._primary]);
 
   final YoutubeMusicRepository _repository;
+  final PlaybackResolver? _primary;
 
   @override
   Future<List<AudioSourceCandidate>> resolve(Song song) async {
     try {
-      final sources = await _repository.resolve(song);
+      final sources = await (_primary ?? _repository).resolve(song);
       final videoId = song.videoId;
       if (videoId == null ||
           sources.any((source) =>

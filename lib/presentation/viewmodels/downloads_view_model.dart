@@ -136,7 +136,10 @@ class DownloadsViewModel extends Cubit<DownloadsState>
           ...state.errors,
           song.id: error is DownloadFailure
               ? error.message ?? 'Download failed. Tap to retry.'
-              : 'Download failed. Tap to retry.'
+              // "No downloadable audio source…" says what is wrong.
+              : error is StateError
+                  ? error.message
+                  : 'Download failed. Tap to retry.'
         }));
     } finally {
       _cancelled.remove(song.id);

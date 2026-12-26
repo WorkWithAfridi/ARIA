@@ -1289,10 +1289,10 @@ class MusicSession {
     final remote = repository;
     unawaited(downloads.toggle(
         song,
-        _downloadChain ??
-            (remote is YoutubeMusicRepository
-                ? _YoutubeDownloadResolver(remote)
-                : remote is PlaybackResolver ? remote as PlaybackResolver : null),
+        remote is YoutubeMusicRepository
+            ? _YoutubeDownloadResolver(remote, _downloadChain)
+            : _downloadChain ??
+                (remote is PlaybackResolver ? remote as PlaybackResolver : null),
         wifiOnly));
   }
 
