@@ -222,10 +222,13 @@ void main() {
     final radio = find.byKey(const ValueKey('player-start-radio'));
     await tester.ensureVisible(radio);
     await tester.pumpAndSettle();
-    expect(find.text('Start radio'), findsOneWidget);
+    for (final tooltip in ['Start radio', 'Lyrics', 'Sleep timer', 'Queue']) {
+      expect(find.byTooltip(tooltip), findsOneWidget, reason: tooltip);
+    }
     final song = s.current;
     await tester.tap(radio);
     await tester.pump();
+    expect(find.text('Radio from ${song.title}'), findsOneWidget);
     expect(s.queueSource?.kind, 'Radio');
     expect(s.queueSource?.id, song.id);
 

@@ -90,10 +90,14 @@ instant state changes.
 - **Routes:** player tab / expand from mini player (`NowPlaying`), lyrics
   mode, queue.
 - **Contract:** `PlaybackViewModel`; see [PLAYER_QUEUE.md](../PLAYER_QUEUE.md).
-- **Layout:** header (collapse, like, more) → artwork up to 340 dp (86 % of
-  width) → title H2 (2 lines) + artist Body → waveform seek with tabular
-  times → transport: shuffle, previous, 72 dp ink play, next, repeat →
-  secondary row (lyrics, queue, sleep, output) → up next preview.
+- **Layout:** header (collapse, like, more) → artwork up to 280 dp (68 % of
+  width, at most 30 % of the screen height, at least 160 dp) so the seek
+  and transport stay on the first screen → title H2 (2 lines) + artist
+  Body → three-line lyrics preview (tap opens full-screen lyrics) →
+  waveform seek with tabular times → transport: shuffle, previous, 72 dp
+  ink play, next, repeat → secondary row of quiet icon buttons (Start
+  radio, Lyrics, Sleep timer with the toggle dot, Queue) → up next
+  preview.
 - **Adaptations:** landscape/tablet side-by-side; desktop uses
   `NowPlayingBar` + `NowPlayingPanel`; compact play button 48 dp.
 - **States:** loading (spinner inside the play button), playing, paused,

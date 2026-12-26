@@ -444,8 +444,11 @@ class _CoverPlayerContent extends StatelessWidget {
         ? (_compact
             ? (screen.height - 360).clamp(240.0, 440.0).toDouble()
             : min(width * .4, 340.0))
-        // The flagship: the cover leads the screen.
-        : min(width * .86, 340.0).clamp(200.0, 340.0).toDouble();
+        // The cover leads, but leaves the title, seek and transport on the
+        // first screen of a phone.
+        : min(min(width * .68, screen.height * .3), 280.0)
+            .clamp(160.0, 280.0)
+            .toDouble();
     final theme = Theme.of(context);
     final art = Center(
         child: Semantics(
@@ -490,7 +493,7 @@ class _CoverPlayerContent extends StatelessWidget {
               centered: true)),
     ];
     final lyricsPreview = SizedBox(
-        height: wide ? 380 : 176,
+        height: wide ? 380 : 150,
         child:
             _PlayerLyricsPreview(
                 s: s,
@@ -534,14 +537,8 @@ class _CoverPlayerContent extends StatelessWidget {
                       style: theme.textTheme.bodySmall?.copyWith(
                           color: theme.colorScheme.onSurfaceVariant))),
             ],
-            const SizedBox(height: Space.s12),
-            // Radio in plain sight, not only in Player options.
-            Center(
-                child: FilledButton.tonalIcon(
-                    key: const ValueKey('player-start-radio'),
-                    onPressed: () => s.startRadio(s.current),
-                    icon: const PhosphorAssetIcon(name: 'radio', size: 18),
-                    label: const Text('Start radio'))),
+            const SizedBox(height: Space.s4),
+            _PlayerSecondaryRow(s: s, onOpenLyrics: onOpenLyrics),
           ]);
     if (wide && _compact) {
       return Center(
@@ -676,7 +673,7 @@ class _PlayerLyricsPreview extends StatelessWidget {
                       offset < 3 && first + offset < data.lines.length;
                       offset++)
                     SizedBox(
-                        height: 56,
+                        height: 50,
                         child: Center(
                             child: AnimatedSwitcher(
                                 duration: motionDuration(context, StudioMotion.player),
@@ -2050,4 +2047,59 @@ class LyricsNudgeRow extends StatelessWidget {
                           maxLines: 1)))),
         ],
       ]);
+}
+
+/// The quiet row under the transport (SCREEN_SPECIFICATIONS: secondary
+/// row): radio, lyrics, sleep timer and queue, one tap each instead of a
+/// trip through Player options.
+class _PlayerSecondaryRow extends StatelessWidget {
+  const _PlayerSecondaryRow({required this.s, this.onOpenLyrics});
+  final MusicSession s;
+  final VoidCallback? onOpenLyrics;
+
+  @override
+  Widget build(BuildContext context) {
+    // The same tone as unselected shuffle and repeat.
+    final muted = context.studio.foregroundSecondary;
+    final lyrics = onOpenLyrics;
+    return Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
+      IconButton(
+          key: const ValueKey('player-start-radio'),
+          tooltip: 'Start radio',
+          onPressed: () {
+            final song = s.current;
+            s.startRadio(song);
+            ScaffoldMessenger.maybeOf(context)
+              ?..hideCurrentSnackBar()
+              ..showSnackBar(SnackBar(
+                  content: Text('Radio from ${song.title}'),
+                  duration: const Duration(seconds: 2)));
+          },
+          icon: PhosphorAssetIcon(name: 'radio', size: 22, color: muted)),
+      if (lyrics != null)
+        IconButton(
+            key: const ValueKey('player-open-lyrics'),
+            tooltip: 'Lyrics',
+            onPressed: lyrics,
+            icon: PhosphorAssetIcon.fromMaterialIcon(Icons.lyrics_outlined,
+                size: 22, color: muted)),
+      BlocBuilder<SleepTimerViewModel, SleepTimerState>(
+          bloc: s.sleepTimer,
+          builder: (context, timer) => IconButton(
+              key: const ValueKey('player-sleep-timer'),
+              tooltip: switch (sleepTimerLabel(timer)) {
+                null => 'Sleep timer',
+                final label => 'Sleep timer: $label',
+              },
+              isSelected: timer.active,
+              onPressed: () => showSleepTimerSheet(context, s),
+              icon: ToggleGlyph(
+                  name: 'moon', size: 22, selected: timer.active))),
+      IconButton(
+          key: const ValueKey('player-open-queue'),
+          tooltip: 'Queue',
+          onPressed: () => openScreen(context, QueuePage(s: s)),
+          icon: PhosphorAssetIcon(name: 'queue', size: 22, color: muted)),
+    ]);
+  }
 }
