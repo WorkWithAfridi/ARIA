@@ -331,12 +331,47 @@ dependency.
 - Local songs have no "Download" or "Start radio" action. "Go to artist"
   and "Go to album" list matching known songs and do not look anything up
   on YouTube.
-- Artwork is the shared fallback for now: Flutter cannot load
-  `content://` images. H4b copies embedded art into the app cache.
+- Artwork: H4b saves each album's cover in the app cache (§4.8).
 
 **Verify on a device:** 16/44.1 and 24/96 FLAC, ALAC in M4A, WAV; that 24-bit
 FLAC reaches the DSP as float or 24-bit and not truncated (H0 readout);
 seeking in a long FLAC; the permission flow on Android 12 and 14.
+
+### 4.8 H4b: the full local library (built December 2026)
+
+- **Covers.** Android's `aria/library` `artwork` method saves each album's
+  cover once as a 512 px JPEG in `cacheDir/local_art` (the album thumbnail,
+  else the track's embedded picture; the album art table before Android 10).
+  `artworkImageProvider` loads `file:` URLs with `FileImage`, so every row,
+  the player, the notification (Media3 reads `file:` URIs) and the widgets
+  (`WidgetArtworkCache`) show them.
+- **Albums and artists.** `library_feed.dart` adds every album and artist in
+  the local files' tags after the ones listening surfaced. A local album is
+  MediaStore's album id (or, on desktop, a hash of album artist and title),
+  so two "Greatest Hits" stay apart; tracks sort by disc × 1000 + track.
+- **Search.** "In your library" matches every local file, ranked with
+  downloads, and keeps a local album when YouTube has one of the same name.
+  Local rows read "By Artist · Hi-Res" (or Lossless, or the codec).
+- **Tag reader** (`audio_tags.dart`, pure Dart over random access): FLAC
+  (STREAMINFO, Vorbis comments, PICTURE), MP3 (ID3v2.2–2.4, Xing/Info),
+  WAV (fmt, data, LIST INFO), MP4/M4A (mvhd, stsd with the ALAC config for
+  rates above 65 kHz, ilst, freeform ReplayGain) and Ogg Opus/Vorbis (with
+  R128 gains). AIFF is listed by name and extension only.
+- **ReplayGain.** Read once per song when it starts (Android through the
+  `read` method, desktop from the file) and sent as `loudnessDb`:
+  `−18 − trackGain + 14`, the same meaning as YouTube's loudness. Nothing
+  applies it until normalization 2.0 (H2); the same read fills in bit depth
+  and rate on Android before 14.
+- **Windows folders** (`localFolders`, preview). The On this device page
+  adds and removes folders (the host's `pickFile` with `folder: true` shows
+  the folder dialog). `FolderLocalLibrary` walks them in a background
+  isolate, reads new and changed files with the tag reader, saves covers to
+  `%LOCALAPPDATA%\ARIA\local_art`, and keeps the folder list and each
+  file's size, time and song in `aria.library.json`. libmpv plays the
+  `file:` URIs as it plays downloads.
+- **Not yet:** a file watcher (rescan is on open and with Scan again),
+  Android SAF folders outside MediaStore, macOS/Linux folders (the code is
+  shared; they need the flag, a folder dialog and a check).
 
 ---
 
@@ -349,7 +384,7 @@ seeking in a long FLAC; the permission flow on Android 12 and 14.
 | **H2 Loudness** | Q4 Normalization 2.0 (off by default), loudness compensation (ISO 226:2023), target curves on top of AutoEQ | `loudnessNormalization`, `loudnessComp` | M |
 | **H3 Better bass** | Dynamic bass, speaker protection, virtual bass for the speaker route, in `native/core/dsp` with JVM tests (no overshoot, no pumping above a threshold, CPU budget) | `dynamicBass` (Android, preview) | M |
 | **H4a Local files on Android** | §4.7: MediaStore scan, "On this device" in Library, playback of local files through the downloads route, Lossless / Hi-Res label in stream info | `localLibrary` (Android, preview) | M |
-| **H4b Local library, full** | Embedded artwork, local albums and artists in `library_feed.dart`, Search source chip, ReplayGain, Windows folders, `aria.library.json` index | `localLibrary` | L |
+| **H4b Local library, full** | §4.8: covers, local albums and artists in `library_feed.dart`, Search matches and row labels, the Dart tag reader and ReplayGain, Windows folders with the `aria.library.json` index | `localLibrary`, `localFolders` (Windows, preview) | L |
 | **H5 Hi-res output** | Android 14+ bit-perfect USB (opt-in, DSP bypass), Windows exclusive at the source format, Media3 FFmpeg extension for WavPack/APE/DSD | `bitPerfectUsb` (Android), existing exclusive setting | M |
 | **H6 Server** | OpenSubsonic connector, secure credentials, quality per network, original downloads; Jellyfin later | `subsonicServer` (both, preview) | L |
 | **H7 Windows DSP parity** | The custom audio-only libmpv from AUDIO.md A3: limiter, shelves, soxr, crossfeed on Windows | `desktopDsp` | L |
