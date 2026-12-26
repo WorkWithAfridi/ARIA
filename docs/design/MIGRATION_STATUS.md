@@ -80,6 +80,16 @@ At baseline `8779326` and now: `accessibility_test` (3), `collection_design_test
 | Full `flutter test` | No new failures against the baseline |
 | Device | Not run |
 
+## TV interface (2026-12-26, docs/TV.md T1–T7)
+
+| Check | Result |
+| --- | --- |
+| `tv_shell_test` (21 tests at 1920 × 1080, 2×): shell choice, rail, Back chain, shelves, collections, player, panels, settings, Explore, EQ, onboarding, Send from phone | Pass |
+| Reachability (breadth-first over arrow keys) on Home, Search, Library, Settings, a collection and the player | Pass: every activatable control is reachable |
+| `tv_focus_test`, `tv_form_factor_test`, `phone_relay_test` | Pass |
+| Raw colours | Only the QR code and its plate (scanners need black on white) |
+| Device | Not run: Google TV emulator and a low-end box are pending (TV.md §10) |
+
 ## Runtime verification
 
 "Audit" in the inventory means rendered by the widget-test harness at

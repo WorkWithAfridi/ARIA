@@ -35,6 +35,22 @@
     "denseTouchTarget": 44,
     "focusOutline": 2
   },
+  "tv": {
+    "source": "lib/presentation/tv/tv_focus.dart (TvTokens), lib/presentation/tv/tv_widgets.dart (TvType)",
+    "canvas": [960, 540],
+    "safe": { "horizontal": 48, "vertical": 27 },
+    "card": 168,
+    "cardGap": 24,
+    "row": 64,
+    "rowArt": 48,
+    "rail": { "collapsed": 72, "expanded": 240 },
+    "button": 48,
+    "settingRow": 72,
+    "panelWidth": 420,
+    "focus": { "scale": 1.06, "cardScale": 1.08, "rowScale": 1.02, "outline": 2, "ms": 120 },
+    "longSelectMs": 500,
+    "type": { "display": 40, "title": 28, "section": 22, "body": 18, "meta": 15 }
+  },
   "motion": {
     "pressMs": 100,
     "stateMs": 180,

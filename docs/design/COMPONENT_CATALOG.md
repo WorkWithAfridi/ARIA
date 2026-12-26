@@ -93,6 +93,22 @@ colour/type, layout governed by DESKTOP_COMPACT.md.
 | `NowPlayingBar`, `_CompactTransport`, `_BarSeek` | Desktop playback bar | Compact (toggles migrated) |
 | `NowPlayingPanel`, `PlayerSidePanel`, `_PanelCard` | Desktop side panel | Compact |
 
+## TV (`lib/presentation/tv/`, docs/TV.md)
+
+Only under `TvLayout` (the TV shell). Every control is a `TvFocusable`, so
+it can be reached and activated with a remote; touch still works.
+
+| Component | Contract | Status |
+| --- | --- | --- |
+| `TvFocusable` | Focus, select on key up, long select / Menu for actions, scale + 2 dp foreground outline when focused, tap for touch | New |
+| `TvRegion`, `TvTraversalPolicy`, `TvShelf`, `TvGrid` | Region focus memory; edges move only to a region that overlaps on the cross axis; index-based shelves and grids that reach unbuilt items | New |
+| `TvShell`, `_TvRail`, `TvNowPlayingChip`, `TvPage` | Rail + content with the overscan-safe area; the rail widens while focused | New |
+| `TvCard`, `TvRow`, `TvButton`, `TvSectionTitle`, `TvSongShelf`, `TvCollectionShelf` | 168 cards, 64 rows, 48 pill buttons (icon-only round); selected buttons are ink | New |
+| `showTvPanel`, `TvActionList`, `showTvTrackActions` | Right-side panel, 420 wide, elevated surface over the scrim; replaces sheets, menus and track actions on TV | New |
+| `TvSettingRow`, `TvSettingsPane`, `TvEqualizer` | 72 rows with a value or switch; two-pane settings; EQ bands step ±0.5 dB | New |
+| `TvAmbient` | Idle view after 5 minutes of playing: large art and lyrics, keeps the screen on | New |
+| `TvSendFromPhone`, `TvQrCode` | QR code (black on a white plate, which scanners need) and the address of the local "Send from phone" page | New |
+
 ## Playback
 
 `SessionView` scopes playback rebuilds by aspect. Track subscribers observe

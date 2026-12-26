@@ -1,9 +1,14 @@
 # TV: Android TV / Google TV port and the focus UI system
 
-Status: **T0 in progress** (2026-12-26). Built: the form factor and flags,
-device detection, the TV APK overlay and banner, the Interface setting and
-`TvLayout`, and the focus primitives with the spike as widget tests. Not
-yet: the real-device spike. Phases T0–T7 below; what was built is in §10.
+Status: **T0–T7 built, device checks pending** (2026-12-26). Built: the
+form factor and flags, device detection, the TV APK, the focus system, the
+TV shell and every screen (Home, Search, Library, collections, the player
+with lyrics and the ambient view, Explore, Settings, the equalizer,
+onboarding), voice search, the release workflow's TV APK and bundle, the
+screensaver and "Send from phone". All of it is checked by widget tests
+and an APK inspection. Not yet: any run on a TV or the Google TV emulator,
+so `tvInterface` and `tvInput` stay at `preview`. Phases T0–T7 below; what
+was built and checked is in §10.
 
 ARIA on a television: a 10-foot interface driven only by a remote (D-pad,
 select, back, media keys, voice). TV runs Android, so the streaming core,
@@ -356,8 +361,10 @@ now-playing chip sits top-right in content and opens the player.
 
 **Idle.** While playing with no input for 5 minutes, the player dims chrome
 and shows a large-art "ambient" view with lyrics. The system screensaver
-still takes over when the TV wants it. Audio continues in the service. A
-`DreamService` screensaver is later (T7+).
+still takes over when the TV wants it. Audio continues in the service.
+`AriaDreamService` is ARIA's own screensaver (pick "ARIA now playing" in
+the TV's screensaver settings): it reads the Media3 session and shows the
+artwork, title and artist, drifting once a minute so nothing burns in.
 
 ### 5.7 Search input
 
@@ -401,11 +408,11 @@ still takes over when the TV wants it. Audio continues in the service. A
 | `audioAnalyzer` | On, measured in T5 | CPU cost on weak SoCs |
 | `homeWidgets` | Off | No widgets on TV launchers |
 | `downloads`, `originalDownloads` | Off | 8 GB storage on most TVs; no notification shade to show progress |
-| `backupFiles` | Off | Many TVs have no system document picker. Later: restore from a phone over the local network with a QR code. |
+| `backupFiles` | Off | Many TVs have no system document picker. Restore a backup from a phone with "Send from phone" instead. |
 | `notificationPermission` | Off | Follows downloads |
 | `localLibrary` (MediaStore, includes USB drives) | Preview | Useful for USB FLAC; the permission prompt needs a TV check |
 | `packageUpdates` | Off until T6 | Installing from GitHub needs "unknown sources" per app on TV; Play builds never self-update |
-| Playlist import, Sources server settings | On, with IME | "Send from phone" (a QR code to a local page) is later |
+| Playlist import, Sources server settings | On, with IME | "Send from phone" sends a playlist link (imported straight away) or a search from the phone |
 | `discordPresence` | Off | Desktop only |
 
 ## 7. Phases
@@ -585,6 +592,79 @@ Record each device check with date, device, Android version, APK
 - The real-device spike: Google TV emulator and a low-end box, frame times,
   IME focus.
 - `assembleRelease` of the TV APK, and `aapt2 dump badging`.
+
+### T1–T7 (2026-12-26)
+
+**Built**
+- T1: `TvShell` with the rail, safe area, initial focus per tab and the D6
+  Back chain (shelf or grid → its first item → rail → Home → leave);
+  Home as shelves with the hero, chips, quick picks, artists and
+  collections; collection pages with a header region and paged grids; the
+  actions panel (`showTvPanel`), which also replaces `showAdaptiveSheet`,
+  `showTrackActions` and the settings page on TV.
+- T2: the TV player (transport region, ±10 s scrubbing, Lyrics / Up next /
+  Related tabs that switch on focus), the now-playing chip, `TvAmbient`
+  after 5 minutes idle with `keepScreenOn`, and the remote keys: media
+  keys, channel up/down for next/previous, rewind/fast-forward, Info/Guide
+  for the player, Search for the Search tab.
+- T3: Search with the hidden-field IME pattern (§5.7), voice search through
+  `aria/tv` `voiceSearch` (`RecognizerIntent`), results as shelves; Library
+  with tabs and responsive grids, On this device opens the local library.
+- T4: Explore on the D-pad (up/down change card, left passes, right likes,
+  select plays the full song); Settings in two panes; `TvEqualizer` with
+  ±0.5 dB steps; onboarding (welcome, then genres and an artist grid).
+- T5: no live blur on TV (`TrackBackdrop` scales a 12-pixel artwork image);
+  on low-RAM devices the image cache holds 90 images / 24 MB.
+- T6: the release workflow builds `aria-<version>-tv.apk` and
+  `aria-<version>-tv.aab` from the same commit and key, checks the TV APK
+  with `aapt2 dump badging`, and `update.json` has a `tv` variant that only
+  TV builds use (`pickAndroidAsset(tv: Features.tvBuild)`).
+- T7:
+  - `AriaDreamService`, the now-playing screensaver (§5.6);
+  - "Send from phone" (`PhoneRelay`, `TvSendFromPhone`) from Search and
+    Settings → Library:
+    - a local page under a random 128-bit path, shown as a QR code and an
+      address;
+    - it runs only while the panel is open, and requests are capped at 8 MB;
+    - a backup file is restored (additive, as on the phone), a playlist
+      link is imported, and other text is searched for.
+
+**Checked**
+- `test/tv_shell_test.dart` (21 tests), `tv_focus_test` (7),
+  `tv_form_factor_test` (9), `phone_relay_test` (5), the platform guard,
+  features and parity tests: pass. The reachability harness (§8) covers
+  Home, Search, Library, Settings, a collection and the player.
+- `flutter analyze`: clean. `:app:compileDebugKotlin`: passes with
+  `AriaTv` and `AriaDreamService`.
+- The TV release APK (`flutter build apk --release
+  --dart-define=ARIA_BUILD=tv --android-project-arg=aria.tv=true`,
+  133 MB):
+  - `aapt2 dump badging`: only a `leanback-launchable-activity`,
+    `android.software.leanback` required, touchscreen not required;
+  - `zipalign -c -P 16 -v 4`: passes (16 KB pages);
+  - ABIs `arm64-v8a`, `armeabi-v7a`, `x86_64`.
+  - `armeabi-v7a` has no FFmpegKit libraries (FFmpegKit ships no 32-bit
+    ARM build here; the universal APK is the same). FFmpegKit is used only
+    for MP3 downloads, which are off on TV, so 32-bit TVs lose nothing.
+- The full suite has the 44 baseline failures plus
+  `ios_downloads_test` (the iOS host test from develop, which also fails
+  on a clean tree on Windows because of path separators): nothing from
+  this work.
+
+**Not yet (needs a TV)**
+- The T0 spike on the Google TV emulator and a low-end box: frame times
+  while moving, the IME opening and closing, Impeller (Vulkan) against
+  Skia.
+- The Now Playing card on the Google TV home screen, media keys with ARIA
+  in the background, voice search, the screensaver, "Send from phone"
+  across a real network, PoTokens in an old WebView.
+- The Play TV checklist and 1920 × 1080 screenshots.
+- Fire TV (Fire OS, no Play services): sideload the TV APK and record
+  what works. Expected gaps: voice search (Fire OS routes the mic to
+  Alexa, so the button may find no recognizer and does nothing) and the
+  Google TV Now Playing card.
+- Promoting `tvInterface` and `tvInput` to `stable` after the device
+  matrix (§8) passes.
 
 ## Sources
 
