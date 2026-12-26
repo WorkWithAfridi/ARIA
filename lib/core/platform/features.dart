@@ -471,6 +471,76 @@ const _providerPlatforms = <TargetPlatform, FeatureStage>{
   TargetPlatform.macOS: FeatureStage.stable,
 };
 
+/// Why a feature is missing from one or more of the four main platforms
+/// (Android, iOS, Windows, macOS). Every such gap needs a reason here, and a
+/// feature on all four must not have one: `test/platform_parity_test.dart`
+/// checks both, so a feature built for one platform cannot quietly skip
+/// the others. The reason says what the other platforms use instead, or
+/// what stops the port. The matrix in docs/PLATFORM_FEATURES.md is
+/// generated from this and the table.
+const featureGaps = <Feature, String>{
+  Feature.nativeProvider: 'The core in-process: JVM on Android, Kotlin/Native '
+      'on iOS. Desktop runs the same core as providerSidecar.',
+  Feature.providerSidecar: 'Desktop form of nativeProvider: the core in a '
+      'JVM process.',
+  Feature.nativePlayback: "Android's Media3 service. iOS and desktop play "
+      'through mpvEngine.',
+  Feature.nativePreview: "Android's Explore pool. iOS and desktop use "
+      'pooledPreview.',
+  Feature.equalizer: "The engine EQ on Android's players. libmpv platforms "
+      'render the EQ through AfChain.',
+  Feature.downloads: 'iOS: no background download service or ffmpeg yet '
+      '(docs/IOS.md).',
+  Feature.homeWidgets: 'Android widgets. WidgetKit (iOS, macOS) is later '
+      '(docs/WIDGETS.md); Windows has none.',
+  Feature.backupFiles: "Android's system file picker. Desktop uses "
+      'desktopBackup; iOS backs up through the clipboard.',
+  Feature.notificationPermission: 'Only Android 13+ asks before download '
+      'notifications.',
+  Feature.justAudioMediaKit: 'Backs just_audio where it has no native '
+      'backend (Windows, Linux).',
+  Feature.mediaKitRuntime: 'Android starts media_kit for its fallback '
+      'player; mpvEngine platforms start it themselves.',
+  Feature.mpvEngine: 'Android plays through Media3 (nativePlayback).',
+  Feature.pooledPreview: 'Android uses nativePreview.',
+  Feature.exclusiveAudioOutput: "Only iOS's libmpv output owns the single "
+      'audio session.',
+  Feature.desktopDownloads: 'Desktop downloader (Dart and ffmpeg). Android '
+      'has a native service; iOS has no downloads yet.',
+  Feature.systemMediaControls: "Android's Media3 session provides them.",
+  Feature.trayPlayback: 'Desktop only.',
+  Feature.discordPresence: "Discord's local IPC exists only on desktop; "
+      "mobile needs Discord's Social SDK (docs/DISCORD_PRESENCE.md).",
+  Feature.windowChrome: 'Desktop only.',
+  Feature.jumpList: 'Windows taskbar. macOS has the Dock menu in its host.',
+  Feature.desktopBackup: 'Desktop file dialogs. Android uses backupFiles; '
+      'iOS backs up through the clipboard.',
+  Feature.desktopShell: 'Desktop only.',
+  Feature.desktopInput: 'Desktop only.',
+  Feature.desktopMenus: 'Desktop only.',
+  Feature.desktopExplore: 'Desktop only.',
+  Feature.desktopPlayer: 'Desktop only.',
+  Feature.desktopLayouts: 'Desktop only.',
+  Feature.desktopCompact: 'Desktop only.',
+  Feature.nativeTitleBar: 'macOS only.',
+  Feature.commandKeyShortcuts: 'macOS only; Windows keeps Ctrl.',
+  Feature.dspEngine: "ARIA DSP in Android's Media3 sink. libmpv platforms "
+      'use AfChain.',
+  Feature.desktopDsp: "Needs libmpv's fuller FFmpeg filters; the stock "
+      'macOS and iOS builds have only `equalizer` (docs/AUDIO.md A3).',
+  Feature.audioAnalyzer: "Needs a sample tap; only Android's DSP has one.",
+  Feature.originalDownloads: 'Follows downloads: iOS has none yet.',
+  Feature.packageUpdates: "Android's PackageInstaller.",
+  Feature.installerUpdates: 'The Windows Inno Setup installer. macOS '
+      'updates are later (docs/MACOS.md M13); iOS is sideloaded.',
+  Feature.localFolders: 'Desktop folder picker. Android uses MediaStore, '
+      'iOS the Files app (filesAppLibrary).',
+  Feature.filesAppLibrary: 'iOS only: the Files app.',
+  Feature.newPipeEngine: 'NewPipeExtractor needs a JVM; Kotlin/Native on '
+      'iOS cannot run it.',
+  Feature.ytDlpEngine: 'yt-dlp is a desktop executable.',
+};
+
 /// The resolved features for one platform. Immutable.
 @immutable
 class Features {
@@ -506,6 +576,11 @@ class Features {
     }
     return Features._(platform, isWeb, Set.unmodifiable(enabled));
   }
+
+  /// [feature]'s stage on [platform] in the table, before overrides. For
+  /// the parity check and the generated matrix (docs/PLATFORM_FEATURES.md).
+  static FeatureStage stageOf(Feature feature, TargetPlatform platform) =>
+      _featureTable[feature]?[platform] ?? FeatureStage.off;
 
   /// A fixed set, for tests.
   @visibleForTesting
