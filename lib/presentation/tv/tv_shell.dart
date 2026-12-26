@@ -294,13 +294,23 @@ class _TvRail extends StatelessWidget {
                 child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      const SizedBox(
+                      // The monogram; the open rail adds the wordmark once
+                      // it has room, like the item labels.
+                      SizedBox(
                           height: 48,
-                          child: Align(
-                              alignment: Alignment.centerLeft,
-                              child: Padding(
-                                  padding: EdgeInsets.only(left: Space.s8),
-                                  child: BrandIcon(size: 32)))),
+                          child: Padding(
+                              padding: const EdgeInsets.only(left: Space.s8),
+                              child: LayoutBuilder(
+                                  builder: (context, box) => Row(children: [
+                                        const BrandIcon(size: 32),
+                                        if (open && box.maxWidth > 96) ...[
+                                          const SizedBox(width: Space.s12),
+                                          const Flexible(
+                                              child: Brand(
+                                                  showMark: false,
+                                                  fontSize: 22)),
+                                        ],
+                                      ])))),
                       const SizedBox(height: Space.s24),
                       for (final (id, label, icon) in TvShell.places)
                         item(items[id]!, label, icon, place == id,
