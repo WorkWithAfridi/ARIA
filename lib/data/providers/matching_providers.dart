@@ -18,15 +18,28 @@ class ProviderCandidate {
 }
 
 /// The best of [rows] for [song], or null when none comes close.
+///
+/// [TrackMatcher] also finds the artist in the title, as YouTube uploads put
+/// it there. In another catalog that is usually someone else's re-upload
+/// ("M83 - Midnight City" by a stranger), so a row whose own artist field
+/// shares no word with the song's artists is never a sure match: it can be
+/// picked in "Try another source", but does not play by itself.
 ProviderMatch? bestProviderMatch(Song song, Iterable<ProviderCandidate> rows) {
-  final source = SourceTrack(song.title, TrackMatcher.splitArtists(song.artist),
+  final artists = TrackMatcher.splitArtists(song.artist);
+  final source = SourceTrack(song.title, artists,
       durationMs: song.duration * 1000, explicit: song.explicit);
+  final artistWords = {
+    for (final artist in artists) ...TrackMatcher.tokens(artist)
+  };
   ProviderMatch? best;
   for (final row in rows) {
-    final score = TrackMatcher.score(
+    var score = TrackMatcher.score(
         source,
         Song('match:${row.id}', row.title, row.artist, '', Colors.black,
             Icons.music_note, row.seconds));
+    final credited = artistWords.isEmpty ||
+        artistWords.intersection(TrackMatcher.tokens(row.artist)).isNotEmpty;
+    if (!credited) score = min(score, TrackMatch.sureScore - .01);
     if (best == null || score > best.score) {
       best = ProviderMatch(row.id, score, title: row.title, artist: row.artist);
     }

@@ -177,6 +177,21 @@ void main() {
       expect(await audius.resolve(_song, allowUnsure: true), hasLength(1));
     });
 
+    test('a re-upload by someone else is never a sure match', () {
+      final match = bestProviderMatch(_song, const [
+        ProviderCandidate('reupload', 'M83 - Midnight City', 'Some Uploader',
+            seconds: 244),
+      ]);
+      expect(match?.confidence, MatchConfidence.unsure);
+      final real = bestProviderMatch(_song, const [
+        ProviderCandidate('reupload', 'M83 - Midnight City', 'Some Uploader',
+            seconds: 244),
+        ProviderCandidate('real', 'Midnight City', 'M83', seconds: 243),
+      ]);
+      expect(real?.id, 'real');
+      expect(real?.confidence, MatchConfidence.sure);
+    });
+
     test('Internet Archive prefers FLAC and builds download URLs', () async {
       final client = MockClient((request) async {
         if (request.url.path == '/advancedsearch.php') {
