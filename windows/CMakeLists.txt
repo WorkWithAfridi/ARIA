@@ -105,7 +105,12 @@ install(DIRECTORY "${PROJECT_BUILD_DIR}/${FLUTTER_ASSET_DIR_NAME}"
 # Bundled provider sidecar (jlink runtime + jars) and ffmpeg, staged by
 # tool/build_windows.ps1. Absent in plain debug builds; the app then finds the
 # development copies (docs/WINDOWS.md section 8).
+# install(DIRECTORY) only adds files, so a core from an older stage would
+# linger (and win over the development copy). Replace it on every build.
 set(ARIA_STAGE "${PROJECT_BUILD_DIR}windows_stage")
+install(CODE "
+  file(REMOVE_RECURSE \"${CMAKE_INSTALL_PREFIX}/core\")
+  " COMPONENT Runtime)
 if(EXISTS "${ARIA_STAGE}/core")
   install(DIRECTORY "${ARIA_STAGE}/core"
     DESTINATION "${CMAKE_INSTALL_PREFIX}" COMPONENT Runtime)

@@ -40,11 +40,13 @@ function Find-JdkTool([string]$name) {
 if ($LASTEXITCODE -ne 0) { throw 'core build failed' }
 $install = "$root\native\desktop\build\install\aria-core"
 
-# 2. Stage jars and a trimmed runtime.
+# 2. Stage jars and a trimmed runtime. A failed jlink must not leave a
+# half-built stage behind: the build would bundle jars without a runtime.
 $stage = "$root\build\windows_stage"
 if (Test-Path $stage) { Remove-Item -Recurse -Force $stage }
 New-Item -ItemType Directory -Force "$stage\core" | Out-Null
 Copy-Item -Recurse "$install\lib" "$stage\core\lib"
+trap { if (-not (Test-Path "$stage\core\runtime")) { Remove-Item -Recurse -Force $stage -ErrorAction SilentlyContinue }; break }
 
 $jdeps = Find-JdkTool 'jdeps'
 $jlink = Find-JdkTool 'jlink'
