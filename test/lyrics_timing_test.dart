@@ -168,7 +168,8 @@ void main() {
     expect(find.byKey(const ValueKey('lyrics-timing-bar')), findsNothing,
         reason: 'another song closes the bar');
     expect(s.lyricsOffset, 0, reason: 'the next song is in sync');
-    expect(find.text('Timing'), findsOneWidget);
+    expect(find.text('Lyrics early or late? Adjust timing'), findsOneWidget,
+        reason: 'the control is in plain sight, at the top');
     expect(s.lyricsTiming.state.offsetFor(first), 500,
         reason: 'the first song keeps its own timing');
     expect(tester.takeException(), isNull);
@@ -186,5 +187,57 @@ void main() {
     expect(find.text('Lyrics timing'), findsNothing);
     await tester.pumpWidget(const SizedBox());
     s.dispose();
+  });
+
+  testWidgets('lyrics can open with the timing bar already open',
+      (tester) async {
+    final s = MusicSession(persist: false);
+    await tester.pumpWidget(MaterialApp(
+        theme: ariaTheme(Brightness.dark),
+        home: Scaffold(
+            body: LyricsPanel(
+                s: s,
+                openTiming: true,
+                lyrics: Future.value(
+                    const TrackLyrics(lines: _lines, synced: true)),
+                position: 0,
+                positionMilliseconds: 0))));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('lyrics-timing-bar')), findsOneWidget);
+    // The bar sits above the lines, where no player dock can cover it.
+    expect(
+        tester.getTopLeft(find.byKey(const ValueKey('lyrics-timing-bar'))).dy,
+        lessThan(tester.getTopLeft(find.text('First')).dy));
+    await tester.pumpWidget(const SizedBox());
+    s.dispose();
+  });
+
+  testWidgets('the player shows Start radio and offers lyrics timing',
+      (tester) async {
+    final s = MusicSession(persist: false);
+    await s.ready;
+    await tester.pumpWidget(
+        MaterialApp(theme: ariaTheme(Brightness.dark), home: NowPlaying(s: s)));
+    await tester.pumpAndSettle();
+    final radio = find.byKey(const ValueKey('player-start-radio'));
+    await tester.ensureVisible(radio);
+    await tester.pumpAndSettle();
+    expect(find.text('Start radio'), findsOneWidget);
+    final song = s.current;
+    await tester.tap(radio);
+    await tester.pump();
+    expect(s.queueSource?.kind, 'Radio');
+    expect(s.queueSource?.id, song.id);
+
+    await tester.tap(find.byTooltip('Player options'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('player-option-lyrics-timing')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const PageStorageKey('player-lyrics')), findsOneWidget,
+        reason: 'Lyrics timing opens the full-screen lyrics');
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+    s.dispose();
+    await tester.pump(const Duration(seconds: 15));
   });
 }

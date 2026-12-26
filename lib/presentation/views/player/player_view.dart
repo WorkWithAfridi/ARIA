@@ -15,7 +15,19 @@ class _NowPlayingState extends State<NowPlaying> {
   late final StreamSubscription<PlaybackState> _trackSubscription;
   bool _wasBusy = false;
   bool _lyricsMode = false;
+
+  /// Full-screen lyrics opened from "Lyrics timing": the bar starts open.
+  /// Read once by the panel, so the next song still starts closed.
+  bool _timingOnOpen = false;
   MusicSession get s => widget.s;
+
+  void _openLyrics({bool timing = false}) {
+    setState(() {
+      _lyricsMode = true;
+      _timingOnOpen = timing;
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) => _timingOnOpen = false);
+  }
 
   @override
   void initState() {
@@ -119,7 +131,22 @@ class _NowPlayingState extends State<NowPlaying> {
                 title: Text(_lyricsMode ? 'Show player' : 'Full-screen lyrics'),
                 onTap: () {
                   Navigator.pop(sheet);
-                  setState(() => _lyricsMode = !_lyricsMode);
+                  if (_lyricsMode) {
+                    setState(() => _lyricsMode = false);
+                  } else {
+                    _openLyrics();
+                  }
+                }),
+            ListTile(
+                key: const ValueKey('player-option-lyrics-timing'),
+                leading: const PhosphorAssetIcon(name: 'clock'),
+                title: const Text('Lyrics timing'),
+                subtitle: Text(s.lyricsOffset == 0
+                    ? 'Lyrics early or late? Fix this song'
+                    : describeLyricsOffset(s.lyricsOffset)),
+                onTap: () {
+                  Navigator.pop(sheet);
+                  _openLyrics(timing: true);
                 }),
             SessionView(
                 session: s,
@@ -226,6 +253,7 @@ class _NowPlayingState extends State<NowPlaying> {
                                     builder: (context) => LyricsPanel(
                     s: s,
                                         key: ValueKey(s.current.id),
+                                        openTiming: _timingOnOpen,
                                         lyrics: _loaded,
                                         position: s.position,
                                         positionMilliseconds:
@@ -249,6 +277,7 @@ class _NowPlayingState extends State<NowPlaying> {
                                             child: Center(
                                                 child: _CoverPlayerContent(
                                                     s: s,
+                                                    onOpenLyrics: _openLyrics,
                                                     lyrics: _loaded,
                                                     artworkTag: widget
                                                         .artworkTag)))))
@@ -256,6 +285,7 @@ class _NowPlayingState extends State<NowPlaying> {
                             SliverToBoxAdapter(
                                 child: _CoverPlayerContent(
                                     s: s,
+                                    onOpenLyrics: _openLyrics,
                                     lyrics: _loaded,
                                     artworkTag: widget.artworkTag)),
                         ]);
@@ -392,10 +422,16 @@ class _PlayerCoverImageState extends State<_PlayerCoverImage> {
 
 class _CoverPlayerContent extends StatelessWidget {
   const _CoverPlayerContent(
-      {required this.s, required this.lyrics, this.artworkTag});
+      {required this.s,
+      required this.lyrics,
+      this.artworkTag,
+      this.onOpenLyrics});
   final MusicSession s;
   final Future<TrackLyrics?> lyrics;
   final Object? artworkTag;
+
+  /// Opens full-screen lyrics, where the timing control is.
+  final VoidCallback? onOpenLyrics;
 
   @override
   Widget build(BuildContext context) {
@@ -456,7 +492,11 @@ class _CoverPlayerContent extends StatelessWidget {
     final lyricsPreview = SizedBox(
         height: wide ? 380 : 176,
         child:
-            _PlayerLyricsPreview(s: s, lyrics: lyrics, trackId: s.current.id));
+            _PlayerLyricsPreview(
+                s: s,
+                lyrics: lyrics,
+                trackId: s.current.id,
+                onOpen: onOpenLyrics));
     final Widget controls = s.playbackError
         ? StatePanel(
             title: 'Playback failed',
@@ -578,13 +618,35 @@ class _CoverPlayerContent extends StatelessWidget {
 
 class _PlayerLyricsPreview extends StatelessWidget {
   const _PlayerLyricsPreview(
-      {required this.s, required this.lyrics, required this.trackId});
+      {required this.s,
+      required this.lyrics,
+      required this.trackId,
+      this.onOpen});
   final MusicSession s;
   final Future<TrackLyrics?> lyrics;
   final String trackId;
 
+  /// Tapping the preview opens full-screen lyrics.
+  final VoidCallback? onOpen;
+
   @override
-  Widget build(BuildContext context) => SessionView(
+  Widget build(BuildContext context) {
+    final open = onOpen;
+    final preview = _preview(context);
+    if (open == null) return preview;
+    return Semantics(
+        button: true,
+        label: 'Open lyrics',
+        child: Material(
+            color: Colors.transparent,
+            child: InkWell(
+                key: const ValueKey('player-lyrics-preview'),
+                borderRadius: BorderRadius.circular(Radii.card),
+                onTap: open,
+                child: preview)));
+  }
+
+  Widget _preview(BuildContext context) => SessionView(
       session: s,
       aspects: const [SessionAspect.progress],
       builder: (context) => FutureBuilder<TrackLyrics?>(
@@ -746,10 +808,14 @@ class LyricsPanel extends StatefulWidget {
       required this.lyrics,
       required this.position,
       this.positionMilliseconds,
-      this.s});
+      this.s,
+      this.openTiming = false});
   final Future<TrackLyrics?> lyrics;
   final int position;
   final int? positionMilliseconds;
+
+  /// Opens the timing bar as soon as synced lyrics arrive.
+  final bool openTiming;
 
   /// With a session, synced lyrics follow its lyric offset and offer the
   /// timing bar (docs/LYRICS.md).
@@ -763,6 +829,7 @@ class _LyricsPanelState extends State<LyricsPanel> {
   /// The version the timing bar is open for. Another song closes it, and
   /// that song starts from its own offset (in sync unless it was shifted).
   String? _timingKey;
+  late bool _openWhenSynced = widget.openTiming;
 
   @override
   Widget build(BuildContext context) => FutureBuilder<TrackLyrics?>(
@@ -820,8 +887,32 @@ class _LyricsPanelState extends State<LyricsPanel> {
             builder: (context, timing) {
               final key = s.lyricsTimingKey(s.current);
               final offset = timing.offsetFor(key);
+              if (_openWhenSynced) {
+                _openWhenSynced = false;
+                _timingKey = key;
+              }
               final open = _timingKey == key;
               return Column(children: [
+                if (open)
+                  LyricsTimingBar(
+                      key: const ValueKey('lyrics-timing-bar'),
+                      s: s,
+                      timingKey: key,
+                      onDone: () => setState(() => _timingKey = null))
+                else
+                  Padding(
+                      padding: const EdgeInsets.fromLTRB(
+                          Space.s16, Space.s4, Space.s16, Space.s8),
+                      child: Align(
+                          child: FilledButton.tonalIcon(
+                              key: const ValueKey('lyrics-timing'),
+                              onPressed: () =>
+                                  setState(() => _timingKey = key),
+                              icon: const PhosphorAssetIcon(
+                                  name: 'clock', size: 18),
+                              label: Text(offset == 0
+                                  ? 'Lyrics early or late? Adjust timing'
+                                  : describeLyricsOffset(offset))))),
                 Expanded(
                     child: _SyncedLyricsList(
                         lines: data.lines,
@@ -831,22 +922,6 @@ class _LyricsPanelState extends State<LyricsPanel> {
                             ? (index) => s.lyricsTiming.syncTo(key,
                                 data.lines[index].at, s.positionMilliseconds)
                             : null)),
-                if (open)
-                  LyricsTimingBar(
-                      key: const ValueKey('lyrics-timing-bar'),
-                      s: s,
-                      timingKey: key,
-                      onDone: () => setState(() => _timingKey = null))
-                else
-                  Padding(
-                      padding: const EdgeInsets.only(bottom: Space.s8),
-                      child: TextButton.icon(
-                          key: const ValueKey('lyrics-timing'),
-                          onPressed: () => setState(() => _timingKey = key),
-                          icon: const PhosphorAssetIcon(name: 'clock', size: 18),
-                          label: Text(offset == 0
-                              ? 'Timing'
-                              : describeLyricsOffset(offset)))),
               ]);
             });
       });

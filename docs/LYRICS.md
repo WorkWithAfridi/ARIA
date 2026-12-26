@@ -22,7 +22,14 @@ listener fix that, and lets ARIA fix it on its own where it can.
   - `MusicSession.lyricsTimingKey(song)` and `lyricsOffset` give the key
     and the offset for what is playing.
   - Offsets are saved in the snapshot as `lyricsOffsets`.
-- `LyricsPanel(s: …)` shows a Timing button under synced lyrics.
+- `LyricsPanel(s: …)` shows a tonal button at the **top** of synced
+  lyrics: "Lyrics early or late? Adjust timing", or the offset once set.
+  It used to be a text button at the bottom, where the phone's mini player
+  covered it in full-screen lyrics. The bar opens there too, above the
+  lines.
+- Ways in on the phone: tap the lyrics preview on the player (opens
+  full-screen lyrics), or Player options → Lyrics timing (opens them with
+  the bar already open, `LyricsPanel(openTiming: true)`).
   - The button opens `LyricsTimingBar`: the value, Reset, Done,
     `LyricsNudgeRow` and the hint.
   - While the bar is open, each line is a button that calls `syncTo`.
