@@ -90,7 +90,7 @@ class _NowPlayingState extends State<NowPlaying> {
                           }),
                     ])),
             ListTile(
-                leading: PhosphorAssetIcon.fromMaterialIcon(Icons.sensors),
+                leading: const PhosphorAssetIcon(name: 'radio'),
                 title: const Text('Start radio from this song'),
                 onTap: () {
                   Navigator.pop(sheet);
@@ -480,21 +480,29 @@ class _CoverPlayerContent extends StatelessWidget {
                 s.play(s.current);
               }
             })
-        : s.sourceNote.isEmpty
-            ? PlaybackControls(key: ValueKey(s.current.id), s: s)
-            : Column(mainAxisSize: MainAxisSize.min, children: [
-                PlaybackControls(key: ValueKey(s.current.id), s: s),
-                const SizedBox(height: Space.s8),
-                // Read out as it changes: the song is still coming.
-                Semantics(
-                    liveRegion: true,
-                    child: Text(s.sourceNote,
-                        textAlign: TextAlign.center,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.bodySmall?.copyWith(
-                            color: theme.colorScheme.onSurfaceVariant))),
-              ]);
+        : Column(mainAxisSize: MainAxisSize.min, children: [
+            PlaybackControls(key: ValueKey(s.current.id), s: s),
+            if (s.sourceNote.isNotEmpty) ...[
+              const SizedBox(height: Space.s8),
+              // Read out as it changes: the song is still coming.
+              Semantics(
+                  liveRegion: true,
+                  child: Text(s.sourceNote,
+                      textAlign: TextAlign.center,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant))),
+            ],
+            const SizedBox(height: Space.s12),
+            // Radio in plain sight, not only in Player options.
+            Center(
+                child: FilledButton.tonalIcon(
+                    key: const ValueKey('player-start-radio'),
+                    onPressed: () => s.startRadio(s.current),
+                    icon: const PhosphorAssetIcon(name: 'radio', size: 18),
+                    label: const Text('Start radio'))),
+          ]);
     if (wide && _compact) {
       return Center(
           child: ConstrainedBox(
