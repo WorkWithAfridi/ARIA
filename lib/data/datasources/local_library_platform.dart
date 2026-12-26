@@ -11,6 +11,10 @@ abstract interface class LocalLibrarySource {
 
   /// Every music file MediaStore knows, newest first.
   Future<List<Song>> scan();
+
+  /// Covers for albums, `{album id: a track's URI}` in, `{album id: artwork
+  /// URL}` out. Albums without art are left out.
+  Future<Map<String, String>> artwork(Map<String, String> albums);
 }
 
 class MethodChannelLocalLibrary implements LocalLibrarySource {
@@ -33,6 +37,14 @@ class MethodChannelLocalLibrary implements LocalLibrarySource {
     } on MissingPluginException {
       return false;
     }
+  }
+
+  @override
+  Future<Map<String, String>> artwork(Map<String, String> albums) async {
+    if (albums.isEmpty) return const {};
+    final found = await _channel
+        .invokeMapMethod<String, String>('artwork', {'albums': albums});
+    return found ?? const {};
   }
 
   @override

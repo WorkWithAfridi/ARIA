@@ -128,6 +128,7 @@ class Song {
   const Song(this.id, this.title, this.artist, this.album, this.color,
       this.icon, this.duration,
       {this.localUri,
+      this.localAlbumId,
       this.format,
       this.coverId,
       this.videoId,
@@ -155,6 +156,10 @@ class Song {
   /// the local library. Null for streams and demo songs.
   final String? localUri;
 
+  /// MediaStore's album id, for local songs: it groups an album's files even
+  /// when two artists use the same album title.
+  final String? localAlbumId;
+
   /// The file's format, for local songs.
   final AudioFormatInfo? format;
   bool get isStream => videoId != null;
@@ -181,6 +186,7 @@ class Song {
         'explicit': explicit,
         'musicVideoType': musicVideoType,
         if (localUri != null) 'localUri': localUri,
+        if (localAlbumId != null) 'localAlbumId': localAlbumId,
         if (format != null) 'format': format!.toJson(),
       };
 
@@ -234,8 +240,13 @@ class Song {
         explicit: data['explicit'] as bool? ?? false,
         musicVideoType: data['musicVideoType'] as String?,
         localUri: localUri,
+        localAlbumId: data['localAlbumId'] as String?,
         format: AudioFormatInfo.tryParse(data['format']));
   }
+
+  /// This song with [url] as its artwork (a local file's cover).
+  Song withArtwork(String url) =>
+      Song.fromJson({...toJson(), 'artworkUrl': url});
 
   /// Builds a song from a MediaStore row (`aria/library` scan). Returns null
   /// when the row has no id or URI.
@@ -266,6 +277,10 @@ class Song {
       Icons.music_note,
       ((positive(row['durationMs']) ?? 0) / 1000).round(),
       localUri: uri,
+      localAlbumId: switch (row['albumId']) {
+        final String value when value.isNotEmpty && value != '0' => value,
+        _ => null,
+      },
       format: AudioFormatInfo(
           codec: AudioFormatInfo.codecFor(mime, name),
           mimeType: mime,
@@ -280,7 +295,9 @@ class Song {
       providerAlbumId ??
       (isStream
           ? 'release-$videoId'
-          : album.toLowerCase().replaceAll(' ', '-'));
+          : localAlbumId != null
+              ? 'local-album:$localAlbumId'
+              : album.toLowerCase().replaceAll(' ', '-'));
   String get artistId =>
       providerArtistId ?? artist.toLowerCase().replaceAll(' ', '-');
 }

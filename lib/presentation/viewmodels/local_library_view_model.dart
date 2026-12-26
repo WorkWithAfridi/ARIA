@@ -75,7 +75,36 @@ class LocalLibraryViewModel extends Cubit<LocalLibraryState> {
       if (isClosed) return;
       emit(state.copyWith(
           scanning: false, error: 'Could not read the music on this device.'));
+      return;
     }
+    await _loadArtwork();
+  }
+
+  /// Covers arrive after the list: one per album, cached by the platform.
+  Future<void> _loadArtwork() async {
+    final albums = <String, String>{
+      for (final song in state.tracks.reversed)
+        if (song.localAlbumId != null && song.artworkUrl == null)
+          song.localAlbumId!: song.localUri!,
+    };
+    if (albums.isEmpty) return;
+    Map<String, String> covers;
+    try {
+      covers = await _source.artwork(albums);
+    } catch (_) {
+      return;
+    }
+    if (isClosed || covers.isEmpty) return;
+    final tracks = [
+      for (final song in state.tracks)
+        switch (covers[song.localAlbumId]) {
+          final String url when song.artworkUrl == null =>
+            song.withArtwork(url),
+          _ => song,
+        }
+    ];
+    _onTracks?.call(tracks);
+    emit(state.copyWith(tracks: tracks));
   }
 
   /// Shows the system prompt, then scans when access was given.

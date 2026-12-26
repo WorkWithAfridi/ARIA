@@ -7,6 +7,17 @@ class FakeLocalFiles implements LocalLibrarySource {
   FakeLocalFiles({this.granted = false, this.allow = true, this.fail = false});
   bool granted, allow, fail;
   int scans = 0, prompts = 0;
+  Map<String, String> covers = const {};
+  Map<String, String>? asked;
+
+  @override
+  Future<Map<String, String>> artwork(Map<String, String> albums) async {
+    asked = albums;
+    return {
+      for (final id in albums.keys)
+        if (covers[id] != null) id: covers[id]!
+    };
+  }
 
   @override
   Future<bool> hasAccess() async => granted;
@@ -42,6 +53,7 @@ final flac = Song.fromLocalRow({
   'title': 'Lossless Song',
   'artist': 'Some Artist',
   'album': 'Some Album',
+  'albumId': '5',
   'durationMs': 245600,
   'mime': 'audio/flac',
   'bitrate': 2400000,
@@ -98,6 +110,8 @@ void main() {
       expect(flac.isStream, isFalse);
       expect(flac.hasBundledArtwork, isFalse);
       expect(flac.duration, 246);
+      expect(flac.albumId, 'local-album:5');
+      expect(mp3.localAlbumId, isNull);
       expect(flac.format!.quality, AudioQuality.hiRes);
       // Missing title and placeholder artist.
       expect(mp3.title, 'Untitled File');
@@ -113,6 +127,9 @@ void main() {
       final restored = Song.fromJson(flac.toJson());
       expect(restored.localUri, flac.localUri);
       expect(restored.format, flac.format);
+      expect(restored.albumId, flac.albumId);
+      expect(flac.withArtwork('file:///a.jpg').artworkUrl, 'file:///a.jpg');
+      expect(flac.withArtwork('file:///a.jpg').localUri, flac.localUri);
       expect(restored.isLocal, isTrue);
       final stream = Song.fromJson({
         'id': 'yt:abc',
@@ -154,6 +171,20 @@ void main() {
   });
 
   group('LocalLibraryViewModel', () {
+    test('adds album covers after the list, once per album', () async {
+      final files = FakeLocalFiles(granted: true)
+        ..covers = {'5': 'file:///cache/local_art/5.jpg'};
+      final found = <List<Song>>[];
+      final vm = LocalLibraryViewModel(source: files, onTracks: found.add);
+      await vm.refresh();
+      expect(files.asked, {'5': flac.localUri});
+      expect(vm.state.tracks.first.artworkUrl, 'file:///cache/local_art/5.jpg');
+      expect(vm.state.tracks.last.artworkUrl, isNull);
+      expect(found, hasLength(2));
+      expect(found.last.first.artworkUrl, isNotNull);
+      await vm.close();
+    });
+
     test('never prompts on refresh and scans only with access', () async {
       final files = FakeLocalFiles();
       final found = <Song>[];

@@ -5,13 +5,18 @@ import android.app.Activity
 import android.content.ContentUris
 import android.content.pm.PackageManager
 import android.database.Cursor
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.net.Uri
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.provider.MediaStore
+import android.util.Size
 import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
+import java.io.File
 import java.util.concurrent.Executors
 
 /**
@@ -20,6 +25,9 @@ import java.util.concurrent.Executors
  * - `status`: `granted` or `denied`.
  * - `request`: shows the system prompt; true when access was given.
  * - `scan`: one MediaStore query on a background thread; a list of rows.
+ * - `artwork`: `{albumId: trackUri}` in, `{albumId: file URI}` out. Each
+ *   album's cover is saved once as a 512 px JPEG in the cache; albums with
+ *   no art are left out.
  *
  * Read-only. Nothing leaves the device.
  */
@@ -48,6 +56,7 @@ internal class AriaLocalLibrary(
             "status" -> result.success(if (granted()) "granted" else "denied")
             "request" -> request(result)
             "scan" -> scan(result)
+            "artwork" -> artwork(call.argument<Map<String, String>>("albums").orEmpty(), result)
             else -> result.notImplemented()
         }
     }
@@ -93,6 +102,62 @@ internal class AriaLocalLibrary(
         } catch (error: Exception) {
             result.error("scan", "Scanner closed", null)
         }
+    }
+
+    /** Albums already found to have no art, this process. */
+    private val noArt = HashSet<String>()
+
+    private fun artwork(albums: Map<String, String>, result: MethodChannel.Result) {
+        if (!granted()) return result.success(emptyMap<String, String>())
+        try {
+            worker.execute {
+                val dir = File(activity.cacheDir, "local_art").apply { mkdirs() }
+                val out = HashMap<String, String>()
+                for ((albumId, trackUri) in albums) {
+                    if (albumId.isBlank() || albumId in noArt) continue
+                    val file = File(dir, "${albumId.filter(Char::isLetterOrDigit)}.jpg")
+                    if (!file.exists() && !saveCover(albumId, trackUri, file)) {
+                        noArt.add(albumId)
+                        continue
+                    }
+                    out[albumId] = Uri.fromFile(file).toString()
+                }
+                main.post { result.success(out) }
+            }
+        } catch (error: Exception) {
+            result.error("artwork", "Scanner closed", null)
+        }
+    }
+
+    /** The album's cover, else the track's embedded picture, as a JPEG. */
+    private fun saveCover(albumId: String, trackUri: String, file: File): Boolean {
+        val bitmap = runCatching { cover(albumId, trackUri) }.getOrNull() ?: return false
+        return runCatching {
+            val temp = File(file.path + ".part")
+            temp.outputStream().use { bitmap.compress(Bitmap.CompressFormat.JPEG, 90, it) }
+            temp.renameTo(file)
+        }.getOrDefault(false)
+    }
+
+    private fun cover(albumId: String, trackUri: String): Bitmap? {
+        val resolver = activity.contentResolver
+        val size = Size(ART_PX, ART_PX)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val album = albumId.toLongOrNull()?.let {
+                ContentUris.withAppendedId(MediaStore.Audio.Albums.EXTERNAL_CONTENT_URI, it)
+            }
+            album?.let { runCatching { resolver.loadThumbnail(it, size, null) }.getOrNull() }
+                ?.let { return it }
+            return runCatching { resolver.loadThumbnail(Uri.parse(trackUri), size, null) }.getOrNull()
+        }
+        // Before Android 10 the album art table holds the cover.
+        val legacy = Uri.parse("content://media/external/audio/albumart/$albumId")
+        val bytes = resolver.openInputStream(legacy)?.use { it.readBytes() } ?: return null
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+        var sample = 1
+        while (bounds.outWidth / (sample * 2) >= ART_PX && bounds.outHeight / (sample * 2) >= ART_PX) sample *= 2
+        return BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply { inSampleSize = sample })
     }
 
     private fun query(): List<Map<String, Any?>> {
@@ -160,6 +225,7 @@ internal class AriaLocalLibrary(
     private companion object {
         const val CHANNEL = "aria/library"
         const val REQUEST_CODE = 7311
+        const val ART_PX = 512
 
         // MediaStore.Audio.AudioColumns.BITS_PER_SAMPLE and SAMPLERATE (API 34).
         const val COLUMN_BITS_PER_SAMPLE = "bits_per_sample"

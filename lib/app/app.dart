@@ -131,7 +131,11 @@ final CacheManager artworkCacheManager = CacheManager(Config(
   maxNrOfCacheObjects: 180,
 ));
 
-ImageProvider<Object> artworkImageProvider(String url) => CachedNetworkImageProvider(url, cacheManager: artworkCacheManager);
+ImageProvider<Object> artworkImageProvider(String url) {
+  // Covers of files on this device, saved by the platform.
+  if (url.startsWith('file:')) return FileImage(io.File(Uri.parse(url).toFilePath()));
+  return CachedNetworkImageProvider(url, cacheManager: artworkCacheManager);
+}
 
 /// Starts the native runtimes the enabled features need. Called by `main()`
 /// outside demo mode, and by integration tests that build a live session.

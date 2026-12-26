@@ -68,6 +68,11 @@ internal object WidgetArtworkCache {
     }
 
     private fun download(url: String): ByteArray? {
+        // Local files' covers are saved in the app cache (AriaLocalLibrary).
+        if (url.startsWith("file://")) {
+            val path = android.net.Uri.parse(url).path ?: return null
+            return File(path).takeIf { it.isFile }?.readBytes()
+        }
         if (!url.startsWith("http")) return null
         client.newCall(Request.Builder().url(url).build()).execute().use { response ->
             if (!response.isSuccessful) return null
