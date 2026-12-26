@@ -8,6 +8,7 @@ class FakeLocalFiles implements LocalLibrarySource {
   bool granted, allow, fail;
   int scans = 0, prompts = 0;
   Map<String, String> covers = const {};
+  List<Song> extra = const [];
   Map<String, String>? asked;
 
   @override
@@ -33,7 +34,7 @@ class FakeLocalFiles implements LocalLibrarySource {
   Future<List<Song>> scan() async {
     scans++;
     if (fail) throw StateError('scan');
-    return [flac, mp3];
+    return [flac, mp3, ...extra];
   }
 }
 
@@ -223,6 +224,41 @@ void main() {
       expect(vm.state.tracks, hasLength(2));
       await vm.close();
     });
+  });
+
+  test('Library lists the albums and artists in the files, in track order',
+      () async {
+    final second = Song.fromLocalRow({
+      'id': '43',
+      'uri': 'content://media/external/audio/media/43',
+      'title': 'Opening',
+      'artist': 'Some Artist',
+      'album': 'Some Album',
+      'albumId': '5',
+      'track': 1,
+      'mime': 'audio/flac',
+    })!;
+    final files = FakeLocalFiles(granted: true)..extra = [second];
+    final s = MusicSession(persist: false, localFiles: files);
+    await s.localLibrary.refresh();
+    final feed = s.libraryFeed;
+    final album = feed.collections
+        .where((item) => item.id == 'album:local-album:5')
+        .single;
+    expect(album.kind, 'Album');
+    expect(album.title, 'Some Album');
+    expect(album.hint, 'Some Artist');
+    expect(album.providerId, isNull);
+    expect(
+        album.tracks.map((song) => song.title), ['Opening', 'Lossless Song']);
+    final artist = feed.collections
+        .where((item) => item.id == 'artist:some artist')
+        .single;
+    expect(artist.tracks, hasLength(2));
+    // A placeholder artist gets no page.
+    expect(feed.collections.where((item) => item.title == 'Unknown artist'),
+        isEmpty);
+    s.dispose();
   });
 
   testWidgets('On this device asks for access, then lists the files',

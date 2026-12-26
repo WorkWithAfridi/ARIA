@@ -199,6 +199,8 @@ internal class AriaLocalLibrary(
                         "artist" to cursor.text(MediaStore.Audio.Media.ARTIST),
                         "album" to cursor.text(MediaStore.Audio.Media.ALBUM),
                         "albumId" to cursor.number(MediaStore.Audio.Media.ALBUM_ID)?.toString(),
+                        // Disc × 1000 + track, as MediaStore stores it.
+                        "track" to cursor.number(MediaStore.Audio.Media.TRACK),
                         "durationMs" to cursor.number(MediaStore.Audio.Media.DURATION),
                         "mime" to cursor.text(MediaStore.Audio.Media.MIME_TYPE),
                         "size" to cursor.number(MediaStore.Audio.Media.SIZE),
@@ -238,6 +240,7 @@ internal class AriaLocalLibrary(
             MediaStore.Audio.Media.ARTIST,
             MediaStore.Audio.Media.ALBUM,
             MediaStore.Audio.Media.ALBUM_ID,
+            MediaStore.Audio.Media.TRACK,
             MediaStore.Audio.Media.DURATION,
             MediaStore.Audio.Media.MIME_TYPE,
             MediaStore.Audio.Media.SIZE,

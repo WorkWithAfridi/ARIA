@@ -129,6 +129,7 @@ class Song {
       this.icon, this.duration,
       {this.localUri,
       this.localAlbumId,
+      this.trackNumber,
       this.format,
       this.coverId,
       this.videoId,
@@ -160,6 +161,9 @@ class Song {
   /// when two artists use the same album title.
   final String? localAlbumId;
 
+  /// Disc × 1000 + track number from the file's tags, for album order.
+  final int? trackNumber;
+
   /// The file's format, for local songs.
   final AudioFormatInfo? format;
   bool get isStream => videoId != null;
@@ -187,6 +191,7 @@ class Song {
         'musicVideoType': musicVideoType,
         if (localUri != null) 'localUri': localUri,
         if (localAlbumId != null) 'localAlbumId': localAlbumId,
+        if (trackNumber != null) 'track': trackNumber,
         if (format != null) 'format': format!.toJson(),
       };
 
@@ -241,6 +246,7 @@ class Song {
         musicVideoType: data['musicVideoType'] as String?,
         localUri: localUri,
         localAlbumId: data['localAlbumId'] as String?,
+        trackNumber: (data['track'] as num?)?.toInt(),
         format: AudioFormatInfo.tryParse(data['format']));
   }
 
@@ -281,6 +287,7 @@ class Song {
         final String value when value.isNotEmpty && value != '0' => value,
         _ => null,
       },
+      trackNumber: positive(row['track']),
       format: AudioFormatInfo(
           codec: AudioFormatInfo.codecFor(mime, name),
           mimeType: mime,

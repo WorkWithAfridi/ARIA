@@ -96,6 +96,53 @@ extension LibraryFeedSession on MusicSession {
     return out;
   }
 
+  /// Every album and artist in the tags of the files on this device
+  /// (docs/AUDIO_HIFI.md H4b), after the ones listening already added.
+  void _addLocalCollections(List<CollectionPreview> collections,
+      Set<String> albumIds, Set<String> artistNames, bool Function(Song) playable) {
+    final files = localLibrary.state.tracks.where(playable);
+    final albums = <String, List<Song>>{}, artists = <String, List<Song>>{};
+    for (final song in files) {
+      if (song.album.trim().isNotEmpty) {
+        (albums[song.albumId] ??= []).add(song);
+      }
+      final name = song.artist.trim().toLowerCase();
+      if (name.isNotEmpty && !isPlaceholderArtist(name)) {
+        (artists[name] ??= []).add(song);
+      }
+    }
+    int byTrack(Song a, Song b) {
+      final byNumber =
+          (a.trackNumber ?? 1 << 30).compareTo(b.trackNumber ?? 1 << 30);
+      return byNumber != 0 ? byNumber : a.title.compareTo(b.title);
+    }
+
+    for (final MapEntry(key: id, value: tracks) in albums.entries) {
+      if (!albumIds.add(id)) continue;
+      tracks.sort(byTrack);
+      final names = tracks.map((song) => song.artist).toSet();
+      collections.add(CollectionPreview(
+          id: 'album:$id',
+          kind: 'Album',
+          title: tracks.first.album,
+          hint: names.length == 1 ? names.first : 'Various artists',
+          familiar: true,
+          tracks: tracks,
+          artworkUrl:
+              tracks.map((song) => song.artworkUrl).nonNulls.firstOrNull));
+    }
+    for (final MapEntry(key: name, value: tracks) in artists.entries) {
+      if (!artistNames.add(name)) continue;
+      collections.add(CollectionPreview(
+          id: 'artist:$name',
+          kind: 'Artist',
+          title: tracks.first.artist,
+          hint: '${tracks.length} tracks in your music',
+          familiar: true,
+          tracks: tracks));
+    }
+  }
+
   LibraryFeed get libraryFeed {
     bool playable(Song song) => isPlayable(song);
     String artist(Song song) => song.artist.trim().toLowerCase();
@@ -208,6 +255,7 @@ extension LibraryFeedSession on MusicSession {
             artworkUrl: artwork));
       }
     }
+    _addLocalCollections(collections, albumIds, artistNames, playable);
     final smart = _smartCollections(playable);
     return LibraryFeed(smart: smart, shortcuts: [
       CollectionPreview(
