@@ -249,7 +249,7 @@ const _featureTable = <Feature, Map<TargetPlatform, FeatureStage>>{
     TargetPlatform.android: FeatureStage.stable,
     TargetPlatform.windows: FeatureStage.stable,
     // Ported to macOS: the same Dart as Windows (docs/MACOS.md M8).
-    TargetPlatform.macOS: FeatureStage.preview,
+    TargetPlatform.macOS: FeatureStage.stable,
   },
   Feature.homeWidgets: {
     TargetPlatform.android: FeatureStage.stable,
@@ -304,7 +304,7 @@ const _featureTable = <Feature, Map<TargetPlatform, FeatureStage>>{
   Feature.desktopDownloads: {
     TargetPlatform.windows: FeatureStage.stable,
     // Ported to macOS: the same Dart as Windows (docs/MACOS.md M8).
-    TargetPlatform.macOS: FeatureStage.preview,
+    TargetPlatform.macOS: FeatureStage.stable,
   },
   Feature.systemMediaControls: {
     TargetPlatform.windows: FeatureStage.stable,
@@ -335,7 +335,7 @@ const _featureTable = <Feature, Map<TargetPlatform, FeatureStage>>{
   Feature.desktopBackup: {
     TargetPlatform.windows: FeatureStage.stable,
     // macOS: AriaHost.swift's NSSavePanel/NSOpenPanel (docs/MACOS.md M8).
-    TargetPlatform.macOS: FeatureStage.preview,
+    TargetPlatform.macOS: FeatureStage.stable,
   },
   Feature.desktopInput: {
     TargetPlatform.windows: FeatureStage.stable,
@@ -384,8 +384,8 @@ const _featureTable = <Feature, Map<TargetPlatform, FeatureStage>>{
     TargetPlatform.windows: FeatureStage.stable,
     // macOS and iOS: the same libmpv engine and AfChain, peak filters only
     // in the stock build (docs/MACOS.md M8, docs/IOS.md).
-    TargetPlatform.macOS: FeatureStage.preview,
-    TargetPlatform.iOS: FeatureStage.preview,
+    TargetPlatform.macOS: FeatureStage.stable,
+    TargetPlatform.iOS: FeatureStage.stable,
   },
   Feature.desktopDsp: {
     TargetPlatform.windows: FeatureStage.stable,
@@ -395,8 +395,8 @@ const _featureTable = <Feature, Map<TargetPlatform, FeatureStage>>{
     TargetPlatform.windows: FeatureStage.stable,
     // macOS and iOS: the same libmpv engine and AfChain, peak filters only
     // in the stock build (docs/MACOS.md M8, docs/IOS.md).
-    TargetPlatform.macOS: FeatureStage.preview,
-    TargetPlatform.iOS: FeatureStage.preview,
+    TargetPlatform.macOS: FeatureStage.stable,
+    TargetPlatform.iOS: FeatureStage.stable,
   },
   Feature.audioAnalyzer: {
     TargetPlatform.android: FeatureStage.stable,
@@ -406,14 +406,14 @@ const _featureTable = <Feature, Map<TargetPlatform, FeatureStage>>{
     TargetPlatform.windows: FeatureStage.stable,
     // macOS and iOS: shared stream choice; no metered signal, so Auto is
     // High there.
-    TargetPlatform.macOS: FeatureStage.preview,
-    TargetPlatform.iOS: FeatureStage.preview,
+    TargetPlatform.macOS: FeatureStage.stable,
+    TargetPlatform.iOS: FeatureStage.stable,
   },
   Feature.originalDownloads: {
     TargetPlatform.android: FeatureStage.stable,
     TargetPlatform.windows: FeatureStage.stable,
     // Ported to macOS: the same Dart as Windows (docs/MACOS.md M8).
-    TargetPlatform.macOS: FeatureStage.preview,
+    TargetPlatform.macOS: FeatureStage.stable,
   },
   // In-app updates (docs/UPDATES.md).
   Feature.packageUpdates: {
@@ -433,20 +433,19 @@ const _featureTable = <Feature, Map<TargetPlatform, FeatureStage>>{
   },
   // Lossless (docs/AUDIO_HIFI.md H4a-H4c): MediaStore on Android, chosen
   // folders on Windows and macOS, the Files app's Documents folder on iOS.
-  // macOS and iOS run the same Dart scanner; preview until checked on a
-  // Mac and an iPhone.
+  // macOS and iOS run the same Dart scanner.
   Feature.localLibrary: {
     TargetPlatform.android: FeatureStage.stable,
     TargetPlatform.windows: FeatureStage.stable,
-    TargetPlatform.macOS: FeatureStage.preview,
-    TargetPlatform.iOS: FeatureStage.preview,
+    TargetPlatform.macOS: FeatureStage.stable,
+    TargetPlatform.iOS: FeatureStage.stable,
   },
   Feature.localFolders: {
     TargetPlatform.windows: FeatureStage.stable,
-    TargetPlatform.macOS: FeatureStage.preview,
+    TargetPlatform.macOS: FeatureStage.stable,
   },
   Feature.filesAppLibrary: {
-    TargetPlatform.iOS: FeatureStage.preview,
+    TargetPlatform.iOS: FeatureStage.stable,
   },
   // Stream providers (docs/PROVIDERS.md): released where the core runs.
   Feature.providerChain: _providerPlatforms,

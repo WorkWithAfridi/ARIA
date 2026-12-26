@@ -97,6 +97,15 @@ const _shipped = <TargetPlatform, Set<Feature>>{
     Feature.nativeTitleBar,
     Feature.commandKeyShortcuts,
     Feature.spotifyImport,
+    Feature.localLibrary,
+    Feature.localFolders,
+    Feature.downloads,
+    Feature.desktopDownloads,
+    Feature.originalDownloads,
+    Feature.desktopBackup,
+    Feature.parametricEq,
+    Feature.headphoneCorrection,
+    Feature.audioQuality,
     ..._providers,
     Feature.newPipeEngine,
     Feature.ytDlpEngine,
@@ -113,6 +122,11 @@ const _iosShipped = <Feature>{
   Feature.pooledPreview,
   Feature.exclusiveAudioOutput,
   Feature.spotifyImport,
+  Feature.localLibrary,
+  Feature.filesAppLibrary,
+  Feature.parametricEq,
+  Feature.headphoneCorrection,
+  Feature.audioQuality,
   ..._providers,
 };
 
@@ -147,26 +161,10 @@ void main() {
   // Ports that are built and wait for a device check (docs/PLATFORM_FEATURES.md,
   // "Keeping the platforms in sync"). Promote them to stable and remove them
   // here once checked on a Mac or an iPhone.
-  const awaitingDeviceCheck = <TargetPlatform, Set<Feature>>{
-    TargetPlatform.macOS: {
-      Feature.localLibrary,
-      Feature.localFolders,
-      Feature.downloads,
-      Feature.desktopDownloads,
-      Feature.originalDownloads,
-      Feature.desktopBackup,
-      Feature.parametricEq,
-      Feature.headphoneCorrection,
-      Feature.audioQuality,
-    },
-    TargetPlatform.iOS: {
-      Feature.localLibrary,
-      Feature.filesAppLibrary,
-      Feature.parametricEq,
-      Feature.headphoneCorrection,
-      Feature.audioQuality,
-    },
-  };
+  // Ports that are built and wait for a device check (docs/PLATFORM_FEATURES.md,
+  // "Keeping the platforms in sync"). Promote them to stable and remove them
+  // here once checked. Empty: everything ships.
+  const awaitingDeviceCheck = <TargetPlatform, Set<Feature>>{};
 
   test('only listed ports wait in preview', () {
     for (final platform in TargetPlatform.values) {
@@ -206,30 +204,53 @@ void main() {
     }
   });
 
-  test('local files ship on Android and Windows only', () {
+  test('local files ship on Android, iOS, Windows and macOS', () {
     for (final platform in TargetPlatform.values) {
       final features = Features.resolve(platform, preview: false);
+      final desktop = platform == TargetPlatform.windows ||
+          platform == TargetPlatform.macOS;
       expect(
           features.has(Feature.localLibrary),
-          platform == TargetPlatform.android ||
-              platform == TargetPlatform.windows,
+          desktop ||
+              platform == TargetPlatform.android ||
+              platform == TargetPlatform.iOS,
           reason: platform.name);
-      expect(features.has(Feature.localFolders),
-          platform == TargetPlatform.windows,
+      expect(features.has(Feature.localFolders), desktop,
+          reason: platform.name);
+      expect(
+          features.has(Feature.filesAppLibrary), platform == TargetPlatform.iOS,
           reason: platform.name);
     }
   });
 
-  test('audio features ship on Android and Windows (macOS and iOS in preview)',
-      () {
-    for (final platform in TargetPlatform.values.where(
-      (p) => p != TargetPlatform.android && p != TargetPlatform.windows,
-    )) {
+  test('audio features ship where their engine renders them', () {
+    const libmpvAudio = {
+      Feature.parametricEq,
+      Feature.headphoneCorrection,
+      Feature.audioQuality,
+    };
+    const expected = <TargetPlatform, Set<Feature>>{
+      TargetPlatform.android: {
+        Feature.dspEngine,
+        Feature.parametricEq,
+        Feature.headphoneCorrection,
+        Feature.audioAnalyzer,
+        Feature.audioQuality,
+        Feature.originalDownloads,
+      },
+      TargetPlatform.windows: {
+        ...libmpvAudio,
+        Feature.desktopDsp,
+        Feature.originalDownloads,
+      },
+      TargetPlatform.macOS: {...libmpvAudio, Feature.originalDownloads},
+      TargetPlatform.iOS: libmpvAudio,
+    };
+    for (final platform in TargetPlatform.values) {
       final features = Features.resolve(platform, preview: false);
-      for (final feature in _audioFeatures) {
-        expect(features.has(feature), isFalse,
-            reason: '${feature.name} on ${platform.name}');
-      }
+      expect(_audioFeatures.where(features.has).toSet(),
+          expected[platform] ?? const <Feature>{},
+          reason: platform.name);
     }
   });
 

@@ -105,7 +105,7 @@ The web gets only `webmAudio`.
 | `nativePlayback` | stable | — | — | — | — | Android's Media3 service. iOS and desktop play through mpvEngine. |
 | `nativePreview` | stable | — | — | — | — | Android's Explore pool. iOS and desktop use pooledPreview. |
 | `equalizer` | stable | — | — | — | — | The engine EQ on Android's players. libmpv platforms render the EQ through AfChain. |
-| `downloads` | stable | — | stable | preview | — | iOS: no background download service or ffmpeg yet (docs/IOS.md). |
+| `downloads` | stable | — | stable | stable | — | iOS: no background download service or ffmpeg yet (docs/IOS.md). |
 | `homeWidgets` | stable | — | — | — | — | Android widgets. WidgetKit (iOS, macOS) is later (docs/WIDGETS.md); Windows has none. |
 | `backupFiles` | stable | — | — | — | — | Android's system file picker. Desktop uses desktopBackup; iOS backs up through the clipboard. |
 | `notificationPermission` | stable | — | — | — | — | Only Android 13+ asks before download notifications. |
@@ -115,13 +115,13 @@ The web gets only `webmAudio`.
 | `mpvEngine` | — | stable | stable | stable | — | Android plays through Media3 (nativePlayback). |
 | `pooledPreview` | — | stable | stable | stable | — | Android uses nativePreview. |
 | `exclusiveAudioOutput` | — | stable | — | — | — | Only iOS's libmpv output owns the single audio session. |
-| `desktopDownloads` | — | — | stable | preview | — | Desktop downloader (Dart and ffmpeg). Android has a native service; iOS has no downloads yet. |
+| `desktopDownloads` | — | — | stable | stable | — | Desktop downloader (Dart and ffmpeg). Android has a native service; iOS has no downloads yet. |
 | `systemMediaControls` | — | stable | stable | stable | — | Android's Media3 session provides them. |
 | `trayPlayback` | — | — | stable | stable | — | Desktop only. |
 | `discordPresence` | — | — | stable | stable | stable | Discord's local IPC exists only on desktop; mobile needs Discord's Social SDK (docs/DISCORD_PRESENCE.md). |
 | `windowChrome` | — | — | stable | stable | — | Desktop only. |
 | `jumpList` | — | — | stable | — | — | Windows taskbar. macOS has the Dock menu in its host. |
-| `desktopBackup` | — | — | stable | preview | — | Desktop file dialogs. Android uses backupFiles; iOS backs up through the clipboard. |
+| `desktopBackup` | — | — | stable | stable | — | Desktop file dialogs. Android uses backupFiles; iOS backs up through the clipboard. |
 | `desktopShell` | — | — | stable | stable | — | Desktop only. |
 | `desktopInput` | — | — | stable | stable | — | Desktop only. |
 | `desktopMenus` | — | — | stable | stable | — | Desktop only. |
@@ -132,18 +132,18 @@ The web gets only `webmAudio`.
 | `nativeTitleBar` | — | — | — | stable | — | macOS only. |
 | `commandKeyShortcuts` | — | — | — | stable | — | macOS only; Windows keeps Ctrl. |
 | `dspEngine` | stable | — | — | — | — | ARIA DSP in Android's Media3 sink. libmpv platforms use AfChain. |
-| `parametricEq` | stable | preview | stable | preview | — |  |
+| `parametricEq` | stable | stable | stable | stable | — |  |
 | `desktopDsp` | — | — | stable | — | — | Needs libmpv's fuller FFmpeg filters; the stock macOS and iOS builds have only `equalizer` (docs/AUDIO.md A3). |
-| `headphoneCorrection` | stable | preview | stable | preview | — |  |
+| `headphoneCorrection` | stable | stable | stable | stable | — |  |
 | `audioAnalyzer` | stable | — | — | — | — | Needs a sample tap; only Android's DSP has one. |
-| `audioQuality` | stable | preview | stable | preview | — |  |
-| `originalDownloads` | stable | — | stable | preview | — | Follows downloads: iOS has none yet. |
+| `audioQuality` | stable | stable | stable | stable | — |  |
+| `originalDownloads` | stable | — | stable | stable | — | Follows downloads: iOS has none yet. |
 | `packageUpdates` | stable | — | — | — | — | Android's PackageInstaller. |
 | `installerUpdates` | — | — | stable | — | — | The Windows Inno Setup installer. macOS updates are later (docs/MACOS.md M13); iOS is sideloaded. |
 | `spotifyImport` | stable | stable | stable | stable | stable |  |
-| `localLibrary` | stable | preview | stable | preview | — |  |
-| `localFolders` | — | — | stable | preview | — | Desktop folder picker. Android uses MediaStore, iOS the Files app (filesAppLibrary). |
-| `filesAppLibrary` | — | preview | — | — | — | iOS only: the Files app. |
+| `localLibrary` | stable | stable | stable | stable | — |  |
+| `localFolders` | — | — | stable | stable | — | Desktop folder picker. Android uses MediaStore, iOS the Files app (filesAppLibrary). |
+| `filesAppLibrary` | — | stable | — | — | — | iOS only: the Files app. |
 | `providerChain` | stable | stable | stable | stable | — |  |
 | `newPipeEngine` | stable | — | stable | stable | — | NewPipeExtractor needs a JVM; Kotlin/Native on iOS cannot run it. |
 | `pipedSource` | stable | stable | stable | stable | — |  |
@@ -193,10 +193,10 @@ Which platforms have each flag is in the [matrix](#the-matrix).
 On libmpv platforms, the available libmpv filters determine which effects
 run. The stock library (the only one on macOS and iOS) uses the 31-band peak
 fallback described in [AUDIO.md](AUDIO.md#81-findings-so-far). macOS and iOS
-have `parametricEq`, `headphoneCorrection` and `audioQuality` at `preview`,
-and macOS also has `downloads`, `desktopDownloads`, `originalDownloads` and
-`desktopBackup` (2026-12-26, the same Dart as Windows; docs/MACOS.md M8).
-They move to `stable` after a check on a Mac and an iPhone.
+ship `parametricEq`, `headphoneCorrection` and `audioQuality`, and macOS also
+ships `downloads`, `desktopDownloads`, `originalDownloads` and
+`desktopBackup`: the same Dart as Windows (docs/MACOS.md M8), released on 2026-12-26 before a device check, on the `develop` branch for testing
+before it merges into `main`.
 
 ## Discord presence (docs/DISCORD_PRESENCE.md)
 
@@ -215,10 +215,10 @@ stable on Android and Windows (promoted from preview on 2026-12-26). With
 `localFolders` the library comes from folders the
 listener picks instead, scanned in Dart (docs/AUDIO_HIFI.md §4.8). macOS
 uses the same scanner with an `NSOpenPanel` folder picker (`pickFile` with
-`folder`), at `preview`. On iOS, `filesAppLibrary` makes the app's Documents
+`folder`). On iOS, `filesAppLibrary` makes the app's Documents
 folder the library: the Files app shows it as On My iPhone ▸ ARIA
 (`UIFileSharingEnabled`, `LSSupportsOpeningDocumentsInPlace`), and the same
-Dart scanner reads it, also at `preview`.
+Dart scanner reads it. Both are stable, released on 2026-12-26 before a device check, on the `develop` branch for testing.
 
 ## Stream providers (docs/PROVIDERS.md)
 
