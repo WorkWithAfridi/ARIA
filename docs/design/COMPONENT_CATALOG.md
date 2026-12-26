@@ -95,6 +95,10 @@ colour/type, layout governed by DESKTOP_COMPACT.md.
 
 ## Playback
 
+`SessionView` scopes playback rebuilds by aspect. Track subscribers observe
+transport flags, current track, recent track IDs and queue order. Controls that
+display elapsed time subscribe to `SessionAspect.progress`.
+
 | Component | Contract | Status |
 | --- | --- | --- |
 | `PlaybackControls` | Waveform seek (foreground played / 24 % unplayed), tabular times, shuffle/repeat `ToggleGlyph`, 72 ink play | Migrated |

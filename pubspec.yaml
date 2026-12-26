@@ -35,6 +35,7 @@ flutter:
   assets:
     - assets/artwork/
     - assets/brand/
+    - assets/fonts/INTER_LICENSE.txt
     - assets/fonts/Manrope-OFL.txt
     - assets/fonts/SpaceGrotesk-OFL.txt
     - assets/icons/phosphor/LICENSE.txt

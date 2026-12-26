@@ -31,6 +31,12 @@ import 'package:flutter_svg/flutter_svg.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:youtube_explode_dart/youtube_explode_dart.dart' as yt;
 
+import '../domain/entities/listening_event.dart';
+import 'session/listening_profile.dart';
+
+export '../domain/entities/listening_event.dart';
+export 'session/listening_profile.dart';
+
 part '../core/motion/app_motion.dart';
 part '../core/platform/features.dart';
 part '../core/theme/app_theme.dart';
@@ -129,7 +135,6 @@ part 'session/explore_engine.dart';
 part 'session/explore_sources.dart';
 part 'session/home_feed.dart';
 part 'session/library_feed.dart';
-part 'session/listening_profile.dart';
 part 'session/music_session.dart';
 part 'session/search_feed.dart';
 part 'session/taste_model.dart';

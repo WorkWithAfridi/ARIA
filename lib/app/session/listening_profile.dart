@@ -1,4 +1,6 @@
-part of '../app.dart';
+import 'dart:math';
+
+import '../../domain/entities/listening_event.dart';
 
 /// Time-aware taste scores derived from the listening event log.
 ///

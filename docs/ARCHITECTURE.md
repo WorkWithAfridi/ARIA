@@ -26,18 +26,19 @@ flowchart LR
 
 `presentation/views` are UI-only page and widget trees. `presentation/viewmodels` owns screen state and user actions through Cubits. The old `*Cubit` type names remain as aliases for source compatibility; new code should use the `*ViewModel` names. `SessionScope` provides the feature ViewModels to views, and views use selectors for targeted rebuilds.
 
-All files form one Dart library assembled by `app/app.dart` (each file is a `part`), so cross-file private helpers keep working. The folder boundaries are the contract:
+Most files are `part`s of `app/app.dart` and share its imports and private helpers. The listening event model and listening profile are standalone Dart libraries. The profile imports the domain event model and `dart:math`. The app re-exports both libraries through `main.dart` for existing callers. The intended dependencies are:
 
 - `domain` never references `data`, `app` or `presentation` types.
-- `data` depends only on `domain` (and `core` for nothing visual).
+- `data` depends on domain contracts and nonvisual core utilities.
 - `presentation` talks to the session and domain types, never to platform channels directly.
 - Only `app` composes concrete data implementations.
 
-Known deviations, kept on purpose for now:
+## Clean MVVM migration
 
-- `Song` carries a Flutter `Color` and `IconData` for placeholder artwork, so `domain` imports `package:flutter/material.dart`.
-- `MusicSession` is large; feed ranking already lives in pure projection files beside it, and further splits should follow that pattern.
-- Compiler-enforced per-layer imports (separate libraries per layer) are a follow-up.
+1. Establish standalone boundaries with the listening model and profile, and keep progress processing local to transport subscribers. This pass preserves the existing imports, queue order and listening history behavior. Use the Windows test baseline of 719 passing, 3 skipped and 44 failing when checking the migration; compare failure identities as well as counts.
+2. Move the remaining pure models and calculations behind explicit imports. `Song` still carries Flutter `Color` and `IconData` for placeholder artwork. Move that mapping to presentation before extracting the music entity library, and exercise demo and persisted tracks during the move.
+3. Inject persistence and platform sources at composition. Start with onboarding and provider preferences, then downloads and the local library. Keep the existing preference keys, restore defaults and cancellation behavior as the ViewModels move to contracts.
+4. Split `MusicSession` by feature as dependencies become explicit. Separate feed coordination from playback and persistence, and migrate a feature from its view through its ViewModel and repositories at a time. Enforce import direction once each boundary has standalone libraries.
 
 ## State ownership
 
@@ -47,7 +48,6 @@ Known deviations, kept on purpose for now:
 | AutoplayViewModel | Endless queue: pages the seed's radio when fewer than five songs are left, filters and spaces artists, reseeds after skips, remembers each song's seed. See `docs/PLAYER_QUEUE.md` |
 | SleepTimerViewModel | Timed (15–60 min) or end-of-track sleep timer |
 | LibraryViewModel | Likes, playlists, stable playlist IDs, track membership, songs/artists hidden from Home |
-| LibraryBrowseViewModel | Local library query, collection category and title sorting |
 | DownloadsViewModel | Completed downloads, progress, cancellable simulation timers |
 | PreferencesViewModel | Theme, quality, offline mode, Wi-Fi download preference |
 | EqualizerViewModel | Enabled state, live processing status, ten-band curves, named presets, preamp, automatic headroom, mono, hold-to-compare, current output and per-output presets |
@@ -67,7 +67,7 @@ State collections are unmodifiable, including nested playlist lists. Actions cre
 
 `MusicSession` is an application coordinator, not another state notifier. It exposes feature ViewModels, coordinates playback availability with offline/download preferences, and persists a combined snapshot. It closes its ViewModels, timers, repository, and engine. The app root owns `TrackThemeViewModel` and listens to it alongside preferences; navigation listens to its ViewModel, progress widgets subscribe to playback progress, and track metadata selectors exclude timer-only changes.
 
-`TrackThemeViewModel` observes playback state but starts artwork work only when the selected artwork changes. It resolves a 96-pixel image through the shared artwork cache, quantizes sampled colors with Material Color Utilities off the UI isolate, and ranks a seed with Material's color scoring. A 32-entry LRU cache avoids reprocessing previously played covers. The composition root builds light and dark Material 3 Expressive schemes from that seed, and Flutter animates the app-wide theme between tracks. Dynamic track colors are enabled by default and can be disabled in Appearance; dark brightness is the default and remains user-selectable. Reduced-motion accessibility disables theme animation.
+`TrackThemeViewModel` observes playback state and starts artwork work when the selected artwork changes. It resolves a 96-pixel image through the shared artwork cache, quantizes sampled colors with Material Color Utilities off the UI isolate, and ranks a seed with Material's color scoring. A 32-entry LRU cache avoids reprocessing previously played covers. The composition root passes the seed to the Studio theme for artwork ambience, while the shell uses monochrome roles. The Appearance preference controls this effect. Reduced motion disables theme animation.
 
 ## Discovery and playback data flow
 
@@ -103,7 +103,7 @@ Queue fields (all optional): `repeatMode` (the old `repeat` bool is still writte
 
 The visual rules live in `docs/design/DESIGN_SYSTEM.md`; read it before any UI change.
 
-- Material 3 Expressive palettes adapt to current-track artwork; Manrope typography (Space Grotesk wordmark), Phosphor light icons and shared compact components retain ARIA's visual identity.
+- Studio uses monochrome roles and limits artwork ambience to Now Playing, album, playlist and mix headers, and Explore. The typography uses Manrope and Inter with a Space Grotesk wordmark, alongside Phosphor light icons and shared compact components.
 - All app bars use transparent backgrounds, zero scrolled-under elevation and no surface tint; shared detail headers force material transparency so scrolling never adds an opaque/tinted band. The player shares Home’s blurred current-artwork backdrop in cover and lyrics modes, with a transparent pinned header and transport controls pinned in lyrics mode.
 - The mini-player occupies its own row directly above compact navigation (or below content beside a navigation rail), leaving scrollable content unobscured. Compact navigation strips inherited top insets so a detail header cannot add blank space above its tabs.
 - Playlist/mix/album pages use responsive artwork-led headers, compact metadata, numbered tracks and flat Play/Shuffle controls. Mixed playlists can build a collage from four distinct covers when no official artwork exists. Local playlists expose Add tracks alongside playback controls. Artist pages use real portraits or neutral placeholders, keep top songs before release/related-artist cover grids, and place expandable biography text below the music. Track counts/durations reflect available data and pagination.

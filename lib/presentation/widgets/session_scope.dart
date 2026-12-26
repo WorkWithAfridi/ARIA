@@ -62,34 +62,19 @@ class SessionView extends StatelessWidget {
         return BlocBuilder<CatalogViewModel, CatalogState>(
             bloc: s.catalog, builder: (c, _) => _build(c, depth + 1));
       case SessionAspect.track:
-        return BlocSelector<
-                PlaybackViewModel,
-                PlaybackState,
-                (
-                  Song,
-                  bool,
-                  bool,
-                  QueueRepeat,
-                  bool,
-                  String,
-                  String,
-                  String,
-                  bool,
-                  String
-                )>(
+        return BlocBuilder<PlaybackViewModel, PlaybackState>(
             bloc: s.playback,
-            selector: (p) => (
-                  p.current,
-                  p.playing,
-                  p.shuffle,
-                  p.repeatMode,
-                  p.error,
-                  p.device,
-                  p.recentlyPlayed.join('|'),
-                  p.queue.map((song) => song.id).join('|'),
-                  p.busy,
-                  p.message
-                ),
+            buildWhen: (previous, current) =>
+                previous.current != current.current ||
+                previous.playing != current.playing ||
+                previous.shuffle != current.shuffle ||
+                previous.repeatMode != current.repeatMode ||
+                previous.error != current.error ||
+                previous.device != current.device ||
+                previous.busy != current.busy ||
+                previous.message != current.message ||
+                !listEquals(previous.recentlyPlayed, current.recentlyPlayed) ||
+                !_sameQueueOrder(previous.queue, current.queue),
             builder: (c, _) => _build(c, depth + 1));
       case SessionAspect.listening:
         return BlocBuilder<PlaybackViewModel, PlaybackState>(
@@ -146,4 +131,14 @@ class SessionView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => _build(context, 0);
+
+  static bool _sameQueueOrder(List<Song> previous, List<Song> current) {
+    // Progress snapshots share the same immutable queue.
+    if (identical(previous, current)) return true;
+    if (previous.length != current.length) return false;
+    for (var i = 0; i < previous.length; i++) {
+      if (previous[i].id != current[i].id) return false;
+    }
+    return true;
+  }
 }

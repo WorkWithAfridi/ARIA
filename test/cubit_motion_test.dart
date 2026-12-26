@@ -53,6 +53,16 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
     expect(metadata, 0);
     expect(progress, 1);
+
+    session.playback.replaceQueue([...session.playback.state.queue]);
+    await tester.pump();
+    expect(metadata, 0);
+
+    session.playback
+        .replaceQueue(session.playback.state.queue.reversed.toList());
+    await tester.pump();
+    expect(metadata, 1);
+
     await tester.pumpWidget(const SizedBox());
     session.dispose();
   });
