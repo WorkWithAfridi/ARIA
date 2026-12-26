@@ -15,7 +15,9 @@ class AriaApplication : Application() {
     private var media3Bridge: AriaMedia3Bridge? = null
     private var widgetBridge: AriaWidgetBridge? = null
     private var previewPlayer: AriaPreviewPlayer? = null
-    private var tv: AriaTv? = null
+    /** The `aria/tv` channel; the activity attaches itself for voice and the screen. */
+    var tv: AriaTv? = null
+        private set
 
     override fun onCreate() {
         super.onCreate()

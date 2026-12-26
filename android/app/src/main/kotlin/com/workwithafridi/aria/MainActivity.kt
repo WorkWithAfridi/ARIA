@@ -26,6 +26,7 @@ class MainActivity : FlutterActivity() {
         updater = AriaUpdater(this, flutterEngine.dartExecutor.binaryMessenger)
         localLibrary?.dispose()
         localLibrary = AriaLocalLibrary(this, flutterEngine.dartExecutor.binaryMessenger)
+        (application as AriaApplication).tv?.attach(this)
     }
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
@@ -43,12 +44,14 @@ class MainActivity : FlutterActivity() {
         updater = null
         localLibrary?.dispose()
         localLibrary = null
+        (application as AriaApplication).tv?.detach(this)
         super.cleanUpFlutterEngine(flutterEngine)
     }
 
     @Deprecated("Activity result API is not available to FlutterActivity")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         if (backupFiles?.onActivityResult(requestCode, resultCode, data) == true) return
+        if ((application as AriaApplication).tv?.onActivityResult(requestCode, resultCode, data) == true) return
         @Suppress("DEPRECATION")
         super.onActivityResult(requestCode, resultCode, data)
     }
