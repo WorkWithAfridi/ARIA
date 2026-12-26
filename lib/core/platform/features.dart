@@ -334,9 +334,9 @@ const _featureTable = <Feature, Map<TargetPlatform, FeatureStage>>{
   },
   Feature.downloadFolder: {
     // The `aria/desktop` host's folder picker (`pickFile` with `folder`),
-    // already shipped for local library folders.
-    TargetPlatform.windows: FeatureStage.preview,
-    TargetPlatform.macOS: FeatureStage.preview,
+    // already shipped for local library folders. Released on 2026-12-26.
+    TargetPlatform.windows: FeatureStage.stable,
+    TargetPlatform.macOS: FeatureStage.stable,
   },
   Feature.containerDownloads: {
     // docs/IOS.md, Downloads; released on 2026-12-26 before the device

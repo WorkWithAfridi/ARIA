@@ -475,7 +475,8 @@ Pre-existing failing tests (baseline, not caused by macOS work):
    303 ms because the provider chain returned only the sidecar's loopback
    stream; the YouTube download resolver now adds the direct stream. A live
    integration run on macOS saved "Watch Me Bleed" into a chosen folder
-   (`Feature.downloadFolder`, preview) in 5.1 s, and Settings showed the path
+   (`Feature.downloadFolder`, released the
+   same day) in 5.1 s, and Settings showed the path
    with "Use default". The NSOpenPanel step itself is the local library's
    picker and was not clicked in this run. *Runtime verified* (preview).
 

@@ -116,7 +116,7 @@ The web gets only `webmAudio`.
 | `pooledPreview` | — | — | stable | stable | stable | — | Android uses nativePreview. |
 | `exclusiveAudioOutput` | — | — | stable | — | — | — | Only iOS's libmpv output owns the single audio session. |
 | `desktopDownloads` | — | — | — | stable | stable | — | Desktop downloader (Dart and ffmpeg). Android has a native service; iOS uses containerDownloads. |
-| `downloadFolder` | — | — | — | preview | preview | — | Android saves through MediaStore into Music/ARIA; another folder needs the storage access framework in AriaDownloads.kt. iOS keeps downloads in the app container (out of iCloud backup, where background transfers can finish). |
+| `downloadFolder` | — | — | — | stable | stable | — | Android saves through MediaStore into Music/ARIA; another folder needs the storage access framework in AriaDownloads.kt. iOS keeps downloads in the app container (out of iCloud backup, where background transfers can finish). |
 | `containerDownloads` | — | — | stable | — | — | — | iOS form of desktopDownloads: originals in the app container through a background URLSession, since iOS cannot run ffmpeg. Android has a native service. |
 | `systemMediaControls` | — | — | stable | stable | stable | — | Android's Media3 session provides them. |
 | `trayPlayback` | — | — | — | stable | stable | — | Desktop only. |

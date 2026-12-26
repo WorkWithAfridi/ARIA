@@ -47,6 +47,7 @@ const _shipped = <TargetPlatform, Set<Feature>>{
     Feature.desktopShell,
     Feature.pooledPreview,
     Feature.desktopDownloads,
+    Feature.downloadFolder,
     Feature.systemMediaControls,
     Feature.trayPlayback,
     Feature.windowChrome,
@@ -101,6 +102,7 @@ const _shipped = <TargetPlatform, Set<Feature>>{
     Feature.localFolders,
     Feature.downloads,
     Feature.desktopDownloads,
+    Feature.downloadFolder,
     Feature.originalDownloads,
     Feature.desktopBackup,
     Feature.parametricEq,
@@ -207,9 +209,6 @@ void main() {
   const awaitingDeviceCheck = <TargetPlatform, Set<Feature>>{
     // docs/TV.md: the TV shell waits for T0-T7.
     TargetPlatform.android: {Feature.tvInterface},
-    // Settings → Download folder.
-    TargetPlatform.windows: {Feature.downloadFolder},
-    TargetPlatform.macOS: {Feature.downloadFolder},
   };
 
   test('only listed ports wait in preview', () {
@@ -310,6 +309,7 @@ void main() {
       Feature.trayPlayback,
       Feature.windowChrome,
       Feature.desktopDownloads,
+      Feature.downloadFolder,
       Feature.pooledPreview,
       Feature.jumpList,
       Feature.desktopBackup,

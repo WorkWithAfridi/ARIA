@@ -53,7 +53,7 @@ section wins.
   file requests are throttled) and ffmpeg MP3 encoding (ID3v2.3), saved to
   `Music\ARIA`. Without ffmpeg it saves the original m4a. Integration
   test downloads, then plays offline from disk. Settings → Download folder
-  (`Feature.downloadFolder`, preview) picks another folder through the host's
+  (`Feature.downloadFolder`, stable) picks another folder through the host's
   `pickFile` folder dialog; each download carries it as `folder`, and songs
   already saved stay where they are.
 - **Explore preview:** `MediaKitPreviewEngine`, a pool of up to three parked
