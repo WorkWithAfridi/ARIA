@@ -101,6 +101,26 @@ void main() {
     expect(transitions, [2]);
     expect(player.opened, hasLength(1));
   });
+
+  test('an audio output failure is not blamed on the source', () async {
+    await playUntil(Duration.zero, [source('good'), source('other')]);
+    player.error.add('Could not open/initialize audio device -> no sound.');
+    player.endOfFile();
+    await settle();
+    expect(player.opened.map((uri) => uri.split('/').last), ['good']);
+    final last = snapshots.last;
+    expect(last.status, PlaybackStatus.error);
+    expect(last.outputUnavailable, isTrue);
+    expect(last.error, MpvAudioEngine.outputUnavailableMessage);
+  });
+
+  test('a stream error still moves to the next candidate', () async {
+    await playUntil(const Duration(seconds: 5), [source('bad'), source('ok')]);
+    player.error.add('tcp: Connection reset by peer');
+    await settle();
+    expect(player.opened.map((uri) => uri.split('/').last), ['bad', 'ok']);
+    expect(snapshots.last.outputUnavailable, isFalse);
+  });
 }
 
 class _FakePlayer implements mk.Player {

@@ -119,6 +119,18 @@ Flutter UI and view models (unchanged)
   new one. The main player is a single libmpv instance and is unaffected,
   but anything that adds a second sounding libmpv player must follow the
   same rule.
+- **An output failure is not a stream failure.** When libmpv cannot open
+  `audiounit` (always in the simulator; on a device when iOS refuses the
+  session), it logs "Could not open/initialize audio device" and ends the
+  file. `MpvAudioEngine` took that for a broken stream: it failed every
+  candidate, then every provider ("Trying Built-in…"), cooling each one
+  down, and playback died within a second or two. The engine now sets
+  `audio-fallback-to-null` and watches `current-ao`; landing on `null`
+  (unless `ao` asked for it) stops with one "No audio output" error that
+  `StreamingPlaybackController` neither retries nor blames on a provider.
+  In the simulator (executable under `CoreSimulator/Devices`, since Dart
+  sees no `SIMULATOR_*` environment on iOS) the `null` fallback is
+  accepted, so the app plays silently there instead of failing.
 - **No PoTokens yet.** The extractor uses clients that need none (`VISIONOS`
   worked in testing). Port the macOS WKWebView BotGuard relay next.
 - **No SABR.** `SabrInputStream` uses `java.io`/`RandomAccessFile`.
@@ -194,6 +206,9 @@ an iPhone; `test/platform_features_test.dart` pins the iOS set.
 | 2026-12-23 | iPhone 17 Pro simulator | `ios_preview_test.dart` (hand-over) | Pass. 3 parked clips on `null`/no output; playing clip holds the real output (`pcm` in the simulator), the previous one drops to `null` first |
 | 2026-12-23 | iPhone (user) | Explore after `pooledPreview` | Clips stopped after 1–2 s: parked libmpv outputs reconfiguring the shared session; fixed by `exclusiveAudioOutput`, device re-check pending |
 | 2026-12-23 | iPhone (user) | playback and Explore after `exclusiveAudioOutput` | Working; iOS flags promoted to `stable` |
+| 2026-12-26 | iPhone 18 Pro simulator, iOS 27.3 | app engine (default `ao`) | Before: "Could not open/initialize audio device" failed every source and provider in ~0.5 s. After: one "No audio output" error at 0.8 s, no re-resolve. `ios_playback_test.dart` passes; some runs stop on a song the core cannot resolve (resolution, unrelated) |
+| 2026-12-26 | iPhone 18 Pro simulator, iOS 27.3 | app engine, simulator `null` fallback | Plays (silently): position advances 1 → 9 s over 10 s, no error |
+| 2026-12-26 | iPhone 16 Pro (user), iOS 27.2.1, USB | `flutter run --profile` with the output fix | Playback works. A debug launch stayed on a white screen (LLDB never attached); profile starts without it |
 | 2026-12-23 | macOS host | desktop sidecar tests, Android `compileDebugKotlin` | Pass (13/13) after the `CoreRuntime` refactor |
 
 ## Remaining milestones

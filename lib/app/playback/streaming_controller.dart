@@ -299,6 +299,13 @@ class StreamingPlaybackController {
         _status == PlaybackStatus.error) return;
     if (snapshot.error != null) {
       _position = snapshot.position;
+      if (snapshot.outputUnavailable) {
+        // The output failed, not the source: a fresh stream or another
+        // provider cannot help, and blaming them would cool them down.
+        _fail(snapshot.error!);
+        unawaited(_stopEngine());
+        return;
+      }
       _recover(snapshot.error!);
       return;
     }

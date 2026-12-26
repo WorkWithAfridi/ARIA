@@ -94,6 +94,7 @@ class PlaybackSnapshot {
     this.position = Duration.zero,
     this.duration,
     this.error,
+    this.outputUnavailable = false,
   });
 
   final int generation;
@@ -101,6 +102,11 @@ class PlaybackSnapshot {
   final Duration position;
   final Duration? duration;
   final String? error;
+
+  /// [error] is about the device's audio output, not the stream: another
+  /// source or provider would fail the same way, so none is tried and none
+  /// is blamed.
+  final bool outputUnavailable;
 }
 
 abstract interface class PlaybackResolver {
