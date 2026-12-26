@@ -15,10 +15,121 @@ bool isPlayCountArtist(String value) =>
             caseSensitive: false)
         .hasMatch(value);
 
+/// How good a file is, from what its format says.
+enum AudioQuality { lossy, lossless, hiRes }
+
+/// What is known about an audio file's format. Every field may be missing:
+/// a device that does not report bit depth leaves it null, and nothing is
+/// guessed (docs/AUDIO_HIFI.md §4.7).
+@immutable
+class AudioFormatInfo {
+  const AudioFormatInfo(
+      {this.codec = '',
+      this.mimeType = '',
+      this.bitrate,
+      this.sampleRate,
+      this.bitDepth});
+
+  /// Short codec name: FLAC, ALAC, WAV, AIFF, MP3, AAC, Opus, Vorbis, or ''.
+  final String codec;
+  final String mimeType;
+
+  /// Bits per second.
+  final int? bitrate;
+
+  /// Hertz.
+  final int? sampleRate;
+  final int? bitDepth;
+
+  static const _lossless = {'FLAC', 'ALAC', 'WAV', 'AIFF'};
+
+  bool get lossless => _lossless.contains(codec);
+
+  AudioQuality get quality => !lossless
+      ? AudioQuality.lossy
+      : (bitDepth ?? 0) > 16 || (sampleRate ?? 0) > 48000
+          ? AudioQuality.hiRes
+          : AudioQuality.lossless;
+
+  /// "Hi-Res", "Lossless" or ''.
+  String get badge => switch (quality) {
+        AudioQuality.hiRes => 'Hi-Res',
+        AudioQuality.lossless => 'Lossless',
+        AudioQuality.lossy => '',
+      };
+
+  /// "24-bit / 96 kHz", "44.1 kHz" or ''.
+  String get resolution {
+    final rate = sampleRate;
+    final khz = rate == null || rate <= 0
+        ? ''
+        : '${(rate / 1000).toStringAsFixed(rate % 1000 == 0 ? 0 : 1)} kHz';
+    final depth = bitDepth == null || bitDepth! <= 0 ? '' : '$bitDepth-bit';
+    return [depth, khz].where((part) => part.isNotEmpty).join(' / ');
+  }
+
+  /// The codec from a MIME type and, failing that, a file name.
+  static String codecFor(String mimeType, [String name = '']) {
+    final mime = mimeType.toLowerCase();
+    final ext = name.contains('.') ? name.split('.').last.toLowerCase() : '';
+    if (mime.contains('flac') || ext == 'flac') return 'FLAC';
+    if (mime.contains('alac') || ext == 'alac') return 'ALAC';
+    if (mime.contains('wav') || ext == 'wav') return 'WAV';
+    if (mime.contains('aiff') || ext == 'aif' || ext == 'aiff') return 'AIFF';
+    if (mime.contains('mpeg') || ext == 'mp3') return 'MP3';
+    if (mime.contains('opus') || ext == 'opus') return 'Opus';
+    if (mime.contains('ogg') || mime.contains('vorbis') || ext == 'ogg') {
+      return 'Vorbis';
+    }
+    if (mime.contains('mp4') ||
+        mime.contains('aac') ||
+        ext == 'm4a' ||
+        ext == 'aac') {
+      return 'AAC';
+    }
+    return '';
+  }
+
+  Map<String, Object?> toJson() => {
+        'codec': codec,
+        if (mimeType.isNotEmpty) 'mime': mimeType,
+        if (bitrate != null) 'bitrate': bitrate,
+        if (sampleRate != null) 'rate': sampleRate,
+        if (bitDepth != null) 'bits': bitDepth,
+      };
+
+  static int? _positive(Object? value) =>
+      value is num && value > 0 ? value.toInt() : null;
+
+  static AudioFormatInfo? tryParse(Object? value) {
+    if (value is! Map) return null;
+    return AudioFormatInfo(
+        codec: value['codec'] as String? ?? '',
+        mimeType: value['mime'] as String? ?? '',
+        bitrate: _positive(value['bitrate']),
+        sampleRate: _positive(value['rate']),
+        bitDepth: _positive(value['bits']));
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      other is AudioFormatInfo &&
+      other.codec == codec &&
+      other.mimeType == mimeType &&
+      other.bitrate == bitrate &&
+      other.sampleRate == sampleRate &&
+      other.bitDepth == bitDepth;
+  @override
+  int get hashCode =>
+      Object.hash(codec, mimeType, bitrate, sampleRate, bitDepth);
+}
+
 class Song {
   const Song(this.id, this.title, this.artist, this.album, this.color,
       this.icon, this.duration,
-      {this.coverId,
+      {this.localUri,
+      this.format,
+      this.coverId,
       this.videoId,
       this.artworkUrl,
       this.providerAlbumId,
@@ -39,7 +150,18 @@ class Song {
       providerPlaylistName,
       musicVideoType;
   final bool explicit;
+
+  /// A file on this device (a MediaStore `content://` URI), for songs from
+  /// the local library. Null for streams and demo songs.
+  final String? localUri;
+
+  /// The file's format, for local songs.
+  final AudioFormatInfo? format;
   bool get isStream => videoId != null;
+  bool get isLocal => localUri != null;
+
+  /// Demo songs ship their artwork in `assets/artwork`.
+  bool get hasBundledArtwork => !isStream && !isLocal;
   @override
   bool operator ==(Object other) => other is Song && other.id == id;
   @override
@@ -58,6 +180,8 @@ class Song {
         'providerPlaylistName': providerPlaylistName,
         'explicit': explicit,
         'musicVideoType': musicVideoType,
+        if (localUri != null) 'localUri': localUri,
+        if (format != null) 'format': format!.toJson(),
       };
 
   /// Builds a song from a catalog row (search, browse or collection result).
@@ -87,7 +211,8 @@ class Song {
 
   factory Song.fromJson(Map<String, dynamic> data) {
     final id = data['id'] as String;
-    if (data['videoId'] == null) {
+    final localUri = data['localUri'] as String?;
+    if (data['videoId'] == null && localUri == null) {
       for (final song in songs) {
         if (song.id == id) return song;
       }
@@ -107,8 +232,49 @@ class Song {
         providerPlaylistId: data['providerPlaylistId'] as String?,
         providerPlaylistName: data['providerPlaylistName'] as String?,
         explicit: data['explicit'] as bool? ?? false,
-        musicVideoType: data['musicVideoType'] as String?);
+        musicVideoType: data['musicVideoType'] as String?,
+        localUri: localUri,
+        format: AudioFormatInfo.tryParse(data['format']));
   }
+
+  /// Builds a song from a MediaStore row (`aria/library` scan). Returns null
+  /// when the row has no id or URI.
+  static Song? fromLocalRow(Map<Object?, Object?> row) {
+    final id = row['id'];
+    final uri = row['uri'] as String?;
+    if (id == null || uri == null || uri.isEmpty) return null;
+    String text(Object? value) => value is String ? value.trim() : '';
+    final name = text(row['name']);
+    var title = text(row['title']);
+    if (title.isEmpty) {
+      title =
+          name.contains('.') ? name.substring(0, name.lastIndexOf('.')) : name;
+    }
+    if (title.isEmpty) return null;
+    var artist = text(row['artist']);
+    if (artist.isEmpty || artist == '<unknown>') artist = 'Unknown artist';
+    final album = text(row['album']);
+    final mime = text(row['mime']);
+    int? positive(Object? value) =>
+        value is num && value > 0 ? value.toInt() : null;
+    return Song(
+      'local:$id',
+      title,
+      artist,
+      album.isEmpty ? title : album,
+      const Color(0xFF24373B),
+      Icons.music_note,
+      ((positive(row['durationMs']) ?? 0) / 1000).round(),
+      localUri: uri,
+      format: AudioFormatInfo(
+          codec: AudioFormatInfo.codecFor(mime, name),
+          mimeType: mime,
+          bitrate: positive(row['bitrate']),
+          sampleRate: positive(row['sampleRate']),
+          bitDepth: positive(row['bitDepth'])),
+    );
+  }
+
   String get artworkId => coverId ?? id;
   String get albumId =>
       providerAlbumId ??

@@ -109,6 +109,18 @@ Discord application id built into `DiscordPresence.configuredClientId`
 (`ARIA_DISCORD_CLIENT_ID` overrides it; an empty id turns presence off). Phones have no
 local IPC, and the browser can't reach it.
 
+## Local files (docs/AUDIO_HIFI.md H4a)
+
+| Flag | Android | iOS | Windows | macOS | Linux | Web |
+| --- | --- | --- | --- | --- | --- | --- |
+| `localLibrary` | preview | — | — | — | — | — |
+
+Library ▸ On this device lists the music files MediaStore knows (FLAC, ALAC,
+WAV, MP3, AAC, Opus) and plays them from their `content://` URI through the
+downloads route. It asks for `READ_MEDIA_AUDIO` only from that page. It is
+the only Android flag at `preview`; `platform_features_test.dart` lists it in
+`_androidPreview`.
+
 ## Playlist import (docs/TASTE_ENGINE.md)
 
 | Flag | Android | iOS | Windows | macOS | Linux | Web |

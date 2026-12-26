@@ -18,6 +18,9 @@ class AudioSourceCandidate {
     this.album,
     this.artworkUrl,
     this.loudnessDb,
+    this.sampleRate,
+    this.bitDepth,
+    this.localFile = false,
   });
 
   final Uri uri;
@@ -36,6 +39,12 @@ class AudioSourceCandidate {
   /// How much louder than YouTube's reference level the track is mastered,
   /// in dB (positive is louder). Null when the provider did not say.
   final double? loudnessDb;
+
+  /// Hertz and bits per sample, when the source says (local files).
+  final int? sampleRate, bitDepth;
+
+  /// A file from the listener's own library, not a download or a stream.
+  final bool localFile;
 }
 
 enum PlaybackStatus { idle, loading, buffering, playing, paused, ended, error }
@@ -454,6 +463,10 @@ List<AudioSourceCandidate> selectAudioSources(
 /// left out rather than guessed.
 String describeStream(AudioSourceCandidate source) {
   final codec = source.codec.toLowerCase();
+  final format = AudioFormatInfo(
+      codec: AudioFormatInfo.codecFor(codec),
+      sampleRate: source.sampleRate,
+      bitDepth: source.bitDepth);
   final parts = <String>[
     if (codec.contains('opus'))
       'Opus'
@@ -465,7 +478,11 @@ String describeStream(AudioSourceCandidate source) {
       'FLAC'
     else if (codec.isNotEmpty && codec != 'unknown')
       source.codec,
-    if (source.bitrate > 0) '${(source.bitrate / 1000).round()} kbps',
+    if (format.resolution.isNotEmpty)
+      format.resolution
+    else if (source.bitrate > 0)
+      '${(source.bitrate / 1000).round()} kbps',
+    format.badge,
     switch (source.container.toLowerCase()) {
       'webm' => 'WebM',
       'mp4' || 'm4a' => 'MP4',
@@ -474,6 +491,8 @@ String describeStream(AudioSourceCandidate source) {
     },
     if (source.uri.scheme == 'aria-sabr')
       'SABR'
+    else if (source.localFile)
+      'On this device'
     else if (source.uri.scheme == 'file' || source.uri.scheme == 'content')
       'Downloaded',
   ];

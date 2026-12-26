@@ -1,0 +1,97 @@
+part of '../../app/app.dart';
+
+enum LocalLibraryAccess { unknown, granted, denied }
+
+@immutable
+class LocalLibraryState {
+  LocalLibraryState(
+      {this.access = LocalLibraryAccess.unknown,
+      this.scanning = false,
+      Iterable<Song> tracks = const [],
+      this.error = ''})
+      : tracks = List.unmodifiable(tracks);
+  final LocalLibraryAccess access;
+  final bool scanning;
+  final List<Song> tracks;
+  final String error;
+
+  int get losslessCount =>
+      tracks.where((song) => song.format?.lossless == true).length;
+
+  LocalLibraryState copyWith(
+          {LocalLibraryAccess? access,
+          bool? scanning,
+          Iterable<Song>? tracks,
+          String? error}) =>
+      LocalLibraryState(
+          access: access ?? this.access,
+          scanning: scanning ?? this.scanning,
+          tracks: tracks ?? this.tracks,
+          error: error ?? this.error);
+}
+
+/// Library ▸ On this device: the files MediaStore lists (docs/AUDIO_HIFI.md
+/// H4a). Asks for access only through [requestAccess], which the page calls
+/// on a tap; [refresh] never prompts.
+class LocalLibraryViewModel extends Cubit<LocalLibraryState> {
+  LocalLibraryViewModel(
+      {LocalLibrarySource source = const MethodChannelLocalLibrary(),
+      void Function(List<Song>)? onTracks})
+      : _source = source,
+        _onTracks = onTracks,
+        super(LocalLibraryState());
+  final LocalLibrarySource _source;
+  final void Function(List<Song>)? _onTracks;
+  Future<void>? _running;
+
+  static bool get available => Features.current.has(Feature.localLibrary);
+
+  /// Checks access and, when given, rescans. Concurrent calls share a scan.
+  Future<void> refresh() {
+    if (!available || isClosed) return Future.value();
+    return _running ??= _refresh().whenComplete(() => _running = null);
+  }
+
+  Future<void> _refresh() async {
+    bool granted;
+    try {
+      granted = await _source.hasAccess();
+    } catch (_) {
+      granted = false;
+    }
+    if (isClosed) return;
+    if (!granted) {
+      emit(state.copyWith(access: LocalLibraryAccess.denied, scanning: false));
+      return;
+    }
+    emit(state.copyWith(
+        access: LocalLibraryAccess.granted, scanning: true, error: ''));
+    try {
+      final tracks = await _source.scan();
+      if (isClosed) return;
+      _onTracks?.call(tracks);
+      emit(state.copyWith(tracks: tracks, scanning: false));
+    } catch (error) {
+      if (isClosed) return;
+      emit(state.copyWith(
+          scanning: false, error: 'Could not read the music on this device.'));
+    }
+  }
+
+  /// Shows the system prompt, then scans when access was given.
+  Future<void> requestAccess() async {
+    if (!available || isClosed) return;
+    bool granted;
+    try {
+      granted = await _source.requestAccess();
+    } catch (_) {
+      granted = false;
+    }
+    if (isClosed) return;
+    if (!granted) {
+      emit(state.copyWith(access: LocalLibraryAccess.denied));
+      return;
+    }
+    await refresh();
+  }
+}

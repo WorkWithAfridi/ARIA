@@ -1746,18 +1746,19 @@ List<TrackAction> trackActions(
         _showHideUndo(context, '${song.artist} hidden from Home',
             () => s.unhideArtist(homeArtistKey(song)));
       }),
-    if (s.downloaded.contains(song.id))
+    if (s.downloaded.contains(song.id) && !song.isLocal)
       action(
           'Share audio file',
           () => DownloadsViewModel._channel.invokeMethod<void>(
               'share', {'uri': s.downloads.state.files[song.id]})),
-    action(
-        s.downloading.containsKey(song.id)
-            ? 'Cancel download'
-            : s.downloaded.contains(song.id)
-                ? 'Remove download'
-                : 'Download',
-        () => requestTrackDownload(context, s, song)),
+    if (!song.isLocal)
+      action(
+          s.downloading.containsKey(song.id)
+              ? 'Cancel download'
+              : s.downloaded.contains(song.id)
+                  ? 'Remove download'
+                  : 'Download',
+          () => requestTrackDownload(context, s, song)),
   ];
 }
 

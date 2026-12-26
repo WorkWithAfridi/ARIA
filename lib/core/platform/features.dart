@@ -164,6 +164,11 @@ enum Feature {
   /// playlist import (docs/TASTE_ENGINE.md I2). Plain HTTPS from Dart; off
   /// on the web, where the browser blocks the cross-origin request.
   spotifyImport,
+
+  /// Music files already on the device (FLAC, ALAC, WAV, MP3, AAC, Opus)
+  /// in Library ▸ On this device, played from their MediaStore URI
+  /// (docs/AUDIO_HIFI.md H4a).
+  localLibrary,
 }
 
 /// How far a feature has rolled out on one platform.
@@ -374,6 +379,10 @@ const _featureTable = <Feature, Map<TargetPlatform, FeatureStage>>{
     TargetPlatform.windows: FeatureStage.stable,
     TargetPlatform.macOS: FeatureStage.stable,
     TargetPlatform.linux: FeatureStage.stable,
+  },
+  // Lossless (docs/AUDIO_HIFI.md H4a): MediaStore scan, Android only.
+  Feature.localLibrary: {
+    TargetPlatform.android: FeatureStage.preview,
   },
 };
 

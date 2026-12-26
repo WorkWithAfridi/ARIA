@@ -97,9 +97,7 @@ extension LibraryFeedSession on MusicSession {
   }
 
   LibraryFeed get libraryFeed {
-    bool playable(Song song) =>
-        (!repository.isOnline || song.isStream) &&
-        (!offline || downloaded.contains(song.id));
+    bool playable(Song song) => isPlayable(song);
     String artist(Song song) => song.artist.trim().toLowerCase();
     String? valid(String? value) =>
         value?.trim().isNotEmpty == true ? value : null;

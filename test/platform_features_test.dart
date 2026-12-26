@@ -2,6 +2,9 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:aria/main.dart';
 
+/// Android features at `preview`: on in debug and profile builds only.
+const _androidPreview = {Feature.localLibrary};
+
 /// Each platform's shipped feature set, frozen. Changing one is a product
 /// decision: edit the table in `lib/core/platform/features.dart` and this
 /// file in the same commit, and say why in the message.
@@ -127,7 +130,21 @@ void main() {
   test('a change to one platform does not move another', () {
     // Android's behaviour must not depend on any other platform's row.
     final android = Features.resolve(TargetPlatform.android, preview: true);
-    expect(android.enabled, _shipped[TargetPlatform.android]);
+    expect(android.enabled,
+        {..._shipped[TargetPlatform.android]!, ..._androidPreview});
+  });
+
+  test('local files are an Android preview only', () {
+    for (final platform in TargetPlatform.values) {
+      expect(
+          Features.resolve(platform, preview: true).has(Feature.localLibrary),
+          platform == TargetPlatform.android,
+          reason: platform.name);
+    }
+    expect(
+        Features.resolve(TargetPlatform.android, preview: false)
+            .has(Feature.localLibrary),
+        isFalse);
   });
 
   test('audio rollout is limited to Android and Windows', () {

@@ -11,6 +11,7 @@ class MainActivity : FlutterActivity() {
     private var backupFiles: AriaBackupFiles? = null
     private var permissions: AriaPermissions? = null
     private var updater: AriaUpdater? = null
+    private var localLibrary: AriaLocalLibrary? = null
 
     override fun provideFlutterEngine(context: Context): FlutterEngine =
         (application as AriaApplication).playbackEngine
@@ -23,10 +24,13 @@ class MainActivity : FlutterActivity() {
         permissions = AriaPermissions(this, flutterEngine.dartExecutor.binaryMessenger)
         updater?.dispose()
         updater = AriaUpdater(this, flutterEngine.dartExecutor.binaryMessenger)
+        localLibrary?.dispose()
+        localLibrary = AriaLocalLibrary(this, flutterEngine.dartExecutor.binaryMessenger)
     }
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         if (this.permissions?.onRequestPermissionsResult(requestCode, grantResults) == true) return
+        if (localLibrary?.onRequestPermissionsResult(requestCode, grantResults) == true) return
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
     }
 
@@ -37,6 +41,8 @@ class MainActivity : FlutterActivity() {
         permissions = null
         updater?.dispose()
         updater = null
+        localLibrary?.dispose()
+        localLibrary = null
         super.cleanUpFlutterEngine(flutterEngine)
     }
 

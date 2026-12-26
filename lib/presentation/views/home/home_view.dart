@@ -39,7 +39,7 @@ class Art extends StatelessWidget {
                   filterQuality: FilterQuality.medium,
                   semanticLabel: '${song.album} artwork',
                   errorBuilder: (_, __, ___) => fallback)
-              : song.isStream
+              : !song.hasBundledArtwork
                   ? fallback
                   : Image.asset('assets/artwork/${song.artworkId}.png',
                       width: logicalSize,
@@ -611,6 +611,7 @@ class _ArtworkColorCache {
 
   static Future<Color?> _extract(Song song) async {
     final url = song.artworkUrl;
+    if (url?.trim().isNotEmpty != true && !song.hasBundledArtwork) return null;
     final ImageProvider<Object> source = url?.trim().isNotEmpty == true
         ? artworkImageProvider(sizedArtworkUrl(url, 96)!)
         : AssetImage('assets/artwork/${song.artworkId}.png');

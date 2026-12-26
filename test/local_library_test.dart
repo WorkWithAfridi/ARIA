@@ -1,0 +1,215 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:aria/main.dart';
+
+/// Library ▸ On this device (docs/AUDIO_HIFI.md H4a).
+class FakeLocalFiles implements LocalLibrarySource {
+  FakeLocalFiles({this.granted = false, this.allow = true, this.fail = false});
+  bool granted, allow, fail;
+  int scans = 0, prompts = 0;
+
+  @override
+  Future<bool> hasAccess() async => granted;
+
+  @override
+  Future<bool> requestAccess() async {
+    prompts++;
+    granted = allow;
+    return granted;
+  }
+
+  @override
+  Future<List<Song>> scan() async {
+    scans++;
+    if (fail) throw StateError('scan');
+    return [flac, mp3];
+  }
+}
+
+class NoRemote implements PlaybackResolver {
+  int calls = 0;
+  @override
+  Future<List<AudioSourceCandidate>> resolve(Song song) async {
+    calls++;
+    return const [];
+  }
+}
+
+final flac = Song.fromLocalRow({
+  'id': '42',
+  'uri': 'content://media/external/audio/media/42',
+  'name': 'track.flac',
+  'title': 'Lossless Song',
+  'artist': 'Some Artist',
+  'album': 'Some Album',
+  'durationMs': 245600,
+  'mime': 'audio/flac',
+  'bitrate': 2400000,
+  'sampleRate': 96000,
+  'bitDepth': 24,
+})!;
+
+final mp3 = Song.fromLocalRow({
+  'id': '7',
+  'uri': 'content://media/external/audio/media/7',
+  'name': 'Untitled File.mp3',
+  'artist': '<unknown>',
+  'mime': 'audio/mpeg',
+  'bitrate': 320000,
+})!;
+
+void main() {
+  group('AudioFormatInfo', () {
+    test('labels lossless and hi-res files from what is known', () {
+      const cd =
+          AudioFormatInfo(codec: 'FLAC', sampleRate: 44100, bitDepth: 16);
+      expect(cd.quality, AudioQuality.lossless);
+      expect(cd.badge, 'Lossless');
+      expect(cd.resolution, '16-bit / 44.1 kHz');
+      const hiRes =
+          AudioFormatInfo(codec: 'ALAC', sampleRate: 96000, bitDepth: 24);
+      expect(hiRes.quality, AudioQuality.hiRes);
+      expect(hiRes.badge, 'Hi-Res');
+      // Unknown depth and rate: lossless, never a guessed Hi-Res.
+      expect(
+          const AudioFormatInfo(codec: 'FLAC').quality, AudioQuality.lossless);
+      expect(const AudioFormatInfo(codec: 'FLAC').resolution, '');
+      expect(const AudioFormatInfo(codec: 'MP3', sampleRate: 96000).badge, '');
+    });
+
+    test('reads the codec from the MIME type or the file name', () {
+      expect(AudioFormatInfo.codecFor('audio/flac'), 'FLAC');
+      expect(AudioFormatInfo.codecFor('audio/x-flac'), 'FLAC');
+      expect(AudioFormatInfo.codecFor('', 'song.FLAC'), 'FLAC');
+      expect(AudioFormatInfo.codecFor('audio/x-wav'), 'WAV');
+      expect(AudioFormatInfo.codecFor('audio/mpeg'), 'MP3');
+      expect(AudioFormatInfo.codecFor('audio/ogg', 'a.opus'), 'Opus');
+      expect(AudioFormatInfo.codecFor('audio/ogg', 'a.ogg'), 'Vorbis');
+      expect(AudioFormatInfo.codecFor('audio/opus'), 'Opus');
+      expect(AudioFormatInfo.codecFor('audio/mp4', 'a.m4a'), 'AAC');
+      expect(AudioFormatInfo.codecFor('application/octet-stream'), '');
+    });
+  });
+
+  group('local songs', () {
+    test('come from MediaStore rows without inventing data', () {
+      expect(flac.id, 'local:42');
+      expect(flac.isLocal, isTrue);
+      expect(flac.isStream, isFalse);
+      expect(flac.hasBundledArtwork, isFalse);
+      expect(flac.duration, 246);
+      expect(flac.format!.quality, AudioQuality.hiRes);
+      // Missing title and placeholder artist.
+      expect(mp3.title, 'Untitled File');
+      expect(mp3.artist, 'Unknown artist');
+      expect(mp3.album, 'Untitled File');
+      expect(mp3.format!.codec, 'MP3');
+      expect(mp3.format!.sampleRate, isNull);
+      expect(Song.fromLocalRow({'id': '1'}), isNull);
+      expect(Song.fromLocalRow({'id': '1', 'uri': 'content://x'}), isNull);
+    });
+
+    test('survive the snapshot; older songs load unchanged', () {
+      final restored = Song.fromJson(flac.toJson());
+      expect(restored.localUri, flac.localUri);
+      expect(restored.format, flac.format);
+      expect(restored.isLocal, isTrue);
+      final stream = Song.fromJson({
+        'id': 'yt:abc',
+        'title': 'T',
+        'artist': 'A',
+        'videoId': 'abc',
+      });
+      expect(stream.isLocal, isFalse);
+      expect(stream.format, isNull);
+      expect(stream.toJson().containsKey('localUri'), isFalse);
+      expect(Song.fromJson(songs.first.toJson()), same(songs.first));
+    });
+
+    test('play from their content URI, offline too, without the network',
+        () async {
+      final remote = NoRemote();
+      final downloads = DownloadsViewModel();
+      final resolver = LocalPlaybackResolver(remote, downloads, () => true);
+      final sources = await resolver.resolve(flac);
+      expect(sources.single.uri.toString(), flac.localUri);
+      expect(sources.single.localFile, isTrue);
+      expect(sources.single.sampleRate, 96000);
+      final fresh = await resolver.resolveFresh(flac, sources);
+      expect(fresh.single.uri.toString(), flac.localUri);
+      expect(remote.calls, 0);
+      expect(describeStream(sources.single),
+          'FLAC · 24-bit / 96 kHz · Hi-Res · On this device');
+      expect(describeStream(LocalPlaybackResolver.localSource(mp3)),
+          'MP3 · 320 kbps · On this device');
+      await downloads.close();
+    });
+
+    test('are playable in offline mode', () async {
+      final s = MusicSession(persist: false);
+      s.setOffline(true);
+      expect(s.isPlayable(flac), isTrue);
+      s.dispose();
+    });
+  });
+
+  group('LocalLibraryViewModel', () {
+    test('never prompts on refresh and scans only with access', () async {
+      final files = FakeLocalFiles();
+      final found = <Song>[];
+      final vm = LocalLibraryViewModel(source: files, onTracks: found.addAll);
+      await vm.refresh();
+      expect(vm.state.access, LocalLibraryAccess.denied);
+      expect(files.prompts, 0);
+      expect(files.scans, 0);
+      await vm.requestAccess();
+      expect(files.prompts, 1);
+      expect(vm.state.access, LocalLibraryAccess.granted);
+      expect(vm.state.tracks, [flac, mp3]);
+      expect(vm.state.losslessCount, 1);
+      expect(found, [flac, mp3]);
+      await vm.close();
+    });
+
+    test('a refused prompt leaves the library empty', () async {
+      final files = FakeLocalFiles(allow: false);
+      final vm = LocalLibraryViewModel(source: files);
+      await vm.requestAccess();
+      expect(vm.state.access, LocalLibraryAccess.denied);
+      expect(files.scans, 0);
+      await vm.close();
+    });
+
+    test('a failed scan reports an error and keeps going', () async {
+      final files = FakeLocalFiles(granted: true, fail: true);
+      final vm = LocalLibraryViewModel(source: files);
+      await vm.refresh();
+      expect(vm.state.scanning, isFalse);
+      expect(vm.state.error, isNotEmpty);
+      files.fail = false;
+      await vm.refresh();
+      expect(vm.state.error, isEmpty);
+      expect(vm.state.tracks, hasLength(2));
+      await vm.close();
+    });
+  });
+
+  testWidgets('On this device asks for access, then lists the files',
+      (tester) async {
+    final files = FakeLocalFiles();
+    final s = MusicSession(persist: false, localFiles: files);
+    await tester.pumpWidget(MaterialApp(
+        theme: ariaTheme(Brightness.dark), home: LocalFilesPage(s: s)));
+    await tester.pumpAndSettle();
+    expect(find.text('Allow access'), findsOneWidget);
+    expect(files.prompts, 0);
+    await tester.tap(find.text('Allow access'));
+    await tester.pumpAndSettle();
+    expect(files.prompts, 1);
+    expect(find.text('2 songs · 1 lossless'), findsOneWidget);
+    expect(find.text('Lossless Song'), findsOneWidget);
+    expect(s.catalog.lookup(flac.id), flac);
+    await tester.pumpWidget(const SizedBox());
+    s.dispose();
+  });
+}

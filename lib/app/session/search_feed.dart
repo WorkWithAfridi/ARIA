@@ -100,9 +100,7 @@ SearchLibraryMatches withoutProviderHits(
 }
 
 extension SearchFeedSession on MusicSession {
-  bool _playableForSearch(Song song) =>
-      (!repository.isOnline || song.isStream) &&
-      (!offline || downloaded.contains(song.id));
+  bool _playableForSearch(Song song) => isPlayable(song);
 
   /// Songs and collections from the listener's own library that match
   /// [query]: likes, downloads, playlist members, plays, local playlists,

@@ -79,6 +79,7 @@ class TrackThemeViewModel extends Cubit<TrackThemeState> {
 
   Future<Color?> _extractSeed(Song song) async {
     final url = song.artworkUrl;
+    if (url == null && !song.hasBundledArtwork) return null;
     final ImageProvider<Object> source = url == null
         ? AssetImage('assets/artwork/${song.artworkId}.png')
         : artworkImageProvider(sizedArtworkUrl(url, 96)!);

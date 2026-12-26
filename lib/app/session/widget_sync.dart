@@ -11,9 +11,7 @@ const _widgetUpNextLimit = 4;
 /// covers elapsed time) except as the resume point of a restored song.
 Map<String, Object?> widgetSnapshot(MusicSession s, {int? seedColor}) {
   final playback = s.playback.state;
-  bool playable(Song song) =>
-      (!s.repository.isOnline || song.isStream) &&
-      (!s.offline || s.downloaded.contains(song.id));
+  bool playable(Song song) => s.isPlayable(song);
   Map<String, Object?> song(Song value) => {
         'id': value.id,
         'title': value.title,

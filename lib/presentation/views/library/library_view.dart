@@ -329,6 +329,14 @@ class _LibraryPageState extends State<LibraryPage> {
                         icon: PhosphorAssetIcon.fromMaterialIcon(
                             Icons.offline_pin_outlined),
                         label: const Text('Offline library')),
+                    if (LocalLibraryViewModel.available &&
+                        s.repository.isOnline)
+                      TextButton.icon(
+                          onPressed: () =>
+                              openScreen(context, LocalFilesPage(s: s)),
+                          icon: PhosphorAssetIcon.fromMaterialIcon(
+                              Icons.phone_android),
+                          label: const Text('On this device')),
                   ]),
                   const SizedBox(height: 16),
                 ]);

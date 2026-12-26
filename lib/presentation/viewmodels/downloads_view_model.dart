@@ -230,7 +230,7 @@ class LocalPlaybackResolver implements RefreshablePlaybackResolver {
   @override
   Future<List<AudioSourceCandidate>> resolveFresh(
       Song song, List<AudioSourceCandidate> failedSources) async {
-    if (downloads.state.files.containsKey(song.id) || offline())
+    if (song.isLocal || downloads.state.files.containsKey(song.id) || offline())
       return resolve(song);
     final provider = remote;
     return provider is RefreshablePlaybackResolver
@@ -238,8 +238,27 @@ class LocalPlaybackResolver implements RefreshablePlaybackResolver {
         : provider.resolve(song);
   }
 
+  /// A file from the listener's library plays from its MediaStore URI,
+  /// the route downloads take (docs/AUDIO_HIFI.md H4a).
+  static AudioSourceCandidate localSource(Song song) {
+    final format = song.format ?? const AudioFormatInfo();
+    return AudioSourceCandidate(
+        uri: Uri.parse(song.localUri!),
+        container: '',
+        codec: format.codec,
+        bitrate: format.bitrate ?? 0,
+        sampleRate: format.sampleRate,
+        bitDepth: format.bitDepth,
+        localFile: true,
+        title: song.title,
+        artist: song.artist,
+        album: song.album,
+        artworkUrl: song.artworkUrl);
+  }
+
   @override
   Future<List<AudioSourceCandidate>> resolve(Song song) async {
+    if (song.isLocal) return [localSource(song)];
     final file = downloads.state.files[song.id];
     if (file != null) {
       if (await DownloadsViewModel._channel

@@ -323,7 +323,7 @@ class _PlayerCoverImageState extends State<_PlayerCoverImage> {
         : sizedArtworkUrl(artworkUrl, pixels);
     final ImageProvider<Object>? source = url != null
         ? artworkImageProvider(url)
-        : song.isStream
+        : !song.hasBundledArtwork
             ? null
             : AssetImage('assets/artwork/${song.artworkId}.png');
     final candidate = source == null

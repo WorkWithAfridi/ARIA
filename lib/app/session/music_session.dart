@@ -26,9 +26,13 @@ class MusicSession {
       UpdateInstaller? updateInstaller,
       ReleaseFeed? releaseFeed,
       DiscordPresence? discord,
+      LocalLibrarySource? localFiles,
       DateTime Function()? clock})
       : _clock = clock ?? DateTime.now {
     catalog = CatalogViewModel(repository);
+    localLibrary = LocalLibraryViewModel(
+        source: localFiles ?? const MethodChannelLocalLibrary(),
+        onTracks: catalog.register);
     homeChips = HomeChipViewModel(repository,
         clock: _clock, tasteSections: _tasteChipSections);
     search = SearchViewModel(
@@ -55,10 +59,7 @@ class MusicSession {
                 audioEngine),
         initialQueue: repository.isOnline ? [] : null,
         clock: _clock,
-        canPlay: (song) =>
-            (!repository.isOnline || song.isStream) &&
-            (!preferences.state.offline ||
-                downloads.state.completed.contains(song.id)));
+        canPlay: isPlayable);
     autoplay = AutoplayViewModel(
         repository: repository,
         playback: playback,
@@ -305,6 +306,8 @@ class MusicSession {
   Future<void> _initialize() async {
     if (persist) await restore();
     _scheduleUpdateCheck();
+    // Rescan only when access was given before; this never prompts.
+    if (!_closed && repository.isOnline) unawaited(localLibrary.refresh());
     if (persist &&
         repository.isOnline &&
         !IntroViewModel.wasCompleted(await SharedPreferences.getInstance()))
@@ -678,6 +681,9 @@ class MusicSession {
       libraryBrowse = LibraryBrowseViewModel();
   late final IntroViewModel intro;
   late final ExploreViewModel explore;
+
+  /// Library ▸ On this device (docs/AUDIO_HIFI.md H4a).
+  late final LocalLibraryViewModel localLibrary;
   final LyricsRepository _exploreLyrics = LyricsRepository();
   Song? _tasteSeed;
   Song? get tasteSeed => _tasteSeed;
@@ -873,21 +879,18 @@ class MusicSession {
   List<double> get customBands => equalizer.state.customBands;
   List<String> get recent => search.state.history;
   int get tab => navigation.state;
-  List<Song> get availableTracks => knownTracks
-      .where((s) =>
-          (!repository.isOnline || s.isStream) &&
-          (!offline || downloaded.contains(s.id)))
-      .toList();
-  List<Song> get recentTracks => resolveIds(recentlyPlayed)
-      .where((song) =>
-          (!repository.isOnline || song.isStream) &&
-          (!offline || downloaded.contains(song.id)))
-      .toList();
-  List<Song> get favoriteTracks => resolveIds(likes)
-      .where((song) =>
-          (!repository.isOnline || song.isStream) &&
-          (!offline || downloaded.contains(song.id)))
-      .toList()
+
+  /// Whether [song] can play now. Online sessions play streams and files on
+  /// this device; demo sessions play their bundled songs. Offline mode
+  /// leaves downloads and files on this device.
+  bool isPlayable(Song song) =>
+      (!repository.isOnline || song.isStream || song.isLocal) &&
+      (!offline || song.isLocal || downloaded.contains(song.id));
+
+  List<Song> get availableTracks => knownTracks.where(isPlayable).toList();
+  List<Song> get recentTracks =>
+      resolveIds(recentlyPlayed).where(isPlayable).toList();
+  List<Song> get favoriteTracks => resolveIds(likes).where(isPlayable).toList()
     ..sort((a, b) => (playCounts[b.id] ?? 0).compareTo(playCounts[a.id] ?? 0));
   bool get hasListeningTaste =>
       tasteSeed != null ||
@@ -940,7 +943,10 @@ class MusicSession {
       ..sort((a, b) => b.value.compareTo(a.value));
     for (final entry in played) {
       final song = catalog.lookup(entry.key);
-      if (song != null && (!repository.isOnline || song.isStream)) return song;
+      if (song != null &&
+          (!repository.isOnline || song.isStream || song.isLocal)) {
+        return song;
+      }
     }
     if (recentTracks.isNotEmpty) return recentTracks.first;
     if (favoriteTracks.isNotEmpty) return favoriteTracks.first;
@@ -1555,6 +1561,10 @@ class MusicSession {
       if (tasteSeed != null) tasteSeed!.id,
     };
     final streamed = knownTracks.where((s) => s.isStream).toList();
+    // Files on this device come back with a scan; keep only those in use.
+    final local = knownTracks
+        .where((s) => s.isLocal && referenced.contains(s.id))
+        .toList();
     final recentOthers = streamed
         .where((s) => !referenced.contains(s.id))
         .toList()
@@ -1563,9 +1573,11 @@ class MusicSession {
         .toList()
         .reversed;
     final keep = {...recentOthers.map((s) => s.id)};
-    return streamed
-        .where((s) => referenced.contains(s.id) || keep.contains(s.id))
-        .toList();
+    return [
+      ...streamed
+          .where((s) => referenced.contains(s.id) || keep.contains(s.id)),
+      ...local,
+    ];
   }
 
   Map<String, Object> get _payload => {
@@ -1800,6 +1812,7 @@ class MusicSession {
     await autoplay.close();
     await playback.close();
     await library.close();
+    await localLibrary.close();
     await downloads.close();
     await preferences.close();
     await equalizer.close();
