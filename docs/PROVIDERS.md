@@ -258,9 +258,8 @@ These follow ARIA Studio (`docs/design/DESIGN_SYSTEM.md`).
 
 ### 4.7 Platform flags
 
-New `Feature.providerChain` (the chain and Sources page). Each engine also gets its own flag:
-`Feature.newPipeEngine`, `Feature.pipedSource`, `Feature.catalogSources`. All start at
-**preview** (debug/profile only) for the platforms that can run them:
+`Feature.providerChain` turns on the chain and the Sources page. Each group of providers has
+its own flag. All start at **preview** (debug/profile only) on the platforms that can run them:
 
 | Flag | Android | Windows | macOS | iOS | Linux |
 | --- | --- | --- | --- | --- | --- |
@@ -268,6 +267,8 @@ New `Feature.providerChain` (the chain and Sources page). Each engine also gets 
 | `newPipeEngine` | preview | preview | preview | off (no K/N) | off |
 | `pipedSource` | preview | preview | preview | preview | off |
 | `catalogSources` | preview | preview | preview | preview | off |
+| `serverSources` | preview | preview | preview | preview | off |
+| `ytDlpEngine` | off | preview | preview | off | off |
 
 ## 5. Phases
 
@@ -285,7 +286,23 @@ New `Feature.providerChain` (the chain and Sources page). Each engine also gets 
 Order: P0 → P1 → P2 first; they fix the single-library risk, which is the failure we see in
 practice. P3 and P4 next. P5–P7 are extras.
 
-## 6. Risks and rules
+## 6. Status (December 2026)
+
+Every phase is built behind preview flags. What was built, how it was checked, and what is
+still open:
+
+| Phase | Built | Checked | Open |
+| --- | --- | --- | --- |
+| P0 | `lib/domain/playback/stream_providers.dart` (contract), `lib/app/playback/provider_chain.dart` (`ProviderChainResolver`, `ProviderHealth`), `ProvidersViewModel`, `MusicSession._setUpProviders`. Downloads and local files stay in `LocalPlaybackResolver` in front of the chain; downloads use a chain without catalog providers. The controller reports outcomes (`PlaybackOutcomeListener`) and retries up to the resolver's budget (2). | `test/provider_chain_test.dart`: order, cooldowns, hedging, timeouts, fresh resolution, pins, persistence, controller failover. Full suite: same 62 failures as `main`. | — |
+| P1 | `lib/presentation/views/settings/sources_view.dart`: Settings ▸ Music sources, settings dialog with Test, "Try another source" in the player sheet and the current song's track menu; `describeStream` names a non-primary provider. | `test/sources_view_test.dart` at phone and desktop sizes (screenshots in `build/ui-review`), screen-reader reordering, picker. | The quiet "Trying NewPipe…" status line from §4.6 is not built: a failover is silent, and a song that no source can play shows "This song isn't available from any source." |
+| P2 | `native/core/src/jvm/.../NewPipeEngine.kt` (NewPipeExtractor v0.27.2, OkHttp downloader); `resolve` takes `engine`; iOS answers `engine_unavailable`. | `:app:assembleDebug`, `native/desktop test installDist`; a live sidecar resolve returned 5 audio streams and the first answered a ranged GET with 206. About 3.8 MB of jars before R8 (extractor, Rhino, jsoup, protobuf-lite, nanojson). | Not yet played on an Android device with InnerTubeX turned off. The Kotlin/Native build (iOS) was not run here; its runtime only gained a `coreStreamEngine` stub. |
+| P3 | `PipedProvider`, `InvidiousProvider` (`local=true`), URL setup + Test. | Mock HTTP tests. | Not tried against a real self-hosted instance. |
+| P4 | `providers` block in `update.json` (`ReleaseInfo.disabledProviders`/`providerOrder`), applied from every update check and once per launch where there are no in-app updates; signed manifests only. CI reads the `UPDATE_PROVIDERS` repository variable. | Parse test; view-model test that the listener's order wins. | — |
+| P5 | `AudiusProvider` (`app_name=ARIA`, optional `AUDIUS_API_KEY`), `InternetArchiveProvider` (FLAC first), `JamendoProvider` (needs `JAMENDO_CLIENT_ID`), `ProviderMatchCache` (30-day hits, 1-day misses, persisted as `providerMatches`). | Mock tests, plus a live probe: Audius and Archive streams answered 206 with audio. The probe found re-uploads scoring as sure matches, so a catalog row must now credit the song's artist in its own artist field to be sure. | Internet Archive search matches item titles, so songs inside concert recordings (Live Music Archive) are rarely found. Jamendo is off until a client id is built in. |
+| P6 | `SubsonicProvider` (token auth, `format=raw`), `JellyfinProvider` (sign-in, static stream), as `owned` providers matched by title, artist and length. Passwords live under `aria.providerSecrets`, outside the `aria` blob and backups (plain preferences, not an encrypted store). | Mock tests, including that the password is never sent. | Browsing the server's own library (H6 in `AUDIO_HIFI.md`) is not built: the server is only a playback source for songs found elsewhere. |
+| P7 | `YtDlpProvider` (desktop, opt-in, `--dump-json -f bestaudio`). | Parse and failure tests with a fake process. | Plugin providers are not built (only on demand, after a security review). |
+
+## 7. Risks and rules
 
 - **Same upstream.** A second YouTube engine does not help when YouTube blocks the IP or
   account-gates everything. Only owned audio, self-hosted proxies and other catalogs help

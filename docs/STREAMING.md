@@ -17,7 +17,7 @@ The UI and feature ViewModels remain shared. Local metadata persistence makes li
 
 ## Android provider strategy
 
-Backup providers, failover across engines and a user-facing source switch are planned in `docs/PROVIDERS.md`.
+With `Feature.providerChain` (preview), playback resolves through `ProviderChainResolver`: InnerTubeX first, then NewPipeExtractor in the same core, a self-hosted Piped/Invidious instance, the built-in `youtube_explode_dart` path and opt-in catalogs, with per-provider health, failover after a player error and Settings ▸ Music sources (`docs/PROVIDERS.md`). The core's `resolve` takes an `engine` argument (`innertubex` by default, `newpipe`).
 
 Android search, home shelves, and stream resolution use the pinned InnerTubeX library through `aria/catalog`. The bridge uses its InnerTube client, remote player configuration and cipher services, BotGuard PO-token provider, content-aware client fallback, and client health feedback. Resolved direct audio streams and their required request headers are passed to ARIA's existing audio engine. Stream URLs stay transient in memory.
 

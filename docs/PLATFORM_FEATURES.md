@@ -119,9 +119,25 @@ local IPC, and the browser can't reach it.
 Library ▸ On this device lists the music files MediaStore knows (FLAC, ALAC,
 WAV, MP3, AAC, Opus) and plays them from their `content://` URI through the
 downloads route. It asks for `READ_MEDIA_AUDIO` only from that page. It is
-the only Android flag at `preview`; `platform_features_test.dart` lists it in
-`_androidPreview`. With `localFolders` the library comes from folders the
+at `preview` on Android with the stream provider flags below;
+`platform_features_test.dart` lists them in `_androidPreview`. With `localFolders` the library comes from folders the
 listener picks instead, scanned in Dart (docs/AUDIO_HIFI.md §4.8).
+
+## Stream providers (docs/PROVIDERS.md)
+
+| Flag | Android | iOS | Windows | macOS | Linux | Web |
+| --- | --- | --- | --- | --- | --- | --- |
+| `providerChain` | preview | preview | preview | preview | — | — |
+| `newPipeEngine` | preview | — | preview | preview | — | — |
+| `pipedSource` | preview | preview | preview | preview | — | — |
+| `catalogSources` | preview | preview | preview | preview | — | — |
+| `serverSources` | preview | preview | preview | preview | — | — |
+| `ytDlpEngine` | — | — | preview | preview | — | — |
+
+With `providerChain` every song resolves through an ordered chain of providers with health,
+failover and Settings ▸ Music sources. The other flags add providers to the chain. NewPipe
+needs the JVM, so iOS has none. `platform_features_test.dart` pins these sets
+(`_providerPreview`).
 
 ## Playlist import (docs/TASTE_ENGINE.md)
 
