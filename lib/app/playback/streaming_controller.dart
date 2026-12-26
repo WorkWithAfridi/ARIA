@@ -85,7 +85,7 @@ class StreamingPlaybackController {
       final cached = _prefetched[track.id];
       final sources = cached != null && _fresh(cached.sources, cached.at)
           ? cached.sources
-          : await resolver.resolve(track).timeout(const Duration(seconds: 17));
+          : await _resolveAhead(track).timeout(const Duration(seconds: 17));
       if (_closed || token != _prepareToken || sources.isEmpty) return;
       _prefetched
         ..removeWhere((id, _) => id != track.id)
@@ -102,6 +102,21 @@ class StreamingPlaybackController {
     } catch (_) {
       if (token == _prepareToken) _nextTrack = null;
     }
+  }
+
+  PlaybackOutcomeListener? get _outcomes {
+    final provider = resolver;
+    return provider is PlaybackOutcomeListener
+        ? provider as PlaybackOutcomeListener
+        : null;
+  }
+
+  /// Resolution for a song that is not playing yet: no hedged requests.
+  Future<List<AudioSourceCandidate>> _resolveAhead(Song track) {
+    final provider = resolver;
+    return provider is BackgroundPlaybackResolver
+        ? provider.resolveInBackground(track)
+        : provider.resolve(track);
   }
 
   Future<void> _clearQueuedNext() async {
@@ -131,7 +146,8 @@ class StreamingPlaybackController {
     _nextSources = const [];
     _position = Duration.zero;
     _duration = null;
-    _retried = false;
+    _retries = 0;
+    _reported = false;
     _error = null;
     _status = PlaybackStatus.playing;
     _transitions.add(track);
@@ -152,7 +168,11 @@ class StreamingPlaybackController {
   Duration _position = Duration.zero;
   Duration? _duration;
   String? _error;
-  bool _retried = false;
+  /// Fresh resolutions asked for since the current track started.
+  int _retries = 0;
+
+  /// The resolver heard that the current track started playing.
+  bool _reported = false;
   bool _closed = false;
   Timer? _deadline;
   Timer? _seekTimer;
@@ -183,7 +203,8 @@ class StreamingPlaybackController {
     _seekTimer = null;
     _pendingSeek = null;
     _bufferingAfterSeek = false;
-    _retried = false;
+    _retries = 0;
+    _reported = false;
     _sources = const [];
     _track = track;
     _position = startAt;
@@ -213,6 +234,7 @@ class StreamingPlaybackController {
     _error = null;
     _emit();
 
+    var resolved = false;
     try {
       final transport = engine;
       if (transport is TransitionAudioEngine) {
@@ -230,6 +252,7 @@ class StreamingPlaybackController {
       if (_closed || generation != _generation) return;
       if (sources.isEmpty) throw StateError('No playable audio source.');
       _sources = sources;
+      resolved = true;
       _status = PlaybackStatus.buffering;
       _emit();
       final player = engine;
@@ -241,7 +264,7 @@ class StreamingPlaybackController {
       }
     } catch (error) {
       if (_closed || generation != _generation) return;
-      _recover(sanitizeError(error));
+      _recover(sanitizeError(error), report: resolved);
     }
   }
 
@@ -267,6 +290,13 @@ class StreamingPlaybackController {
       _seekTimer = null;
     }
     _status = snapshot.status;
+    if (snapshot.status == PlaybackStatus.playing && !_reported) {
+      _reported = true;
+      final listener = _outcomes, track = _track;
+      if (listener != null && track != null && _sources.isNotEmpty) {
+        listener.playbackSucceeded(track, _sources.first);
+      }
+    }
     _position = _pendingSeek ?? snapshot.position;
     _duration = snapshot.duration;
     if (snapshot.status == PlaybackStatus.playing ||
@@ -281,12 +311,19 @@ class StreamingPlaybackController {
     _emit();
   }
 
-  void _recover(String reason) {
+  /// [report] is false when resolving failed before any source reached the
+  /// player; the resolver already knows about that.
+  void _recover(String reason, {bool report = true}) {
     final track = _track;
     // The resolver already checks multiple profiles. Refresh only after a URL
     // reached the player and subsequently failed.
-    if (!_retried && track != null && _sources.isNotEmpty) {
-      _retried = true;
+    final listener = _outcomes;
+    if (report && track != null && _sources.isNotEmpty) {
+      listener?.playbackFailed(track, _sources.first, reason);
+    }
+    final budget = listener?.playbackRetries ?? 1;
+    if (_retries < budget && track != null && _sources.isNotEmpty) {
+      _retries++;
       if (_deadline == null) _beginDeadline();
       unawaited(_start(track, refreshing: true));
       return;

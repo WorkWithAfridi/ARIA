@@ -3,7 +3,19 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:aria/main.dart';
 
 /// Android features at `preview`: on in debug and profile builds only.
-const _androidPreview = {Feature.localLibrary};
+const _androidPreview = {
+  Feature.localLibrary,
+  ..._providerPreview,
+  Feature.newPipeEngine
+};
+
+/// Stream providers (docs/PROVIDERS.md): preview where the shared core runs.
+const _providerPreview = {
+  Feature.providerChain,
+  Feature.pipedSource,
+  Feature.catalogSources,
+  Feature.serverSources,
+};
 
 /// Each platform's shipped feature set, frozen. Changing one is a product
 /// decision: edit the table in `lib/core/platform/features.dart` and this
@@ -134,6 +146,34 @@ void main() {
         {..._shipped[TargetPlatform.android]!, ..._androidPreview});
   });
 
+  test('stream providers are a preview where the core runs', () {
+    const core = {
+      TargetPlatform.android,
+      TargetPlatform.iOS,
+      TargetPlatform.windows,
+      TargetPlatform.macOS,
+    };
+    for (final platform in TargetPlatform.values) {
+      final preview = Features.resolve(platform, preview: true);
+      final release = Features.resolve(platform, preview: false);
+      for (final feature in _providerPreview) {
+        expect(preview.has(feature), core.contains(platform),
+            reason: '${feature.name} on ${platform.name}');
+        expect(release.has(feature), isFalse,
+            reason: '${feature.name} on ${platform.name}');
+      }
+      // NewPipe needs the JVM; yt-dlp needs a desktop.
+      expect(preview.has(Feature.newPipeEngine),
+          core.contains(platform) && platform != TargetPlatform.iOS,
+          reason: platform.name);
+      expect(
+          preview.has(Feature.ytDlpEngine),
+          platform == TargetPlatform.windows ||
+              platform == TargetPlatform.macOS,
+          reason: platform.name);
+    }
+  });
+
   test('local files are an Android and Windows preview only', () {
     for (final platform in TargetPlatform.values) {
       final features = Features.resolve(platform, preview: true);
@@ -213,7 +253,7 @@ void main() {
 
   test('iOS ships the shared core, libmpv and Now Playing (docs/IOS.md)', () {
     expect(Features.resolve(TargetPlatform.iOS, preview: true).enabled,
-        _iosShipped);
+        {..._iosShipped, ..._providerPreview});
     expect(Features.resolve(TargetPlatform.iOS, preview: false).enabled,
         _iosShipped);
   });
@@ -222,8 +262,12 @@ void main() {
       () {
     final release = Features.resolve(TargetPlatform.macOS, preview: false);
     expect(release.enabled, _shipped[TargetPlatform.macOS]);
-    expect(Features.resolve(TargetPlatform.macOS, preview: true).enabled,
-        release.enabled);
+    expect(Features.resolve(TargetPlatform.macOS, preview: true).enabled, {
+      ...release.enabled,
+      ..._providerPreview,
+      Feature.newPipeEngine,
+      Feature.ytDlpEngine,
+    });
   });
 
   test('Discord presence ships on desktop only (docs/DISCORD_PRESENCE.md)', () {

@@ -21,6 +21,9 @@ class AudioSourceCandidate {
     this.sampleRate,
     this.bitDepth,
     this.localFile = false,
+    this.providerId,
+    this.providerLabel,
+    this.matchScore,
   });
 
   final Uri uri;
@@ -45,6 +48,40 @@ class AudioSourceCandidate {
 
   /// A file from the listener's own library, not a download or a stream.
   final bool localFile;
+
+  /// The stream provider that found this source (docs/PROVIDERS.md), and its
+  /// name for the stream readout. Null for downloads and local files.
+  final String? providerId, providerLabel;
+
+  /// How sure a catalog provider is that this is the same recording (0..1).
+  /// Null when the provider plays the song by its own id.
+  final double? matchScore;
+
+  /// The same source, tagged with the provider that found it.
+  AudioSourceCandidate withProvider(String id, String label,
+          {double? matchScore}) =>
+      AudioSourceCandidate(
+          uri: uri,
+          container: container,
+          codec: codec,
+          bitrate: bitrate,
+          headers: headers,
+          expiresAt: expiresAt,
+          clientName: clientName,
+          profileId: profileId,
+          videoId: videoId,
+          explicit: explicit,
+          title: title,
+          artist: artist,
+          album: album,
+          artworkUrl: artworkUrl,
+          loudnessDb: loudnessDb,
+          sampleRate: sampleRate,
+          bitDepth: bitDepth,
+          localFile: localFile,
+          providerId: id,
+          providerLabel: label,
+          matchScore: matchScore ?? this.matchScore);
 }
 
 enum PlaybackStatus { idle, loading, buffering, playing, paused, ended, error }
@@ -495,6 +532,9 @@ String describeStream(AudioSourceCandidate source) {
       'On this device'
     else if (source.uri.scheme == 'file' || source.uri.scheme == 'content')
       'Downloaded',
+    // The primary provider goes unnamed; any other says where it plays from.
+    if (source.providerLabel != null && source.providerId != 'innertubex')
+      source.providerLabel!,
   ];
   return parts.where((part) => part.isNotEmpty).join(' · ');
 }

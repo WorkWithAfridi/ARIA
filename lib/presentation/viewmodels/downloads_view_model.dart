@@ -222,7 +222,11 @@ class DownloadsViewModel extends Cubit<DownloadsState> {
 
 typedef DownloadsCubit = DownloadsViewModel;
 
-class LocalPlaybackResolver implements RefreshablePlaybackResolver {
+class LocalPlaybackResolver
+    implements
+        RefreshablePlaybackResolver,
+        BackgroundPlaybackResolver,
+        PlaybackOutcomeListener {
   LocalPlaybackResolver(this.remote, this.downloads, this.offline,
       {this.localTags});
 
@@ -241,6 +245,36 @@ class LocalPlaybackResolver implements RefreshablePlaybackResolver {
         ? provider.resolveFresh(song, failedSources)
         : provider.resolve(song);
   }
+
+  PlaybackOutcomeListener? get _outcomes {
+    final provider = remote;
+    return provider is PlaybackOutcomeListener
+        ? provider as PlaybackOutcomeListener
+        : null;
+  }
+
+  @override
+  Future<List<AudioSourceCandidate>> resolveInBackground(Song song) {
+    final provider = remote;
+    if (song.isLocal ||
+        downloads.state.files.containsKey(song.id) ||
+        offline() ||
+        provider is! BackgroundPlaybackResolver) {
+      return resolve(song);
+    }
+    return provider.resolveInBackground(song);
+  }
+
+  @override
+  void playbackSucceeded(Song song, AudioSourceCandidate source) =>
+      _outcomes?.playbackSucceeded(song, source);
+
+  @override
+  void playbackFailed(Song song, AudioSourceCandidate source, String reason) =>
+      _outcomes?.playbackFailed(song, source, reason);
+
+  @override
+  int get playbackRetries => _outcomes?.playbackRetries ?? 1;
 
   /// A file from the listener's library plays from its MediaStore URI,
   /// the route downloads take (docs/AUDIO_HIFI.md H4a).

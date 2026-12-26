@@ -330,19 +330,36 @@ class YoutubeMusicRepository
 
   @override
   Future<List<AudioSourceCandidate>> resolveFresh(
-      Song song, List<AudioSourceCandidate> failedSources) async {
-    if (CatalogPlatform.available) {
-      final sources = await CatalogPlatform.resolve(
-        song,
-        failedSources.map((source) => source.uri).toSet(),
-        await _highQualityNow(),
-      );
-      if (sources.isEmpty) {
-        throw const _PlaybackUnavailable(
-            'This track can’t be played right now. Try again later.');
-      }
-      return sources;
+          Song song, List<AudioSourceCandidate> failedSources) =>
+      CatalogPlatform.available
+          ? resolveWithCore(song, failedSources)
+          : resolveBuiltIn(song, failedSources);
+
+  /// Resolves through the shared Kotlin core with one of its extraction
+  /// [engine]s: `innertubex` (the default) or `newpipe` (docs/PROVIDERS.md).
+  Future<List<AudioSourceCandidate>> resolveWithCore(
+      Song song, List<AudioSourceCandidate> failedSources,
+      {String engine = 'innertubex'}) async {
+    final sources = await CatalogPlatform.resolve(
+      song,
+      failedSources.map((source) => source.uri).toSet(),
+      await _highQualityNow(),
+      engine: engine,
+    );
+    if (sources.isEmpty) {
+      throw const _PlaybackUnavailable(
+          'This track can’t be played right now. Try again later.');
     }
+    return sources;
+  }
+
+  /// Whether [Feature.audioQuality]'s current mode asks for high quality.
+  Future<bool> highQualityNow() => _highQualityNow();
+
+  /// Resolves with the built-in Dart extractor (youtube_explode_dart): the
+  /// last in-process fallback, and the only path without the Kotlin core.
+  Future<List<AudioSourceCandidate>> resolveBuiltIn(
+      Song song, List<AudioSourceCandidate> failedSources) async {
     final id = song.videoId;
     if (id == null) {
       throw const _PlaybackUnavailable('This track can’t be played right now.');

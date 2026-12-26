@@ -36,6 +36,7 @@ class MusicSession {
                 ? FolderLocalLibrary()
                 : const MethodChannelLocalLibrary()),
         onTracks: catalog.register);
+    _setUpProviders();
     homeChips = HomeChipViewModel(repository,
         clock: _clock, tasteSections: _tasteChipSections);
     search = SearchViewModel(
@@ -58,7 +59,9 @@ class MusicSession {
             ? null
             : StreamingPlaybackController(
                 LocalPlaybackResolver(
-                    repository as PlaybackResolver, downloads, () => offline,
+                    providerChain ?? repository as PlaybackResolver,
+                    downloads,
+                    () => offline,
                     localTags: localLibrary.tagsFor),
                 audioEngine),
         initialQueue: repository.isOnline ? [] : null,
@@ -162,6 +165,7 @@ class MusicSession {
             .distinct(),
         catalog.stream,
         explore.stream,
+        providers.stream,
         if (updates != null)
           updates!.stream
               .map((v) => (v.autoCheck, v.lastCheckAt, v.skipped))
@@ -688,6 +692,81 @@ class MusicSession {
 
   /// Library ▸ On this device (docs/AUDIO_HIFI.md H4a).
   late final LocalLibraryViewModel localLibrary;
+
+  /// The listener's music sources (docs/PROVIDERS.md). Empty when this build
+  /// resolves through the repository alone (demo, or no provider chain).
+  late final ProvidersViewModel providers;
+
+  /// Resolves through every enabled provider, with failover. Null without
+  /// [Feature.providerChain] or a live YouTube repository.
+  ProviderChainResolver? providerChain;
+
+  /// The same chain for downloads: no catalog providers, which may find a
+  /// different recording.
+  ProviderChainResolver? _downloadChain;
+  final ProviderMatchCache matchCache = ProviderMatchCache();
+
+  void _setUpProviders() {
+    final youtube = repository;
+    final chain = youtube is YoutubeMusicRepository &&
+        Features.current.has(Feature.providerChain);
+    providers = ProvidersViewModel(
+        chain
+            ? [
+                SubsonicProvider(matchCache),
+                JellyfinProvider(matchCache),
+                InnerTubeProvider(youtube),
+                NewPipeProvider(youtube),
+                PipedProvider(),
+                InvidiousProvider(),
+                YtDlpProvider(),
+                BuiltInYoutubeProvider(youtube),
+                AudiusProvider(matchCache),
+                InternetArchiveProvider(matchCache),
+                JamendoProvider(matchCache),
+              ]
+            : const [],
+        clock: _clock,
+        secrets: persist ? const ProviderSecretStore() : null);
+    if (!chain) return;
+    providerChain =
+        ProviderChainResolver(providers.orderFor, health: providers.health);
+    _downloadChain = ProviderChainResolver(providers.orderFor,
+        health: providers.health,
+        kinds: const [ProviderKind.owned, ProviderKind.youtube]);
+  }
+
+  /// Other providers that might play [song], for "Try another source":
+  /// each with its match when it searches its own catalog.
+  Future<List<({StreamProvider provider, ProviderMatch? match})>>
+      sourceAlternatives(Song song) async {
+    final current = playback.activeSource?.providerId;
+    final rows = <({StreamProvider provider, ProviderMatch? match})>[];
+    for (final provider in providers.orderFor(song)) {
+      if (provider.id == current || !provider.handles(song)) continue;
+      if (provider is MatchingStreamProvider) {
+        try {
+          final match = await provider
+              .match(song)
+              .timeout(const Duration(seconds: 8));
+          if (match != null) rows.add((provider: provider, match: match));
+        } catch (_) {}
+      } else {
+        rows.add((provider: provider, match: null));
+      }
+    }
+    return rows;
+  }
+
+  /// Plays the current song again from [providerId], where it was. With
+  /// [always] the song keeps using that provider.
+  void playFromSource(Song song, String providerId, {bool always = false}) {
+    final chain = providerChain;
+    if (chain == null) return;
+    chain.preferOnce(song.id, providerId, allowUnsure: true);
+    if (always) providers.pin(song.id, providerId);
+    playback.restartCurrent();
+  }
   final LyricsRepository _exploreLyrics = LyricsRepository();
   Song? _tasteSeed;
   Song? get tasteSeed => _tasteSeed;
@@ -1489,7 +1568,10 @@ class MusicSession {
     catalog.register([song]);
     unawaited(downloads.toggle(
         song,
-        repository is PlaybackResolver ? repository as PlaybackResolver : null,
+        _downloadChain ??
+            (repository is PlaybackResolver
+                ? repository as PlaybackResolver
+                : null),
         wifiOnly));
   }
 
@@ -1673,6 +1755,8 @@ class MusicSession {
         'repeat': repeat,
         ...playback.persistedQueue,
         ...explore.persisted,
+        ...providers.persisted,
+        'providerMatches': matchCache.toJson(),
         if (_lastBackupAt != null)
           'lastBackupAt': _lastBackupAt!.millisecondsSinceEpoch,
       };
@@ -1706,6 +1790,8 @@ class MusicSession {
       ];
       catalog.register(_extraSeeds);
       _exploreHintPending = data['exploreHint'] == true;
+      await providers.restore(data);
+      matchCache.restore(data['providerMatches']);
       final savedUpdates = data['updates'];
       if (savedUpdates is Map) {
         updates?.restore(Map<String, dynamic>.from(savedUpdates));
@@ -1828,6 +1914,7 @@ class MusicSession {
     await intro.close();
     await explore.close();
     await updates?.close();
+    await providers.close();
     await homeChips.close();
     await catalog.close();
     final engine = _engine;

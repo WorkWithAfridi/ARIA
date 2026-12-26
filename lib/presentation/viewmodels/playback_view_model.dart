@@ -642,6 +642,17 @@ class PlaybackViewModel extends Cubit<PlaybackState> {
     if (value) _checkQueueLow();
   }
 
+  /// Starts the current song again where it is, resolving its source anew
+  /// ("Try another source", docs/PROVIDERS.md).
+  void restartCurrent() {
+    final streaming = _streaming;
+    if (streaming == null) return;
+    // Same song, same listen: no history entry and no skip signal.
+    emit(state.copyWith(busy: true, error: false));
+    unawaited(streaming.play(state.current,
+        startAt: Duration(seconds: state.error ? 0 : state.position)));
+  }
+
   void toggle() {
     if (_streaming != null) {
       if (state.error || _streaming.current.track?.id != state.current.id) {

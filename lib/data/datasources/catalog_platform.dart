@@ -258,12 +258,14 @@ class CatalogPlatform {
   static Future<List<AudioSourceCandidate>> resolve(
     Song song,
     Set<Uri> failed,
-    bool highQuality,
-  ) async {
+    bool highQuality, {
+    String engine = 'innertubex',
+  }) async {
     if (!available || song.videoId == null) return const [];
     try {
       final rows = await _channel.invokeListMethod<Object?>('resolve', {
         'videoId': song.videoId,
+        if (engine != 'innertubex') 'engine': engine,
         'highQuality': highQuality,
         'explicit': song.explicit,
         'failedUrls': failed.map((uri) => uri.toString()).toList(),

@@ -174,6 +174,27 @@ enum Feature {
   /// Dart with the shared tag reader and indexed in `aria.library.json`,
   /// instead of Android's MediaStore (docs/AUDIO_HIFI.md H4b).
   localFolders,
+
+  /// Stream resolution through a chain of providers with health, failover
+  /// and the Settings ▸ Sources page (docs/PROVIDERS.md P0/P1).
+  providerChain,
+
+  /// NewPipeExtractor as a second YouTube engine in the JVM/Android core
+  /// (docs/PROVIDERS.md P2). Kotlin/Native (iOS) cannot run it.
+  newPipeEngine,
+
+  /// A self-hosted Piped or Invidious instance as a source (P3).
+  pipedSource,
+
+  /// Free catalogs matched by title, artist and duration: Audius, the
+  /// Internet Archive, Jamendo (P5).
+  catalogSources,
+
+  /// The listener's own Subsonic/OpenSubsonic or Jellyfin server (P6).
+  serverSources,
+
+  /// yt-dlp from the listener's PATH as an opt-in engine (desktop, P7).
+  ytDlpEngine,
 }
 
 /// How far a feature has rolled out on one platform.
@@ -394,6 +415,27 @@ const _featureTable = <Feature, Map<TargetPlatform, FeatureStage>>{
   Feature.localFolders: {
     TargetPlatform.windows: FeatureStage.preview,
   },
+  // Stream providers (docs/PROVIDERS.md): preview where the core runs.
+  Feature.providerChain: _providerPlatforms,
+  Feature.newPipeEngine: {
+    TargetPlatform.android: FeatureStage.preview,
+    TargetPlatform.windows: FeatureStage.preview,
+    TargetPlatform.macOS: FeatureStage.preview,
+  },
+  Feature.pipedSource: _providerPlatforms,
+  Feature.catalogSources: _providerPlatforms,
+  Feature.serverSources: _providerPlatforms,
+  Feature.ytDlpEngine: {
+    TargetPlatform.windows: FeatureStage.preview,
+    TargetPlatform.macOS: FeatureStage.preview,
+  },
+};
+
+const _providerPlatforms = <TargetPlatform, FeatureStage>{
+  TargetPlatform.android: FeatureStage.preview,
+  TargetPlatform.iOS: FeatureStage.preview,
+  TargetPlatform.windows: FeatureStage.preview,
+  TargetPlatform.macOS: FeatureStage.preview,
 };
 
 /// The resolved features for one platform. Immutable.
