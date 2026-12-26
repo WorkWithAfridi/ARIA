@@ -1,13 +1,15 @@
 # TV: Android TV / Google TV port and the focus UI system
 
-Status: **T0–T7 built, device checks pending** (2026-12-26). Built: the
+Status: **T0–T7 built; `tvInterface` and `tvInput` stable** (2026-12-26). Built: the
 form factor and flags, device detection, the TV APK, the focus system, the
 TV shell and every screen (Home, Search, Library, collections, the player
 with lyrics and the ambient view, Explore, Settings, the equalizer,
 onboarding), voice search, the release workflow's TV APK and bundle, the
 screensaver and "Send from phone". All of it is checked by widget tests
-and an APK inspection. Not yet: any run on a TV or the Google TV emulator,
-so `tvInterface` and `tvInput` stay at `preview`. Phases T0–T7 below; what
+and an APK inspection, and run on the Google TV emulator (API 36, x86_64).
+`tvInterface` and `tvInput` were promoted to `stable` on 2026-12-26 at the
+owner's request, before a real TV was checked, so release builds show the
+TV interface. Real-device checks are still listed in §10. Phases T0–T7 below; what
 was built and checked is in §10.
 
 ARIA on a television: a 10-foot interface driven only by a remote (D-pad,
@@ -668,8 +670,9 @@ Record each device check with date, device, Android version, APK
   what works. Expected gaps: voice search (Fire OS routes the mic to
   Alexa, so the button may find no recognizer and does nothing) and the
   Google TV Now Playing card.
-- Promoting `tvInterface` and `tvInput` to `stable` after the device
-  matrix (§8) passes.
+- `tvInterface` and `tvInput` are `stable` (2026-12-26) ahead of the
+  device matrix (§8); if a TV check fails, fix forward or set the flag
+  back to `preview`.
 
 ## Sources
 

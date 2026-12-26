@@ -152,8 +152,8 @@ The web gets only `webmAudio`.
 | `catalogSources` | stable | stable | stable | stable | stable | — |  |
 | `serverSources` | stable | stable | stable | stable | stable | — |  |
 | `ytDlpEngine` | — | — | — | stable | stable | — | yt-dlp is a desktop executable. |
-| `tvInterface` | preview | preview | — | — | — | — | Android TV (docs/TV.md). iOS and desktop have no TV build. |
-| `tvInput` | — | preview | — | — | — | — | The Android TV form factor only (docs/TV.md); phones, tablets and desktop use touch or a pointer. |
+| `tvInterface` | stable | stable | — | — | — | — | Android TV (docs/TV.md). iOS and desktop have no TV build. |
+| `tvInput` | — | stable | — | — | — | — | The Android TV form factor only (docs/TV.md); phones, tablets and desktop use touch or a pointer. |
 <!-- feature-matrix:end -->
 
 ## Windows rollout

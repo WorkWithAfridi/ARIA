@@ -36,6 +36,7 @@ const _shipped = <TargetPlatform, Set<Feature>>{
     Feature.localLibrary,
     ..._providers,
     Feature.newPipeEngine,
+    Feature.tvInterface,
   },
   TargetPlatform.windows: {
     Feature.discordPresence,
@@ -175,15 +176,18 @@ void main() {
     test('ships the Android set without phone-only features', () {
       final tv = Features.resolve(TargetPlatform.android,
           preview: false, formFactor: FormFactor.tv);
-      expect(tv.enabled, _shipped[TargetPlatform.android]!.difference(tvOff));
+      expect(
+          tv.enabled,
+          _shipped[TargetPlatform.android]!.difference(tvOff)
+            ..add(Feature.tvInput));
       expect(tv.formFactor, FormFactor.tv);
     });
 
-    test('the shell and the focus system wait in preview', () {
+    test('the shell and the focus system ship', () {
       final tv = Features.resolve(TargetPlatform.android,
-          preview: true, formFactor: FormFactor.tv);
+          preview: false, formFactor: FormFactor.tv);
       final handset =
-          Features.resolve(TargetPlatform.android, preview: true);
+          Features.resolve(TargetPlatform.android, preview: false);
       expect(tv.has(Feature.tvInterface), isTrue);
       expect(tv.has(Feature.tvInput), isTrue);
       // A phone can show the TV shell (Interface setting) but keeps touch.
@@ -206,10 +210,7 @@ void main() {
   // Ports that are built and wait for a device check (docs/PLATFORM_FEATURES.md,
   // "Keeping the platforms in sync"). Promote them to stable and remove them
   // here once checked on a Mac or an iPhone.
-  const awaitingDeviceCheck = <TargetPlatform, Set<Feature>>{
-    // docs/TV.md: the TV shell waits for T0-T7.
-    TargetPlatform.android: {Feature.tvInterface},
-  };
+  const awaitingDeviceCheck = <TargetPlatform, Set<Feature>>{};
 
   test('only listed ports wait in preview', () {
     for (final platform in TargetPlatform.values) {

@@ -501,14 +501,14 @@ const _featureTable = <Feature, Map<TargetPlatform, FeatureStage>>{
   // TV (docs/TV.md): the shell ships in every Android build, so the
   // Interface setting can ask for it anywhere.
   Feature.tvInterface: {
-    TargetPlatform.android: FeatureStage.preview,
+    TargetPlatform.android: FeatureStage.stable,
   },
 };
 
 /// The TV form factor on Android (docs/TV.md §5.2), applied over the Android
 /// row: the remote focus system, and no phone-only features.
 const _tvTable = <Feature, FeatureStage>{
-  Feature.tvInput: FeatureStage.preview,
+  Feature.tvInput: FeatureStage.stable,
   // No widgets on TV launchers.
   Feature.homeWidgets: FeatureStage.off,
   // 8 GB of storage and no notification shade on most TVs.
