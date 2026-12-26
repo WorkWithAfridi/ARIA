@@ -21,7 +21,8 @@
         android:allowBackup="true"
         android:fullBackupContent="@xml/backup_rules"
         android:dataExtractionRules="@xml/data_extraction_rules"
-        android:icon="@mipmap/ic_launcher">
+        android:icon="@mipmap/ic_launcher"
+        android:banner="@drawable/banner_tv">
         <service android:name=".AriaDownloadService" android:exported="false" android:foregroundServiceType="dataSync" />
         <service
             android:name="com.workwithafridi.aria.provider.PoTokenService"

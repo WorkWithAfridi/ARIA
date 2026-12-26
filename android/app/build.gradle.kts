@@ -93,6 +93,16 @@ android {
     }
 }
 
+// The TV APK (docs/TV.md D2): `flutter build apk --dart-define=ARIA_BUILD=tv
+// --android-project-arg=aria.tv=true`. No product flavors, so every other
+// build command stays as it is; the property only adds the TV manifest overlay.
+val tvBuild = providers.gradleProperty("aria.tv").orNull == "true"
+androidComponents {
+    onVariants { variant ->
+        if (tvBuild) variant.sources.manifests.addStaticManifestFile("src/tv/AndroidManifest.xml")
+    }
+}
+
 kotlin {
     compilerOptions {
         jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17
