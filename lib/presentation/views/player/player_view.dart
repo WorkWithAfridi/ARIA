@@ -752,7 +752,9 @@ class LyricsPanel extends StatefulWidget {
 }
 
 class _LyricsPanelState extends State<LyricsPanel> {
-  bool _timing = false;
+  /// The version the timing bar is open for. Another song closes it, and
+  /// that song starts from its own offset (in sync unless it was shifted).
+  String? _timingKey;
 
   @override
   Widget build(BuildContext context) => FutureBuilder<TrackLyrics?>(
@@ -810,28 +812,29 @@ class _LyricsPanelState extends State<LyricsPanel> {
             builder: (context, timing) {
               final key = s.lyricsTimingKey(s.current);
               final offset = timing.offsetFor(key);
+              final open = _timingKey == key;
               return Column(children: [
                 Expanded(
                     child: _SyncedLyricsList(
                         lines: data.lines,
                         active: activeLyricLine(data.lines, positionMs,
                             offsetMs: offset),
-                        onTapLine: _timing
+                        onTapLine: open
                             ? (index) => s.lyricsTiming.syncTo(key,
                                 data.lines[index].at, s.positionMilliseconds)
                             : null)),
-                if (_timing)
+                if (open)
                   LyricsTimingBar(
                       key: const ValueKey('lyrics-timing-bar'),
                       s: s,
                       timingKey: key,
-                      onDone: () => setState(() => _timing = false))
+                      onDone: () => setState(() => _timingKey = null))
                 else
                   Padding(
                       padding: const EdgeInsets.only(bottom: Space.s8),
                       child: TextButton.icon(
                           key: const ValueKey('lyrics-timing'),
-                          onPressed: () => setState(() => _timing = true),
+                          onPressed: () => setState(() => _timingKey = key),
                           icon: const PhosphorAssetIcon(name: 'clock', size: 18),
                           label: Text(offset == 0
                               ? 'Timing'
@@ -841,21 +844,14 @@ class _LyricsPanelState extends State<LyricsPanel> {
       });
 }
 
-/// Shifts the playing song's lyrics: nudges, reset, and tap-to-sync while
-/// it is open (docs/LYRICS.md).
+/// Shifts the playing song's lyrics, and only that song's: nudges, reset,
+/// and tap-to-sync while it is open (docs/LYRICS.md).
 class LyricsTimingBar extends StatelessWidget {
   const LyricsTimingBar(
-      {super.key,
-      required this.s,
-      required this.timingKey,
-      this.onDone,
-      this.tapHint = true});
+      {super.key, required this.s, required this.timingKey, this.onDone});
   final MusicSession s;
   final String timingKey;
   final VoidCallback? onDone;
-
-  /// Whether the lyrics beside the bar take a tap to sync.
-  final bool tapHint;
 
   @override
   Widget build(BuildContext context) {
@@ -864,15 +860,10 @@ class LyricsTimingBar extends StatelessWidget {
     return BlocBuilder<LyricsTimingViewModel, LyricsTimingState>(
         bloc: s.lyricsTiming,
         builder: (context, timing) {
-          final own = timing.songOffset(timingKey);
-          final hints = [
-            if (tapHint) 'Tap the line you hear to sync it.',
-            if (timing.global != 0)
-              'All songs also shift ${describeLyricsOffset(timing.global, subject: '').trim()}.',
-          ];
+          final own = timing.offsetFor(timingKey);
           return Padding(
-              padding: EdgeInsets.fromLTRB(tapHint ? Space.s16 : 0, Space.s8,
-                  tapHint ? Space.s16 : 0, Space.s12),
+              padding: const EdgeInsets.fromLTRB(
+                  Space.s16, Space.s8, Space.s16, Space.s12),
               child: Column(mainAxisSize: MainAxisSize.min, children: [
                 Row(children: [
                   Expanded(
@@ -891,13 +882,11 @@ class LyricsTimingBar extends StatelessWidget {
                 const SizedBox(height: Space.s8),
                 LyricsNudgeRow(
                     onNudge: (step) => s.lyricsTiming.nudge(timingKey, step)),
-                if (hints.isNotEmpty) ...[
-                  const SizedBox(height: Space.s8),
-                  Text(hints.join(' '),
-                      textAlign: TextAlign.center,
-                      style:
-                          theme.textTheme.bodySmall?.copyWith(color: muted)),
-                ],
+                const SizedBox(height: Space.s8),
+                Text('Tap the line you hear to sync it. Only this song '
+                    'changes.',
+                    textAlign: TextAlign.center,
+                    style: theme.textTheme.bodySmall?.copyWith(color: muted)),
               ]));
         });
   }
@@ -1947,4 +1936,35 @@ class _PlayerTabsState extends State<_PlayerTabs> {
                       })),
     ]);
   }
+}
+
+/// −0.5, −0.1, +0.1 and +0.5 s: the buttons that shift lyrics.
+class LyricsNudgeRow extends StatelessWidget {
+  const LyricsNudgeRow({super.key, required this.onNudge, this.keyPrefix = ''});
+  final void Function(int milliseconds) onNudge;
+  final String keyPrefix;
+
+  static const steps = [-500, -100, 100, 500];
+
+  @override
+  Widget build(BuildContext context) => Row(children: [
+        for (final (i, step) in steps.indexed) ...[
+          if (i > 0) const SizedBox(width: Space.s8),
+          Expanded(
+              child: Semantics(
+                  button: true,
+                  label: describeLyricsOffset(step)
+                      .replaceFirst(' s ', ' seconds '),
+                  excludeSemantics: true,
+                  child: FilledButton.tonal(
+                      key: ValueKey('${keyPrefix}lyrics-nudge-$step'),
+                      style: FilledButton.styleFrom(
+                          padding: EdgeInsets.zero,
+                          minimumSize: const Size(0, 40)),
+                      onPressed: () => onNudge(step),
+                      child: Text(
+                          '${step > 0 ? '+' : '−'}${(step.abs() / 1000).toStringAsFixed(1)} s',
+                          maxLines: 1)))),
+        ],
+      ]);
 }

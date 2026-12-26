@@ -699,7 +699,7 @@ class MusicSession {
   /// Library ▸ On this device (docs/AUDIO_HIFI.md H4a).
   late final LocalLibraryViewModel localLibrary;
 
-  /// Lyric offsets, for every song and per version (docs/LYRICS.md).
+  /// Lyric offsets, one per version of a song (docs/LYRICS.md).
   final LyricsTimingViewModel lyricsTiming = LyricsTimingViewModel();
 
   /// Which version of [song] the lyric offset belongs to. Every YouTube
@@ -717,9 +717,8 @@ class MusicSession {
   }
 
   /// The offset for what is playing now, in ms (positive: lyrics later).
-  int get lyricsOffset => hasCurrent
-      ? lyricsTiming.state.offsetFor(lyricsTimingKey(current))
-      : lyricsTiming.state.global;
+  int get lyricsOffset =>
+      hasCurrent ? lyricsTiming.state.offsetFor(lyricsTimingKey(current)) : 0;
 
   /// The listener's music sources (docs/PROVIDERS.md). Empty when this build
   /// resolves through the repository alone (demo, or no provider chain).

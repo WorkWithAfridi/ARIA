@@ -114,7 +114,6 @@ part '../presentation/views/player/player_view.dart';
 part '../presentation/views/search/search_view.dart';
 part '../presentation/views/settings/settings_view.dart';
 part '../presentation/views/settings/sources_view.dart';
-part '../presentation/views/settings/lyrics_timing_view.dart';
 part '../presentation/views/settings/update_view.dart';
 part '../presentation/widgets/collection_preview_grid.dart';
 part '../presentation/widgets/common_widgets.dart';

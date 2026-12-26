@@ -6,7 +6,14 @@ edits, catalog matches from other sources, and files on the device. When
 the version differs, every line arrives early or late. This plan lets the
 listener fix that, and lets ARIA fix it on its own where it can.
 
-## Status (L1 built 2026-12-26)
+## Status (L1 built 2026-12-26, per-song only since 2026-12-26)
+
+- **Per song only.** The owner asked for timing to belong to each track,
+  not the app. The all-songs offset and Settings → Lyrics timing are gone;
+  the only control is the Timing button under a song's synced lyrics.
+  Moving to another song closes the timing bar, and that song starts from
+  its own offset (in sync unless it was shifted before). Older snapshots'
+  `lyricsOffset` is no longer read and drops out on the next save.
 
 - `activeLyricLine` and `lyricsLeadMilliseconds` are in
   `lyrics_repository.dart`. `LyricsPanel`, the phone player preview and
@@ -14,18 +21,17 @@ listener fix that, and lets ARIA fix it on its own where it can.
 - `LyricsTimingViewModel` is `MusicSession.lyricsTiming`.
   - `MusicSession.lyricsTimingKey(song)` and `lyricsOffset` give the key
     and the offset for what is playing.
-  - Offsets are saved in the snapshot as `lyricsOffset` and
-    `lyricsOffsets`.
+  - Offsets are saved in the snapshot as `lyricsOffsets`.
 - `LyricsPanel(s: …)` shows a Timing button under synced lyrics.
   - The button opens `LyricsTimingBar`: the value, Reset, Done,
     `LyricsNudgeRow` and the hint.
   - While the bar is open, each line is a button that calls `syncTo`.
-- Settings → Lyrics timing (`LyricsTimingPage`) has the global offset, the
-  playing song's bar and Reset all.
+- The bar remembers which version it was opened for (`_timingKey`), so
+  the next song closes it.
 - The desktop shortcuts are Alt+[ and Alt+] (±0.1 s) and Alt+0 (reset).
 - `test/lyrics_timing_test.dart` covers the active line, nudges and
-  clamping, the cap of 500, tap-to-sync, persistence, wording, the bar
-  and the settings page.
+  clamping, the cap of 500, tap-to-sync, persistence, wording, the bar,
+  closing on the next song, and that Settings has no timing page.
 - **Changed from before:** the phone player's three-line preview now uses
   the same 250 ms lead as the full lyrics.
 - **Not done yet:** L2 (duration suggestion, other versions) and L3.
@@ -83,7 +89,9 @@ listener fix that, and lets ARIA fix it on its own where it can.
 ## 3. Design
 
 - **The offset model.**
-  - Effective offset = global offset + this version's offset, in ms.
+  - The offset belongs to this version of the song, in ms. There is no
+    app-wide offset: Bluetooth lag is left to the OS (A2DP delay
+    reporting).
   - Positive means the lyrics come **later**. The active line is the last
     one whose time is ≤ `position − 250 − offset`.
 - **The key for "this version":**
@@ -96,9 +104,9 @@ listener fix that, and lets ARIA fix it on its own where it can.
   the 250 ms lead and is used by every view, including the phone preview,
   which loses its zero-lead difference.
 - **State.**
-  - `LyricsTimingViewModel` (Cubit) owns `global` and `songs` (key → ms).
+  - `LyricsTimingViewModel` (Cubit) owns `songs` (key → ms).
   - Values are clamped to ±60 s and saved in the session snapshot as
-    `lyricsOffset` and `lyricsOffsets`, newest last.
+    `lyricsOffsets`, newest last.
   - At most 500 song offsets are kept; the oldest are dropped.
   - A zero offset removes its entry.
 - **Inline timing bar** in `LyricsPanel`, synced lyrics only. A "Timing"
@@ -112,9 +120,8 @@ listener fix that, and lets ARIA fix it on its own where it can.
     line sets this version's offset so that line is active now.
   - Semantics: the value is a live region; each button's label says which
     way it moves the lyrics.
-- **Settings → Lyrics timing.**
-  - The global offset, with the same nudges, for headphones that lag.
-  - "Songs with their own timing: N", with "Reset all".
+- **No settings page.** Timing lives only where the lyrics are. The bar
+  closes when the song changes.
 - **Desktop shortcuts** (L1): Alt+[ and Alt+] nudge the current song's
   lyrics by 0.1 s, and Alt+0 resets.
 
@@ -127,7 +134,8 @@ listener fix that, and lets ARIA fix it on its own where it can.
 2. `LyricsTimingViewModel` with snapshot persistence, and
    `MusicSession.lyricsTimingKey(song)` / `lyricsOffset`.
 3. The inline timing bar with nudges, reset and tap-to-sync.
-4. Settings → Lyrics timing (the global offset, reset all).
+4. ~~Settings → Lyrics timing (the global offset, reset all).~~ Removed:
+   timing is per song only.
 5. Tests:
    - the active line with an offset;
    - nudge, clamp, zero removes, the cap of 500;

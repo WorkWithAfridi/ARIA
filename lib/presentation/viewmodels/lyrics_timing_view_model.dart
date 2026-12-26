@@ -1,26 +1,24 @@
 part of '../../app/app.dart';
 
-/// How far the listener has shifted lyrics, in milliseconds. Positive means
-/// the lyrics come later (docs/LYRICS.md).
+/// How far the listener has shifted each song's lyrics, in milliseconds.
+/// Positive means the lyrics come later (docs/LYRICS.md).
 @immutable
 class LyricsTimingState {
-  LyricsTimingState({this.global = 0, Map<String, int> songs = const {}})
+  LyricsTimingState({Map<String, int> songs = const {}})
       : songs = Map.unmodifiable(songs);
-
-  /// Applies to every song: headphones that lag, for example.
-  final int global;
 
   /// One version of a song each (see [MusicSession.lyricsTimingKey]), oldest
   /// first.
   final Map<String, int> songs;
 
-  int songOffset(String key) => songs[key] ?? 0;
-  int offsetFor(String key) => global + songOffset(key);
+  /// [key]'s offset; a song nobody shifted is in sync.
+  int offsetFor(String key) => songs[key] ?? 0;
 }
 
-/// Lyric offsets: one for every song, and one per version of a song.
-/// Offsets never touch the lyrics themselves; views apply them when they
-/// pick the active line ([activeLyricLine]).
+/// Lyric offsets, one per version of a song: an intro in one video says
+/// nothing about the next song, so every song starts in sync. Offsets never
+/// touch the lyrics themselves; views apply them when they pick the active
+/// line ([activeLyricLine]).
 class LyricsTimingViewModel extends Cubit<LyricsTimingState> {
   LyricsTimingViewModel() : super(LyricsTimingState());
 
@@ -32,7 +30,7 @@ class LyricsTimingViewModel extends Cubit<LyricsTimingState> {
 
   /// Shifts this version's lyrics by [deltaMs] (positive: later).
   void nudge(String key, int deltaMs) =>
-      setSong(key, state.songOffset(key) + deltaMs);
+      setSong(key, state.offsetFor(key) + deltaMs);
 
   /// Sets this version's offset. Zero forgets it.
   void setSong(String key, int milliseconds) {
@@ -44,30 +42,19 @@ class LyricsTimingViewModel extends Cubit<LyricsTimingState> {
     while (songs.length > maxSongs) {
       songs.remove(songs.keys.first);
     }
-    emit(LyricsTimingState(global: state.global, songs: songs));
+    emit(LyricsTimingState(songs: songs));
   }
 
   /// The line timed at [lineAt] is being sung at [positionMs]: shift this
   /// version so that line is the active one now.
-  void syncTo(String key, Duration lineAt, int positionMs) => setSong(
-      key,
-      positionMs -
-          lyricsLeadMilliseconds -
-          lineAt.inMilliseconds -
-          state.global);
+  void syncTo(String key, Duration lineAt, int positionMs) =>
+      setSong(key, positionMs - lyricsLeadMilliseconds - lineAt.inMilliseconds);
 
   void reset(String key) => setSong(key, 0);
 
-  void nudgeGlobal(int deltaMs) => setGlobal(state.global + deltaMs);
-
-  void setGlobal(int milliseconds) => emit(LyricsTimingState(
-      global: milliseconds.clamp(-limit, limit), songs: state.songs));
-
-  /// Forgets every song's own offset; the global one stays.
-  void resetSongs() => emit(LyricsTimingState(global: state.global));
-
+  /// Older builds also saved `lyricsOffset`, one offset for every song; it
+  /// is no longer read and drops out on the next save.
   Map<String, Object> get persisted => {
-        if (state.global != 0) 'lyricsOffset': state.global,
         if (state.songs.isNotEmpty) 'lyricsOffsets': state.songs,
       };
 
@@ -85,10 +72,7 @@ class LyricsTimingViewModel extends Cubit<LyricsTimingState> {
     while (songs.length > maxSongs) {
       songs.remove(songs.keys.first);
     }
-    final global = data['lyricsOffset'];
-    emit(LyricsTimingState(
-        global: global is num ? global.toInt().clamp(-limit, limit) : 0,
-        songs: songs));
+    emit(LyricsTimingState(songs: songs));
   }
 }
 

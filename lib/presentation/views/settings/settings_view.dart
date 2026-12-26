@@ -42,17 +42,6 @@ class SettingsPage extends StatelessWidget {
                     trailing: PhosphorAssetIcon.fromMaterialIcon(Icons.chevron_right),
                     onTap: () => openSetting(context, SourcesPage(s: s), 'Music sources')),
               ListTile(
-                  key: const ValueKey('settings-lyrics-timing'),
-                  leading: const PhosphorAssetIcon(name: 'clock'),
-                  title: const Text('Lyrics timing'),
-                  subtitle: BlocBuilder<LyricsTimingViewModel, LyricsTimingState>(
-                      bloc: s.lyricsTiming,
-                      builder: (context, timing) => Text(timing.global == 0
-                          ? 'Shift lyrics that run early or late'
-                          : 'All songs: ${describeLyricsOffset(timing.global)}')),
-                  trailing: PhosphorAssetIcon.fromMaterialIcon(Icons.chevron_right),
-                  onTap: () => openSetting(context, LyricsTimingPage(s: s), 'Lyrics timing')),
-              ListTile(
                   leading: PhosphorAssetIcon.fromMaterialIcon(Icons.tune),
                   title: const Text('Equalizer'),
                   subtitle: Text(s.eq ? s.preset : 'Off'),

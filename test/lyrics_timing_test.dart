@@ -28,17 +28,13 @@ void main() {
     final vm = LyricsTimingViewModel();
     vm.nudge('a', 500);
     vm.nudge('a', 100);
-    expect(vm.state.songOffset('a'), 600);
+    expect(vm.state.offsetFor('a'), 600);
     vm.nudge('a', -600);
     expect(vm.state.songs, isEmpty);
     vm.setSong('b', 999999);
-    expect(vm.state.songOffset('b'), LyricsTimingViewModel.limit);
-    vm.setGlobal(-200);
-    expect(vm.state.offsetFor('b'), LyricsTimingViewModel.limit - 200);
-    expect(vm.state.offsetFor('unknown'), -200);
-    vm.resetSongs();
-    expect(vm.state.songs, isEmpty);
-    expect(vm.state.global, -200, reason: 'the global offset stays');
+    expect(vm.state.offsetFor('b'), LyricsTimingViewModel.limit);
+    expect(vm.state.offsetFor('unknown'), 0,
+        reason: 'another song is in sync until it is shifted');
     await vm.close();
   });
 
@@ -59,35 +55,35 @@ void main() {
   });
 
   test('tapping the heard line makes it the active one', () async {
-    final vm = LyricsTimingViewModel()..setGlobal(300);
+    final vm = LyricsTimingViewModel();
     // A 12 s intro: "Second" (timed 20 s) is heard at 32 s.
     vm.syncTo('song', _lines[1].at, 32000);
     final offset = vm.state.offsetFor('song');
     expect(activeLyricLine(_lines, 32000, offsetMs: offset), 1);
     expect(activeLyricLine(_lines, 31900, offsetMs: offset), 0);
-    expect(vm.state.songOffset('song'), 32000 - 250 - 20000 - 300);
+    expect(vm.state.offsetFor('song'), 32000 - 250 - 20000);
     await vm.close();
   });
 
   test('offsets survive a restart and bad data is ignored', () async {
     final s = MusicSession(persist: true);
     await s.ready;
-    s.lyricsTiming.setGlobal(200);
     s.lyricsTiming.setSong(s.lyricsTimingKey(s.current), 1500);
     await s.save();
     await s.close();
     final restored = MusicSession(persist: true);
     await restored.ready;
-    expect(restored.lyricsTiming.state.global, 200);
-    expect(restored.lyricsOffset, 1700);
+    expect(restored.lyricsOffset, 1500);
     await restored.close();
 
     final vm = LyricsTimingViewModel()
       ..restore({
-        'lyricsOffset': 'x',
+        'lyricsOffset': 900,
         'lyricsOffsets': {'a': 'late', 'b': 0, 'c': 120000, 'd': 40},
       });
-    expect(vm.state.global, 0);
+    expect(vm.state.offsetFor('other'), 0,
+        reason: 'the old all-songs offset is no longer read');
+    expect(vm.persisted.containsKey('lyricsOffset'), isFalse);
     expect(vm.state.songs, {'c': LyricsTimingViewModel.limit, 'd': 40});
     await vm.close();
   });
@@ -121,7 +117,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('lyrics-nudge-500')));
     await tester.pumpAndSettle();
     expect(find.text('Lyrics 0.5 s later'), findsOneWidget);
-    expect(s.lyricsTiming.state.songOffset(key), 500);
+    expect(s.lyricsTiming.state.offsetFor(key), 500);
     await tester.tap(find.text('Reset'));
     await tester.pumpAndSettle();
     expect(s.lyricsTiming.state.songs, isEmpty);
@@ -141,22 +137,53 @@ void main() {
     s.dispose();
   });
 
-  testWidgets('Settings ▸ Lyrics timing shifts every song', (tester) async {
+  testWidgets('the next song closes the timing bar and starts in sync',
+      (tester) async {
+    final s = MusicSession(persist: false);
+    await s.ready;
+    await tester.pumpWidget(MaterialApp(
+        theme: ariaTheme(Brightness.dark),
+        home: Scaffold(
+            body: SessionView(
+                session: s,
+                aspects: const [SessionAspect.track],
+                builder: (context) => LyricsPanel(
+                    s: s,
+                    lyrics: Future.value(
+                        const TrackLyrics(lines: _lines, synced: true)),
+                    position: 0,
+                    positionMilliseconds: 0)))));
+    await tester.pumpAndSettle();
+    final first = s.lyricsTimingKey(s.current);
+    await tester.tap(find.byKey(const ValueKey('lyrics-timing')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('lyrics-nudge-500')));
+    await tester.pumpAndSettle();
+    expect(s.lyricsOffset, 500);
+
+    s.next();
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump();
+    expect(s.lyricsTimingKey(s.current), isNot(first));
+    expect(find.byKey(const ValueKey('lyrics-timing-bar')), findsNothing,
+        reason: 'another song closes the bar');
+    expect(s.lyricsOffset, 0, reason: 'the next song is in sync');
+    expect(find.text('Timing'), findsOneWidget);
+    expect(s.lyricsTiming.state.offsetFor(first), 500,
+        reason: 'the first song keeps its own timing');
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+    s.dispose();
+  });
+
+  testWidgets('Settings has no lyrics timing page', (tester) async {
     final s = MusicSession(persist: false);
     await tester.pumpWidget(MaterialApp(
-        theme: ariaTheme(Brightness.light), home: LyricsTimingPage(s: s)));
+        theme: ariaTheme(Brightness.light),
+        home: Scaffold(body: SettingsPage(s: s))));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('global-lyrics-nudge--100')));
-    await tester.pumpAndSettle();
-    expect(s.lyricsTiming.state.global, -100);
-    expect(find.text('Lyrics 0.1 s earlier'), findsOneWidget);
-    s.lyricsTiming.setSong('x', 300);
-    await tester.pumpAndSettle();
-    expect(find.text('1 song has its own timing'), findsOneWidget);
-    await tester.tap(find.byKey(const ValueKey('lyrics-reset-songs')));
-    await tester.pumpAndSettle();
-    expect(s.lyricsTiming.state.songs, isEmpty);
-    expect(tester.takeException(), isNull);
+    expect(find.byKey(const ValueKey('settings-lyrics-timing')), findsNothing);
+    expect(find.text('Lyrics timing'), findsNothing);
     await tester.pumpWidget(const SizedBox());
     s.dispose();
   });
