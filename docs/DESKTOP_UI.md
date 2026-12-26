@@ -87,8 +87,9 @@ Desktop version:
 
 ### 3.2 Full player: swipe down to close, drag to scrub
 
-- `player_view.dart:224` `_PlayerDismissSwipe`: drag down to close. A mouse
-  can't discover it. The close chevron exists. Add **Esc** and make the route
+- `player_view.dart` `_PlayerDragDismiss`: drag down anywhere (from the top
+  of the page) to close; the player follows the finger. Off for a mouse,
+  which can't discover it. The close chevron exists. Add **Esc** and make the route
   a fade on desktop, as WINDOWS.md §4.2 already plans.
 - `player_view.dart:839`: scrubbing the waveform with a drag. This works with
   a mouse. Add a hover time label above the pointer, a resize cursor, a

@@ -125,7 +125,7 @@ void main() {
     expect(find.byType(Hero), findsNothing);
     expect(find.byType(NowPlaying), findsOneWidget);
 
-    await tester.drag(find.byTooltip('View album'), const Offset(0, 100));
+    await tester.drag(find.byTooltip('View album'), const Offset(0, 200));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 380));
     expect(find.byType(NowPlaying), findsNothing);
@@ -180,5 +180,88 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
     session.dispose();
     await tester.pump();
+  });
+
+  group('swiping down on the player', () {
+    Future<MusicSession> open(WidgetTester tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(390, 844);
+      addTearDown(tester.view.reset);
+      final session = MusicSession(persist: false)..play(songs.first);
+      await tester.pumpWidget(MaterialApp(home: Shell(state: session)));
+      await tester.pump();
+      await tester.tap(find.byType(MiniPlayer));
+      await tester.pumpAndSettle();
+      expect(find.byType(NowPlaying), findsOneWidget);
+      return session;
+    }
+
+    Future<void> close(WidgetTester tester, MusicSession session) async {
+      await tester.pumpWidget(const SizedBox.shrink());
+      session.dispose();
+      // Home's artwork colour lookups time out after 12 s.
+      await tester.pump(const Duration(seconds: 13));
+    }
+
+    double top(WidgetTester tester) =>
+        tester.getTopLeft(find.byType(Scaffold).last).dy;
+
+    testWidgets('follows the finger and springs back when short',
+        (tester) async {
+      final session = await open(tester);
+      final rest = top(tester);
+      final gesture = await tester.startGesture(const Offset(195, 500));
+      await gesture.moveBy(const Offset(0, 20));
+      await gesture.moveBy(const Offset(0, 60));
+      await tester.pump();
+      expect(top(tester), greaterThan(rest + 40),
+          reason: 'the player moves with the finger');
+      expect(find.byType(MiniPlayer), findsOneWidget,
+          reason: 'the page underneath stays built to show through');
+      await gesture.up();
+      await tester.pumpAndSettle();
+      expect(find.byType(NowPlaying), findsOneWidget);
+      expect(top(tester), closeTo(rest, .01));
+      await close(tester, session);
+    });
+
+    testWidgets('closes past the threshold, anywhere on the screen',
+        (tester) async {
+      final session = await open(tester);
+      await tester.timedDrag(find.byType(NowPlaying), const Offset(0, 240),
+          const Duration(milliseconds: 800));
+      // The record under the player spins again, so wait out the slide.
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 600));
+      expect(find.byType(NowPlaying), findsNothing);
+      await close(tester, session);
+    });
+
+    testWidgets('closes on a quick flick', (tester) async {
+      final session = await open(tester);
+      await tester.fling(find.byType(NowPlaying), const Offset(0, 60), 1500);
+      // The record under the player spins again, so wait out the slide.
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 600));
+      expect(find.byType(NowPlaying), findsNothing);
+      await close(tester, session);
+    });
+
+    testWidgets('scrolls the player back up before closing it', (tester) async {
+      final session = await open(tester);
+      final scroll = find.byType(Scrollable).first;
+      await tester.drag(find.byType(NowPlaying), const Offset(0, -150));
+      await tester.pumpAndSettle();
+      final position = tester.state<ScrollableState>(scroll).position;
+      if (position.pixels > 0) {
+        // Content taller than the screen: a pull down scrolls it first.
+        await tester.drag(
+            find.byType(NowPlaying), Offset(0, position.pixels / 2));
+        await tester.pumpAndSettle();
+        expect(find.byType(NowPlaying), findsOneWidget);
+        expect(position.pixels, greaterThan(0));
+      }
+      await close(tester, session);
+    });
   });
 }

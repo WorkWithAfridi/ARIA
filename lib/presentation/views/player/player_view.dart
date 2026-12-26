@@ -188,7 +188,8 @@ class _NowPlayingState extends State<NowPlaying> {
         SessionAspect.library
       ],
       builder: (context) {
-        return Scaffold(
+        return _PlayerDragDismiss(
+            child: Scaffold(
             backgroundColor: Colors.transparent,
             extendBody: _lyricsMode,
             bottomNavigationBar: _lyricsMode ? MiniPlaybackDock(s: s) : null,
@@ -201,6 +202,8 @@ class _NowPlayingState extends State<NowPlaying> {
                     return CustomScrollView(
                         key: PageStorageKey(
                             _lyricsMode ? 'player-lyrics' : 'player-cover'),
+                        // Pulling down from the top drags the player away.
+                        physics: _PlayerDragDismiss.physicsOf(context),
                         slivers: [
                           SliverAppBar(
                               expandedHeight: expandedHeight,
@@ -290,42 +293,187 @@ class _NowPlayingState extends State<NowPlaying> {
                                     artworkTag: widget.artworkTag)),
                         ]);
                   }))
-            ]));
+            ])));
       });
 }
 
-class _PlayerDismissSwipe extends StatefulWidget {
+/// Swipe down on the player header: the player follows the finger and
+/// closes past the threshold, like the rest of the screen.
+class _PlayerDismissSwipe extends StatelessWidget {
   const _PlayerDismissSwipe({required this.child});
   final Widget child;
 
   @override
-  State<_PlayerDismissSwipe> createState() => _PlayerDismissSwipeState();
+  Widget build(BuildContext context) {
+    final dismiss = _PlayerDragDismiss.of(context);
+    if (dismiss == null) return child;
+    return GestureDetector(
+        behavior: HitTestBehavior.translucent,
+        onVerticalDragUpdate: (details) => dismiss.drag(details.delta.dy),
+        onVerticalDragEnd: (details) =>
+            dismiss.release(details.primaryVelocity ?? 0),
+        onVerticalDragCancel: () => dismiss.release(0),
+        child: child);
+  }
 }
 
-class _PlayerDismissSwipeState extends State<_PlayerDismissSwipe> {
-  double _distance = 0;
+/// Drag the player down to close it, like going back. While the page is
+/// scrolled to the top, a downward drag anywhere moves the whole player
+/// with the finger (the screen underneath shows through); letting go past
+/// [_threshold] or with a downward fling closes it, otherwise it springs
+/// back. A mouse never drags the player away: it has the close button and
+/// Esc.
+class _PlayerDragDismiss extends StatefulWidget {
+  const _PlayerDragDismiss({required this.child});
+  final Widget child;
 
-  @override
-  Widget build(BuildContext context) {
-    // A mouse never swipes the player away; it has the close button and Esc.
-    if (Features.current.has(Feature.desktopPlayer) &&
-        InputModality.pointerFirst) {
-      return widget.child;
-    }
-    return _swipe(context);
+  /// Distance that closes the player when released slowly.
+  static const _threshold = 120.0;
+
+  /// Downward fling speed that closes the player from any distance.
+  static const _flingVelocity = 700.0;
+
+  static _PlayerDragDismissState? of(BuildContext context) =>
+      context.findAncestorStateOfType<_PlayerDragDismissState>();
+
+  /// Scroll physics that hand a pull past the top to the dismiss drag.
+  static ScrollPhysics? physicsOf(BuildContext context) {
+    final state = of(context);
+    return state == null ? null : _DismissScrollPhysics(state);
   }
 
-  Widget _swipe(BuildContext context) => GestureDetector(
-      behavior: HitTestBehavior.translucent,
-      onVerticalDragStart: (_) => _distance = 0,
-      onVerticalDragUpdate: (details) => _distance += details.delta.dy,
-      onVerticalDragEnd: (details) {
-        if (_distance >= 48 ||
-            (_distance >= 16 && (details.primaryVelocity ?? 0) > 450)) {
-          Navigator.of(context).maybePop();
+  @override
+  State<_PlayerDragDismiss> createState() => _PlayerDragDismissState();
+}
+
+class _PlayerDragDismissState extends State<_PlayerDragDismiss>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _settle = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: StudioMotion.navigation));
+  final ValueNotifier<double> _offset = ValueNotifier(0);
+  Animation<double>? _back;
+  bool _closing = false;
+
+  bool get enabled =>
+      !(Features.current.has(Feature.desktopPlayer) &&
+          InputModality.pointerFirst);
+
+  /// How far the player sits below its resting place.
+  double get offset => _offset.value;
+
+  @override
+  void initState() {
+    super.initState();
+    _settle.addListener(() {
+      final back = _back;
+      if (back != null) _offset.value = back.value;
+    });
+  }
+
+  @override
+  void dispose() {
+    _settle.dispose();
+    _offset.dispose();
+    super.dispose();
+  }
+
+  /// Moves the player by [dy] (positive is down); returns the part of [dy]
+  /// it took.
+  double drag(double dy) {
+    if (!enabled || _closing) return 0;
+    _settle.stop();
+    _back = null;
+    final next = max(0.0, _offset.value + dy);
+    final used = next - _offset.value;
+    _offset.value = next;
+    return used;
+  }
+
+  /// The finger lifted with [velocity] (positive is down).
+  void release(double velocity) {
+    if (_closing || _offset.value <= 0) return;
+    if (_offset.value >= _PlayerDragDismiss._threshold ||
+        velocity >= _PlayerDragDismiss._flingVelocity) {
+      _closing = true;
+      // The route's own slide carries the player on down from here.
+      Navigator.of(context).maybePop().then((popped) {
+        if (!popped && mounted) {
+          _closing = false;
+          _springBack();
         }
-      },
-      child: widget.child);
+      });
+      return;
+    }
+    _springBack();
+  }
+
+  void _springBack() {
+    _back = Tween<double>(begin: _offset.value, end: 0).animate(
+        CurvedAnimation(parent: _settle, curve: StudioMotion.enter));
+    _settle
+      ..duration = motionDuration(context, StudioMotion.navigation)
+      ..forward(from: 0);
+  }
+
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder<double>(
+      valueListenable: _offset,
+      // The route is see-through on a phone so the page underneath shows
+      // during a drag; at rest the player stays fully opaque.
+      child: ColoredBox(
+          color: Theme.of(context).colorScheme.surface, child: widget.child),
+      // One tree at rest and in a drag: swapping wrappers would rebuild
+      // the player and cancel the drag.
+      builder: (context, offset, child) => Transform.translate(
+          offset: Offset(0, offset),
+          // The lifted player reads as a sheet: its top corners round.
+          child: ClipRRect(
+              clipBehavior: offset > 0 ? Clip.antiAlias : Clip.none,
+              borderRadius: BorderRadius.vertical(
+                  top: Radius.circular(min(Radii.sheet, offset / 4))),
+              child: child)));
+}
+
+/// Hands drags past the top of the player's scroll view to the dismiss
+/// drag, and keeps the content still while the player is pulled down.
+class _DismissScrollPhysics extends ScrollPhysics {
+  const _DismissScrollPhysics(this.dismiss, {super.parent});
+  final _PlayerDragDismissState dismiss;
+
+  @override
+  _DismissScrollPhysics applyTo(ScrollPhysics? ancestor) =>
+      _DismissScrollPhysics(dismiss, parent: buildParent(ancestor));
+
+  // The player always takes a drag, even when it fits without scrolling.
+  @override
+  bool shouldAcceptUserOffset(ScrollMetrics position) => dismiss.enabled;
+
+  @override
+  double applyPhysicsToUserOffset(ScrollMetrics position, double offset) {
+    // offset > 0 is the finger moving down.
+    final atTop = position.pixels <= position.minScrollExtent;
+    if (dismiss.offset > 0 || (atTop && offset > 0)) {
+      final used = dismiss.drag(offset);
+      final rest = offset - used;
+      // While pulled down, the content stays put.
+      if (dismiss.offset > 0 || rest == 0) return 0;
+      return super.applyPhysicsToUserOffset(position, rest);
+    }
+    return super.applyPhysicsToUserOffset(position, offset);
+  }
+
+  @override
+  Simulation? createBallisticSimulation(
+      ScrollMetrics position, double velocity) {
+    if (dismiss.offset > 0) {
+      // Scroll velocity is positive when content moves up: the finger
+      // moved down when it is negative.
+      dismiss.release(-velocity);
+      return null;
+    }
+    return super.createBallisticSimulation(position, velocity);
+  }
 }
 
 class _PlayerCoverImage extends StatefulWidget {

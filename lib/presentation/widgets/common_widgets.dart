@@ -134,6 +134,9 @@ class _DetailRoute extends PageRouteBuilder<void> {
 Future<void> openPlayer(BuildContext context, MusicSession s,
         {Object? artworkTag}) =>
     Navigator.of(context).push(PageRouteBuilder<void>(
+        // On a phone the page underneath shows while the player is
+        // dragged down to close.
+        opaque: Features.current.has(Feature.desktopPlayer),
         pageBuilder: (_, __, ___) => NowPlaying(s: s, artworkTag: artworkTag),
         transitionDuration: motionDuration(context, StudioMotion.player),
         reverseTransitionDuration: motionDuration(context, StudioMotion.player),
@@ -2527,7 +2530,11 @@ class MiniPlayerDock extends StatelessWidget {
                         child: ConstrainedBox(
                             constraints:
                                 const BoxConstraints(maxWidth: contentWidth),
-                            child: MiniPlayer(s: s)))
+                            // Covered by the player (which is see-through
+                            // on a phone), the record stops turning.
+                            child: TickerMode(
+                                enabled: ModalRoute.isCurrentOf(context) ?? true,
+                                child: MiniPlayer(s: s))))
                     : const SizedBox.shrink(),
               ),
             ),

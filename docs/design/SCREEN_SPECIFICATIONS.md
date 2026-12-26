@@ -87,8 +87,14 @@ instant state changes.
 ## Now Playing
 
 - **Goal:** see and control what is playing.
-- **Routes:** player tab / expand from mini player (`NowPlaying`), lyrics
-  mode, queue.
+- **Routes:** expand from the mini player (tap or swipe up) (`NowPlaying`),
+  lyrics mode, queue.
+- **Close:** the caret, back, or swipe down. While the page is scrolled to
+  the top, a downward drag anywhere moves the whole player with the finger
+  (top corners round, the page underneath shows through); release past
+  120 dp or a downward fling over 700 dp/s closes it, otherwise it springs
+  back. Content scrolled down scrolls back up first. A mouse never drags the
+  player away (`_PlayerDragDismiss`, `_DismissScrollPhysics`).
 - **Contract:** `PlaybackViewModel`; see [PLAYER_QUEUE.md](../PLAYER_QUEUE.md).
 - **Layout:** header (collapse, like, more) → artwork up to 280 dp (68 % of
   width, at most 30 % of the screen height, at least 160 dp) so the seek
