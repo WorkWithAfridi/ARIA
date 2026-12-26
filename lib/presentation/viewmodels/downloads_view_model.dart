@@ -223,7 +223,11 @@ class DownloadsViewModel extends Cubit<DownloadsState> {
 typedef DownloadsCubit = DownloadsViewModel;
 
 class LocalPlaybackResolver implements RefreshablePlaybackResolver {
-  LocalPlaybackResolver(this.remote, this.downloads, this.offline);
+  LocalPlaybackResolver(this.remote, this.downloads, this.offline,
+      {this.localTags});
+
+  /// Reads a local file's tags: ReplayGain and missing format fields.
+  final Future<AudioTags?> Function(Song song)? localTags;
   final bool Function() offline;
   final PlaybackResolver remote;
   final DownloadsViewModel downloads;
@@ -240,15 +244,17 @@ class LocalPlaybackResolver implements RefreshablePlaybackResolver {
 
   /// A file from the listener's library plays from its MediaStore URI,
   /// the route downloads take (docs/AUDIO_HIFI.md H4a).
-  static AudioSourceCandidate localSource(Song song) {
+  static AudioSourceCandidate localSource(Song song, [AudioTags? tags]) {
     final format = song.format ?? const AudioFormatInfo();
+    final codec = format.codec.isNotEmpty ? format.codec : tags?.codec ?? '';
     return AudioSourceCandidate(
         uri: Uri.parse(song.localUri!),
         container: '',
-        codec: format.codec,
-        bitrate: format.bitrate ?? 0,
-        sampleRate: format.sampleRate,
-        bitDepth: format.bitDepth,
+        codec: codec,
+        bitrate: format.bitrate ?? tags?.bitrate ?? 0,
+        sampleRate: format.sampleRate ?? tags?.sampleRate,
+        bitDepth: format.bitDepth ?? tags?.bitDepth,
+        loudnessDb: tags?.loudnessDb,
         localFile: true,
         title: song.title,
         artist: song.artist,
@@ -258,7 +264,10 @@ class LocalPlaybackResolver implements RefreshablePlaybackResolver {
 
   @override
   Future<List<AudioSourceCandidate>> resolve(Song song) async {
-    if (song.isLocal) return [localSource(song)];
+    if (song.isLocal) {
+      final read = localTags;
+      return [localSource(song, read == null ? null : await read(song))];
+    }
     final file = downloads.state.files[song.id];
     if (file != null) {
       if (await DownloadsViewModel._channel

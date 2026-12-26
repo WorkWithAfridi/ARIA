@@ -28,6 +28,8 @@ import java.util.concurrent.Executors
  * - `artwork`: `{albumId: trackUri}` in, `{albumId: file URI}` out. Each
  *   album's cover is saved once as a 512 px JPEG in the cache; albums with
  *   no art are left out.
+ * - `read`: `{uri, offset, count}` in, `{length, bytes}` out: part of a file,
+ *   for the Dart tag reader (ReplayGain, bit depth before Android 14).
  *
  * Read-only. Nothing leaves the device.
  */
@@ -56,6 +58,12 @@ internal class AriaLocalLibrary(
             "status" -> result.success(if (granted()) "granted" else "denied")
             "request" -> request(result)
             "scan" -> scan(result)
+            "read" -> read(
+                call.argument<String>("uri").orEmpty(),
+                call.argument<Number>("offset")?.toLong() ?: 0L,
+                call.argument<Number>("count")?.toInt() ?: 0,
+                result,
+            )
             "artwork" -> artwork(call.argument<Map<String, String>>("albums").orEmpty(), result)
             else -> result.notImplemented()
         }
@@ -101,6 +109,38 @@ internal class AriaLocalLibrary(
             }
         } catch (error: Exception) {
             result.error("scan", "Scanner closed", null)
+        }
+    }
+
+    private fun read(uri: String, offset: Long, count: Int, result: MethodChannel.Result) {
+        if (!granted() || !uri.startsWith("content://media/")) {
+            return result.error("denied", "Not a readable audio file", null)
+        }
+        try {
+            worker.execute {
+                val reply = runCatching {
+                    activity.contentResolver.openFileDescriptor(Uri.parse(uri), "r")!!.use { fd ->
+                        java.io.FileInputStream(fd.fileDescriptor).channel.use { channel ->
+                            val length = fd.statSize
+                            val wanted = count.coerceIn(0, MAX_READ)
+                            val buffer = java.nio.ByteBuffer.allocate(wanted)
+                            if (offset in 0 until length) {
+                                channel.position(offset)
+                                while (buffer.hasRemaining() && channel.read(buffer) > 0) Unit
+                            }
+                            mapOf("length" to length, "bytes" to buffer.array().copyOf(buffer.position()))
+                        }
+                    }
+                }
+                main.post {
+                    reply.fold(
+                        { result.success(it) },
+                        { result.error("read", it.javaClass.simpleName, null) },
+                    )
+                }
+            }
+        } catch (error: Exception) {
+            result.error("read", "Scanner closed", null)
         }
     }
 
@@ -228,6 +268,7 @@ internal class AriaLocalLibrary(
         const val CHANNEL = "aria/library"
         const val REQUEST_CODE = 7311
         const val ART_PX = 512
+        const val MAX_READ = 16 shl 20
 
         // MediaStore.Audio.AudioColumns.BITS_PER_SAMPLE and SAMPLERATE (API 34).
         const val COLUMN_BITS_PER_SAMPLE = "bits_per_sample"

@@ -55,7 +55,8 @@ class MusicSession {
             ? null
             : StreamingPlaybackController(
                 LocalPlaybackResolver(
-                    repository as PlaybackResolver, downloads, () => offline),
+                    repository as PlaybackResolver, downloads, () => offline,
+                    localTags: localLibrary.tagsFor),
                 audioEngine),
         initialQueue: repository.isOnline ? [] : null,
         clock: _clock,

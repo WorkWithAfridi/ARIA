@@ -20,6 +20,15 @@ class FakeLocalFiles implements LocalLibrarySource {
     };
   }
 
+  AudioTags? fileTags;
+  int tagReads = 0;
+
+  @override
+  Future<AudioTags?> tags(Song song) async {
+    tagReads++;
+    return fileTags;
+  }
+
   @override
   Future<bool> hasAccess() async => granted;
 
@@ -169,6 +178,24 @@ void main() {
       expect(s.isPlayable(flac), isTrue);
       s.dispose();
     });
+  });
+
+  test('tags fill in ReplayGain and what MediaStore left out, read once',
+      () async {
+    final files = FakeLocalFiles(granted: true)
+      ..fileTags =
+          const AudioTags(codec: 'MP3', sampleRate: 48000, trackGainDb: -4);
+    final vm = LocalLibraryViewModel(source: files);
+    final resolver = LocalPlaybackResolver(
+        NoRemote(), DownloadsViewModel(), () => false,
+        localTags: vm.tagsFor);
+    final source = (await resolver.resolve(mp3)).single;
+    expect(source.sampleRate, 48000);
+    expect(source.bitrate, 320000);
+    expect(source.loudnessDb, closeTo(0, 1e-9));
+    await resolver.resolve(mp3);
+    expect(files.tagReads, 1);
+    await vm.close();
   });
 
   group('LocalLibraryViewModel', () {

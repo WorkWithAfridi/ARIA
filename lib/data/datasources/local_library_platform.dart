@@ -15,6 +15,29 @@ abstract interface class LocalLibrarySource {
   /// Covers for albums, `{album id: a track's URI}` in, `{album id: artwork
   /// URL}` out. Albums without art are left out.
   Future<Map<String, String>> artwork(Map<String, String> albums);
+
+  /// What [song]'s file says about itself: ReplayGain, and the bit depth and
+  /// rate MediaStore leaves out before Android 14. Null when unreadable.
+  Future<AudioTags?> tags(Song song);
+}
+
+/// A MediaStore file read in parts over `aria/library`.
+class _ContentByteSource implements AudioByteSource {
+  _ContentByteSource(this.uri);
+  final String uri;
+  @override
+  int? length;
+
+  @override
+  Future<Uint8List> read(int offset, int count) async {
+    final reply = await MethodChannelLocalLibrary._channel
+        .invokeMapMethod<String, Object?>(
+            'read', {'uri': uri, 'offset': offset, 'count': count});
+    final size = reply?['length'];
+    if (size is int) length = size;
+    final bytes = reply?['bytes'];
+    return bytes is Uint8List ? bytes : Uint8List(0);
+  }
 }
 
 class MethodChannelLocalLibrary implements LocalLibrarySource {
@@ -37,6 +60,16 @@ class MethodChannelLocalLibrary implements LocalLibrarySource {
     } on MissingPluginException {
       return false;
     }
+  }
+
+  @override
+  Future<AudioTags?> tags(Song song) async {
+    final uri = song.localUri;
+    if (uri == null) return null;
+    final source = _ContentByteSource(uri);
+    // The first read learns the length, which MP3 and FLAC bitrates use.
+    await source.read(0, 0);
+    return AudioTags.read(source);
   }
 
   @override

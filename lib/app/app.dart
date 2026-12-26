@@ -7,6 +7,7 @@ import 'dart:convert';
 // platform from it (test/platform_guard_test.dart enforces that).
 import 'dart:io' as io;
 import 'dart:math';
+import 'dart:typed_data' show BytesBuilder;
 import 'dart:ui' as ui;
 
 import 'package:cached_network_image/cached_network_image.dart';
@@ -45,6 +46,7 @@ part '../data/repositories/autoeq_repository.dart';
 part '../data/datasources/catalog_platform.dart';
 part '../data/datasources/backup_files.dart';
 part '../data/datasources/permissions_platform.dart';
+part '../data/datasources/audio_tags.dart';
 part '../data/datasources/local_library_platform.dart';
 part '../data/datasources/release_feed.dart';
 part '../data/datasources/discord_ipc.dart';

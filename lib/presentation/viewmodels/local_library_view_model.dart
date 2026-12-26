@@ -107,6 +107,25 @@ class LocalLibraryViewModel extends Cubit<LocalLibraryState> {
     emit(state.copyWith(tracks: tracks));
   }
 
+  final _tags = <String, AudioTags?>{};
+
+  /// [song]'s tags, read once and remembered for the session. Null when the
+  /// file cannot be read in time.
+  Future<AudioTags?> tagsFor(Song song) async {
+    if (!song.isLocal) return null;
+    if (_tags.containsKey(song.id)) return _tags[song.id];
+    AudioTags? tags;
+    try {
+      tags = await _source
+          .tags(song)
+          .timeout(const Duration(milliseconds: 1500));
+    } catch (_) {
+      tags = null;
+    }
+    if (_tags.length > 300) _tags.remove(_tags.keys.first);
+    return _tags[song.id] = tags;
+  }
+
   /// Shows the system prompt, then scans when access was given.
   Future<void> requestAccess() async {
     if (!available || isClosed) return;
