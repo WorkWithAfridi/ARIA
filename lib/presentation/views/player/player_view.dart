@@ -589,9 +589,14 @@ class _CoverPlayerContent extends StatelessWidget {
     final wide =
         Features.current.has(Feature.desktopPlayer) && screen.width >= 1000;
     final width = min(screen.width - 48, wide ? (_compact ? 1280.0 : 1100.0) : 760.0);
+    // DESKTOP_COMPACT §5.7: the cover column is as wide as the cover and
+    // sits in the middle of the height; the tabs fill the height beside it.
+    const wideVertical = Space.s32;
+    final wideBody =
+        max(420.0, screen.height - kToolbarHeight - wideVertical * 2);
     final artSize = wide
         ? (_compact
-            ? (screen.height - 360).clamp(240.0, 440.0).toDouble()
+            ? min(480.0, wideBody - 300).clamp(240.0, 480.0).toDouble()
             : min(width * .4, 340.0))
         // The cover leads, but leaves the title, seek and transport on the
         // first screen of a phone.
@@ -690,29 +695,58 @@ class _CoverPlayerContent extends StatelessWidget {
             _PlayerSecondaryRow(s: s, onOpenLyrics: onOpenLyrics),
           ]);
     if (wide && _compact) {
+      final column = max(artSize, 380.0);
+      final wideControls = s.playbackError
+          ? controls
+          : Column(mainAxisSize: MainAxisSize.min, children: [
+              PlaybackControls(key: ValueKey(s.current.id), s: s),
+              if (s.sourceNote.isNotEmpty) ...[
+                const SizedBox(height: Space.s8),
+                Semantics(
+                    liveRegion: true,
+                    child: Text(s.sourceNote,
+                        textAlign: TextAlign.center,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant))),
+              ],
+              const SizedBox(height: Space.s4),
+              // Lyrics and the queue are tabs beside it.
+              _PlayerSecondaryRow(s: s, panels: false),
+            ]);
       return Center(
           child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 1280),
               child: Padding(
-                  padding: const EdgeInsets.fromLTRB(32, 12, 32, 24),
+                  padding: const EdgeInsets.symmetric(
+                      horizontal: Space.s48, vertical: wideVertical),
                   child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        Expanded(
+                        SizedBox(
+                            width: column,
                             child: Column(
+                                mainAxisSize: MainAxisSize.min,
                                 crossAxisAlignment: CrossAxisAlignment.stretch,
                                 children: [
-                              art,
-                              const SizedBox(height: 16),
-                              ...titles,
-                              const SizedBox(height: 12),
-                              controls,
-                            ])),
-                        const SizedBox(width: 48),
-                        Expanded(
-                            child: SizedBox(
-                                height: max(360, screen.height - 140),
-                                child: _PlayerTabs(s: s, lyrics: lyrics))),
+                                  art,
+                                  const SizedBox(height: Space.s24),
+                                  ...titles,
+                                  const SizedBox(height: Space.s16),
+                                  wideControls,
+                                ])),
+                        const SizedBox(width: Space.s64),
+                        Flexible(
+                            child: ConstrainedBox(
+                                constraints:
+                                    const BoxConstraints(maxWidth: 640),
+                                child: SizedBox(
+                                    // A tall window centres both columns
+                                    // instead of pinning the tabs to the top.
+                                    height: min(wideBody, 880.0),
+                                    child: _PlayerTabs(
+                                        s: s, lyrics: lyrics)))),
                       ]))));
     }
     return Center(
@@ -955,10 +989,15 @@ class LyricsPanel extends StatefulWidget {
       required this.position,
       this.positionMilliseconds,
       this.s,
-      this.openTiming = false});
+      this.openTiming = false,
+      this.centered = false});
   final Future<TrackLyrics?> lyrics;
   final int position;
   final int? positionMilliseconds;
+
+  /// Unsynced lyrics centred like synced ones, with room for the column's
+  /// fading edges (the wide player).
+  final bool centered;
 
   /// Opens the timing bar as soon as synced lyrics arrive.
   final bool openTiming;
@@ -1008,7 +1047,9 @@ class _LyricsPanelState extends State<LyricsPanel> {
                   ])));
         }
         if (!data.synced) {
+          final centered = widget.centered;
           final text = Text(data.lines.map((line) => line.text).join('\n'),
+              textAlign: centered ? TextAlign.center : TextAlign.start,
               style: Theme.of(context)
                   .textTheme
                   .titleMedium
@@ -1016,8 +1057,13 @@ class _LyricsPanelState extends State<LyricsPanel> {
           return SingleChildScrollView(
               key: const PageStorageKey('plain-lyrics'),
               primary: false,
-              padding: const EdgeInsets.fromLTRB(24, 8, 24, 40),
-              child: _selectableLyrics(text));
+              padding: centered
+                  ? const EdgeInsets.fromLTRB(
+                      Space.s24, Space.s32, Space.s24, Space.s64)
+                  : const EdgeInsets.fromLTRB(24, 8, 24, 40),
+              child: _selectableLyrics(centered
+                  ? SizedBox(width: double.infinity, child: text)
+                  : text));
         }
         // Whole seconds already trail the audio, so they skip the lead.
         final positionMs = widget.positionMilliseconds ??
@@ -2119,8 +2165,7 @@ class _PlayerTabsState extends State<_PlayerTabs> {
   Widget build(BuildContext context) {
     final s = widget.s;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Align(
-          alignment: Alignment.centerLeft,
+      Center(
           child: SegmentedTabs<String>(
               options: const [
                 ('lyrics', 'Lyrics'),
@@ -2129,15 +2174,31 @@ class _PlayerTabsState extends State<_PlayerTabs> {
               ],
               selected: _tab,
               onChanged: (v) => setState(() => _tab = v))),
-      const SizedBox(height: 12),
+      const SizedBox(height: Space.s16),
       Expanded(
-          child: _tab == 'lyrics'
+          // Lines fade out under the tabs and at the bottom instead of
+          // stopping at a hard edge.
+          child: ShaderMask(
+              blendMode: BlendMode.dstIn,
+              shaderCallback: (bounds) => const LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [
+                        Colors.transparent,
+                        Colors.black,
+                        Colors.black,
+                        Colors.transparent
+                      ],
+                      stops: [0, .06, .88, 1])
+                  .createShader(bounds),
+              child: _tab == 'lyrics'
               ? SessionView(
                   session: s,
                   aspects: const [SessionAspect.progress],
                   builder: (context) => LyricsPanel(
                     s: s,
                       key: ValueKey(s.current.id),
+                      centered: true,
                       lyrics: widget.lyrics,
                       position: s.position,
                       positionMilliseconds: s.positionMilliseconds))
@@ -2169,7 +2230,7 @@ class _PlayerTabsState extends State<_PlayerTabs> {
                                     source: QueueSource(
                                         'Related', s.current.title)))
                         ]);
-                      })),
+                      }))),
     ]);
   }
 }
@@ -2209,16 +2270,24 @@ class LyricsNudgeRow extends StatelessWidget {
 /// row): radio, lyrics, sleep timer and queue, one tap each instead of a
 /// trip through Player options.
 class _PlayerSecondaryRow extends StatelessWidget {
-  const _PlayerSecondaryRow({required this.s, this.onOpenLyrics});
+  const _PlayerSecondaryRow(
+      {required this.s, this.onOpenLyrics, this.panels = true});
   final MusicSession s;
   final VoidCallback? onOpenLyrics;
+
+  /// False when lyrics and the queue are already tabs beside the player.
+  final bool panels;
 
   @override
   Widget build(BuildContext context) {
     // The same tone as unselected shuffle and repeat.
     final muted = context.studio.foregroundSecondary;
-    final lyrics = onOpenLyrics;
-    return Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
+    final lyrics = panels ? onOpenLyrics : null;
+    return Row(
+        mainAxisAlignment:
+            panels ? MainAxisAlignment.spaceEvenly : MainAxisAlignment.center,
+        spacing: panels ? 0 : Space.s32,
+        children: [
       IconButton(
           key: const ValueKey('player-start-radio'),
           tooltip: 'Start radio',
@@ -2251,11 +2320,12 @@ class _PlayerSecondaryRow extends StatelessWidget {
               onPressed: () => showSleepTimerSheet(context, s),
               icon: ToggleGlyph(
                   name: 'moon', size: 22, selected: timer.active))),
-      IconButton(
-          key: const ValueKey('player-open-queue'),
-          tooltip: 'Queue',
-          onPressed: () => openScreen(context, QueuePage(s: s)),
-          icon: PhosphorAssetIcon(name: 'queue', size: 22, color: muted)),
+      if (panels)
+        IconButton(
+            key: const ValueKey('player-open-queue'),
+            tooltip: 'Queue',
+            onPressed: () => openScreen(context, QueuePage(s: s)),
+            icon: PhosphorAssetIcon(name: 'queue', size: 22, color: muted)),
     ]);
   }
 }
