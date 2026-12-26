@@ -41,6 +41,7 @@ reviewed (`flutter test test/screen_audit_test.dart --dart-define=CAPTURE_UI=tru
 | Settings | `settings/settings_view.dart` `SettingsPage` | Accent icons | Theme rows; Desktop group adds *Show what I'm listening to on Discord* (status subtitle) and *Hide song titles on Discord* when a Discord presence exists (`desktop_shortcuts.dart` `_discordSettings`) | Migrated | Audit, Tests (`discord_presence_test`) |
 | Appearance | `settings_view.dart` `AppearancePage` | "Dynamic track colors" | Theme then Artwork, Studio names | Migrated | Audit, Tests |
 | Playback preferences | `settings_view.dart` `PlaybackPreferences` | — | Theme | Inherits | Audit |
+| Music sources | `settings/sources_view.dart` `SourcesPage` | — | New: `DetailFrame` (narrow), muted intro, Choose automatically `SettingsRow` + `CompactSwitch`, reorderable source rows (drag handle `dots-six-vertical`, Move up/down semantics actions, kind · status subtitle, switch or Set up), settings dialog (fields, Test, Save, live status), Reset order; player sheet and track menu "Try another source" sheet with match confidence and "Always use it for this song" | New | Tests (`provider_chain_test`) |
 | Home screen widgets | `settings_view.dart` `WidgetsPage` | Accent containers in previews | Monochrome previews | Migrated | Audit |
 | Hidden music | `settings_view.dart` `HiddenRecommendationsPage` | — | Theme | Inherits | Audit |
 | Library backup | `settings_view.dart` `LibraryBackupPage` | — | Theme | Inherits | Audit |

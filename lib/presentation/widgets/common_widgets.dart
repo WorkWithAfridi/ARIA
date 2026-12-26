@@ -1737,6 +1737,11 @@ List<TrackAction> trackActions(
         () => s.like(song)),
     action('Go to artist', () => openArtist(context, s, song)),
     action('Go to album', () => openAlbum(context, s, song)),
+    if (s.providerChain != null &&
+        song.isStream &&
+        s.current.id == song.id &&
+        s.playback.activeSource != null)
+      action('Try another source', () => showSourcePicker(context, s, song)),
     if (_trackLink(song) != null && Features.current.has(Feature.desktopMenus))
       action('Copy link', () => _copyTrack(context, song, linkOnly: true)),
     action('Not interested', () {
@@ -1912,6 +1917,7 @@ class _TrackMenuAnchor extends StatefulWidget {
       'Go to artist' => (group: 2, icon: 'user'),
       'Go to album' => (group: 2, icon: 'vinyl-record'),
       'Copy link' => (group: 2, icon: 'copy'),
+      'Try another source' => (group: 2, icon: 'arrow-clockwise'),
       'Not interested' || "Don't recommend this artist" => (
           group: 3,
           icon: 'eye-slash'

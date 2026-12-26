@@ -275,6 +275,33 @@ void main() {
     });
   });
 
+  test('the Sources page says how each source is doing', () {
+    final now = DateTime(2026, 12, 26, 12);
+    ProviderEntry entry(ProviderStatus status,
+            {double? rate, DateTime? until}) =>
+        ProviderEntry(
+            id: 'a',
+            label: 'A',
+            kind: ProviderKind.youtube,
+            enabled: true,
+            status: status,
+            successRate: rate,
+            coolingUntil: until);
+    expect(
+        SourcesPage.statusLabel(entry(ProviderStatus.working), now), 'Ready');
+    expect(
+        SourcesPage.statusLabel(entry(ProviderStatus.working, rate: .95), now),
+        'Working · 95% played');
+    expect(
+        SourcesPage.statusLabel(
+            entry(ProviderStatus.cooling,
+                until: now.add(const Duration(minutes: 8, seconds: 30))),
+            now),
+        'Paused after errors · back in 8 min');
+    expect(SourcesPage.statusLabel(entry(ProviderStatus.needsSetup), now),
+        'Needs setup');
+  });
+
   group('describeStream', () {
     test('names a provider other than the primary', () {
       expect(describeStream(_source('x').withProvider('innertubex', 'YouTube')),

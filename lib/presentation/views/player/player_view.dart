@@ -103,6 +103,17 @@ class _NowPlayingState extends State<NowPlaying> {
                   Navigator.pop(sheet);
                   openScreen(context, EqualizerPage(s: s));
                 }),
+            if (s.providerChain != null && s.current.isStream)
+              ListTile(
+                  leading: const PhosphorAssetIcon(name: 'arrow-clockwise'),
+                  title: const Text('Try another source'),
+                  subtitle: s.playback.activeSource == null
+                      ? null
+                      : Text(describeStream(s.playback.activeSource!)),
+                  onTap: () {
+                    Navigator.pop(sheet);
+                    showSourcePicker(context, s, s.current);
+                  }),
             ListTile(
                 leading: PhosphorAssetIcon.fromMaterialIcon(Icons.lyrics_outlined),
                 title: Text(_lyricsMode ? 'Show player' : 'Full-screen lyrics'),

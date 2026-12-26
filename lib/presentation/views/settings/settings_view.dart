@@ -34,6 +34,13 @@ class SettingsPage extends StatelessWidget {
                   subtitle: const Text('Quality, shuffle and repeat'),
                   trailing: PhosphorAssetIcon.fromMaterialIcon(Icons.chevron_right),
                   onTap: () => openSetting(context, PlaybackPreferences(s: s), 'Playback preferences')),
+              if (s.providers.providers.isNotEmpty)
+                ListTile(
+                    leading: const PhosphorAssetIcon(name: 'cloud-check'),
+                    title: const Text('Music sources'),
+                    subtitle: const Text('Where songs play from, and backups when one fails'),
+                    trailing: PhosphorAssetIcon.fromMaterialIcon(Icons.chevron_right),
+                    onTap: () => openSetting(context, SourcesPage(s: s), 'Music sources')),
               ListTile(
                   leading: PhosphorAssetIcon.fromMaterialIcon(Icons.tune),
                   title: const Text('Equalizer'),
