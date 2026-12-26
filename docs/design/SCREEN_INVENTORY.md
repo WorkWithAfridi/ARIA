@@ -39,6 +39,7 @@ reviewed (`flutter test test/screen_audit_test.dart --dart-define=CAPTURE_UI=tru
 | Track actions sheet / menu | `common_widgets.dart` `showTrackActions`, `showActionMenu` | Sheet/menu | Elevated surface, border | Migrated (theme) | Audit (`track-menu`) |
 | Playlist name dialog / picker | `common_widgets.dart` | Dialog | `AppDialog` (480, list-plus badge on create, Enter submits) | Migrated | Tests |
 | Confirm dialogs (delete playlist, remove downloads, delete file, delete preset, restore everything, restore backup) | `library_view.dart`, `common_widgets.dart`, `audio_view.dart`, `settings_view.dart` | Alert dialogs | `showConfirmDialog`: badge, message, tonal Cancel + ink action named for what it does; backup shows a summary block | Migrated | Tests (`app_dialog_test`, `library_test`) |
+| Choose an artist dialog | `artist_picker.dart` `ArtistPickerDialog` | — | New: `AppDialog`, circular artist photos, Artist / Featured artist labels, leads first | New | Tests (`artist_picker_test`) |
 | Settings | `settings/settings_view.dart` `SettingsPage` | Accent icons | Theme rows; Desktop group adds *Show what I'm listening to on Discord* (status subtitle) and *Hide song titles on Discord* when a Discord presence exists (`desktop_shortcuts.dart` `_discordSettings`) | Migrated | Audit, Tests (`discord_presence_test`) |
 | Appearance | `settings_view.dart` `AppearancePage` | "Dynamic track colors" | Theme then Artwork, Studio names | Migrated | Audit, Tests |
 | Playback preferences | `settings_view.dart` `PlaybackPreferences` | — | Theme | Inherits | Audit |

@@ -397,6 +397,7 @@ class CatalogPlatform {
       artworkUrl: officialTrackArtwork(row['artworkUrl'] as String?),
       providerAlbumId: row['albumId'] as String?,
       providerArtistId: row['artistId'] as String?,
+      providerArtists: ArtistCredit.listFromJson(row['artists']),
       providerPlaylistId: row['providerPlaylistId'] as String?,
       providerPlaylistName: row['providerPlaylistName'] as String?,
       explicit: row['explicit'] as bool? ?? false,

@@ -165,21 +165,6 @@ void openAlbum(BuildContext context, MusicSession s, Song song,
             kind: 'Album',
             artworkTag: artworkTag,
             providerId: song.providerAlbumId));
-Future<void> openArtist(BuildContext context, MusicSession s, Song song) =>
-    openScreen(
-        context,
-        CollectionPage(
-            s: s,
-            title: song.artist,
-            items: s.knownTracks
-                .where((x) => x.artistId == song.artistId)
-                .toList(),
-            kind: 'Artist',
-            providerId: song.providerArtistId?.trim().isNotEmpty == true
-                ? song.providerArtistId
-                : null,
-            lookupArtist: song.isStream));
-
 class Brand extends StatelessWidget {
   const Brand({super.key, this.showMark = true, this.fontSize = 16});
   final bool showMark;

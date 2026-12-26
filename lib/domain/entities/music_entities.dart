@@ -124,6 +124,9 @@ class AudioFormatInfo {
       Object.hash(codec, mimeType, bitrate, sampleRate, bitDepth);
 }
 
+/// Parsed credits per song: songs are immutable, so the parse runs once.
+final _artistCredits = Expando<List<ArtistCredit>>('artistCredits');
+
 class Song {
   const Song(this.id, this.title, this.artist, this.album, this.color,
       this.icon, this.duration,
@@ -136,6 +139,7 @@ class Song {
       this.artworkUrl,
       this.providerAlbumId,
       this.providerArtistId,
+      this.providerArtists = const [],
       this.providerPlaylistId,
       this.providerPlaylistName,
       this.explicit = false,
@@ -152,6 +156,21 @@ class Song {
       providerPlaylistName,
       musicVideoType;
   final bool explicit;
+
+  /// Every artist the provider credits, each with its own id when it has
+  /// one (YouTube Music sends one run per artist). Empty when the provider
+  /// sent only a joined name, as older saved songs did.
+  final List<ArtistCredit> providerArtists;
+
+  /// Every artist on this song, leads first: the provider's credits merged
+  /// with what the artist and title strings say ("feat.", "&", " x " …).
+  /// See [ArtistCredits].
+  List<ArtistCredit> get artistCredits => _artistCredits[this] ??=
+      ArtistCredits.parse(
+          artist: artist,
+          title: title,
+          provided: providerArtists,
+          primaryId: providerArtistId);
 
   /// A file on this device (a MediaStore `content://` URI), for songs from
   /// the local library. Null for streams and demo songs.
@@ -195,6 +214,8 @@ class Song {
         'artworkUrl': artworkUrl,
         'providerAlbumId': providerAlbumId,
         'providerArtistId': providerArtistId,
+        if (providerArtists.isNotEmpty)
+          'artists': [for (final credit in providerArtists) credit.toJson()],
         'providerPlaylistId': providerPlaylistId,
         'providerPlaylistName': providerPlaylistName,
         'explicit': explicit,
@@ -223,6 +244,7 @@ class Song {
       artworkUrl: officialTrackArtwork(row['artworkUrl'] as String?),
       providerAlbumId: row['albumId'] as String?,
       providerArtistId: row['artistId'] as String?,
+      providerArtists: ArtistCredit.listFromJson(row['artists']),
       providerPlaylistId: row['providerPlaylistId'] as String?,
       providerPlaylistName: row['providerPlaylistName'] as String?,
       explicit: row['explicit'] as bool? ?? false,
@@ -250,6 +272,7 @@ class Song {
         artworkUrl: officialTrackArtwork(data['artworkUrl'] as String?),
         providerAlbumId: data['providerAlbumId'] as String?,
         providerArtistId: data['providerArtistId'] as String?,
+        providerArtists: ArtistCredit.listFromJson(data['artists']),
         providerPlaylistId: data['providerPlaylistId'] as String?,
         providerPlaylistName: data['providerPlaylistName'] as String?,
         explicit: data['explicit'] as bool? ?? false,

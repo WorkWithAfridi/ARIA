@@ -124,6 +124,8 @@ class CatalogViewModel extends Cubit<CatalogState> {
                   previous.providerPlaylistId != null ||
               song.providerArtistId == null &&
                   previous.providerArtistId != null ||
+              song.providerArtists.isEmpty &&
+                  previous.providerArtists.isNotEmpty ||
               song.artworkUrl == null && previous.artworkUrl != null);
       all[song.id] = !preserve
           ? song
@@ -137,6 +139,11 @@ class CatalogViewModel extends Cubit<CatalogState> {
                   : song.album,
               'providerArtistId':
                   song.providerArtistId ?? previous.providerArtistId,
+              if (song.providerArtists.isEmpty &&
+                  previous.providerArtists.isNotEmpty)
+                'artists': [
+                  for (final credit in previous.providerArtists) credit.toJson()
+                ],
               'providerPlaylistId':
                   song.providerPlaylistId ?? previous.providerPlaylistId,
               'providerPlaylistName': song.providerPlaylistName ??

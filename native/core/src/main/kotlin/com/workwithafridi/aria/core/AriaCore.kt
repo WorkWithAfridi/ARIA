@@ -620,6 +620,10 @@ class AriaCore(private val platform: CorePlatform) : AutoCloseable {
                     "album" to album?.name.orEmpty(),
                     "albumId" to album?.id,
                     "artistId" to creditedArtists(artists).firstOrNull()?.id,
+                    // Every credited artist with its own id, so the app can
+                    // offer each one's page ("A, B & C" is three artists).
+                    "artists" to creditedArtists(artists).filter { it.name.isNotBlank() }
+                        .map { mapOf("name" to it.name.trim(), "id" to it.id?.takeIf { id -> id.isNotBlank() }) },
                     "duration" to (durationSeconds ?: 0),
                     "artworkUrl" to thumbnail.officialArtworkUrl(),
                     "explicit" to explicit,
