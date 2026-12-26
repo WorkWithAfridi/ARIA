@@ -15,7 +15,7 @@ void main() {
     });
     await tester.pumpWidget(const AriaApp());
     await tester.pumpAndSettle();
-    final s = tester.widget<MiniPlayer>(find.byType(MiniPlayer)).s;
+    final s = tester.widget<Shell>(find.byType(Shell)).state;
     expect(s.playing, false);
     await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
     await tester.sendKeyEvent(LogicalKeyboardKey.space);

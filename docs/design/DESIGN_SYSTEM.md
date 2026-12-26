@@ -156,7 +156,8 @@ rounded square.
 Flat. No `elevation`, no `BoxShadow`. Depth comes from the surface ladder
 (canvas → surface → elevated → interactive) and the 1 px subtle border on
 floating surfaces (mini player, menus, status strips). No backdrop blur on
-chrome.
+chrome, with one exception: the phone mini player floats over the page as
+frosted glass with a soft shadow (DESIGN_DECISIONS D8).
 
 ## 3. Components
 

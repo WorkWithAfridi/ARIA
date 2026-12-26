@@ -154,7 +154,7 @@ class _LibraryPageState extends State<LibraryPage> {
                     : CollectionPreviewGrid(s: s, items: list);
             final content = ListView(
                 key: const PageStorageKey('library-scroll'),
-                padding: pagePadding,
+                padding: pageInsets(context),
                 children: [
                   if (_compact)
                     _compactToolbar(context, state, feed)
@@ -459,7 +459,10 @@ class PlaylistList extends StatelessWidget {
           s: s,
           title: 'Playlists',
           section: true,
-          child: ListView(padding: pagePadding, children: [
+          // Built under the frame so it sees the mini player's clearance.
+          child: Builder(
+              builder: (context) =>
+                  ListView(padding: pageInsets(context), children: [
             if (s.playlists.isEmpty)
               const EmptyView(
                   title: 'Your first playlist',
@@ -476,7 +479,7 @@ class PlaylistList extends StatelessWidget {
                     : FilledButton(
                         onPressed: () => playlistNameDialog(context, s),
                         child: const Text('Create playlist')))
-          ])));
+          ]))));
 }
 
 class CollectionPage extends StatefulWidget {
@@ -1351,9 +1354,12 @@ class _CollectionPageState extends State<CollectionPage> {
         final saveId = kind == 'Artist' ? artistId : widget.providerId;
         final body = groups
             ? _catalogGrid(context)
-            : ListView(
+            : Builder(
+                // Built under the frame so it sees the mini player's
+                // clearance.
+                builder: (context) => ListView(
                 controller: _scrollController,
-                padding: pagePadding,
+                padding: pageInsets(context),
                 children: [
                     if (!downloads &&
                         (kind != 'Favorites' || _compact) &&
@@ -1585,7 +1591,7 @@ class _CollectionPageState extends State<CollectionPage> {
                       const Padding(
                           padding: EdgeInsets.all(20),
                           child: Center(child: CircularProgressIndicator())),
-                  ]);
+                  ]));
         // Albums and playlists wash their own cover behind the header;
         // artists and lists stay on the canvas.
         final backdrop = kind == 'Album' || kind == 'Playlist' || kind == 'Mix'
@@ -1797,7 +1803,7 @@ class _CollectionPageState extends State<CollectionPage> {
                   : 2;
       final size = (box.maxWidth - 32 - (columns - 1) * 12) / columns;
       return GridView.builder(
-          padding: pagePadding,
+          padding: pageInsets(context),
           gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
               crossAxisCount: columns,
               crossAxisSpacing: 12,

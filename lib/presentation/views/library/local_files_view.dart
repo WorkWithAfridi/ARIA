@@ -49,8 +49,11 @@ class _LocalFilesPageState extends State<LocalFilesPage> {
                           : () => unawaited(s.localLibrary.refresh()),
                       icon: PhosphorAssetIcon.fromMaterialIcon(Icons.refresh)),
               ],
-              child: ListView(
-                  padding: pagePadding, children: _children(context, state)))));
+              // Built under the frame so it sees the mini player's clearance.
+              child: Builder(
+                  builder: (context) => ListView(
+                      padding: pageInsets(context),
+                      children: _children(context, state))))));
 
   /// The chosen folders, each with a remove button (desktop).
   List<Widget> _folders(BuildContext context, LocalLibraryState state) {

@@ -64,11 +64,19 @@ monochrome identity across the logo, the shell and the widgets.
 Collection artwork uses rounded squares (8/12/16 by size) and circles for
 artists. The previous scalloped/blob clippers are removed.
 
-## D8 — Mini player is a solid surface
+## D8 — Mini player floats as frosted glass (revised 2026-12-26)
 
-No glass blur or artwork backdrop: elevated surface, 16 radius, subtle
-border, ink play button. **Why:** blur over scrolling content is costly on
-Android and reduced legibility.
+On phones the mini player floats 8 dp above the bottom bar, over the page:
+the page scrolls under it and its lists pad by `DockClearance` so the last
+row clears it. The surface is the elevated role at 72 % opacity on a 24σ
+backdrop blur, with the subtle border, 16 radius and the app's one soft
+shadow. The cover turns as a record (`SpinningRecordIcon`) while it plays.
+It is 64 dp tall and clamps text to 1.3× like the bar. **Why:** the product
+wants the player back on every phone screen as a floating, translucent
+surface instead of a record slot in the bar. The blur is limited to this one
+64 dp strip; the earlier objection (cost, legibility) is handled by keeping
+the 72 % fill under the text. Wide and desktop layouts are unchanged: the
+rail record and the desktop now playing bar.
 
 ## D9 — Pressed veil only on touch
 

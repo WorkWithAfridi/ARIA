@@ -34,6 +34,10 @@ void main() {
     s.dispose();
   });
   testWidgets('search, player and queue navigation', (tester) async {
+    // A phone, where the mini player floats over the tabs.
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
     final s = MusicSession(persist: false);
     await tester.pumpWidget(SessionView(
         session: s,

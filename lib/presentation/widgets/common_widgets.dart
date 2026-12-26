@@ -465,32 +465,12 @@ class AppNavigation extends StatelessWidget {
   /// The rail button of the tool page showing ("equalizer", "settings").
   final String? mark;
 
-  /// Bar slots: Home, Search, Player, Library, Explore. The player is an
-  /// action that opens its own route, not a tab, so it has no tab index.
-  static const _playerSlot = 2;
-  static const _slotTabs = [
-    NavigationViewModel.home,
-    NavigationViewModel.search,
-    -1,
-    NavigationViewModel.library,
-    NavigationViewModel.explore,
-  ];
-  static int slotOf(int tab) => _slotTabs.indexOf(tab);
-
   static const labels = ['Home', 'Search', 'Library', 'Explore'];
   static const icons = ['house', 'magnifying-glass', 'music-notes', 'sparkle'];
 
   void _selectTab(BuildContext c, int tab) {
     s.selectTab(tab);
     if (nested) Navigator.of(c).popUntil((r) => r.isFirst);
-  }
-
-  void _selectSlot(BuildContext c, int slot) {
-    if (slot == _playerSlot) {
-      if (s.hasCurrent) openPlayer(c, s);
-      return;
-    }
-    _selectTab(c, _slotTabs[slot]);
   }
 
   /// Selected tabs draw the filled glyph, so the state is shape as well as
@@ -558,8 +538,8 @@ class AppNavigation extends StatelessWidget {
                   label: Text(labels[i]))));
     }
     final explore = s.tab == NavigationViewModel.explore && !nested;
-    final slot = slotOf(s.tab);
-    const slots = 5;
+    final slot = s.tab;
+    final slots = labels.length;
     return MediaQuery.removePadding(
         context: context,
         removeTop: true,
@@ -574,23 +554,18 @@ class AppNavigation extends StatelessWidget {
                   animationDuration:
                       motionDuration(context, StudioMotion.navigation),
                   selectedIndex: slot,
-                  onDestinationSelected: (i) => _selectSlot(context, i),
+                  onDestinationSelected: (i) => _selectTab(context, i),
                   destinations: [
                     for (var i = 0; i < slots; i++)
-                      if (i == _playerSlot)
-                        NavigationDestination(
-                            enabled: s.hasCurrent,
-                            icon: _record(context),
-                            label: 'Player')
-                      else
-                        NavigationDestination(
-                            icon: _icon(_slotTabs[i]),
-                            selectedIcon: _icon(_slotTabs[i], selected: true),
-                            label: labels[_slotTabs[i]]),
+                      NavigationDestination(
+                          icon: _icon(i),
+                          selectedIcon: _icon(i, selected: true),
+                          label: labels[i]),
                   ]),
               IgnorePointer(
                   child: AnimatedAlign(
-                      duration: motionDuration(context, StudioMotion.navigation),
+                      duration:
+                          motionDuration(context, StudioMotion.navigation),
                       curve: StudioMotion.standard,
                       alignment: AlignmentDirectional(
                           (2 * slot + 1 - slots) / (slots - 1), 1),
@@ -932,6 +907,13 @@ class DetailFrame extends StatelessWidget {
       ]),
       actions: actions);
 
+  /// Phone pages with transport float the mini player over their bottom.
+  Widget _dock(BuildContext context, Widget page) => transport &&
+          MediaQuery.sizeOf(context).width < desktopRailWidth &&
+          !Features.current.has(Feature.desktopShell)
+      ? MiniPlayerDock(s: s, child: page)
+      : page;
+
   Widget _detailBody(BuildContext context) {
     final wide = MediaQuery.sizeOf(context).width >= desktopRailWidth;
     final desktop =
@@ -954,9 +936,11 @@ class DetailFrame extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                     style: Theme.of(context).textTheme.headlineLarge))),
       Expanded(
-          child: Align(
-              alignment:
-                  _compact && narrow ? Alignment.topLeft : Alignment.center,
+          child: _dock(
+              context,
+              Align(
+                  alignment:
+                      _compact && narrow ? Alignment.topLeft : Alignment.center,
               child: ConstrainedBox(
                   constraints: BoxConstraints(
                       maxWidth: _compact && wide
@@ -971,7 +955,7 @@ class DetailFrame extends StatelessWidget {
                                   horizontal:
                                       DesktopTokens.of(context).gutter - 16),
                               child: Entrance(child: child))
-                          : Entrance(child: child)))),
+                          : Entrance(child: child))))),
       if (desktop && !wide) NowPlayingBar.maybe(s, compact: true),
       if (transport && !wide) AppNavigation(s: s, nested: true)
     ]));
@@ -2254,6 +2238,9 @@ class ArtworkCard extends StatelessWidget {
 
 class MiniPlayer extends StatefulWidget {
   const MiniPlayer({super.key, required this.s, this.onTap});
+
+  /// Fixed height of the floating player; [MiniPlayerDock] pads pages by it.
+  static const height = 64.0;
   final MusicSession s;
   final VoidCallback? onTap;
   @override
@@ -2308,110 +2295,224 @@ class _MiniPlayerState extends State<MiniPlayer> {
         final song = s.current;
         final slide = s.playback.state.trackSlide;
         const radius = BorderRadius.all(Radius.circular(Radii.card));
-        // A solid elevated surface: no blur layer behind it, so scrolling
-        // under the mini player stays cheap and the text stays legible.
-        return Material(
-          color: studio.surfaceElevated,
-          shape: RoundedRectangleBorder(
-              borderRadius: radius, side: BorderSide(color: studio.border)),
-          clipBehavior: Clip.antiAlias,
-          child: GestureDetector(
-            onPanStart: (_) => _drag = Offset.zero,
-            onPanUpdate: (details) => _drag += details.delta,
-            onPanEnd: _finishSwipe,
-            onPanCancel: () => _drag = Offset.zero,
-            child: InkWell(
-              onTap: _open,
-              child: Column(mainAxisSize: MainAxisSize.min, children: [
-                // 76 px tall in all: a comfortable swipe area.
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(
-                      Space.s8, Space.s12, Space.s8, 14),
-                  child: Row(children: [
-                    _artworkHero(
-                      context,
-                      null,
-                      SizedBox.square(
-                        dimension: 48,
-                        child: MotionSwitcher(
-                          duration: StudioMotion.player,
-                          slide: slide * .18,
-                          child: Art(
-                            key: ValueKey(song.id),
-                            song: song,
-                            size: 48,
-                            showFallbackMark: false,
+        // Frosted glass over the scrolling page: a translucent elevated
+        // surface on a backdrop blur, so the content under the floating
+        // player stays visible but the text keeps its contrast.
+        final glass = studio.surfaceElevated.withValues(alpha: .72);
+        return DecoratedBox(
+          // The one shadow in the app: it lifts the floating player off the
+          // page it covers (DESIGN_DECISIONS D8).
+          decoration: const BoxDecoration(
+            borderRadius: radius,
+            boxShadow: [
+              BoxShadow(
+                  color: Color(0x33000000),
+                  blurRadius: 24,
+                  offset: Offset(0, 8)),
+            ],
+          ),
+          child: ClipRRect(
+            borderRadius: radius,
+            child: BackdropFilter(
+              filter: ui.ImageFilter.blur(sigmaX: 24, sigmaY: 24),
+              child: Material(
+                color: glass,
+                shape: RoundedRectangleBorder(
+                    borderRadius: radius,
+                    side: BorderSide(color: studio.border)),
+                clipBehavior: Clip.antiAlias,
+                child: GestureDetector(
+                  onPanStart: (_) => _drag = Offset.zero,
+                  onPanUpdate: (details) => _drag += details.delta,
+                  onPanEnd: _finishSwipe,
+                  onPanCancel: () => _drag = Offset.zero,
+                  child: InkWell(
+                    onTap: _open,
+                    // Chrome keeps one height: large text scales up to 1.3×
+                    // here, like the navigation bar.
+                    child: MediaQuery.withClampedTextScaling(
+                      maxScaleFactor: 1.3,
+                      child: SizedBox(
+                        height: MiniPlayer.height,
+                        child: Stack(children: [
+                          Padding(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: Space.s8),
+                            child: Row(children: [
+                              // The cover turns as a record while it plays.
+                              SpinningRecordIcon(
+                                  key: const ValueKey('mini-record'),
+                                  song: song,
+                                  playing: s.playing,
+                                  size: 48),
+                              const SizedBox(width: Space.s12),
+                              Expanded(
+                                child: ClipRect(
+                                  child: MotionSwitcher(
+                                    duration: StudioMotion.player,
+                                    slide: slide * .10,
+                                    // The switcher centres its child: pin
+                                    // the text beside the record.
+                                    child: Align(
+                                      key: ValueKey(song.id),
+                                      alignment:
+                                          AlignmentDirectional.centerStart,
+                                      child: Column(
+                                        mainAxisSize: MainAxisSize.min,
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Text(song.title,
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: theme.textTheme.titleSmall),
+                                          Text(
+                                              s.playbackError
+                                                  ? 'Playback failed'
+                                                  : s.sourceNote.isNotEmpty
+                                                      ? s.sourceNote
+                                                      : song.artist,
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: theme.textTheme.bodySmall
+                                                  ?.copyWith(
+                                                      color: s.playbackError
+                                                          ? studio.negative
+                                                          : null)),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: Space.s4),
+                              IconButton.filled(
+                                tooltip: s.busy
+                                    ? 'Loading'
+                                    : s.playing
+                                        ? 'Pause'
+                                        : 'Play',
+                                onPressed: s.busy ? null : s.toggle,
+                                style: IconButton.styleFrom(
+                                    minimumSize: const Size.square(44),
+                                    maximumSize: const Size.square(44)),
+                                icon:
+                                    TransportIcon(playing: s.playing, size: 22),
+                              ),
+                              if (MediaQuery.sizeOf(context).width > 600)
+                                IconButton(
+                                  tooltip: 'Next track',
+                                  onPressed: () => s.next(),
+                                  icon: const PhosphorAssetIcon(
+                                      name: 'skip-forward'),
+                                ),
+                            ]),
                           ),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: Space.s12),
-                    Expanded(
-                      child: ClipRect(
-                        child: MotionSwitcher(
-                          duration: StudioMotion.player,
-                          slide: slide * .10,
-                          child: Column(
-                            key: ValueKey(song.id),
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(song.title,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: theme.textTheme.titleSmall),
-                              Text(
-                                  s.playbackError
-                                      ? 'Playback failed'
-                                      : s.sourceNote.isNotEmpty
-                                          ? s.sourceNote
-                                          : song.artist,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: theme.textTheme.bodySmall?.copyWith(
-                                      color: s.playbackError
-                                          ? studio.negative
-                                          : null)),
-                            ],
+                          Positioned(
+                            left: Space.s16,
+                            right: Space.s16,
+                            bottom: 0,
+                            child: BlocSelector<PlaybackViewModel,
+                                PlaybackState, double?>(
+                              bloc: s.playback,
+                              selector: (state) => state.busy
+                                  ? null
+                                  : state.duration <= 0
+                                      ? 0.0
+                                      : (state.position / state.duration)
+                                          .clamp(0.0, 1.0),
+                              builder: (context, progress) =>
+                                  LinearProgressIndicator(
+                                value: progress,
+                                minHeight: 2,
+                                backgroundColor: Colors.transparent,
+                                borderRadius: BorderRadius.circular(1),
+                              ),
+                            ),
                           ),
-                        ),
+                        ]),
                       ),
                     ),
-                    const SizedBox(width: Space.s4),
-                    IconButton.filled(
-                      tooltip: s.busy
-                          ? 'Loading'
-                          : s.playing
-                              ? 'Pause'
-                              : 'Play',
-                      onPressed: s.busy ? null : s.toggle,
-                      style: IconButton.styleFrom(
-                          minimumSize: const Size.square(44),
-                          maximumSize: const Size.square(44)),
-                      icon: TransportIcon(playing: s.playing, size: 22),
-                    ),
-                    if (MediaQuery.sizeOf(context).width > 600)
-                      IconButton(
-                        tooltip: 'Next track',
-                        onPressed: () => s.next(),
-                        icon: const PhosphorAssetIcon(name: 'skip-forward'),
-                      ),
-                  ]),
-                ),
-                BlocSelector<PlaybackViewModel, PlaybackState, double?>(
-                  bloc: s.playback,
-                  selector: (state) => state.busy
-                      ? null
-                      : state.duration <= 0
-                          ? 0.0
-                          : (state.position / state.duration).clamp(0.0, 1.0),
-                  builder: (context, progress) => LinearProgressIndicator(
-                    value: progress,
-                    minHeight: 2,
                   ),
                 ),
-              ]),
+              ),
             ),
           ),
+        );
+      });
+}
+
+/// Extra bottom space a page's scroll view leaves so its last rows can
+/// scroll clear of the floating mini player. Zero when no player floats.
+class DockClearance extends InheritedWidget {
+  const DockClearance({super.key, required this.extent, required super.child});
+  final double extent;
+
+  static double of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<DockClearance>()?.extent ?? 0;
+
+  @override
+  bool updateShouldNotify(DockClearance oldWidget) =>
+      oldWidget.extent != extent;
+}
+
+/// [pagePadding] plus the floating mini player's clearance.
+EdgeInsets pageInsets(BuildContext context) => dockInsets(context, pagePadding);
+
+/// [base] with the floating mini player's clearance added at the bottom.
+EdgeInsets dockInsets(BuildContext context, EdgeInsets base) =>
+    base.copyWith(bottom: base.bottom + DockClearance.of(context));
+
+/// Phone layout: the page with the mini player floating over its bottom
+/// edge. The page runs under the translucent player and its scroll views
+/// pad by [DockClearance] so nothing is stranded behind it.
+class MiniPlayerDock extends StatelessWidget {
+  const MiniPlayerDock(
+      {super.key, required this.s, required this.child, this.hidden = false});
+  final MusicSession s;
+  final Widget child;
+
+  /// Explore is full-bleed and has its own preview controls.
+  final bool hidden;
+
+  static const _gap = Space.s8;
+
+  @override
+  Widget build(BuildContext context) => SessionView(
+      session: s,
+      aspects: const [SessionAspect.track],
+      builder: (context) {
+        final show = s.hasCurrent && !hidden;
+        return DockClearance(
+          extent: show ? MiniPlayer.height + _gap : 0,
+          child: Stack(fit: StackFit.expand, children: [
+            child,
+            Positioned(
+              left: _gap,
+              right: _gap,
+              bottom: _gap,
+              child: AnimatedSwitcher(
+                duration: motionDuration(context, StudioMotion.state),
+                switchInCurve: StudioMotion.standard,
+                transitionBuilder: (child, animation) => FadeTransition(
+                    opacity: animation,
+                    child: SlideTransition(
+                        position: Tween<Offset>(
+                                begin: const Offset(0, .3), end: Offset.zero)
+                            .animate(animation),
+                        child: child)),
+                child: show
+                    ? Center(
+                        key: const ValueKey('mini-player'),
+                        heightFactor: 1,
+                        child: ConstrainedBox(
+                            constraints:
+                                const BoxConstraints(maxWidth: contentWidth),
+                            child: MiniPlayer(s: s)))
+                    : const SizedBox.shrink(),
+              ),
+            ),
+          ]),
         );
       });
 }

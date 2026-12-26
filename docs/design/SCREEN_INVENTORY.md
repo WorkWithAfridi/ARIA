@@ -34,7 +34,7 @@ reviewed (`flutter test test/screen_audit_test.dart --dart-define=CAPTURE_UI=tru
 | Lyrics mode | `player_view.dart` `LyricsPanel` | Titles 25 | Manrope 24/32 | Migrated | Source, Tests (`lyrics_position_test`) |
 | Queue | `player_view.dart` `QueuePage` | Accent | Tonal actions, theme rows | Migrated | Audit |
 | Player options / sleep timer sheets | `player_view.dart` | Sheet | Sheet theme; Lyrics timing opens full-screen lyrics with the timing bar open | Inherits | Source |
-| Mini player | `common_widgets.dart` `MiniPlayer` | Glass blur + artwork | Solid elevated surface, ink play | Migrated | Tests (`mini_player_gestures_test`) |
+| Mini player | `common_widgets.dart` `MiniPlayer` | Glass blur + artwork | Floating frosted glass over the page, spinning record cover, ink play (D8) | Migrated | Tests (`mini_player_gestures_test`) |
 | Lyrics dock | `player_view.dart` `MiniPlaybackDock` | Container fill, accent progress | Elevated surface, theme progress | Migrated | Source |
 | Track actions sheet / menu | `common_widgets.dart` `showTrackActions`, `showActionMenu` | Sheet/menu | Elevated surface, border | Migrated (theme) | Audit (`track-menu`) |
 | Playlist name dialog / picker | `common_widgets.dart` | Dialog | Dialog theme | Migrated (theme) | Tests |

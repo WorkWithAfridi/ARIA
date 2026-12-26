@@ -389,7 +389,14 @@ Widget _shellBody(BuildContext context, MusicSession state, bool wide) {
     child: Column(
       children: [
         if (desktop && wide && _compact) DesktopTopBar(s: state),
-        Expanded(child: tabs),
+        Expanded(
+          child: desktop || wide
+              ? tabs
+              : MiniPlayerDock(
+                  s: state,
+                  hidden: state.tab == NavigationViewModel.explore,
+                  child: tabs),
+        ),
         if (desktop && !wide) NowPlayingBar.maybe(state, compact: true),
         if (!wide) AppNavigation(s: state),
       ],

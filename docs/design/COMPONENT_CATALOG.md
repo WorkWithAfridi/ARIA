@@ -63,7 +63,7 @@ colour/type, layout governed by DESKTOP_COMPACT.md.
 | `TrackBackdrop(song)` | Ambient blurred cover under a canvas gradient; canvas when ambience off | Migrated |
 | `ExploreBackdrop` | Full-bleed Explore artwork | Inherits |
 | `BrandIcon`, `Brand`, `WaveMark` | Logo, wordmark, placeholder glyph (`color` param) | Migrated |
-| `SpinningRecordIcon` | Player slot in the nav bar | Inherits |
+| `SpinningRecordIcon` | Mini player cover, rail player button | Inherits |
 
 ## Lists and rows
 
@@ -80,13 +80,13 @@ colour/type, layout governed by DESKTOP_COMPACT.md.
 
 | Component | Contract | Status |
 | --- | --- | --- |
-| `AppNavigation` | Phone bar (5 slots, filled selected glyph, ink indicator, record slot); rail on wide | Migrated |
+| `AppNavigation` | Phone bar (4 tabs, filled selected glyph, ink indicator); rail on wide with the record button | Migrated |
 | `CompactRail`, `_NavRailButton`, `_PinnedRail` | Desktop icon rail | Compact |
 | `Page` | Tab page header (H2 title, action, gear/wordmark) | Migrated (theme) |
 | `DetailFrame` | Pushed page frame; canvas unless `backdropSong` (album/playlist) | Migrated |
 | `DesktopTopBar`, `_TopBarCircle` | Desktop top bar | Compact |
 | `AnimatedTabStack` | Tab transitions (250 ms) | Migrated |
-| `MiniPlayer` | Solid elevated surface, 16 radius, ink play, 2 px progress, swipe gestures, 76 px | Migrated |
+| `MiniPlayer` / `MiniPlayerDock` | Floats 8 dp above the phone bar over the page; frosted glass (elevated 72 % + blur), 16 radius, soft shadow, spinning record cover, ink play, inset 2 px progress, swipe gestures, 64 px; pages pad by `DockClearance` (`pageInsets`) | Migrated |
 | `MiniPlaybackDock` | Lyrics mode dock | Migrated |
 | `NowPlayingBar`, `_CompactTransport`, `_BarSeek` | Desktop playback bar | Compact (toggles migrated) |
 | `NowPlayingPanel`, `PlayerSidePanel`, `_PanelCard` | Desktop side panel | Compact |

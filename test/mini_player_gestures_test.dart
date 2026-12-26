@@ -50,18 +50,23 @@ void main() {
       final player = tester.getRect(find.byType(MiniPlayer));
       final nav = tester.getRect(find.byType(NavigationBar));
       final content = tester.getRect(find.byType(AnimatedTabStack));
-      expect(content.bottom, lessThanOrEqualTo(player.top));
-      expect(nav.top - player.bottom, greaterThanOrEqualTo(8));
+      // The player floats over the page, just above the bar.
+      expect(content.bottom, closeTo(nav.top, .01));
+      expect(player.height, closeTo(MiniPlayer.height, .01));
+      expect(nav.top - player.bottom, closeTo(8, .01));
+      expect(find.byKey(const ValueKey('mini-record')), findsOneWidget);
       expect(nav.bottom, closeTo(size.height - bottomInset, .01));
 
-      await tester.tap(find.text('Library'));
+      await tester.tap(find.descendant(
+          of: find.byType(NavigationBar), matching: find.byTooltip('Library')));
       await tester.pump();
       expect(session.tab, NavigationViewModel.library);
       expect(tester.takeException(), isNull);
 
       await tester.pumpWidget(const SizedBox.shrink());
       session.dispose();
-      await tester.pump();
+      // Home's artwork colour lookups time out after 12 s.
+      await tester.pump(const Duration(seconds: 13));
     });
   }
 
@@ -147,7 +152,7 @@ void main() {
     ))));
     await tester.pump(const Duration(milliseconds: 600));
     final mini = find.byType(MiniPlayer);
-    expect(tester.getSize(mini).height, greaterThanOrEqualTo(76));
+    expect(tester.getSize(mini).height, MiniPlayer.height);
 
     await tester.drag(mini, const Offset(-110, 0));
     await tester.pump();

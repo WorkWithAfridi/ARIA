@@ -214,7 +214,7 @@ class HomePage extends StatelessWidget {
                     child: ListView(
                         key: const PageStorageKey('home-scroll'),
                         physics: const AlwaysScrollableScrollPhysics(),
-                        padding: pagePadding,
+                        padding: pageInsets(context),
                         children: [
                           if (!s.offline && s.catalog.state.loading)
                             const Padding(

@@ -49,6 +49,15 @@ At baseline `8779326` and now: `accessibility_test` (3), `collection_design_test
 | `onboarding_test`, `cubit_motion_test` intro tests | Pass |
 | Device | Not run |
 
+## Floating mini player (2026-12-26)
+
+| Check | Result |
+| --- | --- |
+| Phone capture, Home scrolled, both themes (temporary widget-test capture) | Reviewed: 4-tab bar, glass player 8 dp above it with the page showing through, record cover, title beside the record |
+| `playback_dock_test`, `mini_player_gestures_test` tab-bar cases | Pass (were failing since the record slot replaced the mini player) |
+| Full `flutter test` | No new failures against the baseline |
+| Device | Not run |
+
 ## Runtime verification
 
 "Audit" in the inventory means rendered by the widget-test harness at

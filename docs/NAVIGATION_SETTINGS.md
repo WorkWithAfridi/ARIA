@@ -150,18 +150,19 @@ wins.
 
 ## 3. Navigation design
 
-### Phone (bottom bar, 5 slots, labels hidden as today)
+### Phone (bottom bar, 4 tabs, labels hidden as today)
 
 | Slot | Destination | Icon (Phosphor light) | Behaviour |
 | --- | --- | --- | --- |
 | 1 | Home | `house` | Tab 0 |
 | 2 | Search | `magnifying-glass` | Tab 1 |
-| 3 | Player | spinning record (current art) | Opens the player route. Dimmed and disabled when nothing is loaded. Not a tab. |
-| 4 | Library | `music-notes` | Tab 2 |
-| 5 | Explore | `sparkle` (new SVG), filled variant when selected | Tab 3 |
+| 3 | Library | `music-notes` | Tab 2 |
+| 4 | Explore | `sparkle` (new SVG), filled variant when selected | Tab 3 |
 
-- The selection hairline skips the Player slot. Today's `AnimatedAlign` maths
-  assumes the record is last, so it needs a small mapping from tab to slot.
+- Revised 2026-12-26: the record slot in the middle of the bar is gone. The
+  player opens from the floating mini player (`MiniPlayerDock`), which sits
+  8 dp above the bar over the page, shows the cover as a spinning record and
+  is frosted glass (DESIGN_DECISIONS D8).
 - Entering Explore makes the bar float over the feed: transparent, with a
   scrim from the feed's bottom gradient. Explore stays full-bleed, like
   TikTok, while keeping the app's bar. The mini player is hidden on Explore;

@@ -247,7 +247,7 @@ class _SearchPageState extends State<SearchPage> {
             title: 'Search',
             child: ListView(
                 controller: scrollController,
-                padding: pagePadding,
+                padding: pageInsets(context),
                 children: [
                   if (_compact)
                     const SizedBox.shrink()
@@ -1176,11 +1176,14 @@ class _MoodPageState extends State<MoodPage> {
   Widget build(BuildContext context) => DetailFrame(
       s: widget.s,
       title: widget.tile.title,
-      child: ListView(padding: pagePadding, children: [
-        ..._chipPageWidgets(context, widget.s, _page ?? HomeChipPage(),
-            loading: _loading, error: _error, onRetry: _load),
-        const SizedBox(height: 16),
-      ]));
+      // Built under the frame so it sees the mini player's clearance.
+      child: Builder(
+          builder: (context) =>
+              ListView(padding: pageInsets(context), children: [
+                ..._chipPageWidgets(context, widget.s, _page ?? HomeChipPage(),
+                    loading: _loading, error: _error, onRetry: _load),
+                const SizedBox(height: 16),
+              ])));
 }
 
 /// "Artist · 124m monthly audience": the provider's subtitle often already
