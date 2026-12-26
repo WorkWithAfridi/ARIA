@@ -103,6 +103,8 @@ class IosDownloads implements DownloadsChannel {
       'download' => _channel.invokeMethod<T>(
           'download', {...args, 'path': destination(args)}),
       'cancel' || 'recovered' => _channel.invokeMethod<T>(method, arguments),
+      // Downloads stay in the container (docs/IOS.md, Downloads).
+      'defaultFolder' || 'chooseFolder' => throw MissingPluginException(method),
       _ => _files.invokeMethod<T>(method, arguments),
     };
   }
@@ -166,11 +168,19 @@ List<String> downloadFfmpegArguments(
 /// Without ffmpeg the original audio is saved as it came (`.m4a` or `.webm`).
 class DesktopDownloads implements DownloadsChannel {
   DesktopDownloads(
-      {io.Directory? musicDirectory, String? ffmpeg, bool findFfmpeg = true})
+      {io.Directory? musicDirectory,
+      String? ffmpeg,
+      bool findFfmpeg = true,
+      Future<String?> Function()? pickFolder})
       : _music = musicDirectory,
+        _pickFolder = pickFolder ?? _pickWithHost,
         _ffmpeg = ffmpeg ?? (findFfmpeg ? locateFfmpeg() : null);
 
   final io.Directory? _music;
+  final Future<String?> Function() _pickFolder;
+
+  static Future<String?> _pickWithHost() => const MethodChannel('aria/desktop')
+      .invokeMethod<String>('pickFile', {'folder': true});
   final String? _ffmpeg;
   final _jobs = <String, _DownloadJob>{};
   void Function(Map<String, Object?>)? _progress;
@@ -210,6 +220,8 @@ class DesktopDownloads implements DownloadsChannel {
       'size' => await _size(_path(args['uri'])),
       'delete' => await _delete(_path(args['uri'])),
       'share' => await _reveal(_path(args['uri'])),
+      'defaultFolder' => _folder.path,
+      'chooseFolder' => await _pickFolder(),
       _ => throw MissingPluginException(method),
     };
     return result as T?;
@@ -295,6 +307,16 @@ class DesktopDownloads implements DownloadsChannel {
             (uri.scheme == 'http' && uri.host == '127.0.0.1'))) {
       _fail('No downloadable audio source available.');
     }
+    // A chosen folder that is gone (an unplugged drive) fails before the
+    // fetch, with a message that says where to fix it.
+    final chosen = args['folder'] as String? ?? '';
+    final folder = chosen.isEmpty ? _folder : io.Directory(chosen);
+    try {
+      folder.createSync(recursive: true);
+    } catch (_) {
+      _fail('Cannot save to ${folder.path}. Choose another download folder '
+          'in Settings.');
+    }
     final job = _jobs[id] = _DownloadJob();
     final temp = io.Directory.systemTemp.createTempSync('aria-download-');
     try {
@@ -309,7 +331,6 @@ class DesktopDownloads implements DownloadsChannel {
           staged);
       if (job.cancelled) _fail('Download cancelled.');
 
-      final folder = _folder..createSync(recursive: true);
       final name = _fileName(args['artist'] as String? ?? 'Unknown artist',
           args['title'] as String? ?? 'Unknown', id);
       final ffmpeg = _ffmpeg;

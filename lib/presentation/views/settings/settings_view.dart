@@ -84,6 +84,21 @@ class SettingsPage extends StatelessWidget {
                         onChanged: (value) => s.downloads.setFormat(value
                             ? DownloadFormat.mp3
                             : DownloadFormat.original)),
+                  if (Features.current.has(Feature.downloadFolder))
+                    ListTile(
+                        leading: const PhosphorAssetIcon(name: 'folder-simple'),
+                        title: const Text('Download folder'),
+                        subtitle: Text(
+                            s.downloads.state.saveFolder ?? 'Default folder',
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis),
+                        trailing: s.downloads.state.folder == null
+                            ? PhosphorAssetIcon.fromMaterialIcon(
+                                Icons.chevron_right)
+                            : TextButton(
+                                onPressed: s.downloads.resetFolder,
+                                child: const Text('Use default')),
+                        onTap: s.downloads.chooseFolder),
                   ListTile(
                       leading: PhosphorAssetIcon.fromMaterialIcon(Icons.download_outlined),
                       title: const Text('Downloads'),

@@ -207,6 +207,9 @@ void main() {
   const awaitingDeviceCheck = <TargetPlatform, Set<Feature>>{
     // docs/TV.md: the TV shell waits for T0-T7.
     TargetPlatform.android: {Feature.tvInterface},
+    // Settings → Download folder.
+    TargetPlatform.windows: {Feature.downloadFolder},
+    TargetPlatform.macOS: {Feature.downloadFolder},
   };
 
   test('only listed ports wait in preview', () {

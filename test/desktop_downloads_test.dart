@@ -138,6 +138,30 @@ void main() {
     expect(music.listSync().whereType<File>(), isEmpty);
   });
 
+  test('saves into the chosen folder, and fails early when it is unusable',
+      () async {
+    final chosen = Directory('${music.path}/Chosen/Sub');
+    final downloads = DesktopDownloads(
+        musicDirectory: Directory('${music.path}/Default'),
+        findFfmpeg: false,
+        pickFolder: () async => chosen.path);
+    expect(await downloads.invokeMethod<String>('defaultFolder'),
+        '${music.path}/Default');
+    expect(await downloads.invokeMethod<String>('chooseFolder'), chosen.path);
+    final uri = await downloads
+        .invokeMethod<String>('download', {...args(), 'folder': chosen.path});
+    expect(File(Uri.parse(uri!).toFilePath()).parent.path, chosen.path);
+    expect(Directory('${music.path}/Default').existsSync(), isFalse);
+
+    // A folder below a file cannot be created (like an unplugged drive).
+    final blocker = File('${music.path}/blocker')..writeAsStringSync('x');
+    await expectLater(
+        downloads.invokeMethod<String>(
+            'download', {...args(), 'folder': '${blocker.path}/Music'}),
+        throwsA(isA<PlatformException>().having((error) => error.message,
+            'message', contains('Choose another download folder'))));
+  });
+
   test('a server that ignores ranges still downloads everything', () async {
     behaviour = 'noranges';
     final downloads =
