@@ -302,6 +302,22 @@ void main() {
         'Needs setup');
   });
 
+  test('the release manifest carries the provider kill switch', () {
+    final release = ReleaseInfo.tryParse({
+      'schema': 1,
+      'version': '2.0.0',
+      'providers': {
+        'disabled': ['newpipe', 3],
+        'order': ['innertubex', 'explode']
+      }
+    })!;
+    expect(release.disabledProviders, {'newpipe'});
+    expect(release.providerOrder, ['innertubex', 'explode']);
+    expect(release.withSigned(true).disabledProviders, {'newpipe'});
+    final plain = ReleaseInfo.tryParse({'schema': 1, 'version': '2.0.0'})!;
+    expect(plain.disabledProviders, isEmpty);
+  });
+
   group('describeStream', () {
     test('names a provider other than the primary', () {
       expect(describeStream(_source('x').withProvider('innertubex', 'YouTube')),

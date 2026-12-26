@@ -131,6 +131,8 @@ class ReleaseInfo {
       this.androidVariants = const {},
       this.windowsInstaller,
       this.windowsPortable,
+      this.disabledProviders = const {},
+      this.providerOrder = const [],
       this.signed = false});
   final AppVersion version;
   final int build;
@@ -139,6 +141,11 @@ class ReleaseInfo {
   final int rollout;
   final Map<String, UpdateAsset> androidVariants;
   final UpdateAsset? windowsInstaller, windowsPortable;
+
+  /// The stream provider kill switch (docs/PROVIDERS.md §4.5): providers
+  /// to turn off for everyone, and an order to try them in.
+  final Set<String> disabledProviders;
+  final List<String> providerOrder;
 
   /// The manifest's Ed25519 signature checked out.
   final bool signed;
@@ -154,6 +161,8 @@ class ReleaseInfo {
       androidVariants: androidVariants,
       windowsInstaller: windowsInstaller,
       windowsPortable: windowsPortable,
+      disabledProviders: disabledProviders,
+      providerOrder: providerOrder,
       signed: value);
 
   /// Parses `update.json`; null when it is not a manifest this build reads.
@@ -171,6 +180,9 @@ class ReleaseInfo {
       }
     }
     final windows = decoded['windows'];
+    final providers = decoded['providers'];
+    List<String> names(Object? raw) =>
+        [if (raw is List) ...raw.whereType<String>()];
     final tag = decoded['tag'];
     final notesUrl = decoded['notesUrl'];
     return ReleaseInfo(
@@ -187,7 +199,11 @@ class ReleaseInfo {
         windowsInstaller:
             windows is Map ? UpdateAsset.tryParse(windows['installer']) : null,
         windowsPortable:
-            windows is Map ? UpdateAsset.tryParse(windows['portable']) : null);
+            windows is Map ? UpdateAsset.tryParse(windows['portable']) : null,
+        disabledProviders: Set.unmodifiable(
+            providers is Map ? names(providers['disabled']) : const []),
+        providerOrder: List.unmodifiable(
+            providers is Map ? names(providers['order']) : const []));
   }
 }
 

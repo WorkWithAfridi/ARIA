@@ -11,6 +11,9 @@
 #   UPDATE_SIGNING_KEY   Ed25519 private key in PEM form; without it no .sig is written
 #   UPDATE_ROLLOUT       percent of installs offered the release (default 100)
 #   UPDATE_MIN_SUPPORTED versions below this get a blocking prompt (default none)
+#   UPDATE_PROVIDERS     stream provider kill switch as JSON, e.g.
+#                        '{"disabled":["newpipe"],"order":["innertubex","explode"]}'
+#                        (docs/PROVIDERS.md; only signed manifests are obeyed)
 set -euo pipefail
 
 dir=$1; tag=$2; version=$3; build=$4; notes_file=${5:-}
@@ -42,6 +45,7 @@ jq -n \
   --arg notes "$notes" \
   --argjson rollout "${UPDATE_ROLLOUT:-100}" \
   --arg minSupported "${UPDATE_MIN_SUPPORTED:-}" \
+  --argjson providers "${UPDATE_PROVIDERS:-null}" \
   --argjson universal "$(asset "aria-$tag-universal.apk" "$build")" \
   --argjson arm64 "$(asset "aria-$tag-arm64-v8a.apk" "$((2000 + build))")" \
   --argjson arm32 "$(asset "aria-$tag-armeabi-v7a.apk" "$((1000 + build))")" \
@@ -58,7 +62,8 @@ jq -n \
     minSupported: (if $minSupported == "" then null else $minSupported end),
     android: {variants: {universal: $universal, "arm64-v8a": $arm64, "armeabi-v7a": $arm32, "x86_64": $x64}},
     windows: {installer: $installer, portable: $portable}
-  } + (if $mac == null then {} else {macos: $mac} end)' > "$dir/update.json"
+  } + (if $mac == null then {} else {macos: $mac} end)
+    + (if $providers == null then {} else {providers: $providers} end)' > "$dir/update.json"
 
 if [[ -n "${UPDATE_SIGNING_KEY:-}" ]]; then
   key=$(mktemp)

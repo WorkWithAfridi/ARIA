@@ -170,6 +170,13 @@ Parsing treats every field as optional. An unknown `schema` or a missing
 platform block means "no update info", never a crash. The same rule applies
 to provider data.
 
+An optional `providers` block is the stream provider kill switch
+(`docs/PROVIDERS.md` §4.5): `{"disabled": ["newpipe"], "order": ["innertubex", "explode"]}`.
+Every launch reads it, whether or not the release is newer, and only a **signed**
+manifest is obeyed. The listener's own order still wins over `order`. CI fills it
+from the `UPDATE_PROVIDERS` repository variable; to pull a provider between releases,
+edit and re-sign the latest release's `update.json`.
+
 ### 3.2 Release workflow changes (U0)
 
 In the `publish` job, after `SHA256SUMS.txt`:

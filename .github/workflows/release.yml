@@ -379,6 +379,9 @@ jobs:
           TAG: ${{ needs.plan.outputs.tag }}
           VERSION: ${{ needs.plan.outputs.version }}
           UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
+          # Stream provider kill switch (docs/PROVIDERS.md §4.5), a JSON
+          # repository variable such as {"disabled":["newpipe"]}.
+          UPDATE_PROVIDERS: ${{ vars.UPDATE_PROVIDERS }}
         run: |
           set -euo pipefail
           packages="$RUNNER_TEMP/release-packages"

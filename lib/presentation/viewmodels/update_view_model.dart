@@ -119,6 +119,10 @@ class UpdateState {
 /// state; it only reads the Wi-Fi-only preference and asks the session to
 /// stop and save before a Windows setup runs.
 class UpdateViewModel extends Cubit<UpdateState> {
+  /// Hears every manifest read, newer or not: the stream provider kill
+  /// switch rides along with it (docs/PROVIDERS.md §4.5).
+  void Function(ReleaseInfo release)? onManifest;
+
   UpdateViewModel(
       {required this.feed,
       required this.installer,
@@ -189,6 +193,7 @@ class UpdateViewModel extends Cubit<UpdateState> {
       final info = _info ??= await installer.info();
       final release = await feed.latest();
       if (isClosed) return;
+      if (release != null) onManifest?.call(release);
       final now = _clock();
       if (release == null) {
         emit(state.copyWith(

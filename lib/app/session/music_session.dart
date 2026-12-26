@@ -140,6 +140,7 @@ class MusicSession {
           canCheck: () => repository.isOnline && !offline && !_closed,
           clock: _clock);
     }
+    updates?.onManifest = _applyProviderSwitch;
     ready = _initialize();
     _widgets = widgets;
     if (widgets != null) {
@@ -316,6 +317,7 @@ class MusicSession {
     _scheduleUpdateCheck();
     // Rescan only when access was given before; this never prompts.
     if (!_closed && repository.isOnline) unawaited(localLibrary.refresh());
+    if (!_closed && repository.isOnline) unawaited(_checkProviderSwitch());
     if (persist &&
         repository.isOnline &&
         !IntroViewModel.wasCompleted(await SharedPreferences.getInstance()))
@@ -734,6 +736,22 @@ class MusicSession {
     _downloadChain = ProviderChainResolver(providers.orderFor,
         health: providers.health,
         kinds: const [ProviderKind.owned, ProviderKind.youtube]);
+  }
+
+  /// The release manifest's provider kill switch. Only a signed manifest
+  /// may turn providers off.
+  void _applyProviderSwitch(ReleaseInfo release) {
+    if (_closed || providerChain == null || !release.signed) return;
+    providers.applyRemote(
+        disabled: release.disabledProviders, order: release.providerOrder);
+  }
+
+  /// Platforms without in-app updates still read the manifest for the kill
+  /// switch, once per launch.
+  Future<void> _checkProviderSwitch() async {
+    if (updates != null || providerChain == null || offline) return;
+    final release = await ReleaseFeed().latest();
+    if (release != null) _applyProviderSwitch(release);
   }
 
   /// Other providers that might play [song], for "Try another source":
