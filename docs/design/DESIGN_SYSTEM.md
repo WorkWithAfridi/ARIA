@@ -123,14 +123,21 @@ Segoe UI, so non-Latin scripts render with platform faces.
   chip row) runs the full width of the page, and the gutter is padding
   *inside* it: at rest the first item lines up with the titles, and when
   it scrolls the gutter goes with it, so cards leave at the real screen
-  edge and are never cut at the gutter line. Pages pad only top and bottom
-  (`pageListInsets`/`pageListPadding`), put the gutter in a `PageGutter`,
-  and pass their children through `guttered(...)`: ordinary blocks get the
-  gutter as padding (`Gutter`), `EdgeToEdge` widgets (`AdaptiveShelf`,
-  `ChipWrap`, `HomeTrackStrip`, `QuickPickGrid`, …) take it inside their
-  scroll view with `PageGutter.scrollPadding`. A one-off row uses `Bleed`.
-  Never wrap a sideways row in padding (D14);
-  `test/edge_to_edge_test.dart` checks Home, Search and Library.
+  edge and are never cut at the gutter line. A page with such rows asks
+  its frame for this (`Page(edgeToEdge: true)`, `DetailFrame(edgeToEdge:
+  true)`): the frame then adds no side padding and hands the page its
+  gutter (`FrameGutter`: 16 on phones, 24 on the compact desktop). The
+  page pads only top and bottom (`pageListInsets`/`pageListPadding`),
+  wraps its scroll view in `GutterScope`, and passes its children through
+  `guttered(...)`: ordinary blocks get the gutter as padding (`Gutter`),
+  `EdgeToEdge` widgets (`AdaptiveShelf`, `ChipWrap`, `HomeTrackStrip`,
+  `QuickPickGrid`, `EqModePicker`, …) take it inside their scroll view with
+  `PageGutter.scrollPadding`. A one-off row uses `Bleed`. Never wrap a
+  sideways row in padding (D14). Edge to edge today: Home, Search and its
+  mood pages, Library, the Equalizer, onboarding's genre row and Explore's
+  mode row. `test/edge_to_edge_test.dart` checks Home, Search and Library
+  as Android, iOS, Windows and macOS (phone, foldable and desktop window
+  sizes) and the Equalizer.
 - Vertical rhythm: 4–8 heading → content, 32 between Home sections, 16–24
   between settings groups, 24 after the last block.
 - Content max width 1120 (`contentWidth`); wide layout (rail, two columns)

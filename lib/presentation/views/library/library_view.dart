@@ -152,7 +152,7 @@ class _LibraryPageState extends State<LibraryPage> {
                 state.listLayout
                     ? _CollectionRows(s: s, items: list)
                     : CollectionPreviewGrid(s: s, items: list);
-            final content = PageGutter(inset: PageGutter.phone, child: ListView(
+            final content = GutterScope(child: ListView(
                 key: const PageStorageKey('library-scroll'),
                 padding: pageListInsets(context),
                 children: guttered([
@@ -342,6 +342,7 @@ class _LibraryPageState extends State<LibraryPage> {
                 ])));
             return Page(
                 title: 'Library',
+                edgeToEdge: true,
                 s: s,
                 child: Features.current.has(Feature.desktopInput)
                     ? _TypeToFilter(

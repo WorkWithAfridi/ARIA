@@ -197,6 +197,7 @@ class HomePage extends StatelessWidget {
         }
         return Page(
             title: 'Home',
+            edgeToEdge: true,
             action: Features.current.has(Feature.desktopInput)
                 ? IconButton(
                     key: const ValueKey('home-refresh'),
@@ -211,9 +212,7 @@ class HomePage extends StatelessWidget {
                 data: MediaQuery.of(context).copyWith(disableAnimations: true),
                 child: RefreshIndicator(
                     onRefresh: s.refreshHome,
-                    child: PageGutter(
-                        inset: PageGutter.phone,
-                        child: ListView(
+                    child: GutterScope(child: ListView(
                         key: const PageStorageKey('home-scroll'),
                         physics: const AlwaysScrollableScrollPhysics(),
                         padding: pageListInsets(context),

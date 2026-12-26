@@ -245,7 +245,8 @@ class _SearchPageState extends State<SearchPage> {
             onTap: () => submitSearch(suggestion));
         return Page(
             title: 'Search',
-            child: PageGutter(inset: PageGutter.phone, child: ListView(
+            edgeToEdge: true,
+            child: GutterScope(child: ListView(
                 controller: scrollController,
                 padding: pageListInsets(context),
                 children: guttered([
@@ -1176,10 +1177,11 @@ class _MoodPageState extends State<MoodPage> {
   Widget build(BuildContext context) => DetailFrame(
       s: widget.s,
       title: widget.tile.title,
+      edgeToEdge: true,
       // Built under the frame so it sees the mini player's clearance.
       child: Builder(
           builder: (context) =>
-              PageGutter(inset: PageGutter.phone, child: ListView(padding: pageListInsets(context), children: guttered([
+              GutterScope(child: ListView(padding: pageListInsets(context), children: guttered([
                 ..._chipPageWidgets(context, widget.s, _page ?? HomeChipPage(),
                     loading: _loading, error: _error, onRetry: _load),
                 const SizedBox(height: 16),

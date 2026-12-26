@@ -208,10 +208,15 @@ class Page extends StatelessWidget {
       required this.child,
       this.action,
       this.s,
-      this.animateEntrance = true});
+      this.animateEntrance = true,
+      this.edgeToEdge = false});
   final String title;
   final Widget child;
   final Widget? action;
+
+  /// The body pads itself with [GutterScope] and runs sideways rows edge to
+  /// edge (D14), so the frame adds no side padding and hands it the gutter.
+  final bool edgeToEdge;
 
   /// Library passes the session so its header can open Settings; every
   /// other page shows the wordmark in that corner.
@@ -257,13 +262,17 @@ class Page extends StatelessWidget {
                     ],
                   ])),
               Expanded(
-                  child: bar
-                      // Pages pad themselves by 16; the gutter is 24.
-                      ? Padding(
-                          padding: EdgeInsets.symmetric(
-                              horizontal: tokens.gutter - 16),
+                  child: edgeToEdge
+                      ? FrameGutter(
+                          gutter: bar ? tokens.gutter : PageGutter.phone,
                           child: body)
-                      : body)
+                      : bar
+                          // Pages pad themselves by 16; the gutter is 24.
+                          ? Padding(
+                              padding: EdgeInsets.symmetric(
+                                  horizontal: tokens.gutter - 16),
+                              child: body)
+                          : body)
             ])));
   }
 }
@@ -854,10 +863,14 @@ class DetailFrame extends StatelessWidget {
       this.showTitle = true,
       this.narrow = false,
       this.railMark,
-      this.backdropSong});
+      this.backdropSong,
+      this.edgeToEdge = false});
   final MusicSession s;
   final String title;
   final Widget child;
+
+  /// See [Page.edgeToEdge].
+  final bool edgeToEdge;
 
   /// The artwork behind an album or playlist header. Null pages (lists,
   /// settings, tools) sit on the monochrome canvas.
@@ -947,7 +960,13 @@ class DetailFrame extends StatelessWidget {
                           ? (narrow ? 760 : 1800)
                           : contentWidth),
                   child: section
-                      ? Page(title: title, child: child)
+                      ? Page(title: title, edgeToEdge: edgeToEdge, child: child)
+                      : edgeToEdge
+                          ? FrameGutter(
+                              gutter: _compact && wide
+                                  ? DesktopTokens.of(context).gutter
+                                  : PageGutter.phone,
+                              child: Entrance(child: child))
                       : _compact && wide
                           // Pages pad themselves by 16; the gutter is 24.
                           ? Padding(

@@ -62,7 +62,8 @@ At baseline `8779326` and now: `accessibility_test` (3), `collection_design_test
 
 | Check | Result |
 | --- | --- |
-| `edge_to_edge_test`: Home, Search, Library at 320, 390 and 673 dp | Pass: every sideways row spans the screen, gutter of 16 inside it, section titles on the gutter |
+| `edge_to_edge_test`: Home, Search, Library as Android and iOS (320, 390, 673 dp) and Windows and macOS (1440 × 900, 1000 × 700); the Equalizer on a phone | Pass: every sideways row spans the content area, the frame's gutter (16, or 24 on the compact desktop) inside it, section titles on the gutter |
+| Compact desktop capture, Home (Windows features, 1440 × 900) | Reviewed: titles and the Made for you row on the 24 dp gutter, no extra frame padding |
 | Phone captures, Home at rest and scrolled, Search, Library (dark) | Reviewed: first card on the gutter, next one peeking at the right edge, scrolled cards leave at the screen edge |
 | Full `flutter test` | No new failures against the baseline |
 | Device | Not run |

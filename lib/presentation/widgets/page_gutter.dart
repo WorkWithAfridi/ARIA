@@ -34,6 +34,33 @@ class PageGutter extends InheritedWidget {
   bool updateShouldNotify(PageGutter oldWidget) => oldWidget.inset != inset;
 }
 
+/// The gutter a frame ([Page], [DetailFrame] with `edgeToEdge`) gives its
+/// body: 16 on phones, the desktop token (24) on the compact desktop.
+class FrameGutter extends InheritedWidget {
+  const FrameGutter({super.key, required this.gutter, required super.child});
+  final double gutter;
+
+  static double of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<FrameGutter>()?.gutter ??
+      PageGutter.phone;
+
+  @override
+  bool updateShouldNotify(FrameGutter oldWidget) =>
+      oldWidget.gutter != gutter;
+}
+
+/// A page's scroll view in its frame: provides the frame's gutter as the
+/// [PageGutter] its children are paid from. Put it under the frame (it
+/// reads [FrameGutter] where it is built).
+class GutterScope extends StatelessWidget {
+  const GutterScope({super.key, required this.child});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) =>
+      PageGutter(inset: FrameGutter.of(context), child: child);
+}
+
 /// Marks a widget that runs edge to edge in a guttered page and applies
 /// [PageGutter] itself: inside its sideways scroll view, and as padding on
 /// anything else it shows (a section title, a desktop grid).

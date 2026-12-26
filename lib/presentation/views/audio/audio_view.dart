@@ -87,12 +87,13 @@ class _EqualizerPageState extends State<EqualizerPage> {
         return DetailFrame(
             s: s,
             title: 'Equalizer',
+            edgeToEdge: true,
             railMark: 'equalizer',
             transport: false,
             child: Center(
                 child: ConstrainedBox(
                     constraints: const BoxConstraints(maxWidth: 720),
-                    child: PageGutter(inset: PageGutter.phone, child: ListView(padding: pageListPadding, children: guttered([
+                    child: GutterScope(child: ListView(padding: pageListPadding, children: guttered([
                       SwitchListTile(
                           contentPadding: EdgeInsets.zero,
                           title: const Text('Equalizer'),
