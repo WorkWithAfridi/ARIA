@@ -43,6 +43,27 @@ check before we rely on them.
 | YouTube Music Premium (signed in) | 256 kbps Opus/AAC | Premium subscription | **Not lossless.** It needs account sign-in, which AUDIO.md keeps out of scope. Listed for completeness only. |
 | Tidal, Qobuz, Apple Music, Amazon | FLAC/ALAC hi-res | Subscription | No public third-party playback API, and the terms forbid it. **Out of scope.** |
 
+**What other apps do (checked December 2026).** SpotiFLAC
+(github.com/spotiflac-app/spotiflac, Flutter with a Rust core, LGPL-3.0) is
+often suggested as a model. It has two halves:
+
+- **A player and library manager** for files the listener has: local files
+  with a hi-res check, network storage (SMB, WebDAV, Subsonic), USB
+  bit-perfect and DSD output on Android 14+, tag and cover writing through
+  FFmpeg, and LRC lyrics files from chained lyrics providers. All of this
+  matches H4–H6 below.
+- **FLAC downloads** through "download extensions": JavaScript plugins the
+  listener installs from third-party GitHub repositories. The app's own
+  repository does not contain or name the audio source. Its README calls the
+  project "educational and research purposes", asks users to make sure their
+  use is authorized, and suggests a VPN where "certain streaming service
+  APIs" are blocked. We take this to mean audio pulled from subscription
+  services through unofficial endpoints.
+
+We take the first half and not the second: unofficial endpoints break the
+services' terms, fail whenever a proxy goes down, and would put ARIA's
+releases at risk.
+
 **Recommendation:**
 
 - Lossless in ARIA means "bring your own lossless": local files first,
@@ -228,6 +249,13 @@ effort there.
   ahead on servers without it.
 - **Jellyfin** comes later, as a second implementation of the same
   `ServerRepository`.
+- **SMB and WebDAV shares** (a NAS or a PC folder) come after OpenSubsonic,
+  as SpotiFLAC offers. They have no search or tag API, so they reuse the
+  local library scanner (§4.4) over the share: list folders, read tags from
+  the first bytes of each file with HTTP ranges (WebDAV) or partial reads
+  (SMB), and keep the index in `aria.library.json`. WebDAV is plain HTTPS
+  and needs no new dependency. SMB needs a client library on each platform
+  (smbj on the JVM and Android), which goes through review.
 
 ### 4.6 Downloads
 
@@ -236,6 +264,79 @@ effort there.
 - Server tracks: "Download original" saves the server's file (FLAC stays
   FLAC).
 - Local tracks need no download.
+
+### 4.7 H4a spec: local files on Android
+
+The first slice of H4. It plays the FLAC, ALAC, WAV, MP3, AAC and Opus files
+already on the phone, with no new native library and no new Dart
+dependency.
+
+**Model**
+
+- `Song.localUri` holds the MediaStore `content://` URI. A local song's id
+  is `local:<MediaStore _ID>`. `Song.isLocal` is true when `localUri` is
+  set; such a song is not a stream (`videoId` is null) and has no bundled
+  demo artwork (`Song.hasBundledArtwork` is false).
+- `Song.format` is an optional `AudioFormatInfo { codec, mimeType, bitrate,
+  sampleRate, bitDepth }`. `lossless` comes from the codec (FLAC, ALAC, WAV,
+  AIFF). `quality` is `hiRes` when lossless and above 16-bit or above
+  48 kHz, `lossless` for other lossless files, else `lossy`. Missing fields
+  stay null: a FLAC file whose bit depth is unknown reads "Lossless", never
+  a guessed "Hi-Res".
+- Both fields are written to the snapshot only for local songs, so older
+  snapshots and YouTube songs load unchanged. Backups leave local songs out:
+  a `content://` URI means nothing on another phone.
+
+**Platform** (channel `aria/library`, `AriaLocalLibrary.kt`)
+
+- `status`: `granted` or `denied`. `request`: shows the system prompt for
+  `READ_MEDIA_AUDIO` (Android 13+) or `READ_EXTERNAL_STORAGE` (up to
+  Android 12, `maxSdkVersion="32"` in the manifest).
+- `scan`: one `MediaStore.Audio.Media` query (`IS_MUSIC != 0`) on a
+  background thread. Columns: id, title, artist, album, album id, duration,
+  MIME type, size, `BITRATE` (Android 11+), and `BITS_PER_SAMPLE` and
+  `SAMPLERATE` (Android 14+). If a column is missing on a device the query
+  is retried without the optional columns.
+- Nothing leaves the device and nothing is written.
+
+**Session**
+
+- `LocalLibraryViewModel` owns `{ access, scanning, tracks, error }`. It
+  scans at start only when access was already granted, and again when "On
+  this device" opens. It never prompts at launch (ONBOARDING.md).
+- Scanned songs are registered with the catalog so Home, the queue,
+  playlists and likes can hold them. The persisted catalog keeps only local
+  songs the listener referenced (played, liked, queued, in a playlist); a
+  scan brings back the rest.
+- One playability rule, `MusicSession.isPlayable(song)`, replaces the copies
+  of `(!repository.isOnline || song.isStream) && (!offline || downloaded)`:
+  a local song is always playable, also in offline mode.
+
+**Playback**
+
+- `LocalPlaybackResolver` returns the `content://` URI as the only source
+  for a local song, with its codec, bitrate, sample rate and bit depth. It
+  is the route downloads already use, so the Media3 service, the DSP and
+  gapless need no change. Media3 picks the FLAC, MP4 (ALAC), WAV, MP3 or Ogg
+  extractor from the file.
+- The stream readout reads, for example, "FLAC · 24-bit / 96 kHz · Hi-Res ·
+  On this device".
+
+**UI**
+
+- Library gets an "On this device" button beside Downloads and Offline
+  library, only with the flag. Its page shows an access prompt (the
+  permission is asked only from here), a scanning state, an empty state, or
+  the songs with a count of lossless files.
+- Local songs have no "Download" or "Start radio" action. "Go to artist"
+  and "Go to album" list matching known songs and do not look anything up
+  on YouTube.
+- Artwork is the shared fallback for now: Flutter cannot load
+  `content://` images. H4b copies embedded art into the app cache.
+
+**Verify on a device:** 16/44.1 and 24/96 FLAC, ALAC in M4A, WAV; that 24-bit
+FLAC reaches the DSP as float or 24-bit and not truncated (H0 readout);
+seeking in a long FLAC; the permission flow on Android 12 and 14.
 
 ---
 
@@ -247,7 +348,8 @@ effort there.
 | **H1 Clean Opus path** | Q1 float decoding (or the libopus extension), Q2 safety stage, Q3 non-DRC ranking, stream info badge | `floatDecode` (Android, preview) | S–M |
 | **H2 Loudness** | Q4 Normalization 2.0 (off by default), loudness compensation (ISO 226:2023), target curves on top of AutoEQ | `loudnessNormalization`, `loudnessComp` | M |
 | **H3 Better bass** | Dynamic bass, speaker protection, virtual bass for the speaker route, in `native/core/dsp` with JVM tests (no overshoot, no pumping above a threshold, CPU budget) | `dynamicBass` (Android, preview) | M |
-| **H4 Local library** | Android MediaStore and Windows folders, tag reading, composite repository, source chips, FLAC/ALAC/WAV playback, ReplayGain, stream info with bit depth and rate | `localLibrary` (both, preview) | L |
+| **H4a Local files on Android** | §4.7: MediaStore scan, "On this device" in Library, playback of local files through the downloads route, Lossless / Hi-Res label in stream info | `localLibrary` (Android, preview) | M |
+| **H4b Local library, full** | Embedded artwork, local albums and artists in `library_feed.dart`, Search source chip, ReplayGain, Windows folders, `aria.library.json` index | `localLibrary` | L |
 | **H5 Hi-res output** | Android 14+ bit-perfect USB (opt-in, DSP bypass), Windows exclusive at the source format, Media3 FFmpeg extension for WavPack/APE/DSD | `bitPerfectUsb` (Android), existing exclusive setting | M |
 | **H6 Server** | OpenSubsonic connector, secure credentials, quality per network, original downloads; Jellyfin later | `subsonicServer` (both, preview) | L |
 | **H7 Windows DSP parity** | The custom audio-only libmpv from AUDIO.md A3: limiter, shelves, soxr, crossfeed on Windows | `desktopDsp` | L |
@@ -255,7 +357,8 @@ effort there.
 
 **Order and reasoning:**
 
-- H0 → H1 → H2 → H4 → H3 → H5 → H6 → H7 → H8.
+- H4a first (December 2026: listeners asked for FLAC), then H0 → H1 → H2 →
+  H4b → H3 → H5 → H6 → H7 → H8.
 - H1 and H2 improve every YouTube stream for every user, and are cheap.
 - H4 is the first real lossless and the largest new capability.
 - H3 needs the most ear-tuning, so it comes after the level work it depends
