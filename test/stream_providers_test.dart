@@ -232,10 +232,6 @@ void main() {
           'https://archive.org/download/m83-live/01%20Midnight%20City.flac');
     });
 
-    test('Jamendo is unavailable without a client id', () {
-      expect(JamendoProvider(ProviderMatchCache()).available, isFalse);
-    });
-
     test('Subsonic uses token auth and never sends the password', () async {
       final requests = <Uri>[];
       final client = MockClient((request) async {

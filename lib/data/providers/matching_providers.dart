@@ -2,7 +2,7 @@ part of '../../app/app.dart';
 
 // Providers with their own catalog (docs/PROVIDERS.md §2.2): the listener's
 // own server (Subsonic, Jellyfin) and free catalogs (Audius, the Internet
-// Archive, Jamendo). A song is found by title, artist and duration with
+// Archive). A song is found by title, artist and duration with
 // [TrackMatcher]; only a sure match plays on its own.
 
 /// One track as a provider lists it.
@@ -337,64 +337,6 @@ class InternetArchiveProvider extends MatchingProvider {
       source(
           song, _base.replace(pathSegments: ['download', ...name.split('/')]),
           container: codec == 'vorbis' ? 'ogg' : codec, codec: codec),
-    ];
-  }
-}
-
-/// Jamendo: Creative Commons music, free for non-commercial use. Needs a
-/// client id at build time (`--dart-define=JAMENDO_CLIENT_ID`).
-class JamendoProvider extends MatchingProvider {
-  JamendoProvider(super.cache,
-      {http.Client? client, String clientId = _clientId})
-      : _http = ProviderHttp(client),
-        _id = clientId;
-  final ProviderHttp _http;
-  final String _id;
-  static const _clientId = String.fromEnvironment('JAMENDO_CLIENT_ID');
-  static final _api = Uri.parse('https://api.jamendo.com/v3.0/tracks/');
-  @override
-  String get id => 'jamendo';
-  @override
-  String get label => 'Jamendo';
-  @override
-  ProviderKind get kind => ProviderKind.catalog;
-  @override
-  bool get available =>
-      Features.current.has(Feature.catalogSources) && _id.isNotEmpty;
-
-  Future<List<Map>> _tracks(Map<String, String> query) async {
-    final data = await _http.getJson(_api.replace(queryParameters: {
-      'client_id': _id,
-      'format': 'json',
-      'audioformat': 'mp32',
-      ...query,
-    }));
-    final results = data is Map ? data['results'] : null;
-    return [
-      for (final row in (results is List ? results : const []))
-        if (row is Map) row
-    ];
-  }
-
-  @override
-  Future<List<ProviderCandidate>> search(Song song) async => [
-        for (final row in await _tracks(
-            {'search': MatchingProvider.queryFor(song), 'limit': '10'}))
-          if (row['id'] != null)
-            ProviderCandidate('${row['id']}', row['name'] as String? ?? '',
-                row['artist_name'] as String? ?? '',
-                seconds: _intOf(row['duration'])),
-      ];
-
-  @override
-  Future<List<AudioSourceCandidate>> sourcesFor(
-      ProviderMatch match, Song song) async {
-    final rows = await _tracks({'id': match.id});
-    final audio = rows.firstOrNull?['audio'];
-    if (audio is! String || audio.isEmpty) return const [];
-    return [
-      source(song, Uri.parse(audio),
-          container: 'mp3', codec: 'mp3', bitrate: 192000)
     ];
   }
 }

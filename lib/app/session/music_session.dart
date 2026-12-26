@@ -727,7 +727,6 @@ class MusicSession {
                 BuiltInYoutubeProvider(youtube),
                 AudiusProvider(matchCache),
                 InternetArchiveProvider(matchCache),
-                JamendoProvider(matchCache),
               ]
             : const []),
         clock: _clock,

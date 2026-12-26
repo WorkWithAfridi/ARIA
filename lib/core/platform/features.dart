@@ -187,7 +187,7 @@ enum Feature {
   pipedSource,
 
   /// Free catalogs matched by title, artist and duration: Audius, the
-  /// Internet Archive, Jamendo (P5).
+  /// Internet Archive (P5).
   catalogSources,
 
   /// The listener's own Subsonic/OpenSubsonic or Jellyfin server (P6).

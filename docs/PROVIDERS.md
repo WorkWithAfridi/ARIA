@@ -80,7 +80,7 @@ across services (§4.3). Rows are listed by how safe they are to ship.
 | **Local files** | Device | User's files | Lossless | None | **Shipped** (H4a/H4b, preview) |
 | **Audius** | Official free API; API key needed; `GET /v1/tracks/:id/stream` returns MP3 with Range ([docs](https://docs.audius.org/developers/api/stream-track)) | Independent artists, decentralised | 320 kbps MP3 | Some tracks gated | **Ship** as an opt-in source |
 | **Internet Archive** (Live Music Archive and others) | Keyless `advancedsearch.php` + `/metadata/<id>`, files from the item's download URLs ([search help](https://archive.org/help/aboutsearch.htm), [LMA](https://help.archive.org/help/live-music-archive-etree-org/)) | 250k+ live recordings, public domain, netlabels | Often FLAC | Permissive; be polite with rate | **Ship** as an opt-in source (H8 in `AUDIO_HIFI.md`) |
-| **Jamendo** | Official API, free for non-commercial use ([terms](https://devportal.jamendo.com/api_terms_of_use)) | Creative Commons indie | MP3 / OGG | Commercial use needs a quote | Ship if ARIA stays non-commercial |
+| **Jamendo** | Official API, free for non-commercial use ([terms](https://devportal.jamendo.com/api_terms_of_use)) | Creative Commons indie | MP3 / OGG | Commercial use needs a quote | **Dropped** (Dec 2026): built, then removed because it did not work in practice |
 | **SoundCloud** | Official API; about 15k stream requests a day per app; since May 2026 keys only for Artist Pro accounts ([2026 summary](https://musicapi.com/blog/soundcloud-api-for-developers-2026)) | Huge, remixes and DJ sets | 128 kbps MP3 / Opus | Key access closed to most devs; unofficial client-id scraping breaks ToS | **Not now.** Revisit if keys reopen |
 | **Deezer** | API for private developers paused since 2025 ([community thread](https://en.deezercommunity.com/features-feedback-44/api-auth-impossible-80857), [FAQ](https://support.deezer.com/hc/en-gb/articles/360011538897-Deezer-FAQs-For-Developers)) | Full | 30 s previews only, officially | Full tracks need unofficial endpoints | **No** (previews might still serve Explore) |
 | **Spotify, Apple Music, TIDAL, Qobuz** | Official SDKs only play inside the vendor's player for subscribers (`RESEARCH.md`). Spotify tightened third-party access in Feb 2026 ([report](https://www.headphonesty.com/2026/02/spotify-crackdown-thousands-third-party-music-apps/)) | Full | — | Unofficial downloaders (SpotiFLAC-style "extensions") break the terms | **No.** Metadata and import only (`TASTE_ENGINE.md` I0–I4) |
@@ -126,7 +126,7 @@ listeners can reorder:
 2. **YouTube engines:** InnerTubeX (primary) → NewPipeExtractor (second engine, Android and
    desktop) → self-hosted Piped/Invidious (if configured) → `youtube_explode_dart` (last
    in-process fallback). yt-dlp is an opt-in extra on desktop.
-3. **Other catalogs:** Audius, Internet Archive, Jamendo. Opt-in, matched by title, artist
+3. **Other catalogs:** Audius, Internet Archive. Opt-in, matched by title, artist
    and duration, and **labelled** in the player ("Playing from Audius") because the recording
    may differ.
 
@@ -200,7 +200,7 @@ the session builds today, and wraps `LocalPlaybackResolver`'s remote part.
 `TrackMatcher` (`lib/app/session/track_matcher.dart`). It already scores title, artist and
 duration (.5/.35/.15) and rejects live, cover, remix and similar variants.
 
-- ISRC is used when both sides have it: YouTube Music sometimes exposes it; Audius and Jamendo
+- ISRC is used when both sides have it: YouTube Music sometimes exposes it; Audius
   don't reliably. An ISRC match scores 1.
 - Only `MatchConfidence.sure` (≥ .72) plays automatically. `unsure` shows up in "Try another
   source" for the listener to pick.
@@ -244,7 +244,7 @@ These follow ARIA Studio (`docs/design/DESIGN_SYSTEM.md`).
   - "Automatic" mode (default) lets health reorder. "Fixed" uses the order exactly.
   - Self-hosted Piped/Invidious and Subsonic/Jellyfin get a URL (+ credentials in the
     platform's secure storage) and a "Test" button.
-  - Catalog sources (Audius, Archive, Jamendo) are off by default, with a line explaining that
+  - Catalog sources (Audius, Archive) are off by default, with a line explaining that
     they may play a different recording.
 - **Player:**
   - The stream line (`describeStream`) names the provider when it isn't the first one
@@ -279,7 +279,7 @@ its own flag. All start at **preview** (debug/profile only) on the platforms tha
 | **P2 — NewPipe engine** | NewPipeExtractor in `native/core` (JVM + Android), `engine` argument on `resolve`, sidecar support. | `./gradlew :app:assembleDebug`, `native/desktop test`; on a device, force InnerTubeX off and play 20 songs; record APK size delta. |
 | **P3 — Self-hosted Piped/Invidious** | URL setup + Test, resolve through the instance's streams API, proxied URLs. | Plays through a local Piped in Docker; handles an instance that is down. |
 | **P4 — Kill switch** | `providers` block in `update.json`, applied on update check. | Test with a fixture manifest; user order still wins. |
-| **P5 — Catalog sources** | Audius, Internet Archive, Jamendo providers with `TrackMatcher` matching, the match cache, the "different recording" labels and Settings copy. | Matching tests on fixtures (sure/unsure/none); manual check that an unsure match never auto-plays. |
+| **P5 — Catalog sources** | Audius and Internet Archive providers with `TrackMatcher` matching, the match cache, the "different recording" labels and Settings copy. | Matching tests on fixtures (sure/unsure/none); manual check that an unsure match never auto-plays. |
 | **P6 — Own servers** | Subsonic/OpenSubsonic and Jellyfin as `owned` providers. This is H6 in `AUDIO_HIFI.md`; build it on this contract. | See AUDIO_HIFI.md H6. |
 | **P7 — Optional extras** | Desktop yt-dlp engine (if `yt-dlp` and Deno are on PATH, opt-in). Plugin providers (a manifest + HTTP contract, Spotube-style) only if there's real demand. Security review first. | — |
 
@@ -298,7 +298,7 @@ still open:
 | P2 | `native/core/src/jvm/.../NewPipeEngine.kt` (NewPipeExtractor v0.27.2, OkHttp downloader); `resolve` takes `engine`; iOS answers `engine_unavailable`. | `:app:assembleDebug`, `native/desktop test installDist`; a live sidecar resolve returned 5 audio streams and the first answered a ranged GET with 206. About 3.8 MB of jars before R8 (extractor, Rhino, jsoup, protobuf-lite, nanojson). | Not yet played on an Android device with InnerTubeX turned off. The Kotlin/Native build (iOS) was not run here; its runtime only gained a `coreStreamEngine` stub. |
 | P3 | `PipedProvider`, `InvidiousProvider` (`local=true`), URL setup + Test. | Mock HTTP tests. | Not tried against a real self-hosted instance. |
 | P4 | `providers` block in `update.json` (`ReleaseInfo.disabledProviders`/`providerOrder`), applied from every update check and once per launch where there are no in-app updates; signed manifests only. CI reads the `UPDATE_PROVIDERS` repository variable. | Parse test; view-model test that the listener's order wins. | — |
-| P5 | `AudiusProvider` (`app_name=ARIA`, optional `AUDIUS_API_KEY`), `InternetArchiveProvider` (FLAC first), `JamendoProvider` (needs `JAMENDO_CLIENT_ID`), `ProviderMatchCache` (30-day hits, 1-day misses, persisted as `providerMatches`). | Mock tests, plus a live probe: Audius and Archive streams answered 206 with audio. The probe found re-uploads scoring as sure matches, so a catalog row must now credit the song's artist in its own artist field to be sure. | Internet Archive search matches item titles, so songs inside concert recordings (Live Music Archive) are rarely found. Jamendo is off until a client id is built in. |
+| P5 | `AudiusProvider` (`app_name=ARIA`, optional `AUDIUS_API_KEY`), `InternetArchiveProvider` (FLAC first) `ProviderMatchCache` (30-day hits, 1-day misses, persisted as `providerMatches`). | Mock tests, plus a live probe: Audius and Archive streams answered 206 with audio. The probe found re-uploads scoring as sure matches, so a catalog row must now credit the song's artist in its own artist field to be sure. | Internet Archive search matches item titles, so songs inside concert recordings (Live Music Archive) are rarely found. |
 | P6 | `SubsonicProvider` (token auth, `format=raw`), `JellyfinProvider` (sign-in, static stream), as `owned` providers matched by title, artist and length. Passwords live under `aria.providerSecrets`, outside the `aria` blob and backups (plain preferences, not an encrypted store). | Mock tests, including that the password is never sent. | Browsing the server's own library (H6 in `AUDIO_HIFI.md`) is not built: the server is only a playback source for songs found elsewhere. |
 | P7 | `YtDlpProvider` (desktop, opt-in, `--dump-json -f bestaudio`). | Parse and failure tests with a fake process. | Plugin providers are not built (only on demand, after a security review). |
 
@@ -311,10 +311,10 @@ still open:
   auto-play, they're labelled, and they never replace a song mid-play.
 - **Licences.** NewPipeExtractor and InnerTubeX are GPL-3.0, which is compatible with how
   ARIA ships them today. Keep the notices current in the licence page.
-- **Terms.** Official APIs only for non-YouTube services (Audius, Archive, Jamendo, the user's
+- **Terms.** Official APIs only for non-YouTube services (Audius, Archive, the user's
   own servers). No scraped client ids, no subscription-service download endpoints, no bundled
   public instance lists.
-- **Keys.** Audius and Jamendo keys are app-level and not secret in the usual sense, but they
+- **Keys.** Audius keys are app-level and not secret in the usual sense, but they
   still go through build config, never the repo.
 - **Battery and data.** Hedged requests cost extra calls. Hedge only on the first play of a
   song, never on prefetch.
