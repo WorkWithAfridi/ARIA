@@ -358,6 +358,7 @@ class _LyricsTabState extends State<_LyricsTab> {
                 session: s,
                 aspects: const [SessionAspect.progress],
                 builder: (context) => LyricsPanel(
+                    s: s,
                     key: ValueKey(s.current.id),
                     lyrics: _loaded,
                     position: s.position,

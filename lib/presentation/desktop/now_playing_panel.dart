@@ -359,6 +359,7 @@ class _LyricsCardState extends State<_LyricsCard> {
                               session: s,
                               aspects: const [SessionAspect.progress],
                               builder: (context) => LyricsPanel(
+                    s: s,
                                   key: ValueKey(s.current.id),
                                   lyrics: _loaded,
                                   position: s.position,
@@ -369,11 +370,9 @@ class _LyricsCardState extends State<_LyricsCard> {
                           session: s,
                           aspects: const [SessionAspect.progress],
                           builder: (context) {
-                            final at = s.positionMilliseconds;
-                            final index = max(
-                                0,
-                                data.lines.lastIndexWhere((line) =>
-                                    line.at.inMilliseconds <= at - 250));
+                            final index = activeLyricLine(
+                                data.lines, s.positionMilliseconds,
+                                offsetMs: s.lyricsOffset);
                             return _previewLines(context, data.lines, index);
                           })
                       : _previewLines(context, data.lines, 0));

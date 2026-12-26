@@ -224,6 +224,7 @@ class _NowPlayingState extends State<NowPlaying> {
                                     session: s,
                                     aspects: const [SessionAspect.progress],
                                     builder: (context) => LyricsPanel(
+                    s: s,
                                         key: ValueKey(s.current.id),
                                         lyrics: _loaded,
                                         position: s.position,
@@ -594,10 +595,8 @@ class _PlayerLyricsPreview extends StatelessWidget {
                               Theme.of(context).colorScheme.onSurfaceVariant)));
             }
             final active = data.synced
-                ? max(
-                    0,
-                    data.lines.lastIndexWhere((line) =>
-                        line.at.inMilliseconds <= s.positionMilliseconds))
+                ? activeLyricLine(data.lines, s.positionMilliseconds,
+                    offsetMs: s.lyricsOffset)
                 : 0;
             final first = max(0, min(active - 1, data.lines.length - 3));
             return Column(
@@ -733,19 +732,31 @@ class MiniPlaybackDock extends StatelessWidget {
           }));
 }
 
-class LyricsPanel extends StatelessWidget {
+class LyricsPanel extends StatefulWidget {
   const LyricsPanel(
       {super.key,
       required this.lyrics,
       required this.position,
-      this.positionMilliseconds});
+      this.positionMilliseconds,
+      this.s});
   final Future<TrackLyrics?> lyrics;
   final int position;
   final int? positionMilliseconds;
 
+  /// With a session, synced lyrics follow its lyric offset and offer the
+  /// timing bar (docs/LYRICS.md).
+  final MusicSession? s;
+
+  @override
+  State<LyricsPanel> createState() => _LyricsPanelState();
+}
+
+class _LyricsPanelState extends State<LyricsPanel> {
+  bool _timing = false;
+
   @override
   Widget build(BuildContext context) => FutureBuilder<TrackLyrics?>(
-      future: lyrics,
+      future: widget.lyrics,
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) {
           return const Center(child: CircularProgressIndicator());
@@ -785,17 +796,111 @@ class LyricsPanel extends StatelessWidget {
               padding: const EdgeInsets.fromLTRB(24, 8, 24, 40),
               child: _selectableLyrics(text));
         }
-        // Keep the current lyric briefly past its source timestamp. LRCLIB
-        // timestamps can lead the vocal slightly, so this calibration avoids
-        // advancing the highlight before the line lands.
-        final lyricPosition = (positionMilliseconds ?? position * 1000) -
-            (positionMilliseconds == null ? 0 : 250);
-        final active = max(
-            0,
-            data.lines.lastIndexWhere(
-                (line) => line.at.inMilliseconds <= lyricPosition));
-        return _SyncedLyricsList(lines: data.lines, active: active);
+        // Whole seconds already trail the audio, so they skip the lead.
+        final positionMs = widget.positionMilliseconds ??
+            widget.position * 1000 + lyricsLeadMilliseconds;
+        final s = widget.s;
+        if (s == null || !s.hasCurrent) {
+          return _SyncedLyricsList(
+              lines: data.lines,
+              active: activeLyricLine(data.lines, positionMs));
+        }
+        return BlocBuilder<LyricsTimingViewModel, LyricsTimingState>(
+            bloc: s.lyricsTiming,
+            builder: (context, timing) {
+              final key = s.lyricsTimingKey(s.current);
+              final offset = timing.offsetFor(key);
+              return Column(children: [
+                Expanded(
+                    child: _SyncedLyricsList(
+                        lines: data.lines,
+                        active: activeLyricLine(data.lines, positionMs,
+                            offsetMs: offset),
+                        onTapLine: _timing
+                            ? (index) => s.lyricsTiming.syncTo(key,
+                                data.lines[index].at, s.positionMilliseconds)
+                            : null)),
+                if (_timing)
+                  LyricsTimingBar(
+                      key: const ValueKey('lyrics-timing-bar'),
+                      s: s,
+                      timingKey: key,
+                      onDone: () => setState(() => _timing = false))
+                else
+                  Padding(
+                      padding: const EdgeInsets.only(bottom: Space.s8),
+                      child: TextButton.icon(
+                          key: const ValueKey('lyrics-timing'),
+                          onPressed: () => setState(() => _timing = true),
+                          icon: const PhosphorAssetIcon(name: 'clock', size: 18),
+                          label: Text(offset == 0
+                              ? 'Timing'
+                              : describeLyricsOffset(offset)))),
+              ]);
+            });
       });
+}
+
+/// Shifts the playing song's lyrics: nudges, reset, and tap-to-sync while
+/// it is open (docs/LYRICS.md).
+class LyricsTimingBar extends StatelessWidget {
+  const LyricsTimingBar(
+      {super.key,
+      required this.s,
+      required this.timingKey,
+      this.onDone,
+      this.tapHint = true});
+  final MusicSession s;
+  final String timingKey;
+  final VoidCallback? onDone;
+
+  /// Whether the lyrics beside the bar take a tap to sync.
+  final bool tapHint;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final muted = theme.colorScheme.onSurfaceVariant;
+    return BlocBuilder<LyricsTimingViewModel, LyricsTimingState>(
+        bloc: s.lyricsTiming,
+        builder: (context, timing) {
+          final own = timing.songOffset(timingKey);
+          final hints = [
+            if (tapHint) 'Tap the line you hear to sync it.',
+            if (timing.global != 0)
+              'All songs also shift ${describeLyricsOffset(timing.global, subject: '').trim()}.',
+          ];
+          return Padding(
+              padding: EdgeInsets.fromLTRB(tapHint ? Space.s16 : 0, Space.s8,
+                  tapHint ? Space.s16 : 0, Space.s12),
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                Row(children: [
+                  Expanded(
+                      child: Semantics(
+                          liveRegion: true,
+                          child: Text(describeLyricsOffset(own),
+                              key: const ValueKey('lyrics-timing-value'),
+                              style: theme.textTheme.titleSmall))),
+                  if (own != 0)
+                    TextButton(
+                        onPressed: () => s.lyricsTiming.reset(timingKey),
+                        child: const Text('Reset')),
+                  if (onDone != null)
+                    TextButton(onPressed: onDone, child: const Text('Done')),
+                ]),
+                const SizedBox(height: Space.s8),
+                LyricsNudgeRow(
+                    onNudge: (step) => s.lyricsTiming.nudge(timingKey, step)),
+                if (hints.isNotEmpty) ...[
+                  const SizedBox(height: Space.s8),
+                  Text(hints.join(' '),
+                      textAlign: TextAlign.center,
+                      style:
+                          theme.textTheme.bodySmall?.copyWith(color: muted)),
+                ],
+              ]));
+        });
+  }
 }
 
 Widget _selectableLyrics(Widget child) =>
@@ -804,9 +909,13 @@ Widget _selectableLyrics(Widget child) =>
         : child;
 
 class _SyncedLyricsList extends StatefulWidget {
-  const _SyncedLyricsList({required this.lines, required this.active});
+  const _SyncedLyricsList(
+      {required this.lines, required this.active, this.onTapLine});
   final List<LyricLine> lines;
   final int active;
+
+  /// While the timing bar is open: the listener hears this line now.
+  final void Function(int index)? onTapLine;
 
   @override
   State<_SyncedLyricsList> createState() => _SyncedLyricsListState();
@@ -873,7 +982,7 @@ class _SyncedLyricsListState extends State<_SyncedLyricsList> {
             final color = focused
                 ? Theme.of(context).colorScheme.onSurface
                 : Theme.of(context).colorScheme.onSurfaceVariant;
-            return Padding(
+            return _tapLine(index, Padding(
                 key: _lineKeys[index],
                 padding: const EdgeInsets.symmetric(vertical: 18),
                 child: AnimatedSlide(
@@ -904,9 +1013,23 @@ class _SyncedLyricsListState extends State<_SyncedLyricsList> {
                                                 : FontWeight.w600,
                                             color: color,
                                             height: 32 / 24),
-                                    child: Text(widget.lines[index].text)))))));
+                                    child: Text(widget.lines[index].text))))))));
           })
       ])));
+
+  /// In timing mode a line is a button: "I hear this one now".
+  Widget _tapLine(int index, Widget line) {
+    final onTap = widget.onTapLine;
+    if (onTap == null) return line;
+    return Semantics(
+        button: true,
+        onTapHint: 'Sync the lyrics to this line',
+        child: InkWell(
+            key: ValueKey('lyrics-line-$index'),
+            borderRadius: BorderRadius.circular(Radii.control),
+            onTap: () => onTap(index),
+            child: line));
+  }
 }
 
 class PlaybackControls extends StatefulWidget {
@@ -1786,6 +1909,7 @@ class _PlayerTabsState extends State<_PlayerTabs> {
                   session: s,
                   aspects: const [SessionAspect.progress],
                   builder: (context) => LyricsPanel(
+                    s: s,
                       key: ValueKey(s.current.id),
                       lyrics: widget.lyrics,
                       position: s.position,

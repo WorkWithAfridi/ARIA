@@ -137,6 +137,10 @@ class _DesktopShortcutsState extends State<DesktopShortcuts> {
       'player': _togglePlayer,
       'queue': () => desktop.togglePanel(DesktopPanel.queue),
       'lyrics': () => desktop.togglePanel(DesktopPanel.lyrics),
+      // docs/LYRICS.md: shift the playing song's lyrics by 0.1 s.
+      'lyricsEarlier': () => _nudgeLyrics(-100),
+      'lyricsLater': () => _nudgeLyrics(100),
+      'lyricsReset': () => _nudgeLyrics(0),
       'shortcuts': _showHelp,
       'back': () => navigatorKey.currentState?.maybePop(),
       'refresh': _refresh,
@@ -167,6 +171,12 @@ class _DesktopShortcutsState extends State<DesktopShortcuts> {
           else
             primaryShortcut(LogicalKeyboardKey.keyQ): a['queue']!,
           primaryShortcut(LogicalKeyboardKey.keyY): a['lyrics']!,
+          const SingleActivator(LogicalKeyboardKey.bracketLeft, alt: true):
+              a['lyricsEarlier']!,
+          const SingleActivator(LogicalKeyboardKey.bracketRight, alt: true):
+              a['lyricsLater']!,
+          const SingleActivator(LogicalKeyboardKey.digit0, alt: true):
+              a['lyricsReset']!,
           primaryShortcut(LogicalKeyboardKey.slash): a['shortcuts']!,
           if (mac)
             primaryShortcut(LogicalKeyboardKey.bracketLeft): a['back']!
@@ -186,6 +196,17 @@ class _DesktopShortcutsState extends State<DesktopShortcuts> {
             skipTraversal: true,
             onKeyEvent: _plainKey,
             child: widget.child));
+  }
+
+  /// Shifts the playing song's lyrics; zero resets them.
+  void _nudgeLyrics(int milliseconds) {
+    if (!s.hasCurrent) return;
+    final key = s.lyricsTimingKey(s.current);
+    if (milliseconds == 0) {
+      s.lyricsTiming.reset(key);
+    } else {
+      s.lyricsTiming.nudge(key, milliseconds);
+    }
   }
 
   /// True while Explore is the page in front.
@@ -279,6 +300,8 @@ const _shortcutHelp = <(String, String)>[
   ('Ctrl+F', 'Search'),
   ('Ctrl+P', 'Open or close the player'),
   ('Ctrl+Q / Ctrl+Y', 'Queue / lyrics panel'),
+  ('Alt+[ / Alt+]', 'Lyrics 0.1 s earlier / later'),
+  ('Alt+0', 'Reset the song’s lyrics timing'),
   ('Alt+← / Esc', 'Back, or close the player'),
   ('F5', 'Refresh Home'),
   ('F11', 'Toggle full screen'),

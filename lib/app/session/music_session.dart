@@ -168,6 +168,7 @@ class MusicSession {
         catalog.stream,
         explore.stream,
         providers.stream,
+        lyricsTiming.stream,
         if (updates != null)
           updates!.stream
               .map((v) => (v.autoCheck, v.lastCheckAt, v.skipped))
@@ -695,6 +696,28 @@ class MusicSession {
 
   /// Library ▸ On this device (docs/AUDIO_HIFI.md H4a).
   late final LocalLibraryViewModel localLibrary;
+
+  /// Lyric offsets, for every song and per version (docs/LYRICS.md).
+  final LyricsTimingViewModel lyricsTiming = LyricsTimingViewModel();
+
+  /// Which version of [song] the lyric offset belongs to. Every YouTube
+  /// source plays the same video, so the song id; a catalog or owned source
+  /// plays another recording, so it gets its own.
+  String lyricsTimingKey(Song song) {
+    final source = playback.activeSource;
+    final providerId = source?.providerId;
+    if (providerId == null || song.id != current.id) return song.id;
+    final provider =
+        providers.providers.where((p) => p.id == providerId).firstOrNull;
+    return provider == null || provider.kind == ProviderKind.youtube
+        ? song.id
+        : '${song.id}@$providerId';
+  }
+
+  /// The offset for what is playing now, in ms (positive: lyrics later).
+  int get lyricsOffset => hasCurrent
+      ? lyricsTiming.state.offsetFor(lyricsTimingKey(current))
+      : lyricsTiming.state.global;
 
   /// The listener's music sources (docs/PROVIDERS.md). Empty when this build
   /// resolves through the repository alone (demo, or no provider chain).
@@ -1798,6 +1821,7 @@ class MusicSession {
         ...playback.persistedQueue,
         ...explore.persisted,
         ...providers.persisted,
+        ...lyricsTiming.persisted,
         'providerMatches': matchCache.toJson(),
         if (_lastBackupAt != null)
           'lastBackupAt': _lastBackupAt!.millisecondsSinceEpoch,
@@ -1834,6 +1858,7 @@ class MusicSession {
       _exploreHintPending = data['exploreHint'] == true;
       _notificationsAsked = data['notificationsAsked'] == true;
       await providers.restore(data);
+      lyricsTiming.restore(data);
       matchCache.restore(data['providerMatches']);
       final savedUpdates = data['updates'];
       if (savedUpdates is Map) {
@@ -1958,6 +1983,7 @@ class MusicSession {
     await explore.close();
     await updates?.close();
     await providers.close();
+    await lyricsTiming.close();
     await homeChips.close();
     await catalog.close();
     final engine = _engine;

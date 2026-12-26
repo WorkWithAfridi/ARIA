@@ -172,6 +172,8 @@ void main() {
     await tester.pumpAndSettle();
     await tester.scrollUntilVisible(find.text('Offline mode'), 200,
         scrollable: find.byType(Scrollable).first);
+    await tester.ensureVisible(find.widgetWithText(SwitchListTile, 'Offline mode'));
+    await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(SwitchListTile, 'Offline mode'));
     await tester.pumpAndSettle();
     expect(s.offline, true);

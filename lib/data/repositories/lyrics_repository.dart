@@ -6,6 +6,18 @@ class LyricLine {
   final String text;
 }
 
+/// Lines turn active this long after their timestamp: LRCLIB times can lead
+/// the vocal slightly.
+const lyricsLeadMilliseconds = 250;
+
+/// The line being sung at [positionMs], with the lyrics shifted [offsetMs]
+/// later (docs/LYRICS.md). Before the first line, the first.
+int activeLyricLine(List<LyricLine> lines, int positionMs,
+    {int offsetMs = 0}) {
+  final at = positionMs - lyricsLeadMilliseconds - offsetMs;
+  return max(0, lines.lastIndexWhere((line) => line.at.inMilliseconds <= at));
+}
+
 class TrackLyrics {
   const TrackLyrics({required this.lines, required this.synced});
   final List<LyricLine> lines;
