@@ -12,6 +12,7 @@
 
 <p align="center">
   <img alt="Android" src="https://img.shields.io/badge/Android-3DDC84?style=for-the-badge&logo=android&logoColor=white">
+  <img alt="Android TV" src="https://img.shields.io/badge/Android_TV-3DDC84?style=for-the-badge&logo=android&logoColor=white">
   <img alt="Windows" src="https://img.shields.io/badge/Windows-0078D4?style=for-the-badge">
   <img alt="macOS" src="https://img.shields.io/badge/macOS-333333?style=for-the-badge&logo=apple&logoColor=white">
   <img alt="iOS" src="https://img.shields.io/badge/iOS-000000?style=for-the-badge&logo=apple&logoColor=white">
@@ -37,6 +38,7 @@ It looks like a modern streaming app, with big artwork, colours that follow the 
 | Platform | Build status |
 | --- | --- |
 | Android | **Ready** · [APK downloads](https://github.com/WorkWithAfridi/ARIA/releases/latest) |
+| Android TV / Google TV | **Preview** · [TV APK](https://github.com/WorkWithAfridi/ARIA/releases/latest) · remote-first interface, not yet checked on a real TV |
 | Windows (x64) | **Ready** · [Installer and portable ZIP](https://github.com/WorkWithAfridi/ARIA/releases/latest) |
 | macOS (Apple Silicon) | **Ready** · [DMG and ZIP](https://github.com/WorkWithAfridi/ARIA/releases/latest) |
 | iOS | **Ready** · [IPA for sideloading](https://github.com/WorkWithAfridi/ARIA/releases/latest) |
@@ -100,11 +102,14 @@ Media3 background playback, lock-screen and headset controls, *Now Playing* and 
 </tr>
 </table>
 
+### 📺 Made for the TV too
+On an Android TV, Google TV or TV box, ARIA switches to an interface built for the remote. A side menu, big shelves and a full-screen player with lyrics move with the D-pad. You can search by voice, or send a search, a playlist link or a backup from your phone by scanning a code. While a song plays, *ARIA now playing* can be your screensaver. The TV interface can also be turned on or off in Settings → Appearance → Interface.
+
 **And the small stuff:**
 - An onboarding that builds your Home from the artists you pick.
 - A fully offline demo mode.
 - Reduced-motion and large-text support.
-- Layouts that adapt from phones to tablets and desktop windows.
+- Layouts that adapt from phones to tablets, desktop windows and TVs.
 
 ## 📥 Download
 
@@ -119,7 +124,7 @@ Grab the latest APK from **[GitHub Releases](https://github.com/WorkWithAfridi/A
 | `aria-vX.Y.Z-armeabi-v7a.apk` | You have an older 32-bit phone |
 | `aria-vX.Y.Z-tv.apk` | You're installing on an Android TV, Google TV or TV box (the universal APK also works there) |
 
-It needs Android 7.0 or newer. Every push to `main` with user-facing changes ships a new release automatically, with notes in the [changelog](CHANGELOG.md).
+It needs Android 7.0 or newer. The TV APK installs from a USB stick or with `adb install`, and it shows up in the TV's app row. Every push to `main` with user-facing changes ships a new release automatically, with notes in the [changelog](CHANGELOG.md).
 
 ### Windows x64
 
@@ -193,6 +198,15 @@ flutter run -d <device-id>                        # live: real search and stream
 flutter build apk --release
 flutter build appbundle --release
 ```
+
+For Android TV, add the TV build switches. These give the TV-only APK, which hides ARIA from phone launchers and always shows the TV interface:
+
+```sh
+flutter run --dart-define=ARIA_BUILD=tv --android-project-arg=aria.tv=true
+flutter build apk --release --dart-define=ARIA_BUILD=tv --android-project-arg=aria.tv=true
+```
+
+No TV? Create a Google TV emulator in Android Studio (Device Manager → TV → a **Google TV x86_64** image; Flutter can't run on 32-bit x86 images). On the emulator, the arrow keys move, Enter selects and Esc goes back. See [docs/TV.md](docs/TV.md).
 
 Release builds look for signing files outside the repo: `~/Desktop/aria-signing/`, or the folder named in `ARIA_SIGNING_DIR`. Without them they fall back to the debug key, so anyone can build. See [docs/RELEASE.md](docs/RELEASE.md).
 
