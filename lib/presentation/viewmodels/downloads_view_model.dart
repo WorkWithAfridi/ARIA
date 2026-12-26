@@ -89,7 +89,7 @@ class DownloadsViewModel extends Cubit<DownloadsState>
     if (!Features.current.has(Feature.downloads) || resolver == null) {
       emit(state.copyWith(errors: {
         ...state.errors,
-        song.id: 'Downloads are supported on Android.'
+        song.id: 'Downloads are not available on this device.'
       }));
       return;
     }

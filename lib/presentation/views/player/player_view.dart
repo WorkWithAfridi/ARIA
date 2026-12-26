@@ -148,28 +148,29 @@ class _NowPlayingState extends State<NowPlaying> {
                   Navigator.pop(sheet);
                   _openLyrics(timing: true);
                 }),
-            SessionView(
-                session: s,
-                aspects: const [SessionAspect.track, SessionAspect.downloads],
-                builder: (context) {
-                  final song = s.current;
-                  final downloaded = s.downloaded.contains(song.id);
-                  final progress = s.downloading[song.id];
-                  return ListTile(
-                      leading: _DownloadMotionIcon(
-                          downloaded: downloaded, progress: progress, size: 24),
-                      title: Text(downloaded
-                          ? 'Downloaded'
-                          : progress != null
-                              ? '${switch (s.downloads.state.stages[song.id]) { 'converting' => 'Converting to MP3', 'saving' => 'Saving', _ => 'Downloading' }} · ${(progress * 100).round()}%'
-                              : 'Download'),
-                      subtitle: progress != null
-                          ? const Text('Tap to cancel download')
-                          : s.downloads.state.errors[song.id] != null
-                              ? Text(s.downloads.state.errors[song.id]!)
-                              : null,
-                      onTap: downloaded ? null : () => s.download(song));
-                }),
+            if (Features.current.has(Feature.downloads))
+              SessionView(
+                  session: s,
+                  aspects: const [SessionAspect.track, SessionAspect.downloads],
+                  builder: (context) {
+                    final song = s.current;
+                    final downloaded = s.downloaded.contains(song.id);
+                    final progress = s.downloading[song.id];
+                    return ListTile(
+                        leading: _DownloadMotionIcon(
+                            downloaded: downloaded, progress: progress, size: 24),
+                        title: Text(downloaded
+                            ? 'Downloaded'
+                            : progress != null
+                                ? '${switch (s.downloads.state.stages[song.id]) { 'converting' => 'Converting to MP3', 'saving' => 'Saving', _ => 'Downloading' }} · ${(progress * 100).round()}%'
+                                : 'Download'),
+                        subtitle: progress != null
+                            ? const Text('Tap to cancel download')
+                            : s.downloads.state.errors[song.id] != null
+                                ? Text(s.downloads.state.errors[song.id]!)
+                                : null,
+                        onTap: downloaded ? null : () => s.download(song));
+                  }),
             ListTile(
                 leading: PhosphorAssetIcon.fromMaterialIcon(Icons.more_horiz),
                 title: const Text('Track actions'),
