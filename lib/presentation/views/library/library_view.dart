@@ -152,10 +152,10 @@ class _LibraryPageState extends State<LibraryPage> {
                 state.listLayout
                     ? _CollectionRows(s: s, items: list)
                     : CollectionPreviewGrid(s: s, items: list);
-            final content = ListView(
+            final content = PageGutter(inset: PageGutter.phone, child: ListView(
                 key: const PageStorageKey('library-scroll'),
-                padding: pageInsets(context),
-                children: [
+                padding: pageListInsets(context),
+                children: guttered([
                   if (_compact)
                     _compactToolbar(context, state, feed)
                   else ...[
@@ -339,7 +339,7 @@ class _LibraryPageState extends State<LibraryPage> {
                           label: const Text('On this device')),
                   ]),
                   const SizedBox(height: 16),
-                ]);
+                ])));
             return Page(
                 title: 'Library',
                 s: s,

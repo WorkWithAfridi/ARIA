@@ -117,6 +117,7 @@ part '../presentation/views/settings/sources_view.dart';
 part '../presentation/views/settings/update_view.dart';
 part '../presentation/widgets/collection_preview_grid.dart';
 part '../presentation/widgets/common_widgets.dart';
+part '../presentation/widgets/page_gutter.dart';
 part '../presentation/widgets/session_scope.dart';
 part 'playback/provider_chain.dart';
 part 'playback/streaming_controller.dart';

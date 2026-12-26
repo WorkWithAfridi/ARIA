@@ -245,10 +245,10 @@ class _SearchPageState extends State<SearchPage> {
             onTap: () => submitSearch(suggestion));
         return Page(
             title: 'Search',
-            child: ListView(
+            child: PageGutter(inset: PageGutter.phone, child: ListView(
                 controller: scrollController,
-                padding: pageInsets(context),
-                children: [
+                padding: pageListInsets(context),
+                children: guttered([
                   if (_compact)
                     const SizedBox.shrink()
                   else if (desktop)
@@ -552,7 +552,7 @@ class _SearchPageState extends State<SearchPage> {
                         label: Text(s.search.state.error.isEmpty
                             ? 'Load more results'
                             : 'Retry more results')),
-                ]));
+                ]))));
       });
 
   void _seeAll(String name) => widget.s.search.category(name);
@@ -1179,11 +1179,11 @@ class _MoodPageState extends State<MoodPage> {
       // Built under the frame so it sees the mini player's clearance.
       child: Builder(
           builder: (context) =>
-              ListView(padding: pageInsets(context), children: [
+              PageGutter(inset: PageGutter.phone, child: ListView(padding: pageListInsets(context), children: guttered([
                 ..._chipPageWidgets(context, widget.s, _page ?? HomeChipPage(),
                     loading: _loading, error: _error, onRetry: _load),
                 const SizedBox(height: 16),
-              ])));
+              ])))));
 }
 
 /// "Artist · 124m monthly audience": the provider's subtitle often already

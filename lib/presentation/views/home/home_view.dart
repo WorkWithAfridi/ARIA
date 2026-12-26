@@ -53,7 +53,7 @@ class Art extends StatelessWidget {
       );
 }
 
-class ArtistProfileStrip extends StatelessWidget {
+class ArtistProfileStrip extends StatelessWidget implements EdgeToEdge {
   const ArtistProfileStrip({super.key, required this.s, required this.artists});
   final MusicSession s;
   final List<SearchHit> artists;
@@ -211,11 +211,13 @@ class HomePage extends StatelessWidget {
                 data: MediaQuery.of(context).copyWith(disableAnimations: true),
                 child: RefreshIndicator(
                     onRefresh: s.refreshHome,
-                    child: ListView(
+                    child: PageGutter(
+                        inset: PageGutter.phone,
+                        child: ListView(
                         key: const PageStorageKey('home-scroll'),
                         physics: const AlwaysScrollableScrollPhysics(),
-                        padding: pageInsets(context),
-                        children: [
+                        padding: pageListInsets(context),
+                        children: guttered([
                           if (!s.offline && s.catalog.state.loading)
                             const Padding(
                                 padding: EdgeInsets.only(bottom: 12),
@@ -296,12 +298,12 @@ class HomePage extends StatelessWidget {
                                 slideNavigation: false),
                           ],
                           const SizedBox(height: 24),
-                        ]))));
+                        ]))))));
       });
 }
 
 /// Mood and activity filters. "All" returns to the personal feed.
-class _HomeChipRow extends StatelessWidget {
+class _HomeChipRow extends StatelessWidget implements EdgeToEdge {
   const _HomeChipRow({required this.s});
   final MusicSession s;
 
@@ -332,6 +334,7 @@ class _HomeChipRow extends StatelessWidget {
                         primary: true,
                         key: const PageStorageKey('home-chips'),
                         scrollDirection: Axis.horizontal,
+                        padding: PageGutter.scrollPadding(context),
                         children: [
                       chip('All', state.selected == null,
                           () => s.homeChips.select(null)),
@@ -409,7 +412,7 @@ List<Widget> _chipPageWidgets(
   ];
 }
 
-class _CuratedPlaylistCarousel extends StatelessWidget {
+class _CuratedPlaylistCarousel extends StatelessWidget implements EdgeToEdge {
   const _CuratedPlaylistCarousel({required this.s, required this.feed});
   final MusicSession s;
   final HomeFeed feed;
@@ -432,7 +435,7 @@ class _CuratedPlaylistCarousel extends StatelessWidget {
     if (shelves.isEmpty) return const SizedBox.shrink();
     if (_compact) {
       return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        const SectionTitle('Made for you'),
+        const Gutter(child: SectionTitle('Made for you')),
         AdaptiveShelf(
             shelfHeight: 0,
             itemCount: shelves.length,
@@ -464,7 +467,7 @@ class _CuratedPlaylistCarousel extends StatelessWidget {
       ]);
     }
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      const SectionTitle('Curated & trending'),
+      const Gutter(child: SectionTitle('Curated & trending')),
       const SizedBox(height: 8),
       AdaptiveShelf(
           shelfHeight: 196,
@@ -652,7 +655,7 @@ class _ArtworkColorCache {
   }
 }
 
-class QuickPickGrid extends StatelessWidget {
+class QuickPickGrid extends StatelessWidget implements EdgeToEdge {
   const QuickPickGrid({super.key, required this.s, required this.tracks});
   final MusicSession s;
   final List<Song> tracks;
@@ -668,7 +671,8 @@ class QuickPickGrid extends StatelessWidget {
                 ? 3
                 : 2;
         final shown = tracks.take(columns * 2).toList();
-        return GridView.builder(
+        return Gutter(
+            child: GridView.builder(
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),
             padding: EdgeInsets.zero,
@@ -679,7 +683,7 @@ class QuickPickGrid extends StatelessWidget {
                 mainAxisExtent: 48),
             itemCount: shown.length,
             itemBuilder: (context, index) => _CompactQuickPick(
-                s: s, song: shown[index], collection: tracks));
+                s: s, song: shown[index], collection: tracks)));
       });
     }
     final tileHeight = 64.0 +
@@ -697,18 +701,23 @@ class QuickPickGrid extends StatelessWidget {
               _QuickPickTile(s: s, song: tracks[index], collection: tracks));
     }
     return LayoutBuilder(builder: (context, constraints) {
-      final visibleColumns = constraints.maxWidth >= 900 ? 3 : 2;
+      // Columns fill the width between the gutters at rest; the gutter
+      // scrolls away with them.
+      final gutter = PageGutter.of(context);
+      final width = constraints.maxWidth - gutter * 2;
+      final visibleColumns = width >= 900 ? 3 : 2;
       final rowsPerColumn = min(3, (tracks.length / visibleColumns).ceil());
       final columnCount = (tracks.length / rowsPerColumn).ceil();
       final columns = min(visibleColumns, columnCount);
-      final tileWidth = max(
-          140.0, (constraints.maxWidth - spacing * (columns - 1)) / columns);
+      final tileWidth =
+          max(140.0, (width - spacing * (columns - 1)) / columns);
       return SizedBox(
           height: rowsPerColumn * tileHeight + (rowsPerColumn - 1) * spacing,
           child: ShelfScroller(
               child: ListView.separated(
                   primary: true,
                   scrollDirection: Axis.horizontal,
+                  padding: PageGutter.scrollPadding(context),
                   itemCount: columnCount,
                   separatorBuilder: (_, __) => const SizedBox(width: spacing),
                   itemBuilder: (context, columnIndex) => SizedBox(
@@ -837,7 +846,7 @@ class _QuickPickTile extends StatelessWidget {
   }
 }
 
-class HomeTrackStrip extends StatelessWidget {
+class HomeTrackStrip extends StatelessWidget implements EdgeToEdge {
   const HomeTrackStrip({super.key, required this.s, required this.tracks});
   final MusicSession s;
   final List<Song> tracks;

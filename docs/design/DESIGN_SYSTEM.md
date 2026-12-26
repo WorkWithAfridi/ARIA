@@ -118,7 +118,19 @@ Segoe UI, so non-Latin scripts render with platform faces.
 
 - Four-unit rhythm: `Space.s4 … s96` (4, 8, 12, 16, 20, 24, 32, 40, 48, 64,
   80, 96).
-- Page gutter 16 on phones (`pagePadding`), 24 on the compact desktop.
+- Page gutter 16 on phones (`PageGutter.phone`), 24 on the compact desktop.
+- **Edge-to-edge rows.** A row that scrolls sideways (shelf, carousel,
+  chip row) runs the full width of the page, and the gutter is padding
+  *inside* it: at rest the first item lines up with the titles, and when
+  it scrolls the gutter goes with it, so cards leave at the real screen
+  edge and are never cut at the gutter line. Pages pad only top and bottom
+  (`pageListInsets`/`pageListPadding`), put the gutter in a `PageGutter`,
+  and pass their children through `guttered(...)`: ordinary blocks get the
+  gutter as padding (`Gutter`), `EdgeToEdge` widgets (`AdaptiveShelf`,
+  `ChipWrap`, `HomeTrackStrip`, `QuickPickGrid`, …) take it inside their
+  scroll view with `PageGutter.scrollPadding`. A one-off row uses `Bleed`.
+  Never wrap a sideways row in padding (D14);
+  `test/edge_to_edge_test.dart` checks Home, Search and Library.
 - Vertical rhythm: 4–8 heading → content, 32 between Home sections, 16–24
   between settings groups, 24 after the last block.
 - Content max width 1120 (`contentWidth`); wide layout (rail, two columns)
@@ -237,6 +249,8 @@ opened"). Counts read `51 songs`. No exclamation marks. No uppercase badges.
 ## 7. Checklist before you finish a UI change
 - [ ] Reused `TrackRow`, `ArtworkCard`, `SectionTitle`, `EmptyView`, `Page`,
       `DetailFrame`, `ArtworkPlaceholder`, `ToggleGlyph`.
+- [ ] Sideways rows run edge to edge: the page uses `PageGutter` and
+      `guttered`, and the row is `EdgeToEdge` with the gutter inside it.
 - [ ] Only theme roles, `Space`, `Radii`, `StudioMotion`; no raw colours or
       font sizes in feature code.
 - [ ] One primary button per group; tonal for the rest.

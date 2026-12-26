@@ -86,6 +86,7 @@ colour/type, layout governed by DESKTOP_COMPACT.md.
 | `DetailFrame` | Pushed page frame; canvas unless `backdropSong` (album/playlist) | Migrated |
 | `DesktopTopBar`, `_TopBarCircle` | Desktop top bar | Compact |
 | `AnimatedTabStack` | Tab transitions (250 ms) | Migrated |
+| `PageGutter`, `Gutter`, `guttered`, `EdgeToEdge`, `Bleed` | Page gutter that ordinary blocks take as padding and sideways rows take inside their scroll view (D14); `pageListInsets` / `pageListPadding` pad only top and bottom | New |
 | `MiniPlayer` / `MiniPlayerDock` | Floats 8 dp above the phone bar over the page; frosted glass (elevated 72 % + blur), 16 radius, soft shadow, spinning record cover, ink play, inset 2 px progress, swipe gestures, 64 px; pages pad by `DockClearance` (`pageInsets`) | Migrated |
 | `MiniPlaybackDock` | Lyrics mode dock | Migrated |
 | `NowPlayingBar`, `_CompactTransport`, `_BarSeek` | Desktop playback bar | Compact (toggles migrated) |

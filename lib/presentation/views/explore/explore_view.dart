@@ -291,7 +291,7 @@ class _ExploreHeader extends StatelessWidget {
         Expanded(
             child: ShelfScroller(child: ListView(primary: true, 
                 scrollDirection: Axis.horizontal,
-                padding: const EdgeInsets.fromLTRB(16, 10, 8, 6),
+                padding: const EdgeInsets.fromLTRB(16, 10, 16, 6),
                 children: [
               for (final mode in ExploreMode.values)
                 Padding(

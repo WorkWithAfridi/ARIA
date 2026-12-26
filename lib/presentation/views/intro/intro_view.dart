@@ -347,7 +347,9 @@ class _IntroStepFrame extends StatelessWidget {
         Expanded(
             child: LayoutBuilder(
                 builder: (context, box) => SingleChildScrollView(
-                    padding: const EdgeInsets.fromLTRB(24, 16, 24, 16),
+                    // The sides are a gutter, so sideways rows run edge to
+                    // edge (docs/design/DESIGN_SYSTEM.md).
+                    padding: const EdgeInsets.symmetric(vertical: 16),
                     child: ConstrainedBox(
                         constraints: BoxConstraints(
                             minHeight: max(0, box.maxHeight - 32)),
@@ -355,15 +357,18 @@ class _IntroStepFrame extends StatelessWidget {
                             alignment:
                                 center ? Alignment.center : Alignment.topCenter,
                             child: ConstrainedBox(
-                                constraints: BoxConstraints(maxWidth: maxWidth),
-                                child: Column(
+                                constraints:
+                                    BoxConstraints(maxWidth: maxWidth + 48),
+                                child: PageGutter(
+                                    inset: Space.s24,
+                                    child: Column(
                                     mainAxisAlignment: center
                                         ? MainAxisAlignment.center
                                         : MainAxisAlignment.start,
                                     crossAxisAlignment:
                                         CrossAxisAlignment.start,
                                     mainAxisSize: MainAxisSize.min,
-                                    children: children))))))),
+                                    children: guttered(children))))))))),
         Padding(
             padding: const EdgeInsets.fromLTRB(24, 8, 24, 20),
             child: Center(
@@ -572,12 +577,14 @@ class _IntroTaste extends StatelessWidget {
                 'Connect to pick artists, or go on and let your listening shape ARIA.')
           else ...[
             if (state.genres.isNotEmpty) ...[
-              SizedBox(
+              Bleed(
+                  builder: (context) => SizedBox(
                   height: 48,
                   child: ShelfScroller(
                       child: ListView(
                           primary: true,
                           scrollDirection: Axis.horizontal,
+                          padding: PageGutter.scrollPadding(context),
                           children: [
                         for (final tile in state.genres)
                           Padding(
@@ -587,7 +594,7 @@ class _IntroTaste extends StatelessWidget {
                                   selected: state.genre == tile,
                                   showCheckmark: false,
                                   onSelected: (_) => vm.selectGenre(tile))),
-                      ]))),
+                      ])))),
               const SizedBox(height: 12),
             ],
             if (state.gridArtists.isEmpty && state.gridLoading)

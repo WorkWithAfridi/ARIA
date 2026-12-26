@@ -394,7 +394,7 @@ class _EqResponsePainter extends CustomPainter {
 
 /// The editing mode chips: Simple and Detailed (ten bands), 15, 31 and
 /// Parametric.
-class EqModePicker extends StatelessWidget {
+class EqModePicker extends StatelessWidget implements EdgeToEdge {
   const EqModePicker(
       {super.key,
       required this.state,

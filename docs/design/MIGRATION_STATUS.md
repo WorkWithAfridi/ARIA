@@ -58,6 +58,15 @@ At baseline `8779326` and now: `accessibility_test` (3), `collection_design_test
 | Full `flutter test` | No new failures against the baseline |
 | Device | Not run |
 
+## Edge-to-edge rows (2026-12-26, D14)
+
+| Check | Result |
+| --- | --- |
+| `edge_to_edge_test`: Home, Search, Library at 320, 390 and 673 dp | Pass: every sideways row spans the screen, gutter of 16 inside it, section titles on the gutter |
+| Phone captures, Home at rest and scrolled, Search, Library (dark) | Reviewed: first card on the gutter, next one peeking at the right edge, scrolled cards leave at the screen edge |
+| Full `flutter test` | No new failures against the baseline |
+| Device | Not run |
+
 ## Runtime verification
 
 "Audit" in the inventory means rendered by the widget-test harness at

@@ -111,3 +111,17 @@ welcome step only; the artist picker and the building state sit on the
 canvas. **Why:** a blurred colour wall tinted a black-and-white app (D5,
 D6) and lowered the contrast of the artist names. Demo song `color`
 values stay as data.
+
+## D14 — Sideways rows run edge to edge
+
+Shelves, carousels and chip rows span the whole page width; the 16 dp
+gutter is padding inside their scroll view, so it scrolls away with the
+cards. Before, every page padded its whole scroll view, so a row was a
+window inset by the gutter and cards were sliced at an invisible line 16 dp
+from each edge. Pages now pad only top and bottom, provide the gutter with
+`PageGutter`, and run their children through `guttered`; ordinary blocks
+take it as padding and `EdgeToEdge` widgets take it inside the scroll
+(`lib/presentation/widgets/page_gutter.dart`). **Why:** the owner flagged
+the cut cards on Home. The row cannot simply overflow a padded page,
+because Flutter delivers a touch only inside every ancestor's box, so a
+swipe starting in the gutter would be lost.

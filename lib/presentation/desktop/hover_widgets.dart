@@ -287,7 +287,10 @@ class SongDropTarget extends StatelessWidget {
 /// A mouse wheel cannot move a sideways list, so on desktop the same items
 /// lay out in rows that fill the width. Only [rows] rows show at first, with
 /// a button for the rest. [itemBuilder] gets tight constraints in the grid.
-class AdaptiveShelf extends StatefulWidget {
+///
+/// In a guttered page the sideways shelf runs edge to edge with the gutter
+/// inside it; the grid takes the gutter as padding ([EdgeToEdge]).
+class AdaptiveShelf extends StatefulWidget implements EdgeToEdge {
   const AdaptiveShelf({
     super.key,
     required this.itemCount,
@@ -326,6 +329,10 @@ class _AdaptiveShelfState extends State<AdaptiveShelf> {
   Widget build(BuildContext context) {
     if (!Features.current.has(Feature.desktopLayouts)) return _shelf();
     if (_compact) return _compactShelf(context);
+    return Gutter(child: _grid());
+  }
+
+  Widget _grid() {
     return LayoutBuilder(builder: (context, constraints) {
       final available = constraints.maxWidth;
       if (!available.isFinite) return _shelf();
@@ -367,8 +374,10 @@ class _AdaptiveShelfState extends State<AdaptiveShelf> {
   Widget _compactShelf(BuildContext context) =>
       LayoutBuilder(builder: (context, constraints) {
         final tokens = DesktopTokens.of(context);
-        final available = constraints.maxWidth;
-        if (!available.isFinite) return _shelf();
+        final gutter = PageGutter.of(context);
+        if (!constraints.maxWidth.isFinite) return _shelf();
+        // The cards fill the width between the gutters at rest.
+        final available = constraints.maxWidth - gutter * 2;
         final gap = tokens.gridGap - 8;
         final columns = tokens.gridColumns(available + 16);
         final width = (available - gap * (columns - 1)) / columns;
@@ -378,6 +387,7 @@ class _AdaptiveShelfState extends State<AdaptiveShelf> {
                 child: ListView.separated(
                     primary: true,
                     scrollDirection: Axis.horizontal,
+                    padding: PageGutter.scrollPadding(context),
                     itemCount: widget.itemCount,
                     separatorBuilder: (_, __) => SizedBox(width: gap),
                     itemBuilder: (context, index) => SizedBox(
@@ -391,6 +401,7 @@ class _AdaptiveShelfState extends State<AdaptiveShelf> {
           child: ListView.separated(
               primary: true,
               scrollDirection: Axis.horizontal,
+              padding: PageGutter.scrollPadding(context),
               itemCount: widget.itemCount,
               separatorBuilder: (_, __) => SizedBox(width: widget.spacing),
               itemBuilder: (context, index) => SizedBox(
@@ -398,9 +409,9 @@ class _AdaptiveShelfState extends State<AdaptiveShelf> {
                   child: widget.itemBuilder(context, index)))));
 }
 
-/// Chips and other small controls: one sideways row on touch, wrapped rows
-/// in a desktop window.
-class ChipWrap extends StatelessWidget {
+/// Chips and other small controls: one sideways row on touch, edge to edge
+/// in a guttered page, and wrapped rows in a desktop window.
+class ChipWrap extends StatelessWidget implements EdgeToEdge {
   const ChipWrap(
       {super.key, required this.children, this.spacing = 8, this.shelfKey});
   final List<Widget> children;
@@ -410,16 +421,21 @@ class ChipWrap extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (Features.current.has(Feature.desktopLayouts)) {
-      return Wrap(spacing: spacing, runSpacing: 8, children: children);
+      return Gutter(
+          child: Wrap(spacing: spacing, runSpacing: 8, children: children));
     }
     return ShelfScroller(
         child: SingleChildScrollView(
             key: shelfKey,
             primary: true,
             scrollDirection: Axis.horizontal,
+            padding: PageGutter.scrollPadding(context),
             child: Row(children: [
-              for (final child in children)
-                Padding(padding: EdgeInsets.only(right: spacing), child: child),
+              for (final (i, child) in children.indexed)
+                Padding(
+                    padding: EdgeInsets.only(
+                        right: i == children.length - 1 ? 0 : spacing),
+                    child: child),
             ])));
   }
 }

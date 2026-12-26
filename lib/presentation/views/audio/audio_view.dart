@@ -92,7 +92,7 @@ class _EqualizerPageState extends State<EqualizerPage> {
             child: Center(
                 child: ConstrainedBox(
                     constraints: const BoxConstraints(maxWidth: 720),
-                    child: ListView(padding: pagePadding, children: [
+                    child: PageGutter(inset: PageGutter.phone, child: ListView(padding: pageListPadding, children: guttered([
                       SwitchListTile(
                           contentPadding: EdgeInsets.zero,
                           title: const Text('Equalizer'),
@@ -330,7 +330,7 @@ class _EqualizerPageState extends State<EqualizerPage> {
                             label: const Text('Save as…')),
                       ]),
                       const SizedBox(height: 24),
-                    ]))));
+                    ]))))));
       });
 }
 
