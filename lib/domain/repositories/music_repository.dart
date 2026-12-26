@@ -103,6 +103,31 @@ abstract interface class MoodsRepository {
   Future<List<DiscoverySection>> moodSections(MoodTile tile);
 }
 
+/// The provider's "Top artists" chart for each market, plus the countries
+/// the chart offers. `ZZ` is Global.
+class ChartArtists {
+  ChartArtists(
+      {Map<String, List<SearchHit>> markets = const {},
+      Map<String, String> countries = const {}})
+      : markets = Map.unmodifiable(markets.map((code, hits) =>
+            MapEntry(code, List<SearchHit>.unmodifiable(hits)))),
+        countries = Map.unmodifiable(countries);
+
+  /// Artists by market code, in chart order.
+  final Map<String, List<SearchHit>> markets;
+
+  /// Country names by code, as the chart lists them.
+  final Map<String, String> countries;
+
+  bool get isEmpty => markets.values.every((hits) => hits.isEmpty);
+}
+
+abstract interface class ChartArtistsRepository {
+  /// Top artists for each of [countries] (ISO codes; `ZZ` is Global). A
+  /// market that fails is missing from the result.
+  Future<ChartArtists> chartArtists(List<String> countries);
+}
+
 abstract interface class HomeDiscoveryRepository {
   Future<List<DiscoverySection>> homeSections(
       {String query = '', bool personalized = false});

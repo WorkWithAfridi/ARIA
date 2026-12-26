@@ -174,6 +174,32 @@ class CatalogPlatform {
     return groups;
   }
 
+  static Future<ChartArtists> chartArtists(List<String> countries) async {
+    if (!available) return ChartArtists();
+    final response = await _channel.invokeMapMethod<Object?, Object?>(
+        'chartArtists', {'countries': countries});
+    final markets = <String, List<SearchHit>>{};
+    for (final market in (response?['markets'] as List? ?? const [])
+        .whereType<Map<Object?, Object?>>()) {
+      final code = (market['country'] as String? ?? '').trim();
+      if (code.isEmpty) continue;
+      markets[code] = [
+        for (final row in (market['artists'] as List? ?? const [])
+            .whereType<Map<Object?, Object?>>())
+          if ((row['id'] as String? ?? '').isNotEmpty &&
+              (row['title'] as String? ?? '').trim().isNotEmpty)
+            SearchHit.fromMap({...row, 'kind': 'artist'})
+      ];
+    }
+    final names = <String, String>{
+      for (final row in (response?['countries'] as List? ?? const [])
+          .whereType<Map<Object?, Object?>>())
+        if ((row['code'] as String? ?? '').isNotEmpty)
+          row['code'] as String: (row['name'] as String? ?? '').trim()
+    };
+    return ChartArtists(markets: markets, countries: names);
+  }
+
   static Future<List<DiscoverySection>> moodPage(MoodTile tile) async {
     if (!available) return const [];
     final response = await _channel.invokeMapMethod<Object?, Object?>(

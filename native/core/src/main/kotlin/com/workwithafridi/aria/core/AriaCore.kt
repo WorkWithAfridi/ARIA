@@ -40,6 +40,17 @@ import com.metrolist.innertubex.pages.moreItems
 import com.metrolist.innertubex.pages.moreSearchResults
 import io.ktor.client.HttpClient
 import io.ktor.client.statement.bodyAsText
+import io.ktor.client.request.header
+import io.ktor.client.request.post
+import io.ktor.client.request.setBody
+import io.ktor.http.ContentType
+import io.ktor.http.content.TextContent
+import io.ktor.http.isSuccess
+import kotlinx.serialization.json.add
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+import kotlinx.serialization.json.putJsonArray
+import kotlinx.serialization.json.putJsonObject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -332,6 +343,15 @@ class AriaCore(private val platform: CorePlatform) : AutoCloseable {
             }
 
             "moods" -> launch(result) { loadMoods() }
+
+            "chartArtists" -> {
+                val countries = call.argument<List<Any?>>("countries").orEmpty()
+                    .mapNotNull { (it as? String)?.trim()?.uppercase()?.takeIf { code -> code.matches(Regex("[A-Z]{2}")) } }
+                    .distinct()
+                    .take(10)
+                    .ifEmpty { listOf("ZZ") }
+                launch(result) { loadChartArtists(countries) }
+            }
 
             "hook" -> {
                 val videoId = call.argument<String>("videoId")?.trim().orEmpty()
@@ -754,6 +774,62 @@ class AriaCore(private val platform: CorePlatform) : AutoCloseable {
         return mapOf(
             "sections" to browseSectionMaps(page.sections, "chip-${params.hashCode()}", expand = true),
             "chips" to chipMaps(page.chips),
+        )
+    }
+
+    /**
+     * The charts' "Top artists" for each country ("ZZ" is Global), fetched in
+     * parallel. InnerTubeX's `charts` cannot pick a country (it sends no
+     * `formData`), so this posts the same anonymous WEB_REMIX `browse` itself.
+     * A market that fails is left out.
+     */
+    private suspend fun loadChartArtists(countries: List<String>): Map<String, Any?> = coroutineScope {
+        val client = YouTubeClient.WEB_REMIX
+        val pages = countries.map { country ->
+            async {
+                runCatching {
+                    withTimeoutOrNull(REQUEST_TIMEOUT_MS) {
+                        val body = buildJsonObject {
+                            putJsonObject("context") {
+                                putJsonObject("client") {
+                                    put("clientName", client.clientName)
+                                    put("clientVersion", client.clientVersion)
+                                    put("hl", "en")
+                                }
+                            }
+                            put("browseId", "FEmusic_charts")
+                            if (country != "ZZ") {
+                                putJsonObject("formData") { putJsonArray("selectedValues") { add(country) } }
+                            }
+                        }
+                        val response = httpClient.post("https://music.youtube.com/youtubei/v1/browse?prettyPrint=false") {
+                            header("Origin", "https://music.youtube.com")
+                            header("User-Agent", client.userAgent)
+                            setBody(TextContent(body.toString(), ContentType.Application.Json))
+                        }
+                        if (!response.status.isSuccess()) null
+                        else country to parseChartArtists(Json.parseToJsonElement(response.bodyAsText()).jsonObject)
+                    }
+                }.getOrNull()
+            }
+        }.awaitAll().filterNotNull()
+        mapOf(
+            "markets" to pages.map { (country, page) ->
+                mapOf(
+                    "country" to country,
+                    "artists" to page.artists.map { artist ->
+                        mapOf(
+                            "kind" to "artist",
+                            "id" to artist.id,
+                            "title" to artist.name,
+                            "subtitle" to artist.subtitle,
+                            "artworkUrl" to artist.artworkUrl,
+                        )
+                    },
+                )
+            },
+            "countries" to pages.flatMap { it.second.countries }.distinctBy { it.code }
+                .map { mapOf("code" to it.code, "name" to it.name) },
         )
     }
 

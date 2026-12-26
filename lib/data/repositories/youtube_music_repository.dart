@@ -32,6 +32,7 @@ class YoutubeMusicRepository
         RelatedTracksRepository,
         RelatedPageRepository,
         MoodsRepository,
+        ChartArtistsRepository,
         PaginatedRecommendationsRepository {
   YoutubeMusicRepository({bool? allowWebm})
       : allowWebm = allowWebm ?? Features.current.has(Feature.webmAudio);
@@ -278,6 +279,10 @@ class YoutubeMusicRepository
     }
     return groups.isEmpty ? (_moods ?? groups) : groups;
   }
+
+  @override
+  Future<ChartArtists> chartArtists(List<String> countries) =>
+      CatalogPlatform.chartArtists(countries);
 
   @override
   Future<List<DiscoverySection>> moodSections(MoodTile tile) async {
