@@ -19,6 +19,9 @@ class PreferencesState {
 
   /// Discord shows only "Listening to ARIA", never the song.
   final bool discordHideTitles;
+
+  /// Automatic, TV or Phone shell (docs/TV.md D1).
+  final InterfaceMode interfaceMode;
   PreferencesState(
       {ThemeMode? theme,
       bool? quality,
@@ -27,8 +30,10 @@ class PreferencesState {
       bool? dynamicTheme,
       StreamQuality? streamQuality,
       bool? discordPresence,
-      bool? discordHideTitles})
+      bool? discordHideTitles,
+      InterfaceMode? interfaceMode})
       : theme = theme ?? ThemeMode.dark,
+        interfaceMode = interfaceMode ?? InterfaceMode.automatic,
         quality = quality ?? true,
         wifiOnly = wifiOnly ?? true,
         offline = offline ?? false,
@@ -45,8 +50,10 @@ class PreferencesState {
           bool? dynamicTheme,
           StreamQuality? streamQuality,
           bool? discordPresence,
-          bool? discordHideTitles}) =>
+          bool? discordHideTitles,
+          InterfaceMode? interfaceMode}) =>
       PreferencesState(
+          interfaceMode: interfaceMode ?? this.interfaceMode,
           theme: theme ?? this.theme,
           quality: quality ?? this.quality,
           wifiOnly: wifiOnly ?? this.wifiOnly,
@@ -75,6 +82,8 @@ class PreferencesViewModel extends Cubit<PreferencesState> {
       emit(state.copyWith(discordPresence: value));
   void setDiscordHideTitles(bool value) =>
       emit(state.copyWith(discordHideTitles: value));
+  void setInterfaceMode(InterfaceMode value) =>
+      emit(state.copyWith(interfaceMode: value));
   void restore(Map<String, dynamic> data) => emit(state.copyWith(
       // Pre-dynamic-theme installs persisted the old light default. Start those
       // installs in the new dark Expressive design once, while preserving a
@@ -88,6 +97,9 @@ class PreferencesViewModel extends Cubit<PreferencesState> {
       dynamicTheme: data['dynamicTheme'] as bool?,
       discordPresence: data['discordPresence'] as bool?,
       discordHideTitles: data['discordHideTitles'] as bool?,
+      interfaceMode: InterfaceMode.values
+          .where((mode) => mode.name == data['interfaceMode'])
+          .firstOrNull,
       streamQuality: _streamQuality(data)));
 
   static StreamQuality? _streamQuality(Map<String, dynamic> data) {

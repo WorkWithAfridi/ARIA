@@ -139,6 +139,7 @@ extension _SessionSnapshot on MusicSession {
         'offline': offline,
         'discordPresence': preferences.state.discordPresence,
         'discordHideTitles': preferences.state.discordHideTitles,
+        'interfaceMode': preferences.state.interfaceMode.name,
         'shuffle': shuffle,
         'repeat': repeat,
         ...playback.persistedQueue,

@@ -1055,6 +1055,31 @@ class AppearancePage extends StatelessWidget {
                     'Tint the player and album headers with the current artwork. Off keeps every screen monochrome.'),
                 value: s.dynamicTheme,
                 onChanged: s.setDynamicTheme),
+            if (Features.current.has(Feature.tvInterface)) ...[
+              const SizedBox(height: Space.s24),
+              const SectionTitle('Interface'),
+              for (final mode in InterfaceMode.values)
+                ListTile(
+                    key: ValueKey('interface-${mode.name}'),
+                    selected: s.interfaceMode == mode,
+                    selectedColor: context.studio.foreground,
+                    title: Text(switch (mode) {
+                      InterfaceMode.automatic => 'Automatic',
+                      InterfaceMode.tv => 'TV',
+                      InterfaceMode.phone => 'Phone',
+                    }),
+                    subtitle: Text(switch (mode) {
+                      InterfaceMode.automatic =>
+                        'TV layout on a TV, phone layout everywhere else',
+                      InterfaceMode.tv =>
+                        'Large layout for a remote, in landscape',
+                      InterfaceMode.phone => 'Touch layout, even on a TV',
+                    }),
+                    trailing: s.interfaceMode == mode
+                        ? const PhosphorAssetIcon(name: 'check-circle')
+                        : null,
+                    onTap: () => s.setInterfaceMode(mode)),
+            ],
           ])));
 }
 

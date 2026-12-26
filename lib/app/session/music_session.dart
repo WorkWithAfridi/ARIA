@@ -930,6 +930,7 @@ class MusicSession {
   Map<String, double> get downloading => downloads.state.progress;
   ThemeMode get theme => preferences.state.theme;
   bool get dynamicTheme => preferences.state.dynamicTheme;
+  InterfaceMode get interfaceMode => preferences.state.interfaceMode;
   bool get offline => preferences.state.offline;
   bool get quality => preferences.state.quality;
   StreamQuality get streamQuality => preferences.state.streamQuality;
@@ -1297,6 +1298,8 @@ class MusicSession {
 
   void setTheme(ThemeMode value) => preferences.setTheme(value);
   void setDynamicTheme(bool value) => preferences.setDynamicTheme(value);
+  void setInterfaceMode(InterfaceMode value) =>
+      preferences.setInterfaceMode(value);
   void setOffline(bool value) {
     preferences.setOffline(value);
     if (value) unawaited(homeChips.select(null));

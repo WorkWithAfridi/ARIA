@@ -34,6 +34,7 @@ import '../data/datasources/preferences_stores.dart';
 import '../data/datasources/tv_device.dart';
 import '../domain/domain.dart';
 import '../presentation/desktop/desktop_controller.dart';
+import '../presentation/tv/tv_layout.dart';
 import '../presentation/viewmodels/autoplay_view_model.dart';
 import '../presentation/viewmodels/catalog_view_model.dart';
 import '../presentation/viewmodels/downloads_view_model.dart';
@@ -60,6 +61,7 @@ import 'session/session_persistence.dart';
 export '../core/platform/features.dart';
 export '../domain/domain.dart';
 export '../presentation/desktop/desktop_controller.dart';
+export '../presentation/tv/tv_layout.dart';
 export '../presentation/viewmodels/autoplay_view_model.dart';
 export '../presentation/viewmodels/catalog_view_model.dart';
 export '../presentation/viewmodels/downloads_view_model.dart';
@@ -365,7 +367,11 @@ class _AriaAppState extends State<AriaApp> {
                     themeAnimationDuration:
                         WidgetsBinding.instance.platformDispatcher.accessibilityFeatures.disableAnimations ? Duration.zero : const Duration(milliseconds: StudioMotion.player),
                     themeAnimationCurve: StudioMotion.standard,
-                    builder: (context, child) => CallbackShortcuts(
+                    // docs/TV.md D1: which shell shows, for every screen.
+                    builder: (context, child) => TvLayout.scope(
+                        context: context,
+                        mode: preferences.interfaceMode,
+                        child: CallbackShortcuts(
                             bindings: {
                               primaryShortcut(LogicalKeyboardKey.space): state.toggle,
                               primaryShortcut(LogicalKeyboardKey.arrowRight): () => state.next(),
@@ -373,7 +379,7 @@ class _AriaAppState extends State<AriaApp> {
                             },
                             child: Shortcuts(
                                 shortcuts: const {SingleActivator(LogicalKeyboardKey.select): ActivateIntent()},
-                                child: FocusTraversalGroup(child: _desktopFrame(DisplayFeatureSubScreen(child: child!))))),
+                                child: FocusTraversalGroup(child: _desktopFrame(DisplayFeatureSubScreen(child: child!)))))),
                     home: EntryPage(s: state)));
               })));
 }
