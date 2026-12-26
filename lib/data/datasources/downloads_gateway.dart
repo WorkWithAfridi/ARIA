@@ -30,6 +30,7 @@ class ChannelDownloadsGateway implements DownloadsGateway {
     required bool wifiOnly,
     required DownloadFormat format,
     required String mp3Bitrate,
+    String? folder,
   }) async {
     try {
       return await _channel.invokeMethod<String>('download', {
@@ -44,6 +45,7 @@ class ChannelDownloadsGateway implements DownloadsGateway {
         'wifiOnly': wifiOnly,
         'format': format.name,
         'mp3Bitrate': mp3Bitrate,
+        if (folder != null) 'folder': folder,
       });
     } on PlatformException catch (error) {
       throw DownloadFailure(error.message);
@@ -64,6 +66,25 @@ class ChannelDownloadsGateway implements DownloadsGateway {
     try {
       // Only a platform that moves files (iOS) answers this.
       return await _channel.invokeMethod<String>('locate', {'uri': uri});
+    } on MissingPluginException {
+      return null;
+    }
+  }
+
+  @override
+  Future<String?> defaultFolder() async {
+    try {
+      return await _channel.invokeMethod<String>('defaultFolder');
+    } on MissingPluginException {
+      return null;
+    }
+  }
+
+  @override
+  Future<String?> chooseFolder() async {
+    try {
+      final path = await _channel.invokeMethod<String>('chooseFolder');
+      return path == null || path.trim().isEmpty ? null : path;
     } on MissingPluginException {
       return null;
     }

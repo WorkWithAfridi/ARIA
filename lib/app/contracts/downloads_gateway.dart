@@ -14,10 +14,19 @@ abstract interface class DownloadedTracks {
 abstract interface class DownloadsGateway {
   Stream<TrackDownloadProgress> get progress;
 
+  /// Saves into [folder] when one is given, else the platform's default.
   Future<String?> download(Song song, AudioSourceCandidate source,
       {required bool wifiOnly,
       required DownloadFormat format,
-      required String mp3Bitrate});
+      required String mp3Bitrate,
+      String? folder});
+
+  /// Where downloads go when no folder was chosen, or null when the platform
+  /// does not say ([Feature.downloadFolder]).
+  Future<String?> defaultFolder();
+
+  /// Asks the listener for a download folder; null when they cancel.
+  Future<String?> chooseFolder();
 
   Future<void> cancel(String id);
   Future<bool> exists(String uri);

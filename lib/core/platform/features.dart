@@ -67,6 +67,10 @@ enum Feature {
   /// Downloads saved by Dart file I/O and a bundled ffmpeg (desktop).
   desktopDownloads,
 
+  /// The listener chooses the folder downloads are saved in (Settings →
+  /// Downloads & connection), through the desktop host's folder picker.
+  downloadFolder,
+
   /// Downloads of the original stream into the app's own container: the
   /// host fetches through a background URLSession, Dart names and manages
   /// the files. No ffmpeg, so no MP3 (iOS, docs/IOS.md).
@@ -328,6 +332,12 @@ const _featureTable = <Feature, Map<TargetPlatform, FeatureStage>>{
     // Ported to macOS: the same Dart as Windows (docs/MACOS.md M8).
     TargetPlatform.macOS: FeatureStage.stable,
   },
+  Feature.downloadFolder: {
+    // The `aria/desktop` host's folder picker (`pickFile` with `folder`),
+    // already shipped for local library folders. Released on 2026-12-26.
+    TargetPlatform.windows: FeatureStage.stable,
+    TargetPlatform.macOS: FeatureStage.stable,
+  },
   Feature.containerDownloads: {
     // docs/IOS.md, Downloads; released on 2026-12-26 before the device
     // checks (D3).
@@ -552,6 +562,10 @@ const featureGaps = <Feature, String>{
       'audio session.',
   Feature.desktopDownloads: 'Desktop downloader (Dart and ffmpeg). Android '
       'has a native service; iOS uses containerDownloads.',
+  Feature.downloadFolder: "Android saves through MediaStore into "
+      'Music/ARIA; another folder needs the storage access framework in '
+      'AriaDownloads.kt. iOS keeps downloads in the app container (out of '
+      'iCloud backup, where background transfers can finish).',
   Feature.containerDownloads: 'iOS form of desktopDownloads: originals in the '
       'app container through a background URLSession, since iOS cannot run '
       'ffmpeg. Android has a native service.',

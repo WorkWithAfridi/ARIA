@@ -236,7 +236,8 @@ the Dart side already swallows that.
 ### D5. Distribution outside the Mac App Store; no App Sandbox
 
 ARIA is distributed from GitHub Releases. It runs a bundled JVM child
-process, a loopback HTTP server, ffmpeg and writes to `~/Music/ARIA`.
+process, a loopback HTTP server, ffmpeg and writes to `~/Music/ARIA` (or the
+folder chosen in Settings → Download folder, `Feature.downloadFolder`).
 The App Sandbox would require helper-tool entitlement inheritance for both
 child binaries and security-scoped bookmarks for the Music folder, and the
 Mac App Store would not accept the product anyway. So the release build uses
@@ -469,6 +470,15 @@ Pre-existing failing tests (baseline, not caused by macOS work):
 `playback_dock_test.dart` (12), `quick_picks_test.dart` (2),
 `remote_artwork_test.dart` (2), `screen_audit_test.dart` (setUpAll),
 `state_test.dart` (2), `widget_test.dart` (2).
+
+15. **Downloads and the download folder** (2026-12-26): downloads failed in
+   303 ms because the provider chain returned only the sidecar's loopback
+   stream; the YouTube download resolver now adds the direct stream. A live
+   integration run on macOS saved "Watch Me Bleed" into a chosen folder
+   (`Feature.downloadFolder`, released the
+   same day) in 5.1 s, and Settings showed the path
+   with "Use default". The NSOpenPanel step itself is the local library's
+   picker and was not clicked in this run. *Runtime verified* (preview).
 
 ## 8. Developer setup
 

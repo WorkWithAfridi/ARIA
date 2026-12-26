@@ -52,7 +52,10 @@ section wins.
 - **Downloads:** Dart in `DesktopDownloads` with 4 MB Range requests (whole
   file requests are throttled) and ffmpeg MP3 encoding (ID3v2.3), saved to
   `Music\ARIA`. Without ffmpeg it saves the original m4a. Integration
-  test downloads, then plays offline from disk.
+  test downloads, then plays offline from disk. Settings → Download folder
+  (`Feature.downloadFolder`, stable) picks another folder through the host's
+  `pickFile` folder dialog; each download carries it as `folder`, and songs
+  already saved stay where they are.
 - **Explore preview:** `MediaKitPreviewEngine`, a pool of up to three parked
   libmpv players with fades, loop and clip end. Integration test with a
   generated WAV.

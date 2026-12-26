@@ -15,7 +15,9 @@ class DownloadsState {
       Map<String, String>? files,
       Map<String, String>? errors,
       Map<String, String>? stages,
-      this.format = DownloadFormat.original})
+      this.format = DownloadFormat.original,
+      this.folder,
+      this.defaultFolder})
       : completed = Set.unmodifiable(completed ?? const {}),
         progress = Map.unmodifiable(progress ?? const {}),
         files = Map.unmodifiable(files ?? const {}),
@@ -25,15 +27,28 @@ class DownloadsState {
   final Map<String, double> progress;
   final Map<String, String> files, errors, stages;
   final DownloadFormat format;
+
+  /// The folder the listener chose for new downloads, or null for the
+  /// platform's default ([defaultFolder], when the platform names it).
+  final String? folder;
+  final String? defaultFolder;
+
+  /// Where the next download is saved, for display.
+  String? get saveFolder => folder ?? defaultFolder;
+
   DownloadsState copyWith(
           {Set<String>? completed,
           Map<String, double>? progress,
           Map<String, String>? files,
           Map<String, String>? errors,
           Map<String, String>? stages,
-          DownloadFormat? format}) =>
+          DownloadFormat? format,
+          String? Function()? folder,
+          String? defaultFolder}) =>
       DownloadsState(
           format: format ?? this.format,
+          folder: folder == null ? this.folder : folder(),
+          defaultFolder: defaultFolder ?? this.defaultFolder,
           completed: completed ?? this.completed,
           progress: progress ?? this.progress,
           files: files ?? this.files,
@@ -53,8 +68,18 @@ class DownloadsViewModel extends Cubit<DownloadsState>
             progress: {...state.progress, id: event.progress.clamp(0, .99)}));
       }
     });
+    if (Features.current.has(Feature.downloadFolder)) unawaited(_loadDefault());
   }
   final DownloadsGateway _gateway;
+
+  Future<void> _loadDefault() async {
+    try {
+      final path = await _gateway.defaultFolder();
+      if (path != null && !isClosed) emit(state.copyWith(defaultFolder: path));
+    } catch (_) {
+      // The settings row then reads "Default folder".
+    }
+  }
   late final StreamSubscription<TrackDownloadProgress> _progressSubscription;
 
   /// The format sent to the platform. Without `originalDownloads` every
@@ -68,7 +93,21 @@ class DownloadsViewModel extends Cubit<DownloadsState>
 
   void setFormat(DownloadFormat value) => emit(state.copyWith(format: value));
 
-  Map<String, Object> get persisted => {'downloadFormat': state.format.name};
+  /// Asks for a new download folder ([Feature.downloadFolder]). Songs
+  /// already saved stay where they are.
+  Future<void> chooseFolder() async {
+    if (!Features.current.has(Feature.downloadFolder)) return;
+    final path = await _gateway.chooseFolder();
+    if (path != null && !isClosed) emit(state.copyWith(folder: () => path));
+  }
+
+  /// Back to the platform's default folder.
+  void resetFolder() => emit(state.copyWith(folder: () => null));
+
+  Map<String, Object> get persisted => {
+        'downloadFormat': state.format.name,
+        if (state.folder case final folder?) 'downloadFolder': folder,
+      };
 
   Future<void> _queue = Future.value();
   final _cancelled = <String>{};
@@ -120,6 +159,9 @@ class DownloadsViewModel extends Cubit<DownloadsState>
         final uri = await _gateway.download(song, direct.first,
             wifiOnly: wifiOnly,
             format: format,
+            folder: Features.current.has(Feature.downloadFolder)
+                ? state.folder
+                : null,
             mp3Bitrate: Features.current.has(Feature.originalDownloads)
                 ? '320k'
                 : '192k');
@@ -221,8 +263,12 @@ class DownloadsViewModel extends Cubit<DownloadsState>
     final format = DownloadFormat.values
         .where((value) => value.name == data['downloadFormat'])
         .firstOrNull;
+    final folder = data['downloadFolder'];
     emit(state.copyWith(
-        files: files, completed: files.keys.toSet(), format: format));
+        files: files,
+        completed: files.keys.toSet(),
+        format: format,
+        folder: () => folder is String && folder.isNotEmpty ? folder : null));
   }
 }
 
