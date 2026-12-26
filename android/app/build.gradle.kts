@@ -84,6 +84,11 @@ android {
             } else {
                 signingConfigs.getByName("debug")
             }
+            // Keep rules for NewPipeExtractor and Rhino (see the file).
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro",
+            )
         }
     }
 }
