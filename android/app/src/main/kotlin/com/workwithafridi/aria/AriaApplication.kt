@@ -15,6 +15,7 @@ class AriaApplication : Application() {
     private var media3Bridge: AriaMedia3Bridge? = null
     private var widgetBridge: AriaWidgetBridge? = null
     private var previewPlayer: AriaPreviewPlayer? = null
+    private var tv: AriaTv? = null
 
     override fun onCreate() {
         super.onCreate()
@@ -33,6 +34,8 @@ class AriaApplication : Application() {
             downloads = AriaDownloads(this, engine)
             widgetBridge = AriaWidgetBridge(this, engine)
             previewPlayer = AriaPreviewPlayer(this, engine)
+            // Before the entrypoint: main() asks whether this is a TV first.
+            tv = AriaTv(this, engine.dartExecutor.binaryMessenger)
             engine.dartExecutor.executeDartEntrypoint(DartExecutor.DartEntrypoint.createDefault())
         }
     }

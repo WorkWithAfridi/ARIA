@@ -36,10 +36,15 @@ String featureMatrix() {
         'Do not edit by hand. -->')
     ..writeln()
     ..writeln(
-        '| Flag | Android | iOS | Windows | macOS | Linux | Why not everywhere |')
-    ..writeln('| --- | --- | --- | --- | --- | --- | --- |');
+        '| Flag | Android | Android TV | iOS | Windows | macOS | Linux | Why not everywhere |')
+    ..writeln('| --- | --- | --- | --- | --- | --- | --- | --- |');
   for (final feature in Feature.values) {
-    final cells = [for (final p in _all) _cell(Features.stageOf(feature, p))];
+    final cells = [
+      for (final p in _all) _cell(Features.stageOf(feature, p)),
+    ]..insert(
+        1,
+        _cell(Features.stageOf(feature, TargetPlatform.android,
+            formFactor: FormFactor.tv)));
     out.writeln('| `${feature.name}` | ${cells.join(' | ')} | '
         '${featureGaps[feature] ?? ''} |');
   }

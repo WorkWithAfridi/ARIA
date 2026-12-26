@@ -160,10 +160,54 @@ void main() {
     });
   });
 
+  group('Android TV form factor (docs/TV.md)', () {
+    const tvOff = {
+      Feature.homeWidgets,
+      Feature.downloads,
+      Feature.originalDownloads,
+      Feature.notificationPermission,
+      Feature.backupFiles,
+      Feature.packageUpdates,
+    };
+
+    test('ships the Android set without phone-only features', () {
+      final tv = Features.resolve(TargetPlatform.android,
+          preview: false, formFactor: FormFactor.tv);
+      expect(tv.enabled, _shipped[TargetPlatform.android]!.difference(tvOff));
+      expect(tv.formFactor, FormFactor.tv);
+    });
+
+    test('the shell and the focus system wait in preview', () {
+      final tv = Features.resolve(TargetPlatform.android,
+          preview: true, formFactor: FormFactor.tv);
+      final handset =
+          Features.resolve(TargetPlatform.android, preview: true);
+      expect(tv.has(Feature.tvInterface), isTrue);
+      expect(tv.has(Feature.tvInput), isTrue);
+      // A phone can show the TV shell (Interface setting) but keeps touch.
+      expect(handset.has(Feature.tvInterface), isTrue);
+      expect(handset.has(Feature.tvInput), isFalse);
+    });
+
+    test('only Android has a TV form factor', () {
+      for (final platform in TargetPlatform.values) {
+        if (platform == TargetPlatform.android) continue;
+        expect(
+            Features.resolve(platform, preview: true, formFactor: FormFactor.tv)
+                .enabled,
+            Features.resolve(platform, preview: true).enabled,
+            reason: platform.name);
+      }
+    });
+  });
+
   // Ports that are built and wait for a device check (docs/PLATFORM_FEATURES.md,
   // "Keeping the platforms in sync"). Promote them to stable and remove them
   // here once checked on a Mac or an iPhone.
-  const awaitingDeviceCheck = <TargetPlatform, Set<Feature>>{};
+  const awaitingDeviceCheck = <TargetPlatform, Set<Feature>>{
+    // docs/TV.md: the TV shell waits for T0-T7.
+    TargetPlatform.android: {Feature.tvInterface},
+  };
 
   test('only listed ports wait in preview', () {
     for (final platform in TargetPlatform.values) {

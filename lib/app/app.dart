@@ -31,6 +31,7 @@ import 'package:youtube_explode_dart/youtube_explode_dart.dart' as yt;
 
 import '../core/platform/features.dart';
 import '../data/datasources/preferences_stores.dart';
+import '../data/datasources/tv_device.dart';
 import '../domain/domain.dart';
 import '../presentation/desktop/desktop_controller.dart';
 import '../presentation/viewmodels/autoplay_view_model.dart';
@@ -198,8 +199,13 @@ void initializePlatformRuntime() {
   }
 }
 
-void main([List<String> arguments = const []]) {
+Future<void> main([List<String> arguments = const []]) async {
   WidgetsFlutterBinding.ensureInitialized();
+  // A TV is settled before anything reads the features (docs/TV.md §5.2).
+  if (Features.shouldDetectTv) {
+    final signals = await TvDeviceSignals.read();
+    Features.configureDevice(tvDevice: signals.isTv);
+  }
   // Keep decoded artwork from crowding the rest of the app on image-heavy feeds.
   PaintingBinding.instance.imageCache
     ..maximumSize = 180

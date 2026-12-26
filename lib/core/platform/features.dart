@@ -205,7 +205,21 @@ enum Feature {
 
   /// yt-dlp from the listener's PATH as an opt-in engine (desktop, P7).
   ytDlpEngine,
+
+  /// The TV shell exists in this build: the 10-foot layouts and the
+  /// Interface setting (Automatic / TV / Phone). Which shell shows is
+  /// layout, decided by `TvLayout` (docs/TV.md D1).
+  tvInterface,
+
+  /// The remote focus system: D-pad traversal, focus memory, the remote key
+  /// map and always-visible focus. On for the TV form factor only.
+  tvInput,
 }
+
+/// What kind of device the app runs on, within one platform. TV is Android
+/// on a television: the TV APK, or a device that reports itself as a TV
+/// (docs/TV.md D1).
+enum FormFactor { handset, tv }
 
 /// How far a feature has rolled out on one platform.
 enum FeatureStage {
@@ -474,6 +488,27 @@ const _featureTable = <Feature, Map<TargetPlatform, FeatureStage>>{
     TargetPlatform.windows: FeatureStage.stable,
     TargetPlatform.macOS: FeatureStage.stable,
   },
+  // TV (docs/TV.md): the shell ships in every Android build, so the
+  // Interface setting can ask for it anywhere.
+  Feature.tvInterface: {
+    TargetPlatform.android: FeatureStage.preview,
+  },
+};
+
+/// The TV form factor on Android (docs/TV.md §5.2), applied over the Android
+/// row: the remote focus system, and no phone-only features.
+const _tvTable = <Feature, FeatureStage>{
+  Feature.tvInput: FeatureStage.preview,
+  // No widgets on TV launchers.
+  Feature.homeWidgets: FeatureStage.off,
+  // 8 GB of storage and no notification shade on most TVs.
+  Feature.downloads: FeatureStage.off,
+  Feature.originalDownloads: FeatureStage.off,
+  Feature.notificationPermission: FeatureStage.off,
+  // Many TVs have no system document picker.
+  Feature.backupFiles: FeatureStage.off,
+  // TV sideload updates wait for docs/TV.md T6.
+  Feature.packageUpdates: FeatureStage.off,
 };
 
 const _providerPlatforms = <TargetPlatform, FeatureStage>{
@@ -553,12 +588,17 @@ const featureGaps = <Feature, String>{
   Feature.newPipeEngine: 'NewPipeExtractor needs a JVM; Kotlin/Native on '
       'iOS cannot run it.',
   Feature.ytDlpEngine: 'yt-dlp is a desktop executable.',
+  Feature.tvInterface: 'Android TV (docs/TV.md). iOS and desktop have no '
+      'TV build.',
+  Feature.tvInput: 'The Android TV form factor only (docs/TV.md); phones, '
+      'tablets and desktop use touch or a pointer.',
 };
 
 /// The resolved features for one platform. Immutable.
 @immutable
 class Features {
-  const Features._(this.platform, this.isWeb, this._enabled);
+  const Features._(this.platform, this.isWeb, this._enabled,
+      [this.formFactor = FormFactor.handset]);
 
   /// Resolves the table for [platform].
   ///
@@ -571,6 +611,7 @@ class Features {
     bool isWeb = false,
     String overrides = '',
     bool? preview,
+    FormFactor formFactor = FormFactor.handset,
   }) {
     final allowPreview = preview ?? !kReleaseMode;
     final forced = parseFeatureOverrides(overrides);
@@ -579,7 +620,7 @@ class Features {
       // The browser has no native bridges, whatever OS it reports.
       final stage = isWeb && feature != Feature.webmAudio
           ? FeatureStage.off
-          : _featureTable[feature]?[platform] ?? FeatureStage.off;
+          : stageOf(feature, platform, formFactor: formFactor);
       final on = switch (stage) {
         FeatureStage.stable => true,
         FeatureStage.preview => allowPreview,
@@ -588,23 +629,36 @@ class Features {
       final override = forced[feature];
       if (override ?? on) enabled.add(feature);
     }
-    return Features._(platform, isWeb, Set.unmodifiable(enabled));
+    return Features._(
+        platform, isWeb, Set.unmodifiable(enabled), formFactor);
   }
 
   /// [feature]'s stage on [platform] in the table, before overrides. For
   /// the parity check and the generated matrix (docs/PLATFORM_FEATURES.md).
-  static FeatureStage stageOf(Feature feature, TargetPlatform platform) =>
-      _featureTable[feature]?[platform] ?? FeatureStage.off;
+  /// The TV form factor exists only on Android.
+  static FeatureStage stageOf(Feature feature, TargetPlatform platform,
+      {FormFactor formFactor = FormFactor.handset}) {
+    if (formFactor == FormFactor.tv && platform == TargetPlatform.android) {
+      final tv = _tvTable[feature];
+      if (tv != null) return tv;
+    }
+    return _featureTable[feature]?[platform] ?? FeatureStage.off;
+  }
 
   /// A fixed set, for tests.
   @visibleForTesting
   factory Features.only(Set<Feature> features,
-          {TargetPlatform platform = TargetPlatform.android}) =>
-      Features._(platform, false, Set.unmodifiable(features));
+          {TargetPlatform platform = TargetPlatform.android,
+          FormFactor formFactor = FormFactor.handset}) =>
+      Features._(platform, false, Set.unmodifiable(features), formFactor);
 
   final TargetPlatform platform;
   final bool isWeb;
   final Set<Feature> _enabled;
+
+  /// Handset or TV (docs/TV.md D1). Features already follow it; screens ask
+  /// `TvLayout` which shell to show, never this directly.
+  final FormFactor formFactor;
 
   bool has(Feature feature) => _enabled.contains(feature);
   Set<Feature> get enabled => _enabled;
@@ -616,6 +670,31 @@ class Features {
   static Features? _override;
   static Features? _cached;
 
+  /// The TV APK: `--dart-define=ARIA_BUILD=tv` (docs/TV.md D2). It is a TV
+  /// whatever the device reports.
+  static const tvBuild = String.fromEnvironment('ARIA_BUILD') == 'tv';
+  static bool _tvDevice = false;
+
+  /// Whether to ask the device if it is a TV before [configureDevice]: only
+  /// where a TV form factor exists and the TV APK didn't settle it already.
+  static bool get shouldDetectTv =>
+      !tvBuild &&
+      !kIsWeb &&
+      defaultTargetPlatform == TargetPlatform.android &&
+      current.has(Feature.tvInterface);
+
+  /// Records what the device reported about itself, once, before `runApp`
+  /// (docs/TV.md §5.2). [tvDevice] is true for a TV UI mode, the leanback
+  /// feature, or no touchscreen.
+  static void configureDevice({required bool tvDevice}) {
+    if (_tvDevice == tvDevice) return;
+    _tvDevice = tvDevice;
+    _cached = null;
+  }
+
+  static FormFactor get _formFactor =>
+      tvBuild || _tvDevice ? FormFactor.tv : FormFactor.handset;
+
   /// The features for the running platform.
   static Features get current {
     final forced = _override;
@@ -625,7 +704,7 @@ class Features {
       return cached;
     }
     return _cached = Features.resolve(defaultTargetPlatform,
-        isWeb: kIsWeb, overrides: _defined);
+        isWeb: kIsWeb, overrides: _defined, formFactor: _formFactor);
   }
 
   /// Pins [Features.current] in a test. Pass null to restore.
