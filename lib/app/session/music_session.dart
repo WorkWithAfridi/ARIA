@@ -27,10 +27,18 @@ class MusicSession {
       ReleaseFeed? releaseFeed,
       DiscordPresence? discord,
       LocalLibrarySource? localFiles,
+      DownloadsGateway? downloadGateway,
       List<StreamProvider>? streamProviders,
+      IntroStore introStore = const SharedPreferencesIntroStore(),
+      SettingsStore settingsStore = const SharedPreferencesSettingsStore('aria'),
       DateTime Function()? clock})
-      : _clock = clock ?? DateTime.now {
+      : _settingsStore = settingsStore,
+        _clock = clock ?? DateTime.now {
     catalog = CatalogViewModel(repository);
+    downloads = DownloadsViewModel(downloadGateway ?? ChannelDownloadsGateway(
+        Features.current.has(Feature.desktopDownloads)
+            ? DesktopDownloads()
+            : const MethodChannelDownloads()));
     localLibrary = LocalLibraryViewModel(
         source: localFiles ??
             (Features.current.has(Feature.localFolders)
@@ -116,6 +124,8 @@ class MusicSession {
     }));
     intro = IntroViewModel(
         repository: repository,
+        store: introStore,
+        country: ui.PlatformDispatcher.instance.locale.countryCode,
         seedTaste: seedTaste,
         onFinished: () {
           _exploreHintPending = true;
@@ -193,6 +203,7 @@ class MusicSession {
     }
   }
   final bool persist;
+  final SettingsStore _settingsStore;
   final DateTime Function() _clock;
   WidgetSync? _widgetSync;
   DiscordSync? _discordSync;
@@ -205,6 +216,9 @@ class MusicSession {
   void setDiscordHideTitles(bool value) =>
       preferences.setDiscordHideTitles(value);
   WidgetBridge? _widgets;
+
+  Future<void> attachDesktop({bool dockable = true}) =>
+      desktopController.attach(_engine, dockable: dockable);
 
   /// True when home screen widgets exist on this platform. The desktop host
   /// is a widget bridge too (media controls), but has no home screen.
@@ -324,7 +338,7 @@ class MusicSession {
     if (!_closed && repository.isOnline) unawaited(_checkProviderSwitch());
     if (persist &&
         repository.isOnline &&
-        !IntroViewModel.wasCompleted(await SharedPreferences.getInstance()))
+        !await intro.hasCompleted())
       return;
     if (!_closed && !offline) {
       unawaited(refreshHome());
@@ -688,8 +702,8 @@ class MusicSession {
   void unhideTrack(String id) => library.unhideTrack(id);
   void unhideArtist(String key) => library.unhideArtist(key);
 
-  final downloads = DownloadsViewModel(),
-      preferences = PreferencesViewModel(),
+  late final DownloadsViewModel downloads;
+  final preferences = PreferencesViewModel(),
       equalizer = EqualizerViewModel(),
       navigation = NavigationViewModel(),
       libraryBrowse = LibraryBrowseViewModel();
@@ -754,7 +768,7 @@ class MusicSession {
               ]
             : const []),
         clock: _clock,
-        secrets: persist ? const ProviderSecretStore() : null);
+        secrets: persist ? const SharedPreferencesProviderSecretStore() : null);
     if (!chain) return;
     providerChain =
         ProviderChainResolver(providers.orderFor, health: providers.health);
@@ -1631,12 +1645,13 @@ class MusicSession {
     final starting = !downloads.state.progress.containsKey(song.id) &&
         !downloads.state.files.containsKey(song.id);
     if (starting) unawaited(_askForDownloadNotifications());
+    final remote = repository;
     unawaited(downloads.toggle(
         song,
         _downloadChain ??
-            (repository is PlaybackResolver
-                ? repository as PlaybackResolver
-                : null),
+            (remote is YoutubeMusicRepository
+                ? _YoutubeDownloadResolver(remote)
+                : remote is PlaybackResolver ? remote as PlaybackResolver : null),
         wifiOnly));
   }
 
@@ -1830,18 +1845,14 @@ class MusicSession {
   Future<void> save() {
     _saveTimer?.cancel();
     final value = jsonEncode(_payload);
-    _writes = _writes.catchError((Object _) {}).then((_) async {
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setString('aria', value);
-    });
+    _writes = _writes.catchError((Object _) {}).then((_) => _settingsStore.write(value));
     return _writes;
   }
 
   Future<void> restore() async {
     _restoring = true;
     try {
-      final prefs = await SharedPreferences.getInstance();
-      final raw = prefs.getString('aria');
+      final raw = await _settingsStore.read();
       if (raw == null || _closed) return;
       final data = jsonDecode(raw) as Map<String, dynamic>;
       catalog.register((data['catalog'] as List? ?? [])

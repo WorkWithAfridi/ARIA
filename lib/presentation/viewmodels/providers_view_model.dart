@@ -1,30 +1,11 @@
-part of '../../app/app.dart';
+import 'dart:async' show TimeoutException;
 
-/// A setting a provider needs before it can play (a server address, a user
-/// name, a password).
-@immutable
-class ProviderField {
-  const ProviderField(this.key, this.label,
-      {this.hint = '', this.secret = false, this.optional = false});
-  final String key, label, hint;
+import 'package:flutter/foundation.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 
-  /// Kept out of the `aria` blob and backups (docs/PROVIDERS.md §6).
-  final bool secret;
-  final bool optional;
-}
+import '../../app/contracts/settings_store.dart';
+import '../../domain/domain.dart';
 
-/// A provider that needs setting up: a self-hosted instance or a server.
-abstract interface class ConfigurableStreamProvider implements StreamProvider {
-  List<ProviderField> get fields;
-  bool get configured;
-  void configure(Map<String, String> values);
-
-  /// Reaches the provider with the current settings. Throws a
-  /// [ProviderFailure] with a readable message when it cannot.
-  Future<void> check();
-}
-
-/// Where one provider stands, for the Sources page.
 enum ProviderStatus { working, cooling, needsSetup, off, remoteOff }
 
 @immutable
@@ -381,34 +362,5 @@ class ProvidersViewModel extends Cubit<ProvidersState> {
         _apply(provider, state.config[provider.id] ?? const {});
       }
     }
-  }
-}
-
-/// Provider passwords, stored under their own preferences key so they never
-/// reach the `aria` blob or a library backup.
-class ProviderSecretStore {
-  const ProviderSecretStore();
-  static const _key = 'aria.providerSecrets';
-
-  Future<Map<String, String>> read() async {
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      final raw = prefs.getString(_key);
-      if (raw == null) return {};
-      final data = jsonDecode(raw);
-      return {
-        if (data is Map)
-          for (final entry in data.entries)
-            if (entry.key is String && entry.value is String)
-              entry.key as String: entry.value as String,
-      };
-    } catch (_) {
-      return {};
-    }
-  }
-
-  Future<void> write(Map<String, String> values) async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_key, jsonEncode(values));
   }
 }

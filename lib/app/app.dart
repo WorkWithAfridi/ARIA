@@ -32,13 +32,29 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:youtube_explode_dart/youtube_explode_dart.dart' as yt;
 
 import '../domain/domain.dart';
+import '../data/datasources/preferences_stores.dart';
+import 'contracts/downloads_gateway.dart';
+import 'contracts/settings_store.dart';
+import '../core/platform/features.dart';
+import '../presentation/viewmodels/intro_view_model.dart';
+import '../presentation/viewmodels/downloads_view_model.dart';
+import '../presentation/viewmodels/local_library_view_model.dart';
+import '../presentation/viewmodels/providers_view_model.dart';
+import '../presentation/desktop/desktop_controller.dart';
 import 'session/listening_profile.dart';
 
 export '../domain/domain.dart';
+export 'contracts/downloads_gateway.dart';
+export 'contracts/settings_store.dart';
+export '../core/platform/features.dart';
+export '../presentation/viewmodels/intro_view_model.dart';
+export '../presentation/viewmodels/downloads_view_model.dart';
+export '../presentation/viewmodels/local_library_view_model.dart';
+export '../presentation/viewmodels/providers_view_model.dart';
+export '../presentation/desktop/desktop_controller.dart';
 export 'session/listening_profile.dart';
 
 part '../core/motion/app_motion.dart';
-part '../core/platform/features.dart';
 part '../core/theme/app_theme.dart';
 part '../core/theme/desktop_tokens.dart';
 part '../core/theme/studio_tokens.dart';
@@ -48,6 +64,7 @@ part '../data/audio/mpv_audio_engine.dart';
 part '../data/audio/native_media3_audio_engine.dart';
 part '../data/audio/preview_engines.dart';
 part '../data/datasources/desktop_downloads.dart';
+part '../data/datasources/downloads_gateway.dart';
 part '../data/repositories/lyrics_repository.dart';
 part '../data/repositories/autoeq_repository.dart';
 part '../data/datasources/catalog_platform.dart';
@@ -70,21 +87,17 @@ part '../data/repositories/mock_music_repository.dart';
 part '../data/repositories/youtube_music_repository.dart';
 part '../presentation/viewmodels/autoplay_view_model.dart';
 part '../presentation/viewmodels/catalog_view_model.dart';
-part '../presentation/viewmodels/downloads_view_model.dart';
 part '../presentation/viewmodels/equalizer_view_model.dart';
 part '../presentation/viewmodels/explore_view_model.dart';
 part '../presentation/viewmodels/generated_playlist_view_model.dart';
 part '../presentation/viewmodels/home_chip_view_model.dart';
-part '../presentation/viewmodels/intro_view_model.dart';
 part '../presentation/viewmodels/library_browse_view_model.dart';
 part '../presentation/viewmodels/library_view_model.dart';
-part '../presentation/viewmodels/local_library_view_model.dart';
 part '../presentation/viewmodels/navigation_view_model.dart';
 part '../presentation/viewmodels/playback_view_model.dart';
 part '../presentation/viewmodels/playlist_form_view_model.dart';
 part '../presentation/viewmodels/playlist_import_view_model.dart';
 part '../presentation/viewmodels/preferences_view_model.dart';
-part '../presentation/viewmodels/providers_view_model.dart';
 part '../presentation/viewmodels/lyrics_timing_view_model.dart';
 part '../presentation/viewmodels/search_view_model.dart';
 part '../presentation/viewmodels/sleep_timer_view_model.dart';
@@ -92,7 +105,6 @@ part '../presentation/viewmodels/track_theme_view_model.dart';
 part '../presentation/viewmodels/update_view_model.dart';
 part '../presentation/desktop/adaptive_modal.dart';
 part '../presentation/desktop/compact_shell.dart';
-part '../presentation/desktop/desktop_controller.dart';
 part '../presentation/desktop/desktop_pager.dart';
 part '../presentation/desktop/desktop_shortcuts.dart';
 part '../presentation/desktop/hover_widgets.dart';
@@ -122,6 +134,7 @@ part '../presentation/widgets/common_widgets.dart';
 part '../presentation/widgets/page_gutter.dart';
 part '../presentation/widgets/session_scope.dart';
 part 'playback/provider_chain.dart';
+part 'playback/local_playback_resolver.dart';
 part 'playback/streaming_controller.dart';
 part 'session/discord_presence.dart';
 part 'session/explore_engine.dart';
@@ -134,6 +147,9 @@ part 'session/taste_model.dart';
 part 'session/taste_ranker.dart';
 part 'session/widget_sync.dart';
 part 'session/windows_integration.dart';
+
+final desktopController = DesktopController(
+    store: const SharedPreferencesSettingsStore('aria.desktop'));
 
 /// Artwork is fetched once and reused across screens and app launches.
 /// A bounded object count and expiry keep the cache from growing indefinitely.

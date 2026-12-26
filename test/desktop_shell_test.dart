@@ -54,7 +54,7 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
     expect(find.byType(NowPlayingBar), findsOneWidget);
     expect(find.byType(PlayerSidePanel), findsOneWidget);
-    DesktopController.instance.closePanel();
+    desktopController.closePanel();
     await tester.pump();
     expect(find.byType(PlayerSidePanel), findsNothing);
     await _finish(tester, s);
@@ -100,7 +100,7 @@ void main() {
       (tester) async {
     final s = await _pump(tester, const Size(1000, 800), desktop: true);
     s.play(s.current);
-    DesktopController.instance.togglePanel(DesktopPanel.queue);
+    desktopController.togglePanel(DesktopPanel.queue);
     await tester.pump(const Duration(seconds: 1));
     expect(find.byType(NowPlayingBar), findsOneWidget);
     expect(find.byType(DesktopPanelOverlay), findsOneWidget);
@@ -141,7 +141,7 @@ void main() {
     await tester.pump();
     expect(s.shuffle, !shuffle);
     // ⌘Q is not the queue; ⌥⌘U is.
-    final desktop = DesktopController.instance;
+    final desktop = desktopController;
     (DesktopPanel, bool) panelState() => (desktop.panel, desktop.panelOpen);
     final panel = panelState();
     await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);

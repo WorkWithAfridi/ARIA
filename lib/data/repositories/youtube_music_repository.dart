@@ -1,5 +1,24 @@
 part of '../../app/app.dart';
 
+/// Retains the direct video fallback when downloads use the YouTube repository
+/// without a provider chain.
+class _YoutubeDownloadResolver implements PlaybackResolver {
+  const _YoutubeDownloadResolver(this._repository);
+
+  final YoutubeMusicRepository _repository;
+
+  @override
+  Future<List<AudioSourceCandidate>> resolve(Song song) async {
+    final sources = await _repository.resolve(song);
+    final videoId = song.videoId;
+    if (videoId == null || sources.any((source) =>
+        source.uri.scheme == 'https' || source.uri.scheme == 'aria-sabr')) {
+      return sources;
+    }
+    return _repository._resolveVideo(videoId, {});
+  }
+}
+
 // Retains the explicit working client strategy from YTM Player. Adapted there
 // from Hexer10/youtube_explode_dart#389 and yt-dlp's VISIONOS profile.
 final yt.YoutubeApiClient visionOsClient = yt.YoutubeApiClient({

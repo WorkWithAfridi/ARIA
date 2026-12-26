@@ -1,26 +1,5 @@
 part of '../../app/app.dart';
 
-/// The music files on this device (channel `aria/library`, Android
-/// MediaStore). docs/AUDIO_HIFI.md H4a.
-abstract interface class LocalLibrarySource {
-  /// True when the app may read audio files. Never prompts.
-  Future<bool> hasAccess();
-
-  /// Shows the system prompt. True when access was given.
-  Future<bool> requestAccess();
-
-  /// Every music file MediaStore knows, newest first.
-  Future<List<Song>> scan();
-
-  /// Covers for albums, `{album id: a track's URI}` in, `{album id: artwork
-  /// URL}` out. Albums without art are left out.
-  Future<Map<String, String>> artwork(Map<String, String> albums);
-
-  /// What [song]'s file says about itself: ReplayGain, and the bit depth and
-  /// rate MediaStore leaves out before Android 14. Null when unreadable.
-  Future<AudioTags?> tags(Song song);
-}
-
 /// A MediaStore file read in parts over `aria/library`.
 class _ContentByteSource implements AudioByteSource {
   _ContentByteSource(this.uri);
@@ -69,7 +48,7 @@ class MethodChannelLocalLibrary implements LocalLibrarySource {
     final source = _ContentByteSource(uri);
     // The first read learns the length, which MP3 and FLAC bitrates use.
     await source.read(0, 0);
-    return AudioTags.read(source);
+    return AudioTagReader.read(source);
   }
 
   @override

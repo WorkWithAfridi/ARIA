@@ -1,3 +1,4 @@
+import 'package:aria/data/datasources/preferences_stores.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -179,7 +180,9 @@ void main() {
   ]) {
     test('completion compatibility for $previous', () async {
       SharedPreferences.setMockInitialValues(previous);
-      final vm = IntroViewModel();
+      final vm = IntroViewModel(
+          repository: const MockMusicRepository(),
+          store: const SharedPreferencesIntroStore());
       await vm.initialize(Future.value());
       expect(vm.state.complete, previous.isNotEmpty);
       await vm.close();
@@ -189,7 +192,8 @@ void main() {
   test('late search responses cannot replace newer matches or a selection',
       () async {
     final repository = _DelayedRepository();
-    final vm = IntroViewModel(repository: repository);
+    final vm = IntroViewModel(
+        store: const SharedPreferencesIntroStore(), repository: repository);
     vm.searchSongs('old', immediately: true);
     vm.searchSongs('new', immediately: true);
     repository.newSearch.complete([_seed]);
@@ -205,7 +209,8 @@ void main() {
   test('without a chart the picker opens on popular artists, genres wait',
       () async {
     final repository = _ArtistRepository();
-    final vm = IntroViewModel(repository: repository);
+    final vm = IntroViewModel(
+        store: const SharedPreferencesIntroStore(), repository: repository);
     vm.selectPage(1);
     await Future<void>.delayed(const Duration(milliseconds: 10));
     expect(vm.state.genres.map((g) => g.title),
@@ -233,7 +238,10 @@ void main() {
   test('Trending worldwide blends the chart markets and offers the country',
       () async {
     final repository = _ChartRepository();
-    final vm = IntroViewModel(repository: repository, country: 'gb');
+    final vm = IntroViewModel(
+        store: const SharedPreferencesIntroStore(),
+        repository: repository,
+        country: 'gb');
     await vm.loadGenres();
     expect(repository.chartCalls, [
       ['ZZ', 'GB', 'US', 'BR', 'KR', 'NG']
@@ -248,7 +256,10 @@ void main() {
     expect(vm.state.gridArtists.first.id, 'GB-0');
     await vm.close();
     // A second run the same day reads the cache.
-    final again = IntroViewModel(repository: repository, country: 'GB');
+    final again = IntroViewModel(
+        store: const SharedPreferencesIntroStore(),
+        repository: repository,
+        country: 'GB');
     await again.loadGenres();
     expect(repository.chartCalls, hasLength(1));
     expect(again.state.gridArtists.first.id, 'ZZ-0');
@@ -358,7 +369,9 @@ void main() {
   ]) {
     test('What\'s new for $prefs', () async {
       SharedPreferences.setMockInitialValues(prefs);
-      final vm = IntroViewModel();
+      final vm = IntroViewModel(
+          repository: const MockMusicRepository(),
+          store: const SharedPreferencesIntroStore());
       await vm.initialize(Future.value());
       expect(vm.state.whatsNew, expected);
       if (expected) {

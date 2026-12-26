@@ -43,7 +43,7 @@ void main() {
         final features = Features.resolve(platform, preview: false);
         Features.debugUse(features);
         final desktop = features.has(Feature.desktopShell);
-        if (desktop) DesktopController.instance.closePanel();
+        if (desktop) desktopController.closePanel();
         final s = MusicSession(persist: false);
         await s.ready;
         s.selectTab(tab.value);

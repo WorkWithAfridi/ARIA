@@ -1,4 +1,8 @@
-part of '../../app/app.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:meta/meta.dart';
+
+import '../../core/platform/features.dart';
+import '../../domain/domain.dart';
 
 enum LocalLibraryAccess { unknown, granted, denied }
 
@@ -42,7 +46,7 @@ class LocalLibraryState {
 /// on a tap; [refresh] never prompts.
 class LocalLibraryViewModel extends Cubit<LocalLibraryState> {
   LocalLibraryViewModel(
-      {LocalLibrarySource source = const MethodChannelLocalLibrary(),
+      {required LocalLibrarySource source,
       void Function(List<Song>)? onTracks})
       : _source = source,
         _onTracks = onTracks,

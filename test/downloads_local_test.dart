@@ -41,7 +41,8 @@ void main() {
   test(
       'successful download persists a local URI and playback avoids the network',
       () async {
-    final downloads = DownloadsViewModel();
+    final downloads = DownloadsViewModel(
+        ChannelDownloadsGateway(const MethodChannelDownloads()));
     final remote = Remote();
     await downloads.toggle(song, remote);
     expect(downloads.state.completed, contains(song.id));
@@ -53,7 +54,8 @@ void main() {
   });
   test('missing local files are discarded on restore', () async {
     exists = false;
-    final downloads = DownloadsViewModel();
+    final downloads = DownloadsViewModel(
+        ChannelDownloadsGateway(const MethodChannelDownloads()));
     await downloads.restore({
       'downloadFiles': {'test': 'content://missing'}
     });
@@ -63,7 +65,8 @@ void main() {
   test(
       'externally deleted file cannot trigger network playback in offline mode',
       () async {
-    final downloads = DownloadsViewModel();
+    final downloads = DownloadsViewModel(
+        ChannelDownloadsGateway(const MethodChannelDownloads()));
     await downloads.restore({
       'downloadFiles': {'test': 'content://media/42'}
     });
@@ -77,11 +80,15 @@ void main() {
     await downloads.close();
   });
   test('failed transfer never becomes an offline download', () async {
-    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(channel, (call) async {
-      if (call.method == 'download') throw PlatformException(code: 'download_failed', message: 'Connection interrupted');
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, (call) async {
+      if (call.method == 'download')
+        throw PlatformException(
+            code: 'download_failed', message: 'Connection interrupted');
       return null;
     });
-    final downloads = DownloadsViewModel();
+    final downloads = DownloadsViewModel(
+        ChannelDownloadsGateway(const MethodChannelDownloads()));
     await downloads.toggle(song, Remote());
     expect(downloads.state.completed, isEmpty);
     expect(downloads.state.progress, isEmpty);
@@ -89,13 +96,16 @@ void main() {
     await downloads.close();
   });
 
-  test('removing download deletes the public file and clears offline state', () async {
-    final downloads = DownloadsViewModel();
-    await downloads.restore({'downloadFiles': {'test': 'content://media/42'}});
+  test('removing download deletes the public file and clears offline state',
+      () async {
+    final downloads = DownloadsViewModel(
+        ChannelDownloadsGateway(const MethodChannelDownloads()));
+    await downloads.restore({
+      'downloadFiles': {'test': 'content://media/42'}
+    });
     await downloads.toggle(song, Remote());
     expect(downloads.state.completed, isEmpty);
     expect(downloads.state.files, isEmpty);
     await downloads.close();
   });
-
 }

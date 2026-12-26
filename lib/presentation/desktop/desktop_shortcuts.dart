@@ -113,7 +113,7 @@ class _DesktopShortcutsState extends State<DesktopShortcuts> {
 
   /// Every modified-key action by name; the names are the macOS menu's.
   Map<String, VoidCallback> _actions() {
-    final desktop = DesktopController.instance;
+    final desktop = desktopController;
     return {
       'playPause': () {
         if (!s.busy) s.toggle();
@@ -230,7 +230,7 @@ class _DesktopShortcutsState extends State<DesktopShortcuts> {
         keyboard.isAltPressed ||
         keyboard.isMetaPressed;
     if (modified) return KeyEventResult.ignored;
-    final desktop = DesktopController.instance;
+    final desktop = desktopController;
 
     if (_onExplore && !shift) {
       final explore = s.explore;
@@ -333,7 +333,7 @@ class _DesktopHostState extends State<DesktopHost> {
     super.didChangeDependencies();
     if (_attached) return;
     _attached = true;
-    unawaited(DesktopController.instance.attach(widget.s,
+    unawaited(widget.s.attachDesktop(
         dockable: MediaQuery.sizeOf(context).width >= desktopDockWidth));
   }
 
@@ -393,7 +393,7 @@ class DesktopSettingsSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final desktop = DesktopController.instance;
+    final desktop = desktopController;
     return ListenableBuilder(
         listenable: desktop,
         builder: (context, _) =>

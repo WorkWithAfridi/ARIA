@@ -1,4 +1,11 @@
-part of '../../app/app.dart';
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:meta/meta.dart';
+
+import '../../app/contracts/settings_store.dart';
+import '../../domain/domain.dart';
 
 /// What the listener picked during onboarding.
 class TasteSelection {
@@ -123,20 +130,21 @@ class IntroState {
 /// then building Home. Also decides when existing listeners see "What's new".
 class IntroViewModel extends Cubit<IntroState> {
   IntroViewModel(
-      {this.repository = const MockMusicRepository(),
+      {required this.repository,
+      required IntroStore store,
       this.seedTaste,
       this.onFinished,
       String? country})
-      : _country = country,
+      : _store = store,
+        country = (country ?? '').toUpperCase(),
         super(IntroState());
   final MusicRepository repository;
+  final IntroStore _store;
 
-  /// The device's country (ISO code), for the "Top in …" chip. Read from the
-  /// locale unless given.
-  final String? _country;
-  String get country =>
-      (_country ?? ui.PlatformDispatcher.instance.locale.countryCode ?? '')
-          .toUpperCase();
+  /// The device's country (ISO code), for the "Top in …" chip.
+  final String country;
+
+  Future<bool> hasCompleted() async => (await _store.readProgress()).complete;
 
   /// Seeds Home and Explore; reports progress through the callback (0–2).
   final Future<void> Function(
@@ -158,15 +166,11 @@ class IntroViewModel extends Cubit<IntroState> {
   /// chart is ranked by views and leans on a few regions, so a handful of
   /// large markets on other continents balance it.
   static const chartMarkets = ['ZZ', 'US', 'GB', 'BR', 'KR', 'NG'];
-  static const chartCacheKey = 'aria.chartArtists';
   static const chartCacheAge = Duration(days: 1);
   static const trendingCount = 36;
   static const minimumPicks = 1;
   static const recommendedPicks = 3;
 
-  static bool wasCompleted(SharedPreferences prefs) =>
-      (prefs.getInt('intro_version') ?? 0) >= 2 ||
-      prefs.getBool('welcomed') == true;
   Timer? _debounce;
   int _generation = 0;
   int _gridGeneration = 0;
@@ -177,14 +181,13 @@ class IntroViewModel extends Cubit<IntroState> {
   Future<void> initialize(Future<void> ready) async {
     await Future.wait(
         [ready, Future<void>.delayed(const Duration(milliseconds: 450))]);
-    final prefs = await SharedPreferences.getInstance();
-    final complete = wasCompleted(prefs);
+    final progress = await _store.readProgress();
     if (!isClosed) {
       emit(IntroState(
           loading: false,
-          complete: complete,
-          whatsNew: complete &&
-              (prefs.getInt('whats_new_version') ?? 0) < whatsNewVersion));
+          complete: progress.complete,
+          whatsNew: progress.complete &&
+              progress.lastWhatsNewVersion < whatsNewVersion));
     }
   }
 
@@ -302,15 +305,14 @@ class IntroViewModel extends Cubit<IntroState> {
   Future<ChartArtists?> _loadChart() async {
     final repo = repository;
     if (repo is! ChartArtistsRepository) return null;
-    final prefs = await SharedPreferences.getInstance();
-    final cached = _readChart(prefs.getString(chartCacheKey));
+    final cached = _readChart(await _store.readChartCache());
     if (cached != null) return cached;
     try {
       final chart = await (repo as ChartArtistsRepository)
           .chartArtists(_markets)
           .timeout(const Duration(seconds: 15));
       if (!chart.isEmpty) {
-        await prefs.setString(chartCacheKey, jsonEncode(_chartJson(chart)));
+        await _store.writeChartCache(jsonEncode(_chartJson(chart)));
       }
       return chart;
     } catch (_) {
@@ -642,11 +644,8 @@ class IntroViewModel extends Cubit<IntroState> {
             .timeout(const Duration(seconds: 10), onTimeout: () {});
       }
       if (isClosed) return;
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setInt('intro_version', version);
-      await prefs.setBool('welcomed', true);
       // A first install has just seen everything "What's new" would say.
-      await prefs.setInt('whats_new_version', whatsNewVersion);
+      await _store.complete(version, whatsNewVersion);
       onFinished?.call();
       if (!isClosed) {
         emit(state.copyWith(
@@ -664,8 +663,7 @@ class IntroViewModel extends Cubit<IntroState> {
   /// "What's new" was shown; remember it.
   Future<void> dismissWhatsNew() async {
     emit(state.copyWith(whatsNew: false));
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setInt('whats_new_version', whatsNewVersion);
+    await _store.dismissWhatsNew(whatsNewVersion);
   }
 
   /// Runs onboarding again from Settings. Existing picks are kept selected.

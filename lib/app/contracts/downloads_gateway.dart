@@ -1,0 +1,33 @@
+import '../../domain/domain.dart';
+
+/// How a download is saved. Original keeps the streamed codec and MP3 re-encodes it.
+enum DownloadFormat { original, mp3 }
+
+typedef TrackDownloadProgress = ({String id, double progress, String stage});
+
+/// Lets playback use saved tracks without depending on downloads screen state.
+abstract interface class DownloadedTracks {
+  bool hasFile(String id);
+  Future<String?> findFile(String id);
+}
+
+abstract interface class DownloadsGateway {
+  Stream<TrackDownloadProgress> get progress;
+
+  Future<String?> download(Song song, AudioSourceCandidate source,
+      {required bool wifiOnly,
+      required DownloadFormat format,
+      required String mp3Bitrate});
+
+  Future<void> cancel(String id);
+  Future<bool> exists(String uri);
+  Future<bool> delete(String uri);
+  Future<int?> size(String uri);
+  Future<void> share(String uri);
+}
+
+class DownloadFailure implements Exception {
+  const DownloadFailure(this.message);
+
+  final String? message;
+}

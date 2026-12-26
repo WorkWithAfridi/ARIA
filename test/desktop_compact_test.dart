@@ -27,7 +27,7 @@ Future<MusicSession> _pumpShell(WidgetTester tester, Size size,
   addTearDown(tester.view.resetPhysicalSize);
   addTearDown(tester.view.resetDevicePixelRatio);
   Features.debugUse(Features.only(features));
-  DesktopController.instance.closePanel();
+  desktopController.closePanel();
   final s = MusicSession(persist: false);
   await tester.pumpWidget(SessionScope(
       session: s,
@@ -222,14 +222,14 @@ void main() {
     testWidgets('the side panel has Playing, Queue and Lyrics tabs',
         (tester) async {
       final s = await _pumpShell(tester, const Size(1440, 900));
-      DesktopController.instance.togglePanel(DesktopPanel.queue);
+      desktopController.togglePanel(DesktopPanel.queue);
       await tester.pumpAndSettle();
       expect(find.text('Lyrics'), findsOneWidget);
       expect(find.textContaining('Queue'), findsWidgets);
       await tester.tap(find.text('Lyrics'));
       await tester.pumpAndSettle();
-      expect(DesktopController.instance.panel, DesktopPanel.lyrics);
-      DesktopController.instance.closePanel();
+      expect(desktopController.panel, DesktopPanel.lyrics);
+      desktopController.closePanel();
       await _finish(tester, s);
     });
 
@@ -273,7 +273,7 @@ void main() {
         Feature.parametricEq,
         Feature.headphoneCorrection,
       }));
-      DesktopController.instance.closePanel();
+      desktopController.closePanel();
       final s = MusicSession(persist: false);
       await tester.pumpWidget(SessionScope(
           session: s,

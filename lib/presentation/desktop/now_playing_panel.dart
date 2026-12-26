@@ -85,7 +85,7 @@ class _NowPlayingPanelState extends State<NowPlayingPanel> {
   final _scroll = ScrollController();
   final _lyricsKey = GlobalKey();
   final _queueKey = GlobalKey();
-  final _desktop = DesktopController.instance;
+  final _desktop = desktopController;
   int _seen = 0;
   bool _lyricsOpen = false;
   bool _queueOpen = false;

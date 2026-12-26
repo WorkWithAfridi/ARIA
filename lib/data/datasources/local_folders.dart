@@ -1,17 +1,5 @@
 part of '../../app/app.dart';
 
-/// A local library made of folders the listener chose (desktop,
-/// docs/AUDIO_HIFI.md H4b). The folder list and what each file's tags said
-/// live in `aria.library.json` in the app data folder, so a rescan reads
-/// only new and changed files. Covers are saved once per album next to it.
-abstract interface class FolderLibrarySource implements LocalLibrarySource {
-  List<String> get folders;
-
-  /// Asks for a folder and adds it. False when cancelled.
-  Future<bool> addFolder();
-  Future<void> removeFolder(String path);
-}
-
 class FolderLocalLibrary implements FolderLibrarySource {
   FolderLocalLibrary({String? directory, Future<String?> Function()? pick})
       : _directory = directory ?? DesktopPaths.appData(),
@@ -119,7 +107,7 @@ class FolderLocalLibrary implements FolderLibrarySource {
   Future<AudioTags?> tags(Song song) async {
     final uri = song.localUri;
     if (uri == null || !uri.startsWith('file:')) return null;
-    return AudioTags.readFile(Uri.parse(uri).toFilePath());
+    return AudioTagReader.readFile(Uri.parse(uri).toFilePath());
   }
 }
 
@@ -223,7 +211,7 @@ Future<Map<String, Object?>> _scanFolders(Map<String, Object?> input) async {
 Future<Song?> _readLocalFile(io.File file, io.Directory artDir) async {
   final path = file.path;
   final name = path.split(RegExp(r'[\\/]')).last;
-  final tags = await AudioTags.readFile(path, picture: true);
+  final tags = await AudioTagReader.readFile(path, picture: true);
   final title = tags?.title.isNotEmpty == true
       ? tags!.title
       : name.contains('.')

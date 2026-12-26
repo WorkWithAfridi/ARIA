@@ -1,4 +1,11 @@
-part of '../../app/app.dart';
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:flutter/foundation.dart';
+
+import '../../app/contracts/settings_store.dart';
+import '../../core/platform/features.dart';
+import '../../domain/domain.dart';
 
 enum DesktopPanel { nowPlaying, queue, lyrics }
 
@@ -6,10 +13,9 @@ enum DesktopPanel { nowPlaying, queue, lyrics }
 /// between launches under its own preferences key so the main snapshot and
 /// the phone layout never see it.
 class DesktopController extends ChangeNotifier {
-  DesktopController._();
-  static final DesktopController instance = DesktopController._();
+  DesktopController({required SettingsStore store}) : _store = store;
 
-  static const _key = 'aria.desktop';
+  final SettingsStore _store;
 
   bool panelOpen = true;
 
@@ -31,7 +37,7 @@ class DesktopController extends ChangeNotifier {
 
   /// WASAPI exclusive mode (desktopDsp): bit-perfect output, other apps muted.
   bool exclusiveAudio = false;
-  MpvAudioEngine? _mpv;
+  ExclusiveAudioEngine? _exclusiveEngine;
   bool _loaded = false;
   VolumeAudioEngine? _engine;
   AudioDeviceAudioEngine? _devices;
@@ -43,11 +49,10 @@ class DesktopController extends ChangeNotifier {
   /// Restores the saved state and attaches to the session's engine.
   /// [dockable] is whether the window is wide enough to dock the panel; the
   /// first launch opens it only then.
-  Future<void> attach(MusicSession session, {bool dockable = true}) async {
-    final engine = session._engine;
+  Future<void> attach(AudioEngine? engine, {bool dockable = true}) async {
     _engine = engine is VolumeAudioEngine ? engine : null;
     _devices = engine is AudioDeviceAudioEngine ? engine : null;
-    _mpv = engine is MpvAudioEngine ? engine : null;
+    _exclusiveEngine = engine is ExclusiveAudioEngine ? engine : null;
     await _deviceSubscription?.cancel();
     _deviceSubscription = _devices?.audioDeviceChanges.listen((_) {
       final engine = _devices!;
@@ -60,8 +65,7 @@ class DesktopController extends ChangeNotifier {
         return;
       }
       // Keep what the engine settled on (it falls back when a device goes).
-      if (_pendingDevice == null &&
-          engine.selectedAudioDevice != audioDevice) {
+      if (_pendingDevice == null && engine.selectedAudioDevice != audioDevice) {
         audioDevice = _devices!.selectedAudioDevice;
         unawaited(_save());
       }
@@ -70,8 +74,7 @@ class DesktopController extends ChangeNotifier {
     if (!_loaded) {
       _loaded = true;
       try {
-        final prefs = await SharedPreferences.getInstance();
-        final raw = prefs.getString(_key);
+        final raw = await _store.read();
         if (raw == null) panelOpen = dockable;
         if (raw != null) {
           final map = jsonDecode(raw) as Map<String, Object?>;
@@ -93,7 +96,7 @@ class DesktopController extends ChangeNotifier {
     }
     await _engine?.setVolume(effectiveVolume);
     if (exclusiveAudio && Features.current.has(Feature.desktopDsp)) {
-      await _mpv?.setExclusive(true);
+      await _exclusiveEngine?.setExclusive(true);
     }
     final picker = _devices;
     if (picker != null && audioDevice != 'auto') {
@@ -107,18 +110,15 @@ class DesktopController extends ChangeNotifier {
 
   Future<void> _save() async {
     try {
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setString(
-          _key,
-          jsonEncode({
-            'panelOpen': panelOpen,
-            'panel': panel.name,
-            'volume': volume,
-            'muted': muted,
-            'closeToTray': closeToTray,
-            'audioDevice': audioDevice,
-            'exclusiveAudio': exclusiveAudio,
-          }));
+      await _store.write(jsonEncode({
+        'panelOpen': panelOpen,
+        'panel': panel.name,
+        'volume': volume,
+        'muted': muted,
+        'closeToTray': closeToTray,
+        'audioDevice': audioDevice,
+        'exclusiveAudio': exclusiveAudio,
+      }));
     } catch (_) {}
   }
 
@@ -163,12 +163,12 @@ class DesktopController extends ChangeNotifier {
 
   /// Whether this engine can take the device exclusively.
   bool get canUseExclusive =>
-      _mpv != null && Features.current.has(Feature.desktopDsp);
+      _exclusiveEngine != null && Features.current.has(Feature.desktopDsp);
 
   void setExclusiveAudio(bool value) {
     if (exclusiveAudio == value) return;
     exclusiveAudio = value;
-    unawaited(_mpv?.setExclusive(value));
+    unawaited(_exclusiveEngine?.setExclusive(value));
     _changed();
   }
 

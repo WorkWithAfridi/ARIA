@@ -218,7 +218,7 @@ Uint8List opus() {
 }
 
 Future<AudioTags?> read(Uint8List bytes, {bool picture = false}) =>
-    AudioTags.read(MemoryByteSource(bytes), picture: picture);
+    AudioTagReader.read(MemoryByteSource(bytes), picture: picture);
 
 void main() {
   test('FLAC: stream info, Vorbis comments, ReplayGain and the cover',

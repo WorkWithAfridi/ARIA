@@ -42,7 +42,7 @@ void main() {
             }
           : {}));
       addTearDown(() => Features.debugUse(null));
-      DesktopController.instance.closePanel();
+      desktopController.closePanel();
       final session = MusicSession(persist: false);
       final shell = Shell(state: session);
       final key = GlobalKey();

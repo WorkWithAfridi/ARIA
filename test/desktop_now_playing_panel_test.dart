@@ -40,7 +40,7 @@ const _desktop = {
 
 void main() {
   setUp(() {
-    final d = DesktopController.instance;
+    final d = desktopController;
     d.panelOpen = true;
     d.panel = DesktopPanel.nowPlaying;
   });

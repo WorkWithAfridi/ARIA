@@ -1740,10 +1740,7 @@ List<TrackAction> trackActions(
             () => s.unhideArtist(homeArtistKey(song)));
       }),
     if (s.downloaded.contains(song.id) && !song.isLocal)
-      action(
-          'Share audio file',
-          () => DownloadsViewModel._channel.invokeMethod<void>(
-              'share', {'uri': s.downloads.state.files[song.id]})),
+      action('Share audio file', () => s.downloads.share(song.id)),
     if (!song.isLocal)
       action(
           s.downloading.containsKey(song.id)

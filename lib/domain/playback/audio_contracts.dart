@@ -134,6 +134,17 @@ abstract interface class AudioEngine {
 
 enum EqualizerProcessingStatus { idle, active, bypassed, unavailable }
 
+/// An engine with its own output volume. 0 is silent and 1 is full volume.
+abstract interface class VolumeAudioEngine implements AudioEngine {
+  double get volume;
+  Stream<double> get volumes;
+  Future<void> setVolume(double volume);
+}
+
+abstract interface class ExclusiveAudioEngine implements AudioEngine {
+  Future<void> setExclusive(bool value);
+}
+
 class AudioEqualizerSettings {
   AudioEqualizerSettings(
       {required this.enabled,

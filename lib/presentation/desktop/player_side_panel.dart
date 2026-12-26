@@ -14,7 +14,7 @@ class PlayerSidePanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final desktop = DesktopController.instance;
+    final desktop = desktopController;
     final scheme = Theme.of(context).colorScheme;
     return Material(
         color: scheme.surfaceContainerLow,
@@ -191,8 +191,8 @@ class DesktopPanelSlot extends StatelessWidget {
   final MusicSession s;
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-      listenable: DesktopController.instance,
-      builder: (context, _) => DesktopController.instance.panelOpen &&
+      listenable: desktopController,
+      builder: (context, _) => desktopController.panelOpen &&
               MediaQuery.sizeOf(context).width >= desktopDockWidth
           ? PlayerSidePanel(s: s)
           : const SizedBox.shrink());
@@ -204,10 +204,10 @@ class DesktopPanelOverlay extends StatelessWidget {
   final MusicSession s;
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-      listenable: DesktopController.instance,
+      listenable: desktopController,
       builder: (context, _) {
         final width = MediaQuery.sizeOf(context).width;
-        if (!DesktopController.instance.panelOpen ||
+        if (!desktopController.panelOpen ||
             width >= desktopDockWidth) {
           return const SizedBox.shrink();
         }
@@ -227,7 +227,7 @@ class _CompactPanelBody extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final desktop = DesktopController.instance;
+    final desktop = desktopController;
     return Column(children: [
       Padding(
           padding: const EdgeInsets.fromLTRB(12, 12, 4, 8),

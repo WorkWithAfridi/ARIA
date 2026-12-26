@@ -1,4 +1,4 @@
-part of '../../app/app.dart';
+import 'package:flutter/foundation.dart';
 
 /// A capability that differs between platforms.
 ///

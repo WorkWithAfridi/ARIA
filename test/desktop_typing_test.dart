@@ -41,12 +41,12 @@ void main() {
     await tester.tap(field);
     await tester.pump();
     final playing = s.playing;
-    final volume = DesktopController.instance.muted;
+    final volume = desktopController.muted;
     await tester.sendKeyEvent(LogicalKeyboardKey.space);
     await tester.sendKeyEvent(LogicalKeyboardKey.keyM);
     await tester.pump();
     expect(s.playing, playing, reason: 'space must not play or pause');
-    expect(DesktopController.instance.muted, volume,
+    expect(desktopController.muted, volume,
         reason: 'M must not mute');
     // With no text field focused the same keys are shortcuts again.
     FocusManager.instance.primaryFocus?.unfocus();

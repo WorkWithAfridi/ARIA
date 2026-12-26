@@ -156,7 +156,8 @@ void main() {
     test('play from their content URI, offline too, without the network',
         () async {
       final remote = NoRemote();
-      final downloads = DownloadsViewModel();
+      final downloads = DownloadsViewModel(
+          ChannelDownloadsGateway(const MethodChannelDownloads()));
       final resolver = LocalPlaybackResolver(remote, downloads, () => true);
       final sources = await resolver.resolve(flac);
       expect(sources.single.uri.toString(), flac.localUri);
@@ -187,7 +188,10 @@ void main() {
           const AudioTags(codec: 'MP3', sampleRate: 48000, trackGainDb: -4);
     final vm = LocalLibraryViewModel(source: files);
     final resolver = LocalPlaybackResolver(
-        NoRemote(), DownloadsViewModel(), () => false,
+        NoRemote(),
+        DownloadsViewModel(
+            ChannelDownloadsGateway(const MethodChannelDownloads())),
+        () => false,
         localTags: vm.tagsFor);
     final source = (await resolver.resolve(mp3)).single;
     expect(source.sampleRate, 48000);

@@ -1,5 +1,30 @@
 part of '../domain.dart';
 
+/// A setting a provider needs before it can play (a server address, a user
+/// name, a password).
+@immutable
+class ProviderField {
+  const ProviderField(this.key, this.label,
+      {this.hint = '', this.secret = false, this.optional = false});
+  final String key, label, hint;
+
+  /// Kept out of the `aria` blob and backups (docs/PROVIDERS.md §6).
+  final bool secret;
+  final bool optional;
+}
+
+/// A provider that needs setting up: a self-hosted instance or a server.
+abstract interface class ConfigurableStreamProvider implements StreamProvider {
+  List<ProviderField> get fields;
+  bool get configured;
+  void configure(Map<String, String> values);
+
+  /// Reaches the provider with the current settings. Throws a
+  /// [ProviderFailure] with a readable message when it cannot.
+  Future<void> check();
+}
+
+/// Where one provider stands, for the Sources page.
 /// Where a provider's audio comes from (docs/PROVIDERS.md §3).
 enum ProviderKind {
   /// Music the listener owns: their own server. Tried first.

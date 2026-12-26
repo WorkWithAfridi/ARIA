@@ -11,7 +11,7 @@ class _OutputPickerDialog extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final desktop = DesktopController.instance;
+    final desktop = desktopController;
     return ListenableBuilder(
         listenable: desktop,
         builder: (context, _) {

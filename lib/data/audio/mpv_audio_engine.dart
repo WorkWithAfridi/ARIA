@@ -1,12 +1,5 @@
 part of '../../app/app.dart';
 
-/// An engine that has its own output volume (desktop). 0 is silent, 1 full.
-abstract interface class VolumeAudioEngine implements AudioEngine {
-  double get volume;
-  Stream<double> get volumes;
-  Future<void> setVolume(double volume);
-}
-
 /// libmpv playback through `media_kit`. The desktop counterpart of
 /// `NativeMedia3AudioEngine`: it implements the same contracts (positioned
 /// start, gapless next, equalizer with normalization and mono, remote
@@ -23,7 +16,8 @@ class MpvAudioEngine
         TransitionAudioEngine,
         OutputAwareAudioEngine,
         AudioDeviceAudioEngine,
-        VolumeAudioEngine {
+        VolumeAudioEngine,
+        ExclusiveAudioEngine {
   MpvAudioEngine({Stream<AudioOutputDevice>? outputs, mk.Player? player}) {
     _player = player ??
         mk.Player(
@@ -491,6 +485,7 @@ class MpvAudioEngine
 
   /// WASAPI exclusive mode: no system mixer between ARIA and the device
   /// (docs/AUDIO.md A3). Other apps go silent while it is on.
+  @override
   Future<void> setExclusive(bool value) async {
     final native = _player.platform;
     if (native is! mk.NativePlayer) return;

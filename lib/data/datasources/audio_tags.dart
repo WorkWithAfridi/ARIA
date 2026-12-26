@@ -35,58 +35,8 @@ class FileByteSource implements AudioByteSource {
   }
 }
 
-/// What a file's tags and stream header say (docs/AUDIO_HIFI.md H4b).
-/// FLAC (Vorbis comments, STREAMINFO, PICTURE), MP3 (ID3v2.2–2.4, the first
-/// frame and a Xing/Info header), WAV (fmt, data, LIST INFO), MP4/M4A
-/// (mvhd, stsd, ilst) and Ogg Opus/Vorbis (comments). Missing fields stay
-/// empty or null; nothing is guessed.
-@immutable
-class AudioTags {
-  const AudioTags({
-    this.codec = '',
-    this.title = '',
-    this.artist = '',
-    this.album = '',
-    this.albumArtist = '',
-    this.track,
-    this.disc,
-    this.durationMs,
-    this.sampleRate,
-    this.bitDepth,
-    this.bitrate,
-    this.trackGainDb,
-    this.albumGainDb,
-    this.picture,
-  });
-
-  final String codec, title, artist, album, albumArtist;
-  final int? track, disc, durationMs, sampleRate, bitDepth, bitrate;
-
-  /// ReplayGain 2.0 gains (to reach −18 LUFS), in dB. Opus R128 gains are
-  /// converted to the same reference.
-  final double? trackGainDb, albumGainDb;
-
-  /// The embedded cover (front cover first), when asked for.
-  final Uint8List? picture;
-
-  /// How much louder than YouTube's −14 LUFS reference the track is, in dB:
-  /// the meaning of [AudioSourceCandidate.loudnessDb]. ReplayGain's track
-  /// gain reaches −18 LUFS, so the track sits at −18 − gain.
-  double? get loudnessDb {
-    final gain = trackGainDb;
-    return gain == null ? null : -18 - gain + 14;
-  }
-
-  /// Disc × 1000 + track, the order MediaStore uses.
-  int? get order =>
-      track == null ? null : (disc ?? 1) * 1000 + track!.clamp(0, 999);
-
-  AudioFormatInfo get format => AudioFormatInfo(
-      codec: codec,
-      bitrate: bitrate,
-      sampleRate: sampleRate,
-      bitDepth: bitDepth);
-
+/// Reads audio tags from a supported container or a loose audio file.
+abstract final class AudioTagReader {
   static const _maxBox = 16 << 20;
 
   /// Reads [source]. Null when the format is not one of the above.
@@ -283,7 +233,7 @@ class _Reader {
         }
       } else if (type == 4) {
         _vorbisComments(await _need(offset, size), 0);
-      } else if (type == 6 && wantPicture && size < AudioTags._maxBox) {
+      } else if (type == 6 && wantPicture && size < AudioTagReader._maxBox) {
         _flacPicture(await _need(offset, size), 0);
       }
       offset += size;
@@ -347,7 +297,7 @@ class _Reader {
     final major = header[3];
     final flags = header[5];
     final size = _syncsafe(header, 6);
-    if (size <= 0 || size > AudioTags._maxBox) return;
+    if (size <= 0 || size > AudioTagReader._maxBox) return;
     var b = await _need(10, size);
     if (flags & 0x80 != 0 && major < 4) b = _unsync(b);
     var p = 0;
@@ -547,7 +497,7 @@ class _Reader {
         f.bitrate = byteRate * 8;
       } else if (id == 'data') {
         if (byteRate > 0) f.durationMs = (size * 1000 / byteRate).round();
-      } else if (id == 'LIST' && size < AudioTags._maxBox) {
+      } else if (id == 'LIST' && size < AudioTagReader._maxBox) {
         final b = await _need(body, size);
         if (_ascii(b, 0, 4) == 'INFO') {
           var p = 4;
@@ -595,7 +545,7 @@ class _Reader {
       }
       if (size < headerLength) break;
       if (type == 'moov') {
-        if (size > AudioTags._maxBox) break;
+        if (size > AudioTagReader._maxBox) break;
         final moov = await _need(offset + headerLength, size - headerLength);
         _mp4Boxes(moov, 0, moov.length, 'moov');
         break;

@@ -26,7 +26,7 @@ flowchart LR
 
 `presentation/views` are UI-only page and widget trees. `presentation/viewmodels` owns screen state and user actions through Cubits. The old `*Cubit` type names remain as aliases for source compatibility; new code should use the `*ViewModel` names. `SessionScope` provides the feature ViewModels to views, and views use selectors for targeted rebuilds.
 
-Most app, data, and presentation files are `part`s of `app/app.dart` and share its imports and private helpers. Domain uses its own Dart library at `lib/domain/domain.dart` and has no Flutter dependency. The listening profile imports the domain event model and `dart:math`. The app re-exports the domain and profile APIs through `main.dart`. The intended dependencies are:
+Most remaining app, data, and presentation files are `part`s of `app/app.dart` and share its imports and private helpers. Domain uses its own Dart library at `lib/domain/domain.dart` and has no Flutter dependency. The listening profile and the onboarding, providers, downloads, and local library ViewModels use explicit imports. The app re-exports these APIs through `main.dart`. The intended dependencies are:
 
 - `domain` never references `data`, `app` or `presentation` types.
 - `data` depends on domain contracts and nonvisual core utilities.
@@ -37,7 +37,7 @@ Most app, data, and presentation files are `part`s of `app/app.dart` and share i
 
 1. Establish standalone boundaries with the listening model and profile, and keep progress processing local to transport subscribers. This pass preserves the existing imports, queue order and listening history behavior. Use the Windows test baseline of 719 passing, 3 skipped and 44 failing when checking the migration; compare failure identities as well as counts.
 2. Move the domain models, playback and repository contracts, and track matching behind the domain library. `Song` stores metadata and artwork identifiers. Studio owns the curated card's fallback colours. Provider rows and persisted songs keep the same fields, including the bundled demo artwork IDs.
-3. Inject persistence and platform sources at composition. Start with onboarding and provider preferences, then downloads and the local library. Keep the existing preference keys, restore defaults and cancellation behavior as the ViewModels move to contracts.
+3. Compose the `IntroStore`, `ProviderSecretStore`, `SettingsStore`, `DownloadsGateway` and `LocalLibrarySource` adapters in the app. Onboarding, providers, downloads, local library and desktop state depend on contracts. The download adapter translates the existing channel protocol while playback reads offline files through `DownloadedTracks`.
 4. Split `MusicSession` by feature as dependencies become explicit. Separate feed coordination from playback and persistence, and migrate a feature from its view through its ViewModel and repositories at a time. Enforce import direction once each boundary has standalone libraries.
 
 ## State ownership

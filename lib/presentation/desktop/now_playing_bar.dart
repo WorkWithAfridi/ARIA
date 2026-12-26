@@ -70,7 +70,7 @@ class _BarTrack extends StatelessWidget {
         // A window keeps browsing beside the song (Now playing panel); the
         // full-screen player opens from the panel's artwork.
         onTap: () => Features.current.has(Feature.desktopPlayer)
-            ? DesktopController.instance.togglePanel(DesktopPanel.nowPlaying)
+            ? desktopController.togglePanel(DesktopPanel.nowPlaying)
             : openPlayer(context, s),
         child: Row(children: [
           ClipRRect(
@@ -303,7 +303,7 @@ class _BarActions extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final desktop = DesktopController.instance;
+    final desktop = desktopController;
     final scheme = Theme.of(context).colorScheme;
     if (compact) return _compactActions(context, desktop, scheme);
     return LayoutBuilder(
@@ -406,7 +406,7 @@ class _CompactBarTrack extends StatelessWidget {
       InkWell(
           borderRadius: BorderRadius.circular(4),
           onTap: () => Features.current.has(Feature.desktopPlayer)
-              ? DesktopController.instance.togglePanel(DesktopPanel.nowPlaying)
+              ? desktopController.togglePanel(DesktopPanel.nowPlaying)
               : openPlayer(context, s),
           child: ClipRRect(
               borderRadius: BorderRadius.circular(4),

@@ -37,14 +37,14 @@ class WindowsIntegration {
     }
     if (_tray) {
       _subscriptions.add(_platform.trayCommands.listen(_onTray));
-      final desktop = DesktopController.instance;
+      final desktop = desktopController;
       desktop.addListener(_syncTray);
       _syncTray();
     }
   }
 
   void _syncTray() => unawaited(_platform.tray(
-      visible: true, closeToTray: DesktopController.instance.closeToTray));
+      visible: true, closeToTray: desktopController.closeToTray));
 
   void _onPlayback(PlaybackState state) {
     final position = state.positionMilliseconds;
@@ -117,7 +117,7 @@ class WindowsIntegration {
   }
 
   Future<void> dispose() async {
-    DesktopController.instance.removeListener(_syncTray);
+    desktopController.removeListener(_syncTray);
     for (final subscription in _subscriptions) {
       await subscription.cancel();
     }
@@ -145,7 +145,7 @@ class _WindowsIntegrationHostState extends State<WindowsIntegrationHost> {
   @override
   void initState() {
     super.initState();
-    unawaited(DesktopController.instance.attach(widget.s).then((_) {
+    unawaited(widget.s.attachDesktop().then((_) {
       if (mounted) _integration.start();
     }));
   }
