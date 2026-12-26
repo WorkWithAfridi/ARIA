@@ -1,6 +1,9 @@
 # TV: Android TV / Google TV port and the focus UI system
 
-Status: **plan** (2026-12-26). Nothing here is built yet. Phases T0–T7 below.
+Status: **T0 in progress** (2026-12-26). Built: the form factor and flags,
+device detection, the TV APK overlay and banner, the Interface setting and
+`TvLayout`, and the focus primitives with the spike as widget tests. Not
+yet: the real-device spike. Phases T0–T7 below; what was built is in §10.
 
 ARIA on a television: a 10-foot interface driven only by a remote (D-pad,
 select, back, media keys, voice). TV runs Android, so the streaming core,
@@ -178,7 +181,9 @@ ARIA adopts this pattern in its own black-and-white style (§5.2).
       a manifest overlay through `androidComponents.onVariants`
       (`sources.manifests.addStaticManifestFile`).
     - The define tells `features.dart` this is the TV build.
-    - The output is renamed to `aria-<version>-tv.apk`.
+    - The release workflow copies `app-release.apk` to
+      `aria-<version>-tv.apk`. Gradle keeps the default name, because the
+      Flutter tool looks for it.
   - Both builds use the same application id (`com.workwithafridi.aria`),
     signing key and version code. Installing one over the other keeps every
     setting, library and backup, so someone who put the universal APK on a
@@ -368,8 +373,8 @@ still takes over when the TV wants it. Audio continues in the service. A
 ### 5.8 Native work
 
 - `android/app/build.gradle.kts`: the `aria.tv` property adds the
-  `src/tv/AndroidManifest.xml` overlay and renames the output to
-  `aria-<version>-tv.apk` (D2).
+  `src/tv/AndroidManifest.xml` overlay (D2). The release workflow names the
+  output `aria-<version>-tv.apk`.
 - The banner drawable `res/drawable-xhdpi/banner_tv.png`, 320 × 180, with
   "ARIA" in the image, in `src/main` so both APKs carry it (one per locale
   if localised).
@@ -409,8 +414,8 @@ Estimates assume one person and include tests and docs.
 
 ### T0. Foundations and focus spike (4–6 days)
 - The TV build switch: the `aria.tv` Gradle property with its manifest
-  overlay, `ARIA_BUILD=tv`, and the output name (D2). The universal build
-  commands don't change.
+  overlay and `ARIA_BUILD=tv` (D2). The universal build commands don't
+  change.
 - `aria/tv` `deviceSignals`, `Features.configureDevice` and the
   `FormFactor` resolution in `features.dart`; `tvInterface` and `tvInput`
   at preview; the handset and TV Android rows in the platform tests and
@@ -524,9 +529,62 @@ Estimates assume one person and include tests and docs.
 
 ## 10. Verification log
 
-Empty until T0 starts. Record each device check with date, device, Android
-version, APK (universal or TV), which TV signals it reported, and the
-result.
+Record each device check with date, device, Android version, APK
+(universal or TV), which TV signals it reported, and the result.
+
+### T0 (2026-12-26)
+
+**Built**
+- `features.dart`:
+  - `FormFactor`, and `Features.tvBuild` from `ARIA_BUILD=tv`;
+  - `Features.configureDevice` and `shouldDetectTv`;
+  - `tvInterface` (Android, preview) and `tvInput` (TV, preview);
+  - the TV overlay table: widgets, downloads, original downloads, backup
+    files, the notification prompt and package updates are off.
+- The generated matrix has an Android TV column.
+- `aria/tv` `deviceSignals` (`AriaTv.kt`), registered on the shared engine
+  in `AriaApplication` before the Dart entrypoint runs, because the
+  playback service can start Dart before the activity exists.
+  `TvDeviceSignals` reads it, and `main()` awaits it only when
+  `shouldDetectTv`.
+- `-Paria.tv=true` adds `src/tv/AndroidManifest.xml` through
+  `androidComponents.onVariants`. Checked in the merged manifest:
+  - the TV build has `leanback required=true`, the `LEANBACK_LAUNCHER`
+    filter only, no widget receivers, no `WidgetConfigActivity` and no
+    `REQUEST_INSTALL_PACKAGES`;
+  - the universal build is unchanged apart from `android:banner`.
+- The banner (`drawable-xhdpi/banner_tv.png`) is rendered by
+  `test/tv_banner_render_test.dart`.
+- The Interface setting: `InterfaceMode` persisted as `interfaceMode`, a
+  section on the phone Appearance page, `showsTvShell` and
+  `TvLayout.scope` at the app root.
+- `lib/presentation/tv/tv_focus.dart`: `TvTokens`, `TvKeyMap`,
+  `TvFocusable`, `TvRegion`, `TvTraversalPolicy` (the root traversal
+  group's policy under `tvInput`), `TvShelf` and `TvFocusDebug`
+  (`--dart-define=ARIA_TV_FOCUS_DEBUG=true`).
+  - Activation is on select release.
+  - Long select is a 500 ms timer started on key down, not key repeats, so
+    it works on remotes that don't repeat and in tests.
+
+**Checked**
+- `test/tv_focus_test.dart` (the spike as widget tests on the 960 × 540
+  canvas), with 3 lazy shelves × 40 cards:
+  - right reaches the unbuilt 40th card and back;
+  - down keeps the screen column and up restores the remembered card;
+  - the edges hold;
+  - select activates on release, and a long select opens actions without
+    activating;
+  - Menu and Y open actions; Enter and A activate.
+- `test/tv_form_factor_test.dart`: TV signals, every `showsTvShell`
+  combination, persisting the setting, `TvLayout.scope`.
+- Platform features, parity and guard tests pass.
+- The full suite shows 44 failures, the same 44 on the pre-TV commit
+  `9648f10` (none from this work).
+
+**Not yet**
+- The real-device spike: Google TV emulator and a low-end box, frame times,
+  IME focus.
+- `assembleRelease` of the TV APK, and `aapt2 dump badging`.
 
 ## Sources
 

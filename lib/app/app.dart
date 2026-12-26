@@ -123,6 +123,7 @@ part '../presentation/viewmodels/lyrics_timing_view_model.dart';
 part '../presentation/viewmodels/track_theme_view_model.dart';
 part '../presentation/viewmodels/update_view_model.dart';
 part '../presentation/desktop/adaptive_modal.dart';
+part '../presentation/tv/tv_focus.dart';
 part '../presentation/desktop/compact_shell.dart';
 part '../presentation/desktop/desktop_pager.dart';
 part '../presentation/desktop/desktop_shortcuts.dart';
@@ -236,6 +237,13 @@ class _AriaAppState extends State<AriaApp> {
   late final trackTheme = TrackThemeViewModel(state.playback, state.preferences);
   final _navigatorKey = GlobalKey<NavigatorState>();
   final _desktopHistory = _DesktopHistory();
+
+  /// The remote key map and the focus debug overlay (docs/TV.md §5.3–§5.4),
+  /// only for the TV form factor.
+  Widget _tvFrame(Widget child) {
+    if (!Features.current.has(Feature.tvInput)) return child;
+    return TvFocusDebug(child: TvKeyMap(child: child));
+  }
 
   /// Desktop keyboard control, state and Windows shell integration around the
   /// app. Each layer exists only when its feature is on.
@@ -379,7 +387,10 @@ class _AriaAppState extends State<AriaApp> {
                             },
                             child: Shortcuts(
                                 shortcuts: const {SingleActivator(LogicalKeyboardKey.select): ActivateIntent()},
-                                child: FocusTraversalGroup(child: _desktopFrame(DisplayFeatureSubScreen(child: child!)))))),
+                                child: _tvFrame(FocusTraversalGroup(
+                                    // TV: rows, columns and focus memory (docs/TV.md §5.3).
+                                    policy: Features.current.has(Feature.tvInput) ? TvTraversalPolicy() : null,
+                                    child: _desktopFrame(DisplayFeatureSubScreen(child: child!))))))),
                     home: EntryPage(s: state)));
               })));
 }
