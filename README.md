@@ -38,7 +38,7 @@ It looks like a modern streaming app, with big artwork, colours that follow the 
 | Platform | Build status |
 | --- | --- |
 | Android | **Ready** · [APK downloads](https://github.com/WorkWithAfridi/ARIA/releases/latest) |
-| Android TV / Google TV | **Preview** · [TV APK](https://github.com/WorkWithAfridi/ARIA/releases/latest) · remote-first interface, not yet checked on a real TV |
+| Android TV / Google TV | **Ready** · [TV APK](https://github.com/WorkWithAfridi/ARIA/releases/latest) |
 | Windows (x64) | **Ready** · [Installer and portable ZIP](https://github.com/WorkWithAfridi/ARIA/releases/latest) |
 | macOS (Apple Silicon) | **Ready** · [DMG and ZIP](https://github.com/WorkWithAfridi/ARIA/releases/latest) |
 | iOS | **Ready** · [IPA for sideloading](https://github.com/WorkWithAfridi/ARIA/releases/latest) |
