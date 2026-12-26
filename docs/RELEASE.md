@@ -23,9 +23,13 @@ under `android/app/src/main/kotlin/com/workwithafridi/aria/`.
 
 ## CI and releases (GitHub Actions)
 
-- **CI** (`.github/workflows/ci.yml`) runs on every push to `main` and every PR:
+- **CI** (`.github/workflows/ci.yml`) runs on every push to `main` or `develop`
+  and every PR:
   `flutter analyze` (blocking), a format report and `flutter test` (reported, not
-  blocking yet because the suite has known failures).
+  blocking yet because the suite has known failures). Its `tv` job builds the
+  TV APK (debug-signed), checks that it is TV-only with `aapt2 dump badging`,
+  keeps it for 14 days as the `aria-tv-apk` artifact and lists it in the run
+  summary (docs/TV.md).
 - **Platform checks** run on the same triggers and never sign or publish:
   `windows.yml` builds the Windows app, `macos.yml` builds the packaged macOS
   app and DMG on an Apple Silicon runner (pull requests and manual runs only;
