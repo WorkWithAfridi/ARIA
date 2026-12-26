@@ -17,6 +17,8 @@ The UI and feature ViewModels remain shared. Local metadata persistence makes li
 
 ## Android provider strategy
 
+Backup providers, failover across engines and a user-facing source switch are planned in `docs/PROVIDERS.md`.
+
 Android search, home shelves, and stream resolution use the pinned InnerTubeX library through `aria/catalog`. The bridge uses its InnerTube client, remote player configuration and cipher services, BotGuard PO-token provider, content-aware client fallback, and client health feedback. Resolved direct audio streams and their required request headers are passed to ARIA's existing audio engine. Stream URLs stay transient in memory.
 
 Android resolution enables InnerTubeX SABR and passes its bootstrap into a seekable, disk-backed Media3 data source. SABR is attempted first when available, with the direct stream retained as a fallback candidate. The prior VisionOS InnerTube and Android SDK-less strategy remains the fallback implementation on non-Android targets. Android search applies InnerTubeX song, album, artist, and featured-playlist filters; provider-backed album, artist, and playlist pages load continuation pages as the user scrolls. Home also expands collection cards within its shelves.
