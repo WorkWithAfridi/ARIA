@@ -1,12 +1,10 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:aria/main.dart';
 
-Song _song(String id) => Song(
-    id, 'Song $id', 'Artist $id', 'Album', Colors.black, Icons.music_note, 180,
-    videoId: id);
+Song _song(String id) =>
+    Song(id, 'Song $id', 'Artist $id', 'Album', 180, videoId: id);
 
 AudioSourceCandidate _source(String id) => AudioSourceCandidate(
       uri: Uri.https('googlevideo.com', '/videoplayback', {'id': id}),

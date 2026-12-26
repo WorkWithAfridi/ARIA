@@ -5,9 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:aria/main.dart';
 
 Song _song(String id, {String title = 'Song', String artist = 'Artist'}) =>
-    Song('yt:$id', '$title $id', artist, 'Album', Colors.black,
-        Icons.music_note, 180,
-        videoId: id);
+    Song('yt:$id', '$title $id', artist, 'Album', 180, videoId: id);
 
 class _Repository implements MusicRepository, ProviderCollectionRepository {
   _Repository(this.pages);
@@ -262,11 +260,9 @@ void main() {
         (tester) async {
       final repository = _Repository({})
         ..searchable = [
-          Song('yt:dl', 'Digital Love', 'Daft Punk', 'Discovery', Colors.black,
-              Icons.music_note, 301,
+          Song('yt:dl', 'Digital Love', 'Daft Punk', 'Discovery', 301,
               videoId: 'dl'),
-          Song('yt:he', 'Hello', 'Lionel Richie', 'Can\'t Slow Down',
-              Colors.black, Icons.music_note, 250,
+          Song('yt:he', 'Hello', 'Lionel Richie', 'Can\'t Slow Down', 250,
               videoId: 'he'),
         ];
       final session = MusicSession(persist: false, repository: repository);

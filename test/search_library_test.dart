@@ -7,15 +7,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:aria/main.dart';
 
-Song _t(String id, String title, String artist, {String? album}) => Song(
-    'yt:$id',
-    title,
-    artist,
-    album ?? '$id album',
-    Colors.black,
-    Icons.music_note,
-    180,
-    videoId: id);
+Song _t(String id, String title, String artist, {String? album}) =>
+    Song('yt:$id', title, artist, album ?? '$id album', 180, videoId: id);
 SearchHit _songHit(Song song, {String section = 'Songs'}) => SearchHit(
     kind: 'song',
     id: song.id,

@@ -509,7 +509,8 @@ class _CuratedPlaylistCard extends StatelessWidget {
           // A quiet wash of the artwork colour over the surface: the art
           // leads, the text keeps the theme's foreground contrast.
           final studio = context.studio;
-          final coverColor = Color.lerp(snapshot.data ?? cover.color,
+          final coverColor = Color.lerp(
+                  snapshot.data ?? StudioPalette.coverSeedFallback(cover),
                   studio.surface, .8) ??
               studio.surface;
           final foreground = studio.foreground;

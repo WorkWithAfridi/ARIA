@@ -9,17 +9,11 @@ void main() {
   testWidgets('Android background playback and external queue controls',
       (tester) async {
     final s = MusicSession.live(persist: false);
-    const first = Song(
-        'yt:dQw4w9WgXcQ',
-        'Never Gonna Give You Up',
-        'Rick Astley',
-        'Whenever You Need Somebody',
-        Colors.black,
-        Icons.music_note,
-        212,
+    const first = Song('yt:dQw4w9WgXcQ', 'Never Gonna Give You Up',
+        'Rick Astley', 'Whenever You Need Somebody', 212,
         videoId: 'dQw4w9WgXcQ');
-    const second = Song('yt:iNjGNNoUjkk', 'Within', 'Daft Punk',
-        'Random Access Memories', Colors.black, Icons.music_note, 228,
+    const second = Song(
+        'yt:iNjGNNoUjkk', 'Within', 'Daft Punk', 'Random Access Memories', 228,
         videoId: 'iNjGNNoUjkk');
     Future<void> waitFor(bool Function() condition) async {
       final end = DateTime.now().add(const Duration(seconds: 55));

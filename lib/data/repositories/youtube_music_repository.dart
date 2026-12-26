@@ -96,8 +96,6 @@ class YoutubeMusicRepository
             v.title,
             v.author,
             v.title,
-            const Color(0xFF24373B),
-            Icons.music_note,
             v.duration?.inSeconds ?? 0,
             videoId: v.id.value,
             artworkUrl: v.thumbnails.highResUrl))
@@ -352,7 +350,7 @@ class YoutubeMusicRepository
       engine: engine,
     );
     if (sources.isEmpty) {
-      throw const _PlaybackUnavailable(
+      throw const PlaybackUnavailable(
           'This track can’t be played right now. Try again later.');
     }
     return sources;
@@ -367,7 +365,7 @@ class YoutubeMusicRepository
       Song song, List<AudioSourceCandidate> failedSources) async {
     final id = song.videoId;
     if (id == null) {
-      throw const _PlaybackUnavailable('This track can’t be played right now.');
+      throw const PlaybackUnavailable('This track can’t be played right now.');
     }
     final failedUrls = failedSources.map((source) => source.uri).toSet();
     final cached = _cachedSources(id, failedUrls) ??
@@ -402,7 +400,7 @@ class YoutubeMusicRepository
         return sources;
       }
     }
-    throw const _PlaybackUnavailable(
+    throw const PlaybackUnavailable(
         'This track can’t be played right now. Try again later.');
   }
 

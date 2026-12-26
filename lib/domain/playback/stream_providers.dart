@@ -1,4 +1,4 @@
-part of '../../app/app.dart';
+part of '../domain.dart';
 
 /// Where a provider's audio comes from (docs/PROVIDERS.md §3).
 enum ProviderKind {

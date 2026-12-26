@@ -260,8 +260,6 @@ Future<Song?> _readLocalFile(io.File file, io.Directory artDir) async {
     title,
     artist.isEmpty ? 'Unknown artist' : artist,
     album.isEmpty ? title : album,
-    const Color(0xFF24373B),
-    Icons.music_note,
     ((tags?.durationMs ?? 0) / 1000).round(),
     localUri: file.uri.toString(),
     localAlbumId: albumId,

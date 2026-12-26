@@ -1,4 +1,4 @@
-part of '../../app/app.dart';
+part of '../domain.dart';
 
 /// How an artist is credited on a song.
 enum ArtistRole {

@@ -197,7 +197,7 @@ the session builds today, and wraps `LocalPlaybackResolver`'s remote part.
 ### 4.3 Matching across catalogs
 
 `catalog` providers search their own service and pick a match with the existing
-`TrackMatcher` (`lib/app/session/track_matcher.dart`). It already scores title, artist and
+`TrackMatcher` (`lib/domain/entities/track_matcher.dart`). It already scores title, artist and
 duration (.5/.35/.15) and rejects live, cover, remix and similar variants.
 
 - ISRC is used when both sides have it: YouTube Music sometimes exposes it; Audius

@@ -7,8 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:aria/main.dart';
 
 Song _t(String id, String artist) =>
-    Song('yt:$id', id, artist, '$id album', Colors.black, Icons.music_note, 180,
-        videoId: id);
+    Song('yt:$id', id, artist, '$id album', 180, videoId: id);
 
 class _Repo
     implements MusicRepository, PlaybackResolver, RelatedTracksRepository {

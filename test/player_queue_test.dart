@@ -5,9 +5,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:aria/main.dart';
 
-Song _t(String id, String artist) => Song('yt:$id', 'Song $id', artist,
-    '$id album', Colors.black, Icons.music_note, 180,
-    videoId: id);
+Song _t(String id, String artist) =>
+    Song('yt:$id', 'Song $id', artist, '$id album', 180, videoId: id);
 
 /// An online provider whose radio pages through numbered songs.
 class _RadioRepo

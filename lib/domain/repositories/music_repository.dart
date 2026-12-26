@@ -1,4 +1,4 @@
-part of '../../app/app.dart';
+part of '../domain.dart';
 
 abstract class MusicRepository {
   List<Song> get tracks;

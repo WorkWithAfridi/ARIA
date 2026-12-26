@@ -1,4 +1,4 @@
-part of '../../app/app.dart';
+part of '../domain.dart';
 
 enum PreviewStatus { loading, ready, playing, paused, ended, error }
 

@@ -390,8 +390,6 @@ class CatalogPlatform {
       title,
       row['artist'] as String? ?? 'Unknown artist',
       row['album'] as String? ?? title,
-      const Color(0xFF24373B),
-      Icons.music_note,
       (row['duration'] as num?)?.toInt() ?? 0,
       videoId: videoId,
       artworkUrl: officialTrackArtwork(row['artworkUrl'] as String?),

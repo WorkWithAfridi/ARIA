@@ -127,7 +127,7 @@ What was built:
 - `lib/data/datasources/spotify_embed.dart`: `SpotifyEmbedSource.load` and
   `parseSpotifyEmbed`. Every field is optional. A page without a list is a
   failure and is never guessed. `capped` is set at 100 playlist rows.
-- `lib/app/session/track_matcher.dart` (pure):
+- `lib/domain/entities/track_matcher.dart` (pure):
   - `SourceTrack` and `SourceTrackList`.
   - `parsePastedTrackList`, which reads an Exportify-style CSV with quoted
     fields, or `Artist – Title` / `Title by Artist` lines. It skips numbering

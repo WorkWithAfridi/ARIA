@@ -234,7 +234,7 @@ class YoutubeMusicDiscovery {
     final artwork = _findThumbnail(item);
     final duration = _duration(item);
     return Song('yt:$id', title, artist.isEmpty ? 'Unknown artist' : artist,
-        title, const Color(0xFF24373B), Icons.music_note, duration,
+        title, duration,
         videoId: id, artworkUrl: officialTrackArtwork(artwork));
   }
 

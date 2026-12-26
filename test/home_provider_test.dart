@@ -9,8 +9,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:aria/main.dart';
 
 Song _t(String id, String artist) =>
-    Song('yt:$id', id, artist, '$id album', Colors.black, Icons.music_note, 180,
-        videoId: id);
+    Song('yt:$id', id, artist, '$id album', 180, videoId: id);
 SearchHit _artist(String id, String name) =>
     SearchHit(kind: 'artist', id: id, title: name);
 SearchHit _album(String id, String name, {String by = ''}) =>

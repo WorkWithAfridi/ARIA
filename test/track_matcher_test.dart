@@ -1,13 +1,11 @@
 import 'dart:convert';
 
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:aria/main.dart';
 
 Song _yt(String id, String title, String artist,
         {int seconds = 200, bool explicit = false}) =>
-    Song('yt:$id', title, artist, 'Album', Colors.black, Icons.music_note,
-        seconds,
+    Song('yt:$id', title, artist, 'Album', seconds,
         videoId: id, explicit: explicit);
 
 String _embed(List<Map<String, Object?>> rows,
@@ -102,10 +100,8 @@ void main() {
     });
 
     test('songs without a video id are never chosen', () {
-      final match = best(const SourceTrack('Song', ['Artist']), [
-        const Song('local', 'Song', 'Artist', 'Album', Colors.black,
-            Icons.music_note, 200)
-      ]);
+      final match = best(const SourceTrack('Song', ['Artist']),
+          [const Song('local', 'Song', 'Artist', 'Album', 200)]);
       expect(match.song, isNull);
     });
 

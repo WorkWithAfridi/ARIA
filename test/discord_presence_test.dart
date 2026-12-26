@@ -59,8 +59,7 @@ Song _song(
         String artist = 'Aurora Lane',
         String? artwork = 'https://lh3.googleusercontent.com/art',
         String? videoId = 'abc123'}) =>
-    Song('yt:$videoId', title, artist, 'Late Hours', Colors.black,
-        Icons.music_note, 200,
+    Song('yt:$videoId', title, artist, 'Late Hours', 200,
         videoId: videoId, artworkUrl: artwork);
 
 Future<void> _settle() =>

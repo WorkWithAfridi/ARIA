@@ -31,10 +31,10 @@ import 'package:flutter_svg/flutter_svg.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:youtube_explode_dart/youtube_explode_dart.dart' as yt;
 
-import '../domain/entities/listening_event.dart';
+import '../domain/domain.dart';
 import 'session/listening_profile.dart';
 
-export '../domain/entities/listening_event.dart';
+export '../domain/domain.dart';
 export 'session/listening_profile.dart';
 
 part '../core/motion/app_motion.dart';
@@ -68,13 +68,6 @@ part '../data/providers/matching_providers.dart';
 part '../data/providers/youtube_providers.dart';
 part '../data/repositories/mock_music_repository.dart';
 part '../data/repositories/youtube_music_repository.dart';
-part '../domain/entities/artist_credits.dart';
-part '../domain/entities/music_entities.dart';
-part '../domain/playback/audio_contracts.dart';
-part '../domain/playback/eq_pipeline.dart';
-part '../domain/playback/preview_contracts.dart';
-part '../domain/playback/stream_providers.dart';
-part '../domain/repositories/music_repository.dart';
 part '../presentation/viewmodels/autoplay_view_model.dart';
 part '../presentation/viewmodels/catalog_view_model.dart';
 part '../presentation/viewmodels/downloads_view_model.dart';
@@ -139,7 +132,6 @@ part 'session/music_session.dart';
 part 'session/search_feed.dart';
 part 'session/taste_model.dart';
 part 'session/taste_ranker.dart';
-part 'session/track_matcher.dart';
 part 'session/widget_sync.dart';
 part 'session/windows_integration.dart';
 

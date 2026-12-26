@@ -4,21 +4,18 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:aria/main.dart';
 
-const _old = Song('old', 'Old Song', 'Familiar Artist', 'Favorite Album',
-    Colors.black, Icons.music_note, 180,
+const _old = Song('old', 'Old Song', 'Familiar Artist', 'Favorite Album', 180,
     videoId: 'old',
     providerArtistId: 'artist-old',
     providerAlbumId: 'album-old',
     providerPlaylistId: 'playlist-old',
     providerPlaylistName: 'Old Playlist');
-const _new = Song('new', 'New Song', 'Fresh Artist', 'New Album', Colors.black,
-    Icons.music_note, 180,
+const _new = Song('new', 'New Song', 'Fresh Artist', 'New Album', 180,
     videoId: 'new',
     providerArtistId: 'artist-new',
     providerAlbumId: 'album-new');
-const _missing = Song('missing', 'Just a Track', '', 'Just a Track',
-    Colors.black, Icons.music_note, 0,
-    videoId: 'missing');
+const _missing =
+    Song('missing', 'Just a Track', '', 'Just a Track', 0, videoId: 'missing');
 const _items = [
   SearchHit(kind: 'artist', id: 'artist-old', title: 'Familiar Artist'),
   SearchHit(kind: 'artist', id: 'artist-new', title: 'Fresh Artist'),

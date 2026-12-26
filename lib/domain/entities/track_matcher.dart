@@ -1,4 +1,4 @@
-part of '../app.dart';
+part of '../domain.dart';
 
 /// A song as another service lists it, before it is found on YouTube Music
 /// (docs/TASTE_ENGINE.md, section 5).

@@ -1,4 +1,4 @@
-part of '../../app/app.dart';
+part of '../domain.dart';
 
 String? officialTrackArtwork(String? url) => url?.replaceFirst(
       RegExp(r'=w\d+-h\d+.*$'),
@@ -128,8 +128,7 @@ class AudioFormatInfo {
 final _artistCredits = Expando<List<ArtistCredit>>('artistCredits');
 
 class Song {
-  const Song(this.id, this.title, this.artist, this.album, this.color,
-      this.icon, this.duration,
+  const Song(this.id, this.title, this.artist, this.album, this.duration,
       {this.localUri,
       this.localAlbumId,
       this.trackNumber,
@@ -145,8 +144,6 @@ class Song {
       this.explicit = false,
       this.musicVideoType});
   final String id, title, artist, album;
-  final Color color;
-  final IconData icon;
   final int duration;
   final String? coverId;
   final String? videoId, artworkUrl;
@@ -237,8 +234,6 @@ class Song {
       title,
       row['artist'] as String? ?? 'Unknown artist',
       row['album'] as String? ?? title,
-      const Color(0xFF24373B),
-      Icons.music_note,
       (row['duration'] as num?)?.toInt() ?? 0,
       videoId: videoId,
       artworkUrl: officialTrackArtwork(row['artworkUrl'] as String?),
@@ -265,8 +260,6 @@ class Song {
         data['title'] as String,
         data['artist'] as String,
         data['album'] as String? ?? data['title'] as String,
-        const Color(0xFF24373B),
-        Icons.music_note,
         (data['duration'] as num?)?.toInt() ?? 0,
         videoId: data['videoId'] as String?,
         artworkUrl: officialTrackArtwork(data['artworkUrl'] as String?),
@@ -312,8 +305,6 @@ class Song {
       title,
       artist,
       album.isEmpty ? title : album,
-      const Color(0xFF24373B),
-      Icons.music_note,
       ((positive(row['durationMs']) ?? 0) / 1000).round(),
       localUri: uri,
       localAlbumId: switch (row['albumId']) {
@@ -350,38 +341,23 @@ String homeArtistKey(Song song) =>
         .toLowerCase();
 
 const songs = <Song>[
-  Song('glass', 'Glass Tides', 'Nora Vale', 'Glass Tides', Color(0xFFBED9D2),
-      Icons.album, 224),
-  Song('after', 'Afterimage', 'Mira Sol', 'Afterimage', Color(0xFFE9A079),
-      Icons.waves, 198),
-  Song('lunar', 'Lunar Field', 'Aster North', 'Lunar Field', Color(0xFF24243E),
-      Icons.nightlight_round, 246),
-  Song('soft', 'Soft Geometry', 'June Sable', 'Soft Geometry',
-      Color(0xFFB86C4C), Icons.equalizer, 205),
-  Song('high', 'Night Transit', 'Nora Vale', 'Night Transit', Color(0xFF173C44),
-      Icons.graphic_eq, 231),
-  Song('paper', 'Paper Cities', 'Mira Sol', 'Paper Cities', Color(0xFFB5AA86),
-      Icons.circle_outlined, 189),
-  Song('blue', 'Blue Hours', 'Nora Vale', 'Blue Hours', Color(0xFF315479),
-      Icons.album, 213),
-  Song('ember', 'Ember Lines', 'Mira Sol', 'Ember Lines', Color(0xFF61372D),
-      Icons.circle, 187),
-  Song('quiet', 'Quiet Orbit', 'Aster North', 'Quiet Orbit', Color(0xFF423B51),
-      Icons.nightlight, 252),
-  Song('salt', 'Salt Air', 'June Sable', 'Salt Air', Color(0xFF9DB8B2),
-      Icons.waves, 207),
-  Song('distant', 'Distant Rooms', 'Nora Vale', 'Distant Rooms',
-      Color(0xFF595B40), Icons.equalizer, 238),
-  Song('slow', 'Slow Motion', 'Mira Sol', 'Slow Motion', Color(0xFF454041),
-      Icons.circle_outlined, 229),
-  Song('glass-water', 'Quiet Water', 'Nora Vale', 'Glass Tides',
-      Color(0xFFBED9D2), Icons.album, 191,
+  Song('glass', 'Glass Tides', 'Nora Vale', 'Glass Tides', 224),
+  Song('after', 'Afterimage', 'Mira Sol', 'Afterimage', 198),
+  Song('lunar', 'Lunar Field', 'Aster North', 'Lunar Field', 246),
+  Song('soft', 'Soft Geometry', 'June Sable', 'Soft Geometry', 205),
+  Song('high', 'Night Transit', 'Nora Vale', 'Night Transit', 231),
+  Song('paper', 'Paper Cities', 'Mira Sol', 'Paper Cities', 189),
+  Song('blue', 'Blue Hours', 'Nora Vale', 'Blue Hours', 213),
+  Song('ember', 'Ember Lines', 'Mira Sol', 'Ember Lines', 187),
+  Song('quiet', 'Quiet Orbit', 'Aster North', 'Quiet Orbit', 252),
+  Song('salt', 'Salt Air', 'June Sable', 'Salt Air', 207),
+  Song('distant', 'Distant Rooms', 'Nora Vale', 'Distant Rooms', 238),
+  Song('slow', 'Slow Motion', 'Mira Sol', 'Slow Motion', 229),
+  Song('glass-water', 'Quiet Water', 'Nora Vale', 'Glass Tides', 191,
       coverId: 'glass'),
-  Song('glass-undertow', 'Undertow', 'Nora Vale', 'Glass Tides',
-      Color(0xFFBED9D2), Icons.album, 237,
+  Song('glass-undertow', 'Undertow', 'Nora Vale', 'Glass Tides', 237,
       coverId: 'glass'),
-  Song('glass-light', 'First Light', 'Nora Vale', 'Glass Tides',
-      Color(0xFFBED9D2), Icons.album, 208,
+  Song('glass-light', 'First Light', 'Nora Vale', 'Glass Tides', 208,
       coverId: 'glass'),
 ];
 

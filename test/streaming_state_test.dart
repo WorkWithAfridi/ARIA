@@ -1,11 +1,9 @@
 import 'dart:async';
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:aria/main.dart';
 
-const remote = Song('yt:test', 'Live song', 'Artist', 'Live song', Colors.black,
-    Icons.music_note, 180,
+const remote = Song('yt:test', 'Live song', 'Artist', 'Live song', 180,
     videoId: 'test', artworkUrl: 'https://example.com/cover.jpg');
 
 class CatalogFake implements MusicRepository, PlaybackResolver {

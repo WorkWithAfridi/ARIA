@@ -1,14 +1,11 @@
 import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:aria/main.dart';
 
-const track = Song(
-    'yt:test', 'Title', 'Artist', 'Album', Colors.black, Icons.music_note, 180,
-    videoId: 'test');
+const track = Song('yt:test', 'Title', 'Artist', 'Album', 180, videoId: 'test');
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUp(() => SharedPreferences.setMockInitialValues({}));

@@ -1,12 +1,9 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:aria/main.dart';
 
-const _song = Song(
-    'yt:abc', 'Song', 'Artist', 'Album', Colors.black, Icons.music_note, 200,
-    videoId: 'abc');
+const _song = Song('yt:abc', 'Song', 'Artist', 'Album', 200, videoId: 'abc');
 
 AudioSourceCandidate _source(String name) => AudioSourceCandidate(
     uri: Uri.parse('https://$name.example/audio'),

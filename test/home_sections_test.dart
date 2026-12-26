@@ -1,10 +1,8 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:aria/main.dart';
 
 Song _song(String id, String artist) =>
-    Song(id, id, artist, '$id album', Colors.black, Icons.music_note, 180,
-        videoId: id);
+    Song(id, id, artist, '$id album', 180, videoId: id);
 final _seed = _song('seed', 'My Artist');
 final _context = _song('context', 'Related Artist');
 final _familiarTrend = _song('familiar-trend', 'My Artist');

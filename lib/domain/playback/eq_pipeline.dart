@@ -1,4 +1,4 @@
-part of '../../app/app.dart';
+part of '../domain.dart';
 
 /// Filter shapes the pipeline understands. Every engine renders the same
 /// shapes (RBJ "Audio EQ Cookbook" biquads), so a curve sounds the same on

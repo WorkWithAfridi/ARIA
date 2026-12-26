@@ -3,7 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:aria/main.dart';
 
 Song _track(String id, String artist) =>
-    Song(id, id, artist, id, Colors.black, Icons.music_note, 180, videoId: id);
+    Song(id, id, artist, id, 180, videoId: id);
 final _history = [
   _track('One', 'Artist One'),
   _track('Two', 'Artist Two'),

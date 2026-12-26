@@ -296,7 +296,7 @@ class MpvAudioEngine
     _nextSource = null;
     _nextGeneration = null;
     unawaited(_advance(_operation, _position,
-        const _PlaybackUnavailable('The audio stream ended early.')));
+        const PlaybackUnavailable('The audio stream ended early.')));
   }
 
   void _cancelWatchdog() {

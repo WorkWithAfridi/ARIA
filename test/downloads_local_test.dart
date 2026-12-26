@@ -1,4 +1,3 @@
-import "package:flutter/material.dart";
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -22,9 +21,7 @@ class Remote implements PlaybackResolver {
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   const channel = MethodChannel('aria/downloads');
-  const song = Song(
-      'test', 'Title', 'Artist', 'Album', Color(0xff000000), IconData(0), 100,
-      videoId: 'test');
+  const song = Song('test', 'Title', 'Artist', 'Album', 100, videoId: 'test');
   var exists = true;
   setUp(() {
     exists = true;

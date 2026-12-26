@@ -1,6 +1,5 @@
 import 'dart:convert';
 
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:aria/main.dart';
@@ -25,9 +24,8 @@ ListeningEvent _event(String id, int at, ListeningOutcome outcome,
         outcome: outcome,
         explore: explore);
 
-Song _t(String id, String artist) => Song('yt:$id', 'Song $id', artist,
-    '$id album', Colors.black, Icons.music_note, 180,
-    videoId: id);
+Song _t(String id, String artist) =>
+    Song('yt:$id', 'Song $id', artist, '$id album', 180, videoId: id);
 
 class _RadioRepo
     implements MusicRepository, PaginatedRecommendationsRepository {
@@ -152,8 +150,7 @@ void main() {
       ],
       related: const {},
     ));
-    Song song(String id) =>
-        Song(id, 'Song $id', id, 'Album', Colors.black, Icons.music_note, 180);
+    Song song(String id) => Song(id, 'Song $id', id, 'Album', 180);
     final ranked = [song('a1'), song('a2'), song('a3'), song('b1')];
     final scores = {'a1': 10.0, 'a2': 9.6, 'a3': 9.2, 'b1': 9.0};
     final spread =

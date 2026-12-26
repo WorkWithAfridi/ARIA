@@ -4,16 +4,16 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:aria/main.dart';
 
-const _heard = Song('heard', 'Favorite Song', 'Favorite Artist',
-    'Favorite Album', Colors.black, Icons.music_note, 180,
+const _heard = Song(
+    'heard', 'Favorite Song', 'Favorite Artist', 'Favorite Album', 180,
     videoId: 'heard',
     providerAlbumId: 'album-known',
     providerArtistId: 'artist-known');
-const _unheard = Song('unheard', 'Another Song', 'Other Artist',
-    'Unheard Album', Colors.black, Icons.music_note, 180,
+const _unheard = Song(
+    'unheard', 'Another Song', 'Other Artist', 'Unheard Album', 180,
     videoId: 'unheard', providerAlbumId: 'album-other');
-const _bare = Song('heard', 'Favorite Song', 'Favorite Artist', 'Favorite Song',
-    Colors.black, Icons.music_note, 180,
+const _bare = Song(
+    'heard', 'Favorite Song', 'Favorite Artist', 'Favorite Song', 180,
     videoId: 'heard');
 
 class _LibraryRepository

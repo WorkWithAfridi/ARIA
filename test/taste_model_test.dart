@@ -1,4 +1,3 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:aria/main.dart';
 
@@ -21,8 +20,7 @@ ListeningEvent _listen(String id, int minute,
         explore: explore);
 
 Song _song(String id, String artist) =>
-    Song(id, 'Song $id', artist, 'Album', Colors.black, Icons.music_note, 180,
-        videoId: id);
+    Song(id, 'Song $id', artist, 'Album', 180, videoId: id);
 
 class _OfflineRepository implements MusicRepository {
   _OfflineRepository(this.tracks);

@@ -2,14 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:aria/main.dart';
 
-const _nora = Song('remote-a', 'Soft Light', 'Nora Vale', 'Soft Light',
-    Colors.black, Icons.music_note, 180,
+const _nora = Song('remote-a', 'Soft Light', 'Nora Vale', 'Soft Light', 180,
     videoId: 'remote-a');
-const _noraB = Song('remote-b', 'Blue Hour', 'Nora Vale', 'Blue Hour',
-    Colors.black, Icons.music_note, 180,
+const _noraB = Song('remote-b', 'Blue Hour', 'Nora Vale', 'Blue Hour', 180,
     videoId: 'remote-b');
-const _mira = Song('remote-c', 'Open Window', 'Mira Sol', 'Open Window',
-    Colors.black, Icons.music_note, 180,
+const _mira = Song('remote-c', 'Open Window', 'Mira Sol', 'Open Window', 180,
     videoId: 'remote-c');
 
 class _HomeRepository implements MusicRepository {
@@ -28,15 +25,14 @@ class _HomeRepository implements MusicRepository {
   void close() {}
 }
 
-const _discovery = Song('remote-d', 'New Direction', 'New Artist',
-    'New Direction', Colors.black, Icons.music_note, 180,
+const _discovery = Song(
+    'remote-d', 'New Direction', 'New Artist', 'New Direction', 180,
     videoId: 'remote-d');
-const _discoveryAlias = Song('alias-d', 'New Direction', 'New Artist',
-    'New Direction', Colors.black, Icons.music_note, 180,
+const _discoveryAlias = Song(
+    'alias-d', 'New Direction', 'New Artist', 'New Direction', 180,
     videoId: 'remote-d');
-const _unknown = Song('remote-e', 'Unknown Artist Track', '', '', Colors.black,
-    Icons.music_note, 0,
-    videoId: 'remote-e');
+const _unknown =
+    Song('remote-e', 'Unknown Artist Track', '', '', 0, videoId: 'remote-e');
 
 class _RelatedHomeRepository extends _HomeRepository
     implements RelatedTracksRepository {

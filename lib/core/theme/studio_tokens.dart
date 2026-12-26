@@ -9,6 +9,26 @@ part of '../../app/app.dart';
 
 /// The raw palette. Use the semantic roles on [StudioColors] in widgets.
 abstract final class StudioPalette {
+  /// Existing demo cover colours used while the curated card samples artwork.
+  static const _demoCoverSeeds = {
+    'glass': Color(0xFFBED9D2),
+    'after': Color(0xFFE9A079),
+    'lunar': Color(0xFF24243E),
+    'soft': Color(0xFFB86C4C),
+    'high': Color(0xFF173C44),
+    'paper': Color(0xFFB5AA86),
+    'blue': Color(0xFF315479),
+    'ember': Color(0xFF61372D),
+    'quiet': Color(0xFF423B51),
+    'salt': Color(0xFF9DB8B2),
+    'distant': Color(0xFF595B40),
+    'slow': Color(0xFF454041),
+  };
+
+  static Color coverSeedFallback(Song song) =>
+      (song.hasBundledArtwork ? _demoCoverSeeds[song.artworkId] : null) ??
+      const Color(0xFF24373B);
+
   // Studio Obsidian (dark).
   static const obsidianCanvas = Color(0xFF080808);
   static const obsidianSurface = Color(0xFF121212);

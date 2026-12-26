@@ -1,15 +1,13 @@
 import 'dart:convert';
 import 'dart:io' as io;
 
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:aria/main.dart';
 
-const _song = Song('yt:abc', 'Midnight City', 'M83', 'Hurry Up', Colors.black,
-    Icons.music_note, 244,
-    videoId: 'abc');
+const _song =
+    Song('yt:abc', 'Midnight City', 'M83', 'Hurry Up', 244, videoId: 'abc');
 
 http.Response _json(Object body, [int status = 200]) =>
     http.Response(jsonEncode(body), status,
@@ -325,5 +323,5 @@ void main() {
 
 extension on Song {
   Song copyWithId(String id) =>
-      Song(id, title, artist, album, color, icon, duration, videoId: videoId);
+      Song(id, title, artist, album, duration, videoId: videoId);
 }

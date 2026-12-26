@@ -2,8 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:aria/main.dart';
 
-const _remoteSong = Song('remote-art', 'Soft Light', 'Nora Vale', 'Soft Light',
-    Colors.black, Icons.music_note, 180,
+const _remoteSong = Song(
+    'remote-art', 'Soft Light', 'Nora Vale', 'Soft Light', 180,
     videoId: 'remote-art', artworkUrl: 'https://example.com/soft-light.jpg');
 
 void main() {

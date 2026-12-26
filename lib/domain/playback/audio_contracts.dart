@@ -1,4 +1,4 @@
-part of '../../app/app.dart';
+part of '../domain.dart';
 
 /// A transient, playable audio source candidate resolved at play time.
 class AudioSourceCandidate {
@@ -267,9 +267,9 @@ class AudioEqualizerSettings {
       preampDb == other.preampDb &&
       autoHeadroom == other.autoHeadroom &&
       mono == other.mono &&
-      listEquals(bands, other.bands) &&
-      listEquals(curve, other.curve) &&
-      listEquals(correction, other.correction) &&
+      const ListEquality().equals(bands, other.bands) &&
+      const ListEquality().equals(curve, other.curve) &&
+      const ListEquality().equals(correction, other.correction) &&
       bassDb == other.bassDb &&
       trebleDb == other.trebleDb &&
       stereo == other.stereo &&
@@ -543,7 +543,7 @@ String describeStream(AudioSourceCandidate source) {
 /// are never included.
 String sanitizeError(Object error) {
   if (error is TimeoutException) return 'Playback timed out';
-  if (error is _PlaybackUnavailable) return error.message;
+  if (error is PlaybackUnavailable) return error.message;
   if (error is ArgumentError) {
     return 'Invalid argument (${error.name ?? 'value'})';
   }
@@ -560,8 +560,8 @@ String sanitizeError(Object error) {
   return error.runtimeType.toString();
 }
 
-class _PlaybackUnavailable implements Exception {
-  const _PlaybackUnavailable(this.message);
+class PlaybackUnavailable implements Exception {
+  const PlaybackUnavailable(this.message);
 
   final String message;
 }

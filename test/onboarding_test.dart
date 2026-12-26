@@ -4,18 +4,16 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:aria/main.dart';
 
-const _seed = Song('seed', 'My Vibe', 'Favorite Artist', 'My Album',
-    Colors.black, Icons.music_note, 180,
+const _seed = Song('seed', 'My Vibe', 'Favorite Artist', 'My Album', 180,
     videoId: 'seed',
     providerArtistId: 'artist-seed',
     providerAlbumId: 'album-seed');
-const _related = Song('related', 'Nearby Sound', 'Related Artist', 'New Album',
-    Colors.black, Icons.music_note, 200,
+const _related = Song(
+    'related', 'Nearby Sound', 'Related Artist', 'New Album', 200,
     videoId: 'related',
     providerArtistId: 'artist-related',
     providerAlbumId: 'album-related');
-const _random = Song('random', 'Unrelated Chart Song', 'Random Artist', '',
-    Colors.black, Icons.music_note, 180,
+const _random = Song('random', 'Unrelated Chart Song', 'Random Artist', '', 180,
     videoId: 'random');
 
 class _SeedRepository
@@ -494,8 +492,7 @@ class _ArtistRepository extends _SeedRepository
   Future<ProviderCollectionPage?> loadProviderCollection(String kind, String id,
       {String? pageToken}) async {
     collections.add(id);
-    final song = Song('$id-top', '$id hit', 'Name $id', '', Colors.black,
-        Icons.music_note, 200,
+    final song = Song('$id-top', '$id hit', 'Name $id', '', 200,
         videoId: '$id-top', providerArtistId: id);
     return ProviderCollectionPage(title: id, tracks: [
       song

@@ -33,10 +33,8 @@ ProviderMatch? bestProviderMatch(Song song, Iterable<ProviderCandidate> rows) {
   };
   ProviderMatch? best;
   for (final row in rows) {
-    var score = TrackMatcher.score(
-        source,
-        Song('match:${row.id}', row.title, row.artist, '', Colors.black,
-            Icons.music_note, row.seconds));
+    var score = TrackMatcher.score(source,
+        Song('match:${row.id}', row.title, row.artist, '', row.seconds));
     final credited = artistWords.isEmpty ||
         artistWords.intersection(TrackMatcher.tokens(row.artist)).isNotEmpty;
     if (!credited) score = min(score, TrackMatch.sureScore - .01);

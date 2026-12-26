@@ -48,16 +48,9 @@ void main() {
 
   testWidgets('a tapped Home card streams and seeks on Android',
       (tester) async {
-    const track = Song(
-        'yt:dQw4w9WgXcQ',
-        'Never Gonna Give You Up',
-        'Rick Astley',
-        'Whenever You Need Somebody',
-        Colors.black,
-        Icons.music_note,
-        212,
-        coverId: 'after',
-        videoId: 'dQw4w9WgXcQ');
+    const track = Song('yt:dQw4w9WgXcQ', 'Never Gonna Give You Up',
+        'Rick Astley', 'Whenever You Need Somebody', 212,
+        coverId: 'after', videoId: 'dQw4w9WgXcQ');
     final session = MusicSession.live(persist: false);
     Future<void> waitForPosition(int position) async {
       final deadline = DateTime.now().add(const Duration(seconds: 28));
@@ -90,8 +83,8 @@ void main() {
 
   testWidgets('the Within catalog entry streams when tapped on Android',
       (tester) async {
-    const track = Song('yt:iNjGNNoUjkk', 'Within', 'Daft Punk',
-        'Random Access Memories', Colors.black, Icons.music_note, 228,
+    const track = Song(
+        'yt:iNjGNNoUjkk', 'Within', 'Daft Punk', 'Random Access Memories', 228,
         coverId: 'after', videoId: 'iNjGNNoUjkk');
     final session = MusicSession.live(persist: false);
     try {

@@ -16,8 +16,8 @@ void main() {
       (tester) async {
     final s = MusicSession.live(persist: false);
     const song = Song('yt:dQw4w9WgXcQ', 'Never Gonna Give You Up',
-        'Rick Astley', 'Whenever You Need Somebody', Colors.black,
-        Icons.music_note, 212, videoId: 'dQw4w9WgXcQ');
+        'Rick Astley', 'Whenever You Need Somebody', 212,
+        videoId: 'dQw4w9WgXcQ');
     String? path;
     try {
       await tester.pumpWidget(
