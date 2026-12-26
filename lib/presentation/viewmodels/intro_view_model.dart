@@ -616,17 +616,6 @@ class IntroViewModel extends Cubit<IntroState> {
     await finish();
   }
 
-  /// A backup was restored, or a playlist imported: its songs become the
-  /// starting taste and Home is built from them.
-  Future<void> useRestoredTaste(List<Song> songs, {int limit = 5}) async {
-    if (state.seeding) return;
-    emit(state.copyWith(
-        pickedSongs: songs.take(limit),
-        withoutPicks: songs.isEmpty,
-        error: ''));
-    await finish();
-  }
-
   Future<void> finish() async {
     if (state.seeding) return;
     if (!state.canContinueTaste) {

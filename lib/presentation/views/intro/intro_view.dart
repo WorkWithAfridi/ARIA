@@ -100,34 +100,6 @@ class _IntroFlowState extends State<IntroFlow> {
     vm.selectPage(page);
   }
 
-  Future<void> _restoreBackup() async {
-    String? text;
-    try {
-      text = await BackupFiles.open();
-    } catch (_) {
-      text = null;
-    }
-    if (text == null || !mounted) return;
-    final message = await confirmBackupRestore(context, s, text);
-    if (message == null || !mounted) return;
-    ScaffoldMessenger.maybeOf(context)
-        ?.showSnackBar(SnackBar(content: Text(message)));
-    if (message.startsWith('Restored') || s.likes.isNotEmpty) {
-      _direction = 1;
-      unawaited(vm.useRestoredTaste(s.favoriteTracks.take(5).toList()));
-    }
-  }
-
-  /// A playlist from Spotify or YouTube becomes the starting taste.
-  Future<void> _importPlaylist() async {
-    final name = await playlistImportDialog(context, s);
-    if (name == null || !mounted) return;
-    final imported = s.tracksForPlaylist(name);
-    if (imported.isEmpty) return;
-    _direction = 1;
-    unawaited(vm.useRestoredTaste(imported, limit: 8));
-  }
-
   @override
   Widget build(BuildContext context) =>
       _onboardingScope(context, _flow(context));
@@ -144,12 +116,7 @@ class _IntroFlowState extends State<IntroFlow> {
           content = switch (IntroStep.values[page]) {
             IntroStep.welcome => _IntroWelcome(
                 key: const ValueKey('welcome'),
-                onStart: () => go(IntroStep.taste.index),
-                onImport: Features.current.has(Feature.spotifyImport) &&
-                        s.repository.isOnline
-                    ? _importPlaylist
-                    : null,
-                onRestore: BackupFiles.available ? _restoreBackup : null),
+                onStart: () => go(IntroStep.taste.index)),
             IntroStep.taste => _IntroTaste(
                 key: const ValueKey('taste'),
                 s: s,
@@ -465,43 +432,19 @@ class _FeatureRow extends StatelessWidget {
 }
 
 class _IntroWelcome extends StatelessWidget {
-  const _IntroWelcome(
-      {super.key, required this.onStart, this.onImport, this.onRestore});
+  const _IntroWelcome({super.key, required this.onStart});
   final VoidCallback onStart;
-  final Future<void> Function()? onImport;
-  final Future<void> Function()? onRestore;
   @override
   Widget build(BuildContext context) => _IntroStepFrame(
           center: true,
           maxWidth: 520,
-          actions: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                FilledButton.icon(
-                    key: const ValueKey('intro-start'),
-                    onPressed: onStart,
-                    icon:
-                        const PhosphorAssetIcon(name: 'arrow-right', size: 20),
-                    label: const Text('Get started')),
-                if (onImport != null) ...[
-                  const SizedBox(height: 8),
-                  TextButton.icon(
-                      key: const ValueKey('intro-import'),
-                      onPressed: onImport,
-                      icon: const PhosphorAssetIcon(name: 'queue', size: 20),
-                      label: const Text('Import a playlist')),
-                ],
-                if (onRestore != null) ...[
-                  const SizedBox(height: 8),
-                  TextButton.icon(
-                      key: const ValueKey('intro-restore'),
-                      onPressed: onRestore,
-                      icon: const PhosphorAssetIcon(
-                          name: 'file-arrow-up', size: 20),
-                      label: const Text('Restore a backup')),
-                ],
-              ]),
+          actions: SizedBox(
+              width: double.infinity,
+              child: FilledButton.icon(
+                  key: const ValueKey('intro-start'),
+                  onPressed: onStart,
+                  icon: const PhosphorAssetIcon(name: 'arrow-right', size: 20),
+                  label: const Text('Get started'))),
           children: [
             const Row(children: [
               BrandIcon(size: 40),

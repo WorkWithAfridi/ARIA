@@ -129,8 +129,8 @@ instant state changes.
 - **Routes:** `IntroFlow` (welcome, taste, building).
 - **Contract:** `IntroViewModel`; see [ONBOARDING.md](../ONBOARDING.md).
 - **Layout:** centred column, H1 title, Body copy, one ink primary action
-  per step (Get started; Build my home), text Import a playlist and Restore
-  a backup on the welcome, two-segment step bar on the taste step. The
+  per step (Get started; Build my home), two-segment step bar on the
+  taste step. The
   monochrome cover wall sits behind the welcome only; the taste and
   building steps are on the canvas (D13).
 - **States:** taste picker chips (Trending worldwide, Top in ‹country›,

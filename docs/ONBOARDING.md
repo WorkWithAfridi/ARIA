@@ -23,12 +23,12 @@ otherwise.
   - `IntroStep` is `welcome, taste`; `IntroViewModel.pages` is 2.
   - The taste step's primary action is "Build my home" (key
     `intro-taste-continue`) and calls `finish`.
-  - `continueWithoutPicks` and `useRestoredTaste` (restore, and import
-    with `limit: 8`) now finish straight away.
+  - `continueWithoutPicks` now finishes straight away.
   - The tour and setup widgets are deleted.
   - `finish` waits at most 10 s for seeding.
-  - The welcome shows "Import a playlist" when `Feature.spotifyImport` is
-    on and the repository is online, so not in demo mode.
+  - **Deviation (2026-12-26, by request):** the welcome has only "Get
+    started". "Import a playlist" and "Restore a backup" were removed
+    from the intro; both remain in Library and Settings → Backup.
 - **Chart.**
   - The core method is `chartArtists` (`ChartArtists.kt` parses the
     response; `AriaCore.loadChartArtists` posts the requests).
