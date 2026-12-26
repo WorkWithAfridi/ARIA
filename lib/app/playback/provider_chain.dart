@@ -115,7 +115,8 @@ class ProviderChainResolver
     implements
         RefreshablePlaybackResolver,
         BackgroundPlaybackResolver,
-        PlaybackOutcomeListener {
+        PlaybackOutcomeListener,
+        SourceStatusReporter {
   ProviderChainResolver(this.order,
       {required this.health,
       this.kinds = ProviderKind.values,
@@ -130,6 +131,23 @@ class ProviderChainResolver
   /// Kinds this chain may use (downloads leave out catalog providers).
   final List<ProviderKind> kinds;
   final Duration hedgeAfter, firstTimeout, laterTimeout;
+
+  /// Hears each move to another provider while a song is being played.
+  void Function(Song song, String note)? _onStatus;
+  @override
+  set onStatus(void Function(Song song, String note)? callback) =>
+      _onStatus = callback;
+
+  /// The status line for moving from [previous] to [next].
+  static String switchNote(String previous, String next,
+          {bool slow = false, bool missing = false}) =>
+      previous == next
+          ? 'Trying $next again…'
+          : slow
+              ? '$previous is slow. Trying $next too…'
+              : missing
+                  ? '$previous doesn’t have this song. Trying $next…'
+                  : 'Couldn’t play from $previous. Trying $next…';
 
   /// A provider to try first once for a song ("Try another source").
   final Map<String, String> _once = {};
@@ -183,14 +201,18 @@ class ProviderChainResolver
         (a.kind == ProviderKind.catalog ? 1 : 0) -
         (b.kind == ProviderKind.catalog ? 1 : 0));
     return _race(song, providers,
-        hedge: true, failed: failedSources, fresh: true);
+        hedge: true,
+        failed: failedSources,
+        fresh: true,
+        after: failedSources.firstOrNull?.providerLabel);
   }
 
   Future<List<AudioSourceCandidate>> _race(
       Song song, List<StreamProvider> providers,
       {required bool hedge,
       List<AudioSourceCandidate> failed = const [],
-      bool fresh = false}) {
+      bool fresh = false,
+      String? after}) {
     final candidates =
         providers.where((provider) => provider.handles(song)).toList();
     if (candidates.isEmpty) {
@@ -202,6 +224,9 @@ class ProviderChainResolver
     var next = 0, running = 0;
     Object? firstError;
     Timer? hedgeTimer;
+    // The provider the listener last heard about, and why the next starts.
+    var previous = after;
+    var missing = false, slow = false;
 
     void finishIfExhausted() {
       if (done.isCompleted || running > 0 || next < candidates.length) return;
@@ -219,6 +244,16 @@ class ProviderChainResolver
         return;
       }
       final provider = candidates[next];
+      // Only playback in the foreground talks; resolving ahead stays quiet.
+      if (hedge && previous != null) {
+        _onStatus?.call(
+            song,
+            switchNote(previous!, provider.label,
+                slow: slow, missing: missing));
+      }
+      previous = provider.label;
+      slow = true;
+      missing = false;
       final unsure = _unsureOnce[song.id] == provider.id;
       if (unsure) _unsureOnce.remove(song.id);
       final timeout = next == 0 ? firstTimeout : laterTimeout;
@@ -240,6 +275,9 @@ class ProviderChainResolver
         if (done.isCompleted) return;
         if (usable.isEmpty) {
           // No match is not a fault: the next provider gets its turn.
+          previous = provider.label;
+          slow = false;
+          missing = true;
           launch();
           return;
         }
@@ -250,6 +288,9 @@ class ProviderChainResolver
         health.recordFailure(provider.id,
             forbidden: error is ProviderFailure && error.forbidden);
         firstError ??= error;
+        previous = provider.label;
+        slow = false;
+        missing = false;
         if (!done.isCompleted) launch();
       });
     };

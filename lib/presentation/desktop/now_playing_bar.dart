@@ -86,7 +86,7 @@ class _BarTrack extends StatelessWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: style.titleSmall),
-                Text(song.artist,
+                Text(s.sourceNote.isNotEmpty ? s.sourceNote : song.artist,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: style.bodySmall?.copyWith(
@@ -422,7 +422,7 @@ class _CompactBarTrack extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
                 style: theme.textTheme.titleSmall),
             const SizedBox(height: 2),
-            Text(song.artist,
+            Text(s.sourceNote.isNotEmpty ? s.sourceNote : song.artist,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: theme.textTheme.bodySmall),

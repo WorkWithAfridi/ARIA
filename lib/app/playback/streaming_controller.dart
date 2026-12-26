@@ -8,6 +8,7 @@ class StreamingPlaybackState {
     this.position = Duration.zero,
     this.duration,
     this.error,
+    this.note,
   });
 
   final Song? track;
@@ -15,6 +16,10 @@ class StreamingPlaybackState {
   final Duration position;
   final Duration? duration;
   final String? error;
+
+  /// While loading: which source is being tried after another failed
+  /// ("Couldn't play from YouTube Music. Trying NewPipe…").
+  final String? note;
 
   bool get busy =>
       status == PlaybackStatus.loading || status == PlaybackStatus.buffering;
@@ -26,6 +31,10 @@ class StreamingPlaybackController {
       {DateTime Function()? clock})
       : _clock = clock ?? DateTime.now {
     _subscription = engine.snapshots.listen(_onSnapshot);
+    final reporter = resolver;
+    if (reporter is SourceStatusReporter) {
+      (reporter as SourceStatusReporter).onStatus = _onSourceStatus;
+    }
     final transport = engine;
     if (transport is GaplessAudioEngine) {
       _transitionSubscription =
@@ -148,6 +157,7 @@ class StreamingPlaybackController {
     _duration = null;
     _retries = 0;
     _reported = false;
+    _note = null;
     _error = null;
     _status = PlaybackStatus.playing;
     _transitions.add(track);
@@ -191,7 +201,19 @@ class StreamingPlaybackController {
         position: _position,
         duration: _duration,
         error: _error,
+        note: _note,
       );
+
+  String? _note;
+
+  void _onSourceStatus(Song song, String note) {
+    if (_closed || song.id != _track?.id) return;
+    if (_status != PlaybackStatus.loading &&
+        _status != PlaybackStatus.buffering &&
+        _status != PlaybackStatus.error) return;
+    _note = note;
+    _emit();
+  }
 
   void _emit() {
     if (!_closed && !_states.isClosed) _states.add(current);
@@ -205,6 +227,7 @@ class StreamingPlaybackController {
     _bufferingAfterSeek = false;
     _retries = 0;
     _reported = false;
+    _note = null;
     _sources = const [];
     _track = track;
     _position = startAt;
@@ -290,6 +313,7 @@ class StreamingPlaybackController {
       _seekTimer = null;
     }
     _status = snapshot.status;
+    if (snapshot.status == PlaybackStatus.playing) _note = null;
     if (snapshot.status == PlaybackStatus.playing && !_reported) {
       _reported = true;
       final listener = _outcomes, track = _track;
@@ -337,6 +361,7 @@ class StreamingPlaybackController {
     _deadline = null;
     _status = PlaybackStatus.error;
     _error = reason;
+    _note = null;
     _emit();
   }
 

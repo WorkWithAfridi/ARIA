@@ -379,7 +379,8 @@ class PlaybackViewModel extends Cubit<PlaybackState> {
         busy: status == PlaybackStatus.loading ||
             status == PlaybackStatus.buffering,
         error: status == PlaybackStatus.error,
-        message: snapshot.error ?? ''));
+        // An error, or while loading the source being tried next.
+        message: snapshot.error ?? snapshot.note ?? ''));
     if (status == PlaybackStatus.playing &&
         _prepareScheduledFor != state.current.id) {
       _prepareScheduledFor = state.current.id;

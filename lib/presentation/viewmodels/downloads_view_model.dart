@@ -226,7 +226,8 @@ class LocalPlaybackResolver
     implements
         RefreshablePlaybackResolver,
         BackgroundPlaybackResolver,
-        PlaybackOutcomeListener {
+        PlaybackOutcomeListener,
+        SourceStatusReporter {
   LocalPlaybackResolver(this.remote, this.downloads, this.offline,
       {this.localTags});
 
@@ -275,6 +276,14 @@ class LocalPlaybackResolver
 
   @override
   int get playbackRetries => _outcomes?.playbackRetries ?? 1;
+
+  @override
+  set onStatus(void Function(Song song, String note)? callback) {
+    final provider = remote;
+    if (provider is SourceStatusReporter) {
+      (provider as SourceStatusReporter).onStatus = callback;
+    }
+  }
 
   /// A file from the listener's library plays from its MediaStore URI,
   /// the route downloads take (docs/AUDIO_HIFI.md H4a).

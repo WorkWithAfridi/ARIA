@@ -190,6 +190,57 @@ void main() {
     });
   });
 
+  group('source notes', () {
+    test('the chain says which source it moves to, in the foreground only',
+        () async {
+      final notes = <String>[];
+      final a = _Fake('a', error: const ProviderFailure('down')),
+          miss = _Fake('m', empty: true),
+          b = _Fake('b');
+      final chain =
+          ProviderChainResolver((_) => [a, miss, b], health: ProviderHealth())
+            ..onStatus = (song, note) => notes.add(note);
+      await chain.resolve(_song);
+      expect(notes, [
+        'Couldn’t play from A. Trying M…',
+        'M doesn’t have this song. Trying B…'
+      ]);
+      notes.clear();
+      await chain.resolveInBackground(_song);
+      expect(notes, isEmpty);
+      final failed = [_source('a').withProvider('b', 'B')];
+      await chain.resolveFresh(_song, failed);
+      expect(notes.first, 'Couldn’t play from B. Trying A…');
+    });
+
+    test('a slow source and a retry of the same one read naturally', () {
+      expect(
+          ProviderChainResolver.switchNote('YouTube Music', 'NewPipe',
+              slow: true),
+          'YouTube Music is slow. Trying NewPipe too…');
+      expect(ProviderChainResolver.switchNote('NewPipe', 'NewPipe'),
+          'Trying NewPipe again…');
+    });
+
+    test('the controller shows the note while loading and clears it', () async {
+      final engine = _ScriptedEngine();
+      final chain = ProviderChainResolver((_) => [_Fake('a'), _Fake('b')],
+          health: ProviderHealth());
+      final controller = StreamingPlaybackController(chain, engine);
+      addTearDown(controller.dispose);
+      final states = <StreamingPlaybackState>[];
+      controller.states.listen(states.add);
+      await controller.play(_song);
+      engine.fail('HTTP 403');
+      await pumpEventQueue();
+      expect(states.map((s) => s.note),
+          contains('Couldn’t play from A. Trying B…'));
+      engine.emit(PlaybackStatus.playing);
+      await pumpEventQueue();
+      expect(controller.current.note, isNull);
+    });
+  });
+
   group('ProvidersViewModel', () {
     test('orders by the listener, health, pins and the kill switch', () {
       final a = _Fake('a'),

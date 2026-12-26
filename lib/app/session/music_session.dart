@@ -936,6 +936,12 @@ class MusicSession {
       (_engine is EqualizerAudioEngine &&
           (_engine as EqualizerAudioEngine).supportsEqualizer);
   String get playbackMessage => playback.state.message;
+
+  /// While a song loads after its source failed: which source is tried next
+  /// ("Couldn't play from YouTube Music. Trying NewPipe…"). Empty otherwise.
+  String get sourceNote => playback.state.busy && !playback.state.error
+      ? playback.state.message
+      : '';
   List<Song> get knownTracks => catalog.state.tracks;
   List<DiscoverySection> get homeSections => catalog.state.sections;
   List<MusicAlbum> get albumGroups =>

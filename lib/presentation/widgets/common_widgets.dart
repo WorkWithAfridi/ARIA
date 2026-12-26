@@ -2362,7 +2362,9 @@ class _MiniPlayerState extends State<MiniPlayer> {
                               Text(
                                   s.playbackError
                                       ? 'Playback failed'
-                                      : song.artist,
+                                      : s.sourceNote.isNotEmpty
+                                          ? s.sourceNote
+                                          : song.artist,
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: theme.textTheme.bodySmall?.copyWith(

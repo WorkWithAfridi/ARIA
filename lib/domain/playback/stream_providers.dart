@@ -101,6 +101,12 @@ abstract interface class BackgroundPlaybackResolver
   Future<List<AudioSourceCandidate>> resolveInBackground(Song song);
 }
 
+/// A resolver that says, while a song loads, which source it is moving to
+/// ("Couldn't play from YouTube Music. Trying NewPipe…").
+abstract interface class SourceStatusReporter {
+  set onStatus(void Function(Song song, String note)? callback);
+}
+
 /// A provider could not be reached or refused the request.
 class ProviderFailure implements Exception {
   const ProviderFailure(this.message, {this.forbidden = false});

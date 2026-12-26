@@ -479,7 +479,21 @@ class _CoverPlayerContent extends StatelessWidget {
                 s.play(s.current);
               }
             })
-        : PlaybackControls(key: ValueKey(s.current.id), s: s);
+        : s.sourceNote.isEmpty
+            ? PlaybackControls(key: ValueKey(s.current.id), s: s)
+            : Column(mainAxisSize: MainAxisSize.min, children: [
+                PlaybackControls(key: ValueKey(s.current.id), s: s),
+                const SizedBox(height: Space.s8),
+                // Read out as it changes: the song is still coming.
+                Semantics(
+                    liveRegion: true,
+                    child: Text(s.sourceNote,
+                        textAlign: TextAlign.center,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant))),
+              ]);
     if (wide && _compact) {
       return Center(
           child: ConstrainedBox(
