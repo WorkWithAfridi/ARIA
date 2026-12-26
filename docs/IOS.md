@@ -144,6 +144,13 @@ flutter test integration_test/ios_playback_test.dart -d <simulator>
 
 Run step 1 again after any change under `native/core`.
 
+Step 1 must come before the first `pod install` (which any `flutter build ios`
+runs). CocoaPods links `AriaCore.xcframework` only if it exists at install
+time, so the `AriaIOS` podspec refuses to install without it. If `ios/Pods`
+was generated earlier without the framework, the build fails in Xcode with
+"Unable to resolve module dependency: 'AriaCore'". Run step 1, then
+`cd ios && pod install`.
+
 `flutter test integration_test/...` rewrites the git-ignored
 `ios/Flutter/Generated.xcconfig` to point at a temporary test entry
 (`build/test/listener_0.dart`). Building from Xcode afterwards fails in the
