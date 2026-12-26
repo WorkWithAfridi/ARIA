@@ -1051,13 +1051,22 @@ class _LyricsPanelState extends State<LyricsPanel> {
                       child: Align(
                           child: FilledButton.tonalIcon(
                               key: const ValueKey('lyrics-timing'),
+                              // The label wraps in the narrow desktop panel:
+                              // keep the same space above, below and beside it.
+                              style: FilledButton.styleFrom(
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: Space.s16,
+                                      vertical: Space.s8)),
                               onPressed: () =>
                                   setState(() => _timingKey = key),
                               icon: const PhosphorAssetIcon(
                                   name: 'clock', size: 18),
-                              label: Text(offset == 0
-                                  ? 'Lyrics early or late? Adjust timing'
-                                  : describeLyricsOffset(offset))))),
+                              label: Text(
+                                  offset == 0
+                                      ? 'Lyrics early or late? Adjust timing'
+                                      : describeLyricsOffset(offset),
+                                  textWidthBasis:
+                                      TextWidthBasis.longestLine)))),
                 Expanded(
                     child: _SyncedLyricsList(
                         lines: data.lines,
