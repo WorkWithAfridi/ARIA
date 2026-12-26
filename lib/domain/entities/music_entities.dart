@@ -169,6 +169,16 @@ class Song {
   bool get isStream => videoId != null;
   bool get isLocal => localUri != null;
 
+  /// Where a local song comes from, for its row: "Hi-Res", "Lossless", the
+  /// codec, or "On this device". Empty for streams.
+  String get localLabel {
+    if (!isLocal) return '';
+    final info = format;
+    if (info == null) return 'On this device';
+    if (info.badge.isNotEmpty) return info.badge;
+    return info.codec.isNotEmpty ? info.codec : 'On this device';
+  }
+
   /// Demo songs ship their artwork in `assets/artwork`.
   bool get hasBundledArtwork => !isStream && !isLocal;
   @override

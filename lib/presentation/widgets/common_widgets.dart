@@ -1187,7 +1187,8 @@ class TrackRow extends StatelessWidget {
             'saving' => 'Saving',
             _ => 'Downloading'
           }} ${(progress * 100).round()}%'
-        : s.downloads.state.errors[song.id] ?? song.artist;
+        : s.downloads.state.errors[song.id] ??
+            (song.isLocal ? '${song.artist} · ${song.localLabel}' : song.artist);
     Widget cell(double width, Widget child) =>
         SizedBox(width: width, child: Center(child: child));
     return Padding(
@@ -1316,7 +1317,10 @@ class TrackRow extends StatelessWidget {
             'saving' => 'Saving',
             _ => 'Downloading'
           }} ${(progress * 100).round()}%'
-        : s.downloads.state.errors[song.id] ?? 'By ${song.artist}';
+        : s.downloads.state.errors[song.id] ??
+            (song.isLocal
+                ? 'By ${song.artist} · ${song.localLabel}'
+                : 'By ${song.artist}');
     final error = progress == null && s.downloads.state.errors[song.id] != null;
     return Padding(
         padding: const EdgeInsets.symmetric(horizontal: Space.s8, vertical: Space.s8),

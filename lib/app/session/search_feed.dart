@@ -95,15 +95,19 @@ SearchLibraryMatches withoutProviderHits(
   };
   return SearchLibraryMatches(
       songs: mine.songs.where((song) => !songIds.contains(song.id)),
-      collections: mine.collections
-          .where((item) => !shown.contains(key(item.kind, item.title))));
+      // A local album stays even when YouTube has one of the same name: it
+      // is a different source, maybe lossless.
+      collections: mine.collections.where((item) =>
+          item.tracks.isNotEmpty && item.tracks.every((song) => song.isLocal) ||
+          !shown.contains(key(item.kind, item.title))));
 }
 
 extension SearchFeedSession on MusicSession {
   bool _playableForSearch(Song song) => isPlayable(song);
 
   /// Songs and collections from the listener's own library that match
-  /// [query]: likes, downloads, playlist members, plays, local playlists,
+  /// [query]: likes, downloads, files on this device, playlist members,
+  /// plays, local playlists,
   /// saved collections and the albums/artists behind them. Hidden music is
   /// excluded. Songs are ordered liked, downloaded, then most played.
   SearchLibraryMatches libraryMatches(String query) {
@@ -117,6 +121,8 @@ extension SearchFeedSession on MusicSession {
       ...recentlyPlayed,
       ...playCounts.entries.where((e) => e.value > 0).map((e) => e.key),
       ...playlistTracks.values.expand((ids) => ids),
+      // Files on this device are the listener's own music too.
+      for (final song in localLibrary.state.tracks) song.id,
     };
     final songs = resolveIds(owned)
         .where((song) =>
@@ -129,7 +135,7 @@ extension SearchFeedSession on MusicSession {
       ..sort((a, b) {
         int tier(Song song) => likes.contains(song.id)
             ? 0
-            : downloaded.contains(song.id)
+            : downloaded.contains(song.id) || song.isLocal
                 ? 1
                 : 2;
         final byTier = tier(a).compareTo(tier(b));

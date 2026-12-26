@@ -261,6 +261,25 @@ void main() {
     s.dispose();
   });
 
+  test('Search finds files on this device and keeps their albums', () async {
+    final files = FakeLocalFiles(granted: true);
+    final s = MusicSession(persist: false, localFiles: files);
+    await s.localLibrary.refresh();
+    final mine = s.libraryMatches('lossless song');
+    expect(mine.songs, [flac]);
+    final album = s.libraryMatches('some album');
+    expect(album.collections.map((item) => item.id),
+        contains('album:local-album:5'));
+    final hits = [
+      SearchHit(kind: 'album', id: 'MPRE1', title: 'Some Album', subtitle: '')
+    ];
+    expect(withoutProviderHits(album, hits).collections.map((item) => item.id),
+        contains('album:local-album:5'));
+    expect(flac.localLabel, 'Hi-Res');
+    expect(mp3.localLabel, 'MP3');
+    s.dispose();
+  });
+
   testWidgets('On this device asks for access, then lists the files',
       (tester) async {
     final files = FakeLocalFiles();
