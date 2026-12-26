@@ -197,6 +197,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(NowPlaying), findsOneWidget);
     expect(focus()?.debugLabel, 'tv-play');
+    // No live blur on TV GPUs (docs/TV.md T5).
+    expect(find.byType(ImageFiltered), findsNothing);
     s.seek(60);
     await press(tester, LogicalKeyboardKey.mediaRewind);
     expect(s.position, 50);

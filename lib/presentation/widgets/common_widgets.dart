@@ -303,7 +303,9 @@ class TrackBackdrop extends StatelessWidget {
         if (!context.studio.artworkAmbience) {
           return ColoredBox(color: surface);
         }
-
+        // TV GPUs are weak: no live blur. A tiny decode, scaled up smoothly,
+        // gives the same wash (docs/TV.md T5).
+        final tv = TvLayout.of(context);
         // A phone fades the cover into a solid page 58% of the way down. A
         // wide window is mostly short and wide, so that band reads as a hard
         // edge: there the cover runs the full height and only the very
@@ -317,7 +319,11 @@ class TrackBackdrop extends StatelessWidget {
               right: 0,
               height: constraints.maxHeight * (extendCover ? 1 : .58),
               child: ClipRect(
-                  child: ImageFiltered(
+                  child: tv
+                      ? Transform.scale(
+                          scale: 1.15,
+                          child: _PlayerCoverImage(song: song, pixels: 12))
+                      : ImageFiltered(
                       imageFilter: ui.ImageFilter.blur(sigmaX: 32, sigmaY: 32),
                       child: Transform.scale(
                           scale: 1.15,

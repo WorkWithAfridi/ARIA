@@ -222,9 +222,11 @@ Future<void> main([List<String> arguments = const []]) async {
     TvDeviceSignals.lowRamDevice = signals.lowRam;
   }
   // Keep decoded artwork from crowding the rest of the app on image-heavy feeds.
+  // Low-RAM TVs and boxes keep fewer (docs/TV.md T5).
+  final lowRam = TvDeviceSignals.lowRamDevice;
   PaintingBinding.instance.imageCache
-    ..maximumSize = 180
-    ..maximumSizeBytes = 48 << 20;
+    ..maximumSize = lowRam ? 90 : 180
+    ..maximumSizeBytes = (lowRam ? 24 : 48) << 20;
   const demo = bool.fromEnvironment('ARIA_DEMO');
   if (!demo) {
     initializePlatformRuntime();
