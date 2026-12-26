@@ -64,7 +64,9 @@ final class AriaHost: NSObject {
       // The Dock menu (AppDelegate) is always there; nothing to register.
       result(nil)
     case "pickFile":
-      pickFile(save: args["save"] as? Bool ?? false, name: args["name"] as? String ?? "", result: result)
+      pickFile(
+        save: args["save"] as? Bool ?? false, folder: args["folder"] as? Bool ?? false,
+        name: args["name"] as? String ?? "", result: result)
     case "potoken":
       potoken(args)
       result(nil)
@@ -82,9 +84,19 @@ final class AriaHost: NSObject {
   }
 
   /// A backup file path from the system panel, or nil when cancelled.
-  private func pickFile(save: Bool, name: String, result: @escaping FlutterResult) {
+  /// `folder` picks a music folder for the local library (docs/AUDIO_HIFI.md
+  /// H4b). The app is not sandboxed, so the path stays readable later
+  /// without a security-scoped bookmark.
+  private func pickFile(save: Bool, folder: Bool, name: String, result: @escaping FlutterResult) {
     let finish: (URL?) -> Void = { url in result(url?.path) }
-    if save {
+    if folder {
+      let panel = NSOpenPanel()
+      panel.canChooseDirectories = true
+      panel.canChooseFiles = false
+      panel.allowsMultipleSelection = false
+      panel.prompt = "Add folder"
+      present(panel) { $0 == .OK ? finish(panel.url) : finish(nil) }
+    } else if save {
       let panel = NSSavePanel()
       panel.nameFieldStringValue = name.isEmpty ? "aria-backup.json" : name
       panel.allowedContentTypes = [.json]

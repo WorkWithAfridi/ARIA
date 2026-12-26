@@ -29,7 +29,8 @@ verified · **—** = not started.
 | Interruptions, route changes | Impl | calls and unplugged headphones pause through Dart |
 | PoTokens (WKWebView BotGuard) | — | clients that need no token are used meanwhile |
 | SABR | — | JVM-only today (`java.io` streams) |
-| Equalizer | — | libmpv has `equalizer` only (no shelves/limiter) |
+| Equalizer, AutoEQ, audio quality | Preview | `parametricEq`, `headphoneCorrection`, `audioQuality` at preview (2026-12-26); libmpv has `equalizer` only, so the 31-band peak rendering |
+| Local files | Preview | `filesAppLibrary`: the Documents folder in the Files app (docs/AUDIO_HIFI.md H4c) |
 | Downloads | — | |
 | Explore previews | Device | `pooledPreview` + `exclusiveAudioOutput`: libmpv pool, one output at a time |
 | Widgets, App Intents, CarPlay | — | |

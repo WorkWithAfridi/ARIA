@@ -31,7 +31,9 @@ class MethodChannelDownloads implements DownloadsChannel {
   }
 }
 
-/// Where a bundled `ffmpeg.exe` is, if one is.
+/// Where a bundled ffmpeg is, if one is: `ffmpeg.exe` beside the Windows
+/// app, `Contents/Resources/ffmpeg/ffmpeg` in the macOS bundle (docs/MACOS.md
+/// section 2), or a Homebrew install on a Mac.
 String? locateFfmpeg() {
   final sep = io.Platform.pathSeparator;
   final appDir = io.File(io.Platform.resolvedExecutable).parent.path;
@@ -40,6 +42,10 @@ String? locateFfmpeg() {
     '$appDir${sep}ffmpeg${sep}ffmpeg.exe',
     '$appDir${sep}ffmpeg.exe',
     'native/desktop/third_party/ffmpeg/ffmpeg.exe',
+    '$appDir$sep..${sep}Resources${sep}ffmpeg${sep}ffmpeg',
+    'native/desktop/third_party/ffmpeg/ffmpeg',
+    '/opt/homebrew/bin/ffmpeg',
+    '/usr/local/bin/ffmpeg',
   ];
   for (final path in candidates) {
     if (path != null && path.isNotEmpty && io.File(path).existsSync()) {
@@ -187,8 +193,14 @@ class DesktopDownloads implements DownloadsChannel {
     }
   }
 
-  /// "Share" on desktop shows the file in Explorer.
+  /// "Share" on desktop shows the file in Finder (the macOS host's
+  /// `reveal`) or Explorer (Windows has no `reveal`, so the channel throws).
   Future<Object?> _reveal(String path) async {
+    try {
+      await const MethodChannel('aria/desktop')
+          .invokeMethod<void>('reveal', {'path': path});
+      return null;
+    } catch (_) {}
     try {
       await io.Process.run('explorer.exe', ['/select,', path]);
     } catch (_) {}

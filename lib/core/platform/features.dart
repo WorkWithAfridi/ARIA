@@ -175,6 +175,11 @@ enum Feature {
   /// instead of Android's MediaStore (docs/AUDIO_HIFI.md H4b).
   localFolders,
 
+  /// The local library is the app's Documents folder, filled from the
+  /// Files app, instead of picked folders or MediaStore (iOS,
+  /// docs/AUDIO_HIFI.md H4c).
+  filesAppLibrary,
+
   /// Stream resolution through a chain of providers with health, failover
   /// and the Settings ▸ Sources page (docs/PROVIDERS.md P0/P1).
   providerChain,
@@ -243,6 +248,8 @@ const _featureTable = <Feature, Map<TargetPlatform, FeatureStage>>{
   Feature.downloads: {
     TargetPlatform.android: FeatureStage.stable,
     TargetPlatform.windows: FeatureStage.stable,
+    // Ported to macOS: the same Dart as Windows (docs/MACOS.md M8).
+    TargetPlatform.macOS: FeatureStage.preview,
   },
   Feature.homeWidgets: {
     TargetPlatform.android: FeatureStage.stable,
@@ -296,6 +303,8 @@ const _featureTable = <Feature, Map<TargetPlatform, FeatureStage>>{
   },
   Feature.desktopDownloads: {
     TargetPlatform.windows: FeatureStage.stable,
+    // Ported to macOS: the same Dart as Windows (docs/MACOS.md M8).
+    TargetPlatform.macOS: FeatureStage.preview,
   },
   Feature.systemMediaControls: {
     TargetPlatform.windows: FeatureStage.stable,
@@ -325,6 +334,8 @@ const _featureTable = <Feature, Map<TargetPlatform, FeatureStage>>{
   },
   Feature.desktopBackup: {
     TargetPlatform.windows: FeatureStage.stable,
+    // macOS: AriaHost.swift's NSSavePanel/NSOpenPanel (docs/MACOS.md M8).
+    TargetPlatform.macOS: FeatureStage.preview,
   },
   Feature.desktopInput: {
     TargetPlatform.windows: FeatureStage.stable,
@@ -371,6 +382,10 @@ const _featureTable = <Feature, Map<TargetPlatform, FeatureStage>>{
   Feature.parametricEq: {
     TargetPlatform.android: FeatureStage.stable,
     TargetPlatform.windows: FeatureStage.stable,
+    // macOS and iOS: the same libmpv engine and AfChain, peak filters only
+    // in the stock build (docs/MACOS.md M8, docs/IOS.md).
+    TargetPlatform.macOS: FeatureStage.preview,
+    TargetPlatform.iOS: FeatureStage.preview,
   },
   Feature.desktopDsp: {
     TargetPlatform.windows: FeatureStage.stable,
@@ -378,6 +393,10 @@ const _featureTable = <Feature, Map<TargetPlatform, FeatureStage>>{
   Feature.headphoneCorrection: {
     TargetPlatform.android: FeatureStage.stable,
     TargetPlatform.windows: FeatureStage.stable,
+    // macOS and iOS: the same libmpv engine and AfChain, peak filters only
+    // in the stock build (docs/MACOS.md M8, docs/IOS.md).
+    TargetPlatform.macOS: FeatureStage.preview,
+    TargetPlatform.iOS: FeatureStage.preview,
   },
   Feature.audioAnalyzer: {
     TargetPlatform.android: FeatureStage.stable,
@@ -385,10 +404,16 @@ const _featureTable = <Feature, Map<TargetPlatform, FeatureStage>>{
   Feature.audioQuality: {
     TargetPlatform.android: FeatureStage.stable,
     TargetPlatform.windows: FeatureStage.stable,
+    // macOS and iOS: shared stream choice; no metered signal, so Auto is
+    // High there.
+    TargetPlatform.macOS: FeatureStage.preview,
+    TargetPlatform.iOS: FeatureStage.preview,
   },
   Feature.originalDownloads: {
     TargetPlatform.android: FeatureStage.stable,
     TargetPlatform.windows: FeatureStage.stable,
+    // Ported to macOS: the same Dart as Windows (docs/MACOS.md M8).
+    TargetPlatform.macOS: FeatureStage.preview,
   },
   // In-app updates (docs/UPDATES.md).
   Feature.packageUpdates: {
@@ -406,14 +431,22 @@ const _featureTable = <Feature, Map<TargetPlatform, FeatureStage>>{
     TargetPlatform.macOS: FeatureStage.stable,
     TargetPlatform.linux: FeatureStage.stable,
   },
-  // Lossless (docs/AUDIO_HIFI.md H4a/H4b): MediaStore on Android, chosen
-  // folders on Windows.
+  // Lossless (docs/AUDIO_HIFI.md H4a-H4c): MediaStore on Android, chosen
+  // folders on Windows and macOS, the Files app's Documents folder on iOS.
+  // macOS and iOS run the same Dart scanner; preview until checked on a
+  // Mac and an iPhone.
   Feature.localLibrary: {
     TargetPlatform.android: FeatureStage.stable,
     TargetPlatform.windows: FeatureStage.stable,
+    TargetPlatform.macOS: FeatureStage.preview,
+    TargetPlatform.iOS: FeatureStage.preview,
   },
   Feature.localFolders: {
     TargetPlatform.windows: FeatureStage.stable,
+    TargetPlatform.macOS: FeatureStage.preview,
+  },
+  Feature.filesAppLibrary: {
+    TargetPlatform.iOS: FeatureStage.preview,
   },
   // Stream providers (docs/PROVIDERS.md): released where the core runs.
   Feature.providerChain: _providerPlatforms,

@@ -369,6 +369,20 @@ seeking in a long FLAC; the permission flow on Android 12 and 14.
   `%LOCALAPPDATA%\ARIA\local_art`, and keeps the folder list and each
   file's size, time and song in `aria.library.json`. libmpv plays the
   `file:` URIs as it plays downloads.
+- **macOS folders** (`localFolders`, preview, 2026-12-26). The same Dart;
+  `AriaHost.swift` answers `pickFile` with `folder: true` with an
+  `NSOpenPanel` for folders. The app is not sandboxed, so no
+  security-scoped bookmark is needed. Data lives in
+  `~/Library/Application Support/ARIA`.
+- **H4c iOS Files app** (`filesAppLibrary`, preview, 2026-12-26). iOS has
+  no shared music folder an app may read, so the library is the app's own
+  Documents folder, which `UIFileSharingEnabled` and
+  `LSSupportsOpeningDocumentsInPlace` show in the Files app as On My
+  iPhone ▸ ARIA (and in Finder when the phone is connected).
+  `FilesAppLocalLibrary` points the folder scanner there and sets the path
+  again on every check, because iOS moves the container on updates. libmpv
+  plays the files. The Apple Music library (`MPMediaLibrary`) is out:
+  its songs are DRM-protected or not on the device.
 - **Not yet:** a file watcher (rescan is on open and with Scan again),
   Android SAF folders outside MediaStore, macOS/Linux folders (the code is
   shared; they need the flag, a folder dialog and a check).
@@ -384,7 +398,7 @@ seeking in a long FLAC; the permission flow on Android 12 and 14.
 | **H2 Loudness** | Q4 Normalization 2.0 (off by default), loudness compensation (ISO 226:2023), target curves on top of AutoEQ | `loudnessNormalization`, `loudnessComp` | M |
 | **H3 Better bass** | Dynamic bass, speaker protection, virtual bass for the speaker route, in `native/core/dsp` with JVM tests (no overshoot, no pumping above a threshold, CPU budget) | `dynamicBass` (Android, preview) | M |
 | **H4a Local files on Android** | §4.7: MediaStore scan, "On this device" in Library, playback of local files through the downloads route, Lossless / Hi-Res label in stream info | `localLibrary` (Android, stable) | M |
-| **H4b Local library, full** | §4.8: covers, local albums and artists in `library_feed.dart`, Search matches and row labels, the Dart tag reader and ReplayGain, Windows folders with the `aria.library.json` index | `localLibrary`, `localFolders` (Windows, stable) | L |
+| **H4b Local library, full** | §4.8: covers, local albums and artists in `library_feed.dart`, Search matches and row labels, the Dart tag reader and ReplayGain, Windows folders with the `aria.library.json` index | `localLibrary`, `localFolders` (Windows stable; macOS preview), `filesAppLibrary` (iOS preview) | L |
 | **H5 Hi-res output** | Android 14+ bit-perfect USB (opt-in, DSP bypass), Windows exclusive at the source format, Media3 FFmpeg extension for WavPack/APE/DSD | `bitPerfectUsb` (Android), existing exclusive setting | M |
 | **H6 Server** | OpenSubsonic connector, secure credentials, quality per network, original downloads; Jellyfin later | `subsonicServer` (both, preview) | L |
 | **H7 Windows DSP parity** | The custom audio-only libmpv from AUDIO.md A3: limiter, shelves, soxr, crossfeed on Windows | `desktopDsp` | L |

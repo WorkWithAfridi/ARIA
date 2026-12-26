@@ -123,6 +123,52 @@ class FolderLocalLibrary implements FolderLibrarySource {
   }
 }
 
+/// The local library on iOS: the app's Documents folder, which the Files
+/// app shows as On My iPhone ▸ ARIA (docs/AUDIO_HIFI.md H4c). The listener
+/// copies music there; the same Dart scanner as desktop folders reads it.
+/// No picker: the folder is fixed, and it moves when iOS gives the app a
+/// new container, so its path is set again on every check.
+class FilesAppLocalLibrary implements LocalLibrarySource {
+  FilesAppLocalLibrary({String? home}) : this._(home ?? DesktopPaths.home());
+
+  FilesAppLocalLibrary._(String home)
+      : _documents = '$home${io.Platform.pathSeparator}Documents',
+        _folders = FolderLocalLibrary(
+            directory: [home, 'Library', 'Application Support', 'ARIA']
+                .join(io.Platform.pathSeparator),
+            pick: () async => '$home${io.Platform.pathSeparator}Documents');
+
+  final String _documents;
+  final FolderLocalLibrary _folders;
+
+  /// Where the listener puts music, as the Files app names it.
+  static const filesAppLocation = 'Files ▸ On My iPhone ▸ ARIA';
+
+  @override
+  Future<bool> hasAccess() async {
+    await io.Directory(_documents).create(recursive: true);
+    await _folders.hasAccess();
+    for (final stale in [..._folders.folders]) {
+      if (stale != _documents) await _folders.removeFolder(stale);
+    }
+    if (_folders.folders.isEmpty) await _folders.addFolder();
+    return true;
+  }
+
+  @override
+  Future<bool> requestAccess() => hasAccess();
+
+  @override
+  Future<List<Song>> scan() => _folders.scan();
+
+  @override
+  Future<Map<String, String>> artwork(Map<String, String> albums) =>
+      _folders.artwork(albums);
+
+  @override
+  Future<AudioTags?> tags(Song song) => _folders.tags(song);
+}
+
 const _audioExtensions = {
   'flac', 'mp3', 'm4a', 'aac', 'wav', 'aif', 'aiff', 'ogg', 'oga', 'opus', //
 };

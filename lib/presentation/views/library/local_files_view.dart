@@ -131,8 +131,12 @@ class _LocalFilesPageState extends State<LocalFilesPage> {
             message: folders
                 ? 'These folders have no FLAC, ALAC, WAV, MP3, AAC or Opus '
                     'files. Add another folder.'
-                : 'Copy music to your phone, for example into the Music '
-                    'folder, and it will show up here.',
+                : Features.current.has(Feature.filesAppLibrary)
+                    ? 'Copy FLAC, ALAC, WAV, MP3 or AAC files to '
+                        '${FilesAppLocalLibrary.filesAppLocation}, '
+                        'then scan again.'
+                    : 'Copy music to your phone, for example into the Music '
+                        'folder, and it will show up here.',
             icon: folders ? Icons.folder_outlined : Icons.phone_android),
       ];
     }

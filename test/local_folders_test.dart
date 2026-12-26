@@ -84,4 +84,29 @@ void main() {
     expect(vm.state.tracks, isEmpty);
     await vm.close();
   });
+
+  test('iOS reads the Files app Documents folder, after a container move',
+      () async {
+    final sep = io.Platform.pathSeparator;
+    // An index left by an earlier container still names its old folder.
+    final old = FilesAppLocalLibrary(home: '${temp.path}${sep}old');
+    expect(await old.hasAccess(), isTrue);
+    // iOS moves the whole container to a new path.
+    final home = '${temp.path}${sep}new';
+    await io.Directory('${temp.path}${sep}old').rename(home);
+    await io.File('$home${sep}Documents${sep}song.flac').writeAsBytes(flac());
+
+    final library = FilesAppLocalLibrary(home: home);
+    expect(await library.hasAccess(), isTrue);
+    expect(await library.requestAccess(), isTrue);
+    final songs = await library.scan();
+    expect(songs.map((song) => song.title), ['Lossless Song']);
+    expect(Uri.parse(songs.single.localUri!).toFilePath(),
+        '$home${sep}Documents${sep}song.flac');
+    final index = jsonDecode(
+        await io.File('$home${sep}Library${sep}Application Support${sep}ARIA'
+                '${sep}aria.library.json')
+            .readAsString()) as Map<String, Object?>;
+    expect(index['folders'], ['$home${sep}Documents']);
+  });
 }

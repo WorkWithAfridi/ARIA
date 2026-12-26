@@ -144,10 +144,36 @@ void main() {
     });
   });
 
-  test('nothing waits in preview: debug and release builds match', () {
+  // Ports that are built and wait for a device check (docs/PLATFORM_FEATURES.md,
+  // "Keeping the platforms in sync"). Promote them to stable and remove them
+  // here once checked on a Mac or an iPhone.
+  const awaitingDeviceCheck = <TargetPlatform, Set<Feature>>{
+    TargetPlatform.macOS: {
+      Feature.localLibrary,
+      Feature.localFolders,
+      Feature.downloads,
+      Feature.desktopDownloads,
+      Feature.originalDownloads,
+      Feature.desktopBackup,
+      Feature.parametricEq,
+      Feature.headphoneCorrection,
+      Feature.audioQuality,
+    },
+    TargetPlatform.iOS: {
+      Feature.localLibrary,
+      Feature.filesAppLibrary,
+      Feature.parametricEq,
+      Feature.headphoneCorrection,
+      Feature.audioQuality,
+    },
+  };
+
+  test('only listed ports wait in preview', () {
     for (final platform in TargetPlatform.values) {
-      expect(Features.resolve(platform, preview: true).enabled,
-          Features.resolve(platform, preview: false).enabled,
+      final debug = Features.resolve(platform, preview: true).enabled;
+      final release = Features.resolve(platform, preview: false).enabled;
+      expect(debug.difference(release),
+          awaitingDeviceCheck[platform] ?? const <Feature>{},
           reason: platform.name);
     }
   });
@@ -194,11 +220,12 @@ void main() {
     }
   });
 
-  test('audio rollout is limited to Android and Windows', () {
+  test('audio features ship on Android and Windows (macOS and iOS in preview)',
+      () {
     for (final platform in TargetPlatform.values.where(
       (p) => p != TargetPlatform.android && p != TargetPlatform.windows,
     )) {
-      final features = Features.resolve(platform, preview: true);
+      final features = Features.resolve(platform, preview: false);
       for (final feature in _audioFeatures) {
         expect(features.has(feature), isFalse,
             reason: '${feature.name} on ${platform.name}');
@@ -260,8 +287,6 @@ void main() {
       () {
     final release = Features.resolve(TargetPlatform.macOS, preview: false);
     expect(release.enabled, _shipped[TargetPlatform.macOS]);
-    expect(Features.resolve(TargetPlatform.macOS, preview: true).enabled,
-        release.enabled);
   });
 
   test('Discord presence ships on desktop only (docs/DISCORD_PRESENCE.md)', () {

@@ -36,7 +36,8 @@ the table wins.
 | M5 Audio engine | Done, runtime verified: vertical slice passes (`integration_test/macos_playback_test.dart`) |
 | M6 PoTokens | Done, runtime verified: two mints in the app, SABR streams 206 (log 7) |
 | M7 Desktop UI | Implemented, build verified, Flutter captures checked: desktop flags at preview, title band (D7), ⌘ shortcuts and menu bar (D6). Menu clicks and full-screen switching not yet checked by hand |
-| M8–M11 | Not started |
+| M8 Features | Ported at preview (2026-12-26), not yet checked on a Mac: downloads (`downloads`, `desktopDownloads`, `originalDownloads`; ffmpeg from `Contents/Resources/ffmpeg` or Homebrew, Finder reveal through the host), backup panels (`desktopBackup`), `parametricEq`, `headphoneCorrection`, `audioQuality`, local folders (`localLibrary`, `localFolders`) |
+| M9–M11 | Not started |
 | M12 Packaging | In progress: `tool/build_macos.sh` bundles a jlink runtime and the sidecar jars in `Contents/Resources/core`, signs inside-out, builds the DMG/ZIP and notarizes when credentials exist. A packaged app run from outside the repository used its bundled runtime, searched and streamed (log 13). Still open: a check on a Mac with no Java, a Developer ID signed and notarized run |
 | M13 CI and updates | In progress: `macos.yml` (checks and the packaged DMG on every PR and `main` push) and a `macos` job in `release.yml`, so every release ships `ARIA-<version>-macos-arm64.dmg` and `.zip`. Ad-hoc signed until the Developer ID secrets exist; no in-app updater |
 

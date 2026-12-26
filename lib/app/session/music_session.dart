@@ -35,7 +35,9 @@ class MusicSession {
         source: localFiles ??
             (Features.current.has(Feature.localFolders)
                 ? FolderLocalLibrary()
-                : const MethodChannelLocalLibrary()),
+                : Features.current.has(Feature.filesAppLibrary)
+                    ? FilesAppLocalLibrary()
+                    : const MethodChannelLocalLibrary()),
         onTracks: catalog.register);
     _setUpProviders(streamProviders);
     homeChips = HomeChipViewModel(repository,
