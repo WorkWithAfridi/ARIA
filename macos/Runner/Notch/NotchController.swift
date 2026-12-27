@@ -244,20 +244,23 @@ final class NotchController {
 
   #if DEBUG
     /// `ARIA_NOTCH_SNAPSHOT=<folder>` writes compact, peek and expanded PNGs
-    /// of the panel's own content once it shows (debug builds only). Agents
-    /// lack Screen Recording permission; this needs none.
+    /// of the panel's own content once it shows (debug builds only), on a
+    /// transparent background. `ARIA_NOTCH_SNAPSHOT_AFTER=<seconds>` waits
+    /// that long first, for a song already under way. Agents lack Screen
+    /// Recording permission; this needs none.
     private var snapshotted = false
 
     private func snapshotIfAsked() {
       guard !snapshotted, let folder = ProcessInfo.processInfo.environment["ARIA_NOTCH_SNAPSHOT"]
       else { return }
       snapshotted = true
+      let after = Double(ProcessInfo.processInfo.environment["ARIA_NOTCH_SNAPSHOT_AFTER"] ?? "") ?? 0
       let steps: [(Double, NotchModel.Mode?, String?)] = [
         (1.0, nil, "compact"), (1.2, .peek, nil), (2.0, nil, "peek"),
         (2.2, .expanded, nil), (3.2, nil, "expanded"), (3.4, .compact, nil),
       ]
       for (delay, mode, name) in steps {
-        DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
+        DispatchQueue.main.asyncAfter(deadline: .now() + after + delay) { [weak self] in
           guard let self = self else { return }
           if let mode = mode { self.model.mode = mode }
           if let name = name {
@@ -274,9 +277,9 @@ final class NotchController {
       guard #available(macOS 13.0, *), let size = panel?.frame.size else { return }
       let renderer = ImageRenderer(
         content: NotchRootView(model: model)
-          .frame(width: size.width, height: size.height)
-          .background(Color.white))
+          .frame(width: size.width, height: size.height))
       renderer.scale = 2
+      renderer.isOpaque = false
       guard let image = renderer.cgImage else { return }
       let rep = NSBitmapImageRep(cgImage: image)
       try? rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: path))
