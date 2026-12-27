@@ -12,10 +12,11 @@ log), [PLATFORM_FEATURES.md](PLATFORM_FEATURES.md),
 [design/MOTION_SYSTEM.md](design/MOTION_SYSTEM.md) and
 [PLAYER_QUEUE.md](PLAYER_QUEUE.md).
 
-Status: **Implemented, runtime verified (rendering) on a notched MacBook
-Pro**, behind `Feature.notchPlayer` at `preview` on macOS. Click, hover,
-seek and volume drags and VoiceOver still need a check by hand (§9). See
-"As built" below for where the build differs from the plan.
+Status: **Released.** `Feature.notchPlayer` is `stable` on macOS since
+2026-12-27, promoted at the owner's request after they used it on a
+notched MacBook Pro in a profile build. Release builds have it. VoiceOver
+and idle CPU have not been checked yet (§9). See "As built" below for where
+the build differs from the plan.
 
 ## As built (2026-12-27)
 
@@ -245,7 +246,8 @@ plain black; the glow is a later polish step.
 
 ### NI-D5. Feature flag and settings
 
-`Feature.notchPlayer`, `preview` on `TargetPlatform.macOS` only. Gaps in
+`Feature.notchPlayer` on `TargetPlatform.macOS` only: planned to start at
+`preview`, `stable` since 2026-12-27. Gaps in
 `featureGaps`: Android and iOS ("no menu bar notch; the system shows Now
 Playing"), Windows ("no notch; the media flyout covers it, a top-centre
 flyout could follow"). Dart sends `notch` (`{enabled, anyScreen}`) to the
@@ -331,8 +333,9 @@ decision D16 in `docs/design/DESIGN_DECISIONS.md`.
 | **NI5 Optional** | Artwork glow in Expanded, show in full screen setting, hover-to-open setting, a Windows top-centre flyout using the same contract | Decided per item |
 
 Each phase is one or a few focused commits (`feat(macos): …`,
-`ui(macos): …`). The flag goes `stable` only after NI4 passes on a notched
-MacBook.
+`ui(macos): …`). The plan was to make the flag `stable` once NI4 passed
+on a notched MacBook; the owner promoted it on 2026-12-27 after using it,
+with the VoiceOver and idle CPU checks still open.
 
 ## 9. Verification
 

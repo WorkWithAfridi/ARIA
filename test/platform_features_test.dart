@@ -98,6 +98,7 @@ const _shipped = <TargetPlatform, Set<Feature>>{
     Feature.desktopCompact,
     Feature.nativeTitleBar,
     Feature.commandKeyShortcuts,
+    Feature.notchPlayer,
     Feature.spotifyImport,
     Feature.localLibrary,
     Feature.localFolders,
@@ -210,10 +211,7 @@ void main() {
   // Ports that are built and wait for a device check (docs/PLATFORM_FEATURES.md,
   // "Keeping the platforms in sync"). Promote them to stable and remove them
   // here once checked on a Mac or an iPhone.
-  const awaitingDeviceCheck = <TargetPlatform, Set<Feature>>{
-    // docs/MACOS_NOTCH.md: needs a check on a notched MacBook.
-    TargetPlatform.macOS: {Feature.notchPlayer},
-  };
+  const awaitingDeviceCheck = <TargetPlatform, Set<Feature>>{};
 
   test('only listed ports wait in preview', () {
     for (final platform in TargetPlatform.values) {
