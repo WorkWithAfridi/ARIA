@@ -418,8 +418,9 @@ const _featureTable = <Feature, Map<TargetPlatform, FeatureStage>>{
     TargetPlatform.macOS: FeatureStage.stable,
   },
   Feature.notchPlayer: {
-    // docs/MACOS_NOTCH.md: preview until checked on a notched MacBook.
-    TargetPlatform.macOS: FeatureStage.preview,
+    // docs/MACOS_NOTCH.md: used on a notched MacBook Pro and promoted on
+    // 2026-12-27 at the owner's request.
+    TargetPlatform.macOS: FeatureStage.stable,
   },
   // Audio rollout (docs/AUDIO.md).
   Feature.dspEngine: {
