@@ -133,6 +133,7 @@ The web gets only `webmAudio`.
 | `desktopCompact` | — | — | — | stable | stable | — | Desktop only. |
 | `nativeTitleBar` | — | — | — | — | stable | — | macOS only. |
 | `commandKeyShortcuts` | — | — | — | — | stable | — | macOS only; Windows keeps Ctrl. |
+| `notchPlayer` | — | — | — | — | preview | — | The MacBook notch. Android and iOS show Now Playing in the system; Windows has the media flyout (a top-centre flyout could reuse the contract, docs/MACOS_NOTCH.md). |
 | `dspEngine` | stable | stable | — | — | — | — | ARIA DSP in Android's Media3 sink. libmpv platforms use AfChain. |
 | `parametricEq` | stable | stable | stable | stable | stable | — |  |
 | `desktopDsp` | — | — | — | stable | — | — | Needs libmpv's fuller FFmpeg filters; the stock macOS and iOS builds have only `equalizer` (docs/AUDIO.md A3). |

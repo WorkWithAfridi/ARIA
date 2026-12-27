@@ -32,6 +32,13 @@ class DesktopController extends ChangeNotifier {
   /// Closing the window keeps the music playing from the tray.
   bool closeToTray = true;
 
+  /// The notch player shows on a MacBook notch (Feature.notchPlayer).
+  bool notchPlayer = true;
+
+  /// The notch player also shows on screens without a notch, drawn as a
+  /// notch at the top centre of the main screen.
+  bool notchAnyScreen = false;
+
   /// The saved output device id; `auto` follows the system default.
   String audioDevice = 'auto';
 
@@ -86,6 +93,8 @@ class DesktopController extends ChangeNotifier {
           volume = ((map['volume'] as num?)?.toDouble() ?? volume).clamp(0, 1);
           muted = map['muted'] as bool? ?? false;
           closeToTray = map['closeToTray'] as bool? ?? true;
+          notchPlayer = map['notchPlayer'] as bool? ?? true;
+          notchAnyScreen = map['notchAnyScreen'] as bool? ?? false;
           audioDevice = map['audioDevice'] as String? ?? 'auto';
           exclusiveAudio = map['exclusiveAudio'] as bool? ?? false;
         }
@@ -116,6 +125,8 @@ class DesktopController extends ChangeNotifier {
         'volume': volume,
         'muted': muted,
         'closeToTray': closeToTray,
+        'notchPlayer': notchPlayer,
+        'notchAnyScreen': notchAnyScreen,
         'audioDevice': audioDevice,
         'exclusiveAudio': exclusiveAudio,
       }));
@@ -175,6 +186,18 @@ class DesktopController extends ChangeNotifier {
   void setCloseToTray(bool value) {
     if (closeToTray == value) return;
     closeToTray = value;
+    _changed();
+  }
+
+  void setNotchPlayer(bool value) {
+    if (notchPlayer == value) return;
+    notchPlayer = value;
+    _changed();
+  }
+
+  void setNotchAnyScreen(bool value) {
+    if (notchAnyScreen == value) return;
+    notchAnyScreen = value;
     _changed();
   }
 

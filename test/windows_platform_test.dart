@@ -81,6 +81,46 @@ void main() {
       s.dispose();
     });
 
+    test('the notch player gets shuffle, repeat, like and volume', () async {
+      Features.debugUse(Features.only({
+        Feature.systemMediaControls,
+        Feature.notchPlayer,
+      }));
+      final s = MusicSession(persist: false);
+      final platform = DesktopPlatform();
+      final integration = WindowsIntegration(s, platform)..start();
+      await Future<void>.delayed(Duration.zero);
+      final notch = calls.where((c) => c.method == 'notch').single;
+      expect(notch.arguments, {'enabled': true, 'anyScreen': false});
+      Map<Object?, Object?> last() =>
+          calls.where((c) => c.method == 'media').last.arguments as Map;
+      expect(last()['songId'], s.current.id);
+      expect(last()['repeat'], s.repeatMode.name);
+
+      s.setShuffle(!s.shuffle);
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      expect(last()['shuffle'], s.shuffle);
+
+      s.like(s.current);
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      expect(last()['liked'], s.liked);
+
+      await fromNative('volume', 0.4);
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      expect(desktopController.volume, closeTo(0.4, 1e-9));
+      expect(last()['volume'], closeTo(0.4, 1e-9));
+
+      desktopController.setNotchAnyScreen(true);
+      await Future<void>.delayed(Duration.zero);
+      expect(calls.where((c) => c.method == 'notch').last.arguments,
+          {'enabled': true, 'anyScreen': true});
+      desktopController
+        ..setNotchAnyScreen(false)
+        ..setVolume(1);
+      await integration.dispose();
+      s.dispose();
+    });
+
     test('media keys and the tray drive playback', () async {
       final s = MusicSession(persist: false);
       final platform = DesktopPlatform();
