@@ -43,8 +43,11 @@ Differences from the plan below:
   `NotchController.swift`.
 - Debug builds take `ARIA_FAKE_NOTCH=1` (draw a notch on any screen) and
   `ARIA_NOTCH_SNAPSHOT=<folder>` (render compact, peek and expanded PNGs
-  offscreen with `ImageRenderer`; window captures go stale while the
-  display sleeps, and agents lack Screen Recording permission).
+  offscreen with `ImageRenderer`, on a transparent background; window
+  captures go stale while the display sleeps, and agents lack Screen
+  Recording permission). `ARIA_NOTCH_SNAPSHOT_AFTER=<seconds>` waits that
+  long first, so a song can be under way (the marketing renders in
+  `docs/screenshots/macos/notch-*.png`).
 
 Contents: 1 What exists today · 2 Research · 3 Product design ·
 4 Architecture decisions · 5 Data contract · 6 Visual spec · 7 Risks ·
