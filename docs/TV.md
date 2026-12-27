@@ -293,7 +293,7 @@ All new TV widgets live in `lib/presentation/tv/` and are gated by
 | `TvRegion` | A `FocusTraversalGroup` that remembers its last focused child. Re-entering the region restores that child, not the geometrically nearest one. Used for the rail, each shelf, the player transport and panels. |
 | `TvShelf` | A horizontal lazy list that owns left and right. It moves by index, scrolls the controller to build the next card, then focuses it, so edge cards are always reachable. Up and down leave the shelf and land on the neighbouring shelf's card nearest the same x. |
 | `TvGrid` | The same rules for grids (Library, artist picker in onboarding). |
-| `TvTraversalPolicy` | Row-major: up/down go between regions, left/right stay inside a region until its edge, then move to the region beside it (content → rail). |
+| `TvTraversalPolicy` | Row-major: up/down go between regions, left/right stay inside a region until its edge, then move to the region beside it (content → rail). Entering a region without a remembered child picks the element in the same column; an element wider (or taller) than half the region, like a search field, enters at its start edge, so Down from the field lands on the first card. |
 | `TvFocusDebug` | Debug overlay (debug builds only) showing the focused node and region. Essential on a real TV. |
 
 Rules:
@@ -363,7 +363,7 @@ now-playing chip sits top-right in content and opens the player.
 | Now Playing | Full screen. Art on the left. Title, artist, scrubber and the transport `TvRegion` on the right (initial focus: play). Down moves to tabs: Lyrics, Up next, Related, the same tabs as the desktop player. Lyrics are large and synced. Left/right in lyrics timing mode nudges ±0.1 s (docs/LYRICS.md). |
 | Explore | One card centred. Up/down change cards, left dislikes, right likes, select plays the full song. Preview playback is unchanged (`nativePreview`). |
 | Settings | A two-pane list: categories left, items right. Switches toggle on select; sliders and EQ bands step with left/right; choices open a panel. Text fields (Sources server URL) use the IME. |
-| Onboarding | Two steps as `TvGrid`s; "Trending worldwide" works unchanged. |
+| Onboarding | Two steps as `TvGrid`s; "Trending worldwide" works unchanged. The taste step has a `TvSearchField` under the title: from two characters, artists show as a shelf and songs as rows, and select picks or unpicks them (the phone's `searchSongs` / `toggleArtist` / `selectSong`). |
 | Dialogs | `showAdaptiveModal` gains a `tvPanel` shape: a right-side panel, focus trapped inside, Back closes it and focus returns to the opener. |
 
 **Idle.** While playing with no input for 5 minutes, the player dims chrome
@@ -375,9 +375,17 @@ artwork, title and artist, drifting once a minute so nothing burns in.
 
 ### 5.7 Search input
 
-- The field is a `TvFocusable` that shows the query as text. Select opens
-  the system IME (Gboard for TV) on a hidden `TextField` and moves focus
-  back to the field when the IME closes. This works around flutter#147772.
+- The field is `TvSearchField` (`tv_search.dart`, shared by Search and the
+  onboarding taste step): a `TvFocusable` that shows the query as text.
+  Select opens the system IME (Gboard for TV) on a hidden `TextField` and
+  moves focus back to the field when the IME closes. This works around
+  flutter#147772.
+- The IME counts as closed only after it has reported its space
+  (`viewInsets.bottom > 0`) and then gone back to 0. The first metrics
+  after `TextInput.show` arrive before the keyboard animates in, so
+  closing on any zero inset hid Gboard TV at once (the keyboard flashed
+  and typing was impossible). Up, Down or Back reaching the hidden field
+  also closes it, because an open IME takes those keys itself.
 - Voice: the remote's mic or Search key and a mic button call
   `RecognizerIntent.ACTION_RECOGNIZE_SPEECH` through a new `aria/tv`
   method channel (every Android build), and the text goes into the query.
@@ -673,6 +681,35 @@ Record each device check with date, device, Android version, APK
 - `tvInterface` and `tvInput` are `stable` (2026-12-26) ahead of the
   device matrix (§8); if a TV check fails, fix forward or set the flag
   back to `preview`.
+
+### Emulator: TV keyboard and onboarding search (2026-12-27)
+
+**Fixed**
+- The keyboard opened and vanished at once on Search, so nothing could be
+  typed. Cause: the field closed the IME on the first zero
+  `viewInsets.bottom`, which arrives before Gboard TV animates in (the
+  log showed `HIDE_SOFT_INPUT` from the app). Now it closes only after the
+  inset was seen (§5.7).
+- The onboarding taste step had no search. It now has `TvSearchField`
+  with artist and song results (§5.6).
+- Down from a full-width element landed on the card under its centre
+  rather than the first card (§5.3). Focused song rows in the onboarding
+  results no longer grow past the scroll view's clip.
+
+**Checked** on the Google TV emulator (`system-images;android-36;google-tv;arm64-v8a`,
+AVD `tv_1080p`, Gboard TV), TV debug build:
+- Search: select opens Gboard TV and it stays (`mInputShown=true`);
+  typing with the D-pad on the keyboard and with `adb shell input text`
+  updates suggestions live; Back closes the keyboard and focus stays on
+  the field; Enter submits and shows the result shelves.
+- Onboarding: select on the field, type "daft punk", Enter: an artists
+  shelf and song rows; select picks an artist ("Picked") and a song (the
+  heart, "Picked · artist"), and the count in the header goes up. Down
+  from the field focuses the first artist.
+- `test/tv_shell_test.dart` (22, including the keyboard staying open and
+  the onboarding search), `tv_focus_test` (8, including the wide-element
+  entry), `onboarding_test`, the platform guard and features tests: pass.
+  `flutter analyze`: clean.
 
 ## Sources
 

@@ -1,9 +1,9 @@
 part of '../app.dart';
 
-/// Keeps the Windows shell in step with the session: the media flyout and
-/// media keys, the tray, and the title bar. Updates are sent when the song,
-/// the play state, the transport or a seek changes, never on every position
-/// tick.
+/// Keeps the desktop shell in step with the session: the media flyout and
+/// media keys, the tray, the title bar and the macOS notch player. Updates
+/// are sent when the song, the play state, the transport, shuffle, repeat,
+/// the like, the volume or a seek changes, never on every position tick.
 class WindowsIntegration {
   WindowsIntegration(this._s, this._platform);
   final MusicSession _s;
@@ -13,9 +13,13 @@ class WindowsIntegration {
   int _lastPosition = 0;
   DateTime _lastAt = DateTime.now();
   bool _started = false;
+  bool? _lastLiked;
+  double? _lastVolume;
+  (bool, bool)? _lastNotch;
 
   bool get _media => Features.current.has(Feature.systemMediaControls);
   bool get _tray => Features.current.has(Feature.trayPlayback);
+  bool get _notch => Features.current.has(Feature.notchPlayer);
 
   void start() {
     if (_started) return;
@@ -26,7 +30,10 @@ class WindowsIntegration {
         _s.playback.stream.listen(_onPlayback),
         _platform.buttons.listen(_onButton),
         _platform.seeks.listen((position) => _s.seek(position.inSeconds)),
+        _s.library.stream.listen((_) => _onLibrary()),
+        _platform.volumes.listen(desktopController.setVolume),
       ]);
+      desktopController.addListener(_onDesktop);
       if (engine is MpvAudioEngine) {
         engine.onTransport = (_, __) => _push();
       }
@@ -41,6 +48,31 @@ class WindowsIntegration {
       desktop.addListener(_syncTray);
       _syncTray();
     }
+    if (_notch) {
+      desktopController.addListener(_syncNotch);
+      _syncNotch();
+    }
+  }
+
+  /// The notch player follows its two Desktop settings.
+  void _syncNotch() {
+    final desktop = desktopController;
+    final next = (desktop.notchPlayer, desktop.notchAnyScreen);
+    if (next == _lastNotch) return;
+    _lastNotch = next;
+    unawaited(_platform.notch(enabled: next.$1, anyScreen: next.$2));
+  }
+
+  /// A like or unlike of the playing song.
+  void _onLibrary() {
+    if (_s.liked == _lastLiked) return;
+    _push();
+  }
+
+  /// A volume change from the app, a menu or the notch slider.
+  void _onDesktop() {
+    if (desktopController.effectiveVolume == _lastVolume) return;
+    _push();
   }
 
   void _syncTray() => unawaited(_platform.tray(
@@ -61,6 +93,8 @@ class WindowsIntegration {
       state.busy,
       state.queue.length,
       state.autoplay,
+      state.shuffle,
+      state.repeatMode,
     );
     if (key == _lastKey && !jumped) return;
     _lastKey = key;
@@ -77,6 +111,10 @@ class WindowsIntegration {
         : state.queue.length > 1 || state.autoplay;
     final canPrevious =
         engine is MpvAudioEngine ? engine.canPrevious : state.queue.isNotEmpty;
+    final liked = has && _s.liked;
+    final volume = desktopController.effectiveVolume;
+    _lastLiked = liked;
+    _lastVolume = volume;
     unawaited(_platform.media({
       'hasTrack': has,
       'title': song.title,
@@ -88,6 +126,12 @@ class WindowsIntegration {
       'canPrevious': canPrevious,
       'positionMs': state.positionMilliseconds,
       'durationMs': max(state.duration, song.duration) * 1000,
+      // The notch player (docs/MACOS_NOTCH.md); other hosts ignore them.
+      'songId': song.id,
+      'shuffle': state.shuffle,
+      'repeat': state.repeatMode.name,
+      'liked': liked,
+      'volume': volume,
     }));
   }
 
@@ -118,6 +162,8 @@ class WindowsIntegration {
 
   Future<void> dispose() async {
     desktopController.removeListener(_syncTray);
+    desktopController.removeListener(_syncNotch);
+    desktopController.removeListener(_onDesktop);
     for (final subscription in _subscriptions) {
       await subscription.cancel();
     }

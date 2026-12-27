@@ -7,7 +7,7 @@ You are the Flutter UI specialist for ARIA. Follow the root `AGENTS.md`.
 
 ## Focus
 
-- Read `docs/design/DESIGN_SYSTEM.md` first and follow it: ARIA Studio (monochrome shell, artwork-led player and headers), theme tokens only, ink filled / tonal buttons (no `OutlinedButton`), shared rows and sections. Check `docs/design/COMPONENT_CATALOG.md` before adding a widget.
+- Read `docs/design/DESIGN_SYSTEM.md` first and follow it: ZORA Studio (monochrome shell, artwork-led player and headers), theme tokens only, ink filled / tonal buttons (no `OutlinedButton`), shared rows and sections. Check `docs/design/COMPONENT_CATALOG.md` before adding a widget.
 - Reuse shared layout, artwork, navigation, and motion components from `lib/presentation/widgets/` and `lib/core/`.
 - Preserve the Studio visual language (Obsidian/Ivory roles, Manrope + Inter, `StudioMotion`), theme support, compact layouts, and large-text/reduced-motion behavior.
 - Keep screens declarative and move asynchronous/provider logic into existing view models, repositories, or app services.

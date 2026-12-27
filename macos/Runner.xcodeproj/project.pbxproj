@@ -26,6 +26,11 @@
 		33CC10F12044A3C60003C045 /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 33CC10F02044A3C60003C045 /* AppDelegate.swift */; };
 		33CC10F32044A3C60003C045 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 33CC10F22044A3C60003C045 /* Assets.xcassets */; };
 		33CC10F62044A3C60003C045 /* MainMenu.xib in Resources */ = {isa = PBXBuildFile; fileRef = 33CC10F42044A3C60003C045 /* MainMenu.xib */; };
+		5A11C0DE00000000000000B1 /* StudioStyle.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A11C0DE00000000000000B0 /* StudioStyle.swift */; };
+		5A11C0DE00000000000000B3 /* NotchGeometry.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A11C0DE00000000000000B2 /* NotchGeometry.swift */; };
+		5A11C0DE00000000000000B5 /* NotchModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A11C0DE00000000000000B4 /* NotchModel.swift */; };
+		5A11C0DE00000000000000B7 /* NotchView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A11C0DE00000000000000B6 /* NotchView.swift */; };
+		5A11C0DE00000000000000B9 /* NotchController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A11C0DE00000000000000B8 /* NotchController.swift */; };
 		5A11C0DE0000000000000002 /* AriaHost.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A11C0DE0000000000000001 /* AriaHost.swift */; };
 		5A11C0DE0000000000000004 /* NowPlayingController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A11C0DE0000000000000003 /* NowPlayingController.swift */; };
 		5A11C0DE0000000000000006 /* PoTokenWebView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A11C0DE0000000000000005 /* PoTokenWebView.swift */; };
@@ -78,6 +83,11 @@
 		33CC10F22044A3C60003C045 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; name = Assets.xcassets; path = Runner/Assets.xcassets; sourceTree = "<group>"; };
 		33CC10F52044A3C60003C045 /* Base */ = {isa = PBXFileReference; lastKnownFileType = file.xib; name = Base; path = Base.lproj/MainMenu.xib; sourceTree = "<group>"; };
 		33CC10F72044A3C60003C045 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; name = Info.plist; path = Runner/Info.plist; sourceTree = "<group>"; };
+		5A11C0DE00000000000000B0 /* StudioStyle.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StudioStyle.swift; sourceTree = "<group>"; };
+		5A11C0DE00000000000000B2 /* NotchGeometry.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotchGeometry.swift; sourceTree = "<group>"; };
+		5A11C0DE00000000000000B4 /* NotchModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotchModel.swift; sourceTree = "<group>"; };
+		5A11C0DE00000000000000B6 /* NotchView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotchView.swift; sourceTree = "<group>"; };
+		5A11C0DE00000000000000B8 /* NotchController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotchController.swift; sourceTree = "<group>"; };
 		5A11C0DE0000000000000001 /* AriaHost.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AriaHost.swift; sourceTree = "<group>"; };
 		5A11C0DE0000000000000003 /* NowPlayingController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NowPlayingController.swift; sourceTree = "<group>"; };
 		5A11C0DE0000000000000005 /* PoTokenWebView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PoTokenWebView.swift; sourceTree = "<group>"; };
@@ -121,6 +131,18 @@
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
+		5A11C0DE00000000000000A0 /* Notch */ = {
+			isa = PBXGroup;
+			children = (
+				5A11C0DE00000000000000B0 /* StudioStyle.swift */,
+				5A11C0DE00000000000000B2 /* NotchGeometry.swift */,
+				5A11C0DE00000000000000B4 /* NotchModel.swift */,
+				5A11C0DE00000000000000B6 /* NotchView.swift */,
+				5A11C0DE00000000000000B8 /* NotchController.swift */,
+			);
+			path = Notch;
+			sourceTree = "<group>";
+		};
 		331C80D6294CF71000263BE5 /* RunnerTests */ = {
 			isa = PBXGroup;
 			children = (
@@ -192,6 +214,7 @@
 				5A11C0DE0000000000000005 /* PoTokenWebView.swift */,
 				5A11C0DE0000000000000003 /* NowPlayingController.swift */,
 				5A11C0DE0000000000000001 /* AriaHost.swift */,
+				5A11C0DE00000000000000A0 /* Notch */,
 				5A11C0DE0000000000000007 /* AriaMenu.swift */,
 				33E51913231747F40026EE4D /* DebugProfile.entitlements */,
 				33E51914231749380026EE4D /* Release.entitlements */,
@@ -464,6 +487,11 @@
 				5A11C0DE0000000000000006 /* PoTokenWebView.swift in Sources */,
 				5A11C0DE0000000000000004 /* NowPlayingController.swift in Sources */,
 				5A11C0DE0000000000000002 /* AriaHost.swift in Sources */,
+				5A11C0DE00000000000000B1 /* StudioStyle.swift in Sources */,
+				5A11C0DE00000000000000B3 /* NotchGeometry.swift in Sources */,
+				5A11C0DE00000000000000B5 /* NotchModel.swift in Sources */,
+				5A11C0DE00000000000000B7 /* NotchView.swift in Sources */,
+				5A11C0DE00000000000000B9 /* NotchController.swift in Sources */,
 				5A11C0DE0000000000000008 /* AriaMenu.swift in Sources */,
 				335BBD1B22A9A15E00E9071D /* GeneratedPluginRegistrant.swift in Sources */,
 			);

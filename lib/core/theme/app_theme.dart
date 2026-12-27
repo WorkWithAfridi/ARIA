@@ -1,6 +1,6 @@
 part of '../../app/app.dart';
 
-/// The ARIA Studio theme (docs/design/DESIGN_SYSTEM.md).
+/// The ZORA Studio theme (docs/design/DESIGN_SYSTEM.md).
 ///
 /// The palette is monochrome and never follows the artwork: [seedColor] only
 /// sets [StudioColors.ambient], which the player and collection headers use

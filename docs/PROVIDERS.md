@@ -236,7 +236,7 @@ NewPipeExtractor is Java, so it lives next to InnerTubeX in the JVM and Android 
 
 ### 4.6 Settings and player UI
 
-These follow ARIA Studio (`docs/design/DESIGN_SYSTEM.md`).
+These follow ZORA Studio (`docs/design/DESIGN_SYSTEM.md`).
 
 - **Settings → Playback → Sources:**
   - A reorderable list of providers: switch, label, one-line status ("Working", "Paused

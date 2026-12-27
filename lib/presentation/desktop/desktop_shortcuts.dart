@@ -137,6 +137,9 @@ class _DesktopShortcutsState extends State<DesktopShortcuts> {
       'player': _togglePlayer,
       'queue': () => desktop.togglePanel(DesktopPanel.queue),
       'lyrics': () => desktop.togglePanel(DesktopPanel.lyrics),
+      // The notch player opens these; they never close the panel.
+      'showQueue': () => desktop.selectPanel(DesktopPanel.queue),
+      'showLyrics': () => desktop.selectPanel(DesktopPanel.lyrics),
       // docs/LYRICS.md: shift the playing song's lyrics by 0.1 s.
       'lyricsEarlier': () => _nudgeLyrics(-100),
       'lyricsLater': () => _nudgeLyrics(100),
@@ -407,6 +410,25 @@ class DesktopSettingsSection extends StatelessWidget {
                         'Closing the window hides ARIA in the tray. Quit from the tray menu.'),
                     value: desktop.closeToTray,
                     onChanged: desktop.setCloseToTray),
+              if (Features.current.has(Feature.notchPlayer)) ...[
+                _SettingSwitch(
+                    secondary: const PhosphorAssetIcon(name: 'music-notes'),
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Player in the notch'),
+                    subtitle: const Text(
+                        'Show the playing song around the MacBook notch. Click it for controls.'),
+                    value: desktop.notchPlayer,
+                    onChanged: desktop.setNotchPlayer),
+                if (desktop.notchPlayer)
+                  _SettingSwitch(
+                      secondary: const PhosphorAssetIcon(name: 'corners-out'),
+                      contentPadding: EdgeInsets.zero,
+                      title: const Text('Show on screens without a notch'),
+                      subtitle: const Text(
+                          'Draw the notch player at the top of the main screen.'),
+                      value: desktop.notchAnyScreen,
+                      onChanged: desktop.setNotchAnyScreen),
+              ],
               if (desktop.devices.isNotEmpty)
                 ListTile(
                     leading: const PhosphorAssetIcon(name: 'headphones'),

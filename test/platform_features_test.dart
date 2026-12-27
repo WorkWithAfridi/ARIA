@@ -98,6 +98,7 @@ const _shipped = <TargetPlatform, Set<Feature>>{
     Feature.desktopCompact,
     Feature.nativeTitleBar,
     Feature.commandKeyShortcuts,
+    Feature.notchPlayer,
     Feature.spotifyImport,
     Feature.localLibrary,
     Feature.localFolders,
