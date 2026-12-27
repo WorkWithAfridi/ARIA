@@ -14,58 +14,22 @@ class TvSearchPage extends StatefulWidget {
   State<TvSearchPage> createState() => _TvSearchPageState();
 }
 
-class _TvSearchPageState extends State<TvSearchPage>
-    with WidgetsBindingObserver {
+class _TvSearchPageState extends State<TvSearchPage> {
   MusicSession get s => widget.s;
   late final _text = TextEditingController(text: s.search.state.query);
-  // Out of traversal: only select on the field tile reaches it.
-  final _input = FocusNode(debugLabel: 'tv-search-input', skipTraversal: true);
   final _field = FocusNode(debugLabel: 'tv-search-field');
-  bool _keyboard = false;
 
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addObserver(this);
     TvSearchPage.focusRequests.addListener(_focusField);
-    _input.addListener(_inputFocus);
   }
 
   void _focusField() => _field.requestFocus();
 
-  void _inputFocus() {
-    if (!_input.hasFocus && _keyboard) setState(() => _keyboard = false);
-  }
-
-  /// Back on the remote closes the keyboard without a submit; the hidden
-  /// field would keep focus and swallow the arrows (flutter#147772), so
-  /// focus goes back to the field tile.
-  @override
-  void didChangeMetrics() {
-    final views = WidgetsBinding.instance.platformDispatcher.views;
-    if (views.isEmpty) return;
-    final open = views.first.viewInsets.bottom > 0;
-    if (!open && _keyboard && _input.hasFocus) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted && _input.hasFocus) _closeKeyboard();
-      });
-    }
-  }
-
-  void _openKeyboard() {
-    setState(() => _keyboard = true);
-    _input.requestFocus();
-    unawaited(SystemChannels.textInput.invokeMethod<void>('TextInput.show'));
-  }
-
-  void _closeKeyboard() {
-    setState(() => _keyboard = false);
-    _field.requestFocus();
-  }
-
   void _submit(String value) {
     final query = value.trim();
-    _closeKeyboard();
+    _field.requestFocus();
     if (query.isEmpty) return;
     _text.text = query;
     unawaited(s.search.submit(query));
@@ -79,11 +43,7 @@ class _TvSearchPageState extends State<TvSearchPage>
 
   @override
   void dispose() {
-    WidgetsBinding.instance.removeObserver(this);
     TvSearchPage.focusRequests.removeListener(_focusField);
-    _input
-      ..removeListener(_inputFocus)
-      ..dispose();
     _field.dispose();
     _text.dispose();
     super.dispose();
@@ -95,7 +55,6 @@ class _TvSearchPageState extends State<TvSearchPage>
       aspects: const [SessionAspect.search, SessionAspect.preferences],
       builder: (context) {
         final state = s.search.state;
-        final studio = context.studio;
         return TvPage(
             title: 'Search',
             child: Column(
@@ -108,74 +67,15 @@ class _TvSearchPageState extends State<TvSearchPage>
                           debugLabel: 'search-field',
                           child: Row(children: [
                             Expanded(
-                                child: Stack(children: [
-                              // The hidden field the keyboard types into.
-                              Positioned(
-                                  left: 0,
-                                  top: 0,
-                                  width: 1,
-                                  height: 1,
-                                  child: Opacity(
-                                      opacity: 0,
-                                      child: ExcludeSemantics(
-                                          child: TextField(
-                                              key: const ValueKey(
-                                                  'tv-search-input'),
-                                              controller: _text,
-                                              focusNode: _input,
-                                              textInputAction:
-                                                  TextInputAction.search,
-                                              onChanged: s.search.query,
-                                              onSubmitted: _submit,
-                                              onTapOutside: (_) =>
-                                                  _closeKeyboard())))),
-                              TvFocusable(
-                                  key: const ValueKey('tv-search-field'),
-                                  focusNode: _field,
-                                  autofocus: true,
-                                  // Too wide to grow: the outline marks focus.
-                                  scale: 1,
-                                  radius: 28,
-                                  label: 'Search. Select to type.',
-                                  onSelect: _openKeyboard,
-                                  builder: (context, focused) => Container(
-                                      height: 56,
-                                      padding: const EdgeInsets.symmetric(
-                                          horizontal: Space.s20),
-                                      decoration: BoxDecoration(
-                                          color: studio.surfaceInteractive,
-                                          borderRadius:
-                                              BorderRadius.circular(28),
-                                          border: Border.all(
-                                              color: _keyboard
-                                                  ? studio.foreground
-                                                  : studio.border)),
-                                      child: Row(children: [
-                                        const PhosphorAssetIcon(
-                                            name: 'magnifying-glass',
-                                            size: 22,
-                                            fixed: true),
-                                        const SizedBox(width: Space.s12),
-                                        Expanded(
-                                            child: ListenableBuilder(
-                                                listenable: _text,
-                                                builder: (context, _) => Text(
-                                                    _text.text.isEmpty
-                                                        ? 'Songs, artists, albums'
-                                                        : _text.text,
-                                                    maxLines: 1,
-                                                    overflow:
-                                                        TextOverflow.ellipsis,
-                                                    style: TvType.body(context)
-                                                        .copyWith(
-                                                            color: _text.text
-                                                                    .isEmpty
-                                                                ? studio
-                                                                    .foregroundMuted
-                                                                : studio
-                                                                    .foreground)))),
-                                      ]))),
-                            ])),
+                                child: TvSearchField(
+                                    key: const ValueKey('tv-search-field'),
+                                    controller: _text,
+                                    focusNode: _field,
+                                    autofocus: true,
+                                    hint: 'Songs, artists, albums',
+                                    label: 'Search. Select to type.',
+                                    onChanged: s.search.query,
+                                    onSubmitted: _submit)),
                             const SizedBox(width: Space.s12),
                             TvButton(
                                 key: const ValueKey('tv-search-voice'),
@@ -338,4 +238,196 @@ class _TvSearchPageState extends State<TvSearchPage>
                           : () => showTvTrackActions(context, s, song));
                 }),
           ]));
+}
+
+/// A text field for the remote (docs/TV.md §5.7). The tile is what focus
+/// lands on; select opens the system keyboard on a hidden [TextField], and
+/// focus comes back to the tile when the keyboard closes. Typing straight
+/// into a focused field fights the D-pad (flutter#147772).
+///
+/// The keyboard counts as closed only after it has reported its space once:
+/// the first metrics after opening still say zero while the keyboard
+/// animates in, and closing on them hid it at once (Gboard on Google TV).
+/// Keyboards that never report space are closed by an arrow or Back that
+/// reaches the hidden field, since an open keyboard takes those itself.
+class TvSearchField extends StatefulWidget {
+  const TvSearchField({
+    super.key,
+    required this.controller,
+    required this.hint,
+    required this.onSubmitted,
+    this.label,
+    this.onChanged,
+    this.focusNode,
+    this.autofocus = false,
+  });
+
+  final TextEditingController controller;
+  final String hint;
+
+  /// For screen readers; defaults to the hint.
+  final String? label;
+  final ValueChanged<String>? onChanged;
+  final ValueChanged<String> onSubmitted;
+
+  /// The tile's node, for callers that move focus to it.
+  final FocusNode? focusNode;
+  final bool autofocus;
+
+  @override
+  State<TvSearchField> createState() => _TvSearchFieldState();
+}
+
+class _TvSearchFieldState extends State<TvSearchField>
+    with WidgetsBindingObserver {
+  // Out of traversal: only select on the tile reaches it.
+  late final _input = FocusNode(
+      debugLabel: 'tv-search-input',
+      skipTraversal: true,
+      onKeyEvent: _inputKey);
+  FocusNode? _ownTile;
+  FocusNode get _tile =>
+      widget.focusNode ??
+      (_ownTile ??= FocusNode(debugLabel: 'tv-search-tile'));
+
+  /// The keyboard was asked for and the hidden field holds focus.
+  bool _keyboard = false;
+
+  /// The keyboard has reported its space since it was asked for.
+  bool _shown = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _input.addListener(_inputFocus);
+  }
+
+  void _inputFocus() {
+    if (!_input.hasFocus && _keyboard) {
+      setState(() {
+        _keyboard = false;
+        _shown = false;
+      });
+    }
+  }
+
+  @override
+  void didChangeMetrics() {
+    if (!_keyboard) return;
+    final views = WidgetsBinding.instance.platformDispatcher.views;
+    if (views.isEmpty) return;
+    if (views.first.viewInsets.bottom > 0) {
+      _shown = true;
+    } else if (_shown && _input.hasFocus) {
+      // Back on the remote closed it without a submit.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _input.hasFocus) _close();
+      });
+    }
+  }
+
+  /// An open keyboard takes the D-pad and Back; one that reaches the hidden
+  /// field means the keyboard is gone, so focus returns to the tile.
+  KeyEventResult _inputKey(FocusNode node, KeyEvent event) {
+    if (event is! KeyDownEvent) return KeyEventResult.ignored;
+    final key = event.logicalKey;
+    if (key == LogicalKeyboardKey.arrowUp ||
+        key == LogicalKeyboardKey.arrowDown ||
+        key == LogicalKeyboardKey.goBack ||
+        key == LogicalKeyboardKey.escape) {
+      _close();
+      return KeyEventResult.handled;
+    }
+    return KeyEventResult.ignored;
+  }
+
+  void _open() {
+    setState(() {
+      _keyboard = true;
+      _shown = false;
+    });
+    _input.requestFocus();
+    unawaited(SystemChannels.textInput.invokeMethod<void>('TextInput.show'));
+  }
+
+  void _close() {
+    setState(() {
+      _keyboard = false;
+      _shown = false;
+    });
+    _tile.requestFocus();
+  }
+
+  void _submit(String value) {
+    _close();
+    widget.onSubmitted(value);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _input
+      ..removeListener(_inputFocus)
+      ..dispose();
+    _ownTile?.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final studio = context.studio;
+    final text = widget.controller;
+    return Stack(children: [
+      // The hidden field the keyboard types into.
+      Positioned(
+          left: 0,
+          top: 0,
+          width: 1,
+          height: 1,
+          child: Opacity(
+              opacity: 0,
+              child: ExcludeSemantics(
+                  child: TextField(
+                      key: const ValueKey('tv-search-input'),
+                      controller: text,
+                      focusNode: _input,
+                      textInputAction: TextInputAction.search,
+                      onChanged: widget.onChanged,
+                      onSubmitted: _submit,
+                      onTapOutside: (_) => _close())))),
+      TvFocusable(
+          focusNode: _tile,
+          autofocus: widget.autofocus,
+          // Too wide to grow: the outline marks focus.
+          scale: 1,
+          radius: 28,
+          label: widget.label ?? widget.hint,
+          onSelect: _open,
+          builder: (context, focused) => Container(
+              height: 56,
+              padding: const EdgeInsets.symmetric(horizontal: Space.s20),
+              decoration: BoxDecoration(
+                  color: studio.surfaceInteractive,
+                  borderRadius: BorderRadius.circular(28),
+                  border: Border.all(
+                      color: _keyboard ? studio.foreground : studio.border)),
+              child: Row(children: [
+                const PhosphorAssetIcon(
+                    name: 'magnifying-glass', size: 22, fixed: true),
+                const SizedBox(width: Space.s12),
+                Expanded(
+                    child: ListenableBuilder(
+                        listenable: text,
+                        builder: (context, _) => Text(
+                            text.text.isEmpty ? widget.hint : text.text,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TvType.body(context).copyWith(
+                                color: text.text.isEmpty
+                                    ? studio.foregroundMuted
+                                    : studio.foreground)))),
+              ]))),
+    ]);
+  }
 }
