@@ -7,7 +7,12 @@ repo root:
 
     python tool/social_posts.py
 
-Writes docs/assets/social/aria-0N-*.png. Needs Pillow.
+Writes docs/assets/social/aria-0N-*.png. Needs Pillow
+(`uv run --no-project --with pillow python tool/social_posts.py`).
+
+Sources: docs/screenshots/ios (posts 2-4), macos, tv (Google TV emulator,
+release TV build), android (Pixel emulator, release build) and the notch
+renders in docs/screenshots/macos/notch-*.png.
 """
 
 import sys
@@ -133,6 +138,27 @@ class Post:
         ImageDraw.Draw(mask).rounded_rectangle((0, 0, w - 1, h - 1), radius=px(radius), fill=255)
         self.image.paste(img, (px(x0), px(y0)), mask)
 
+    def overlay(self, img, x, y, width):
+        """Pastes an RGBA image [width] wide at (x, y), alpha kept."""
+        h = width * img.height / img.width
+        scaled = img.resize((px(width), px(h)), Image.LANCZOS)
+        self.image.paste(scaled, (px(x), px(y)), scaled)
+        return h
+
+    def tv(self, shot, x, y, width, stand=True):
+        """A flat-panel TV: thin bezel, 16:9 picture, a small foot."""
+        height = width * 9 / 16
+        self.place(shot, (x, y, x + width, y + height), radius=width * .008,
+                   frame=width * .012)
+        if stand:
+            cx, foot = x + width / 2, y + height + width * .012
+            self.pen.rounded_rectangle((px(cx - width * .03), px(foot), px(cx + width * .03),
+                                        px(foot + width * .035)), radius=0, fill=BEZEL)
+            self.pen.rounded_rectangle((px(cx - width * .16), px(foot + width * .035),
+                                        px(cx + width * .16), px(foot + width * .045)),
+                                       radius=px(width * .005), fill=BEZEL, outline=LINE, width=px(1))
+        return height
+
     def phone(self, shot, x, y, width):
         height = width * 2000 / 920 * (1850 / 2000)
         self.place(shot, (x, y, x + width, y + height), radius=width * .1, frame=width * .028)
@@ -168,6 +194,23 @@ def ios(name):
 
 def desktop(platform, name):
     return gray(Image.open(SHOTS / platform / f"{name}.png"))
+
+
+def android(name):
+    """An Android phone screenshot without the status bar, in grayscale."""
+    img = Image.open(SHOTS / "android" / f"{name}.png").convert("RGB")
+    w, h = img.size
+    top = round(h * .05)
+    return gray(img.crop((0, top, w, h)))
+
+
+def notch(name):
+    """A notch render (transparent PNG from ARIA_NOTCH_SNAPSHOT) in grayscale,
+    alpha kept."""
+    img = Image.open(SHOTS / "macos" / f"notch-{name}.png").convert("RGBA")
+    out = gray(img)
+    out.putalpha(img.split()[-1])
+    return out
 
 
 # Posts ----------------------------------------------------------------------
@@ -240,8 +283,73 @@ def everywhere():
     p.save("aria-04-everywhere.png")
 
 
+def television():
+    p = Post()
+    p.lockup(80, 108)
+    p.label((W - 80, 104), "ANDROID TV", align="right")
+    p.text((80, 236), "Now on your TV.", manrope(74, 700))
+    p.text((80, 322), "Built for the remote.", manrope(74, 700), FAINT)
+    p.text((80, 384), "Google TV and Android TV, one TV APK. Every screen moves with the D-pad.",
+           inter(22), MUTED)
+    p.rings(W / 2, 720, (420, 520, 630), start=26, step=6)
+    p.tv(desktop("tv", "home"), 90, 450, W - 180, stand=False)
+    small, gap = 290, 28
+    x = (W - 3 * small - 2 * gap) / 2
+    for name, caption in (("onboarding", "Pick what you love"), ("player", "Synced lyrics"),
+                          ("explore", "Swipe with arrows")):
+        p.tv(desktop("tv", name), x, 990, small, stand=False)
+        p.text((x + small / 2, 990 + small * 9 / 16 + 38), caption, inter(18, 500), MUTED,
+               align="center")
+        x += small + gap
+    p.text((80, 1290), "Free and open source.", manrope(30, 700))
+    p.text((W - 80, 1290), "github.com/WorkWithAfridi/ARIA", inter(20, 500), MUTED, align="right")
+    p.save("aria-05-tv.png")
+
+
+def in_the_notch():
+    p = Post()
+    p.lockup(80, 108)
+    p.label((W - 80, 104), "MACOS", align="right")
+    p.text((80, 236), "Lives in", manrope(74, 700))
+    p.text((80, 322), "your notch.", manrope(74, 700), FAINT)
+    p.text((80, 384), "A player in the MacBook notch. Native, and it stays out of the way.",
+           inter(22), MUTED)
+    # The screen: ARIA's window, dimmed, under the notch.
+    x0, y0, x1, y1 = 40, 470, W - 40, 1070
+    p.place(desktop("macos", "home"), (x0, y0, x1, y1), radius=22, frame=10)
+    p.pen.rectangle((px(x0), px(y0), px(x1), px(y1)), fill=INK + (185,))
+    p.pen.rectangle((px(x0), px(y0), px(x1), px(y0 + 26)), fill=INK + (220,))
+    p.overlay(notch("expanded"), (W - 860) / 2, y0, 860)
+    # At rest: the compact notch.
+    p.pen.line((px(80), px(1124), px(W - 80), px(1124)), fill=LINE, width=px(1.5))
+    p.text((80, 1176), "At rest", manrope(26, 700))
+    p.text((80, 1210), "Artwork and live level bars.", inter(19), MUTED)
+    p.overlay(notch("compact"), 520, 1150, 480)
+    p.text((80, 1290), "Click it for the full player.", manrope(30, 700))
+    p.text((W - 80, 1290), "github.com/WorkWithAfridi/ARIA", inter(20, 500), MUTED, align="right")
+    p.save("aria-06-notch.png")
+
+
+def pocket():
+    p = Post()
+    p.lockup(80, 108)
+    p.label((W - 80, 104), "ANDROID · IOS", align="right")
+    p.text((80, 236), "In your pocket.", manrope(74, 700))
+    p.text((80, 322), "Made for one hand.", manrope(74, 700), FAINT)
+    p.text((80, 384), "Home, search, lyrics and a swipe feed. No account, no ads.", inter(24), MUTED)
+    p.rings(W / 2, 1050, (360, 460, 570, 690), start=30, step=6)
+    side, mid = 330, 380
+    p.phone(android("home"), 40, 610, side)
+    p.phone(android("explore"), W - 40 - side, 610, side)
+    p.phone(android("player"), (W - mid) / 2, 500, mid)
+    p.save("aria-07-mobile.png")
+
+
 if __name__ == "__main__":
     meet()
     any_song()
     learns()
     everywhere()
+    television()
+    in_the_notch()
+    pocket()

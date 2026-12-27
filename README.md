@@ -54,6 +54,13 @@ It looks like a modern streaming app, with big artwork, colours that follow the 
   <img src="docs/assets/social/aria-03-learns.png" width="48%" alt="It learns you, on your device: the taste engine, endless autoplay and the Explore swipe feed">
   <img src="docs/assets/social/aria-04-everywhere.png" width="48%" alt="Everywhere you listen: ARIA on macOS and iPhone, also on Android and Windows">
 </p>
+<p align="center">
+  <img src="docs/assets/social/aria-05-tv.png" width="48%" alt="Now on your TV, built for the remote: Home, onboarding search, synced lyrics and Explore on Google TV">
+  <img src="docs/assets/social/aria-06-notch.png" width="48%" alt="Lives in your notch: the ARIA player in the MacBook notch, compact at rest and expanded on click">
+</p>
+<p align="center">
+  <img src="docs/assets/social/aria-07-mobile.png" width="48%" alt="In your pocket: Home, Now playing with synced lyrics and Explore on an Android phone">
+</p>
 
 ## ✨ Features
 
