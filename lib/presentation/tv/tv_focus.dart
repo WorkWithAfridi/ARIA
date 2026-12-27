@@ -437,27 +437,35 @@ class TvTraversalPolicy extends ReadingOrderTraversalPolicy {
     // Nothing beside this region: focus stays (an edge of the screen).
     if (next == null) return false;
     final target = next.remembered ??
-        _nearestOnAxis(next._node.traversalDescendants, from, direction);
+        _nearestOnAxis(next._node.traversalDescendants, from, direction,
+            area: next._node.rect);
     if (target == null) return false;
     _focus(target, direction);
     return true;
   }
 
   /// The element of a region in the same column (up/down) or row
-  /// (left/right) as [from].
+  /// (left/right) as [from]. An element wider (or taller) than half the
+  /// region, like a search field above a shelf, enters at its start edge:
+  /// the first card, not the one under its centre.
   static FocusNode? _nearestOnAxis(
-      Iterable<FocusNode> nodes, Rect from, TraversalDirection direction) {
+      Iterable<FocusNode> nodes, Rect from, TraversalDirection direction,
+      {required Rect area}) {
     FocusNode? best;
     var bestDistance = double.infinity;
+    final vertical = _vertical(direction);
+    final anchor = vertical
+        ? (from.width > area.width / 2 ? from.left : from.center.dx)
+        : (from.height > area.height / 2 ? from.top : from.center.dy);
     for (final node in nodes) {
       // Off the axis first, measured to the element's span so cards of
       // different heights count as one row; then the nearest along it (the
       // first card of a row, not one at its far end).
       final rect = node.rect;
-      final distance = _vertical(direction)
-          ? _outside(from.center.dx, rect.left, rect.right) +
+      final distance = vertical
+          ? _outside(anchor, rect.left, rect.right) +
               (rect.center.dy - from.center.dy).abs() * .01
-          : _outside(from.center.dy, rect.top, rect.bottom) +
+          : _outside(anchor, rect.top, rect.bottom) +
               (rect.center.dx - from.center.dx).abs() * .01;
       if (distance < bestDistance) {
         bestDistance = distance;

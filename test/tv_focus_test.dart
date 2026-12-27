@@ -75,8 +75,7 @@ void main() {
     await pumpHome(tester);
     await press(tester, LogicalKeyboardKey.arrowRight, 5);
     expect(focused(), 'shelf0#5');
-    final column =
-        FocusManager.instance.primaryFocus!.rect.center.dx;
+    final column = FocusManager.instance.primaryFocus!.rect.center.dx;
 
     await press(tester, LogicalKeyboardKey.arrowDown);
     expect(focused(), startsWith('shelf1#'));
@@ -140,5 +139,41 @@ void main() {
         .map((s) => s.scale)
         .toList();
     expect(scales.where((s) => s == TvTokens.cardFocusScale), hasLength(1));
+  });
+
+  testWidgets('a wide element enters the shelf below at its first card',
+      (tester) async {
+    tester.view.physicalSize = const Size(1920, 1080);
+    tester.view.devicePixelRatio = 2;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(MaterialApp(
+        theme: ariaTheme(Brightness.dark),
+        builder: (context, child) => TvKeyMap(
+            child: FocusTraversalGroup(
+                policy: TvTraversalPolicy(), child: child!)),
+        home: Scaffold(
+            body: Column(children: [
+          // A search field spans the screen above the results.
+          TvRegion(
+              debugLabel: 'field',
+              child: TvFocusable(
+                  focusNode: FocusNode(debugLabel: 'field'),
+                  autofocus: true,
+                  onSelect: () {},
+                  child: const SizedBox(height: 48, width: double.infinity))),
+          TvShelf(
+              debugLabel: 'results',
+              itemCount: cards,
+              itemBuilder: (context, index, node) => TvFocusable(
+                  focusNode: node,
+                  onSelect: () {},
+                  child: const SizedBox.square(dimension: TvTokens.card))),
+        ]))));
+    await tester.pumpAndSettle();
+    expect(focused(), 'field');
+    await press(tester, LogicalKeyboardKey.arrowDown);
+    expect(focused(), 'results#0',
+        reason: 'not the card under the centre of the field');
   });
 }
