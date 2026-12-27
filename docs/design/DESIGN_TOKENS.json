@@ -1,6 +1,6 @@
 {
-  "name": "ARIA Studio",
-  "extends": "Afridi Studio 1.0.0",
+  "name": "ZORA Studio",
+  "extends": "ZORA 2.1.0",
   "version": "1.0.0",
   "unit": "logical",
   "source": "lib/core/theme/studio_tokens.dart",

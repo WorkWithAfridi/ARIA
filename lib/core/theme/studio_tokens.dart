@@ -1,6 +1,6 @@
 part of '../../app/app.dart';
 
-/// ARIA Studio: the Afridi Studio design tokens adapted for ARIA
+/// ZORA Studio: the ZORA design tokens adapted for ARIA
 /// (docs/design/DESIGN_TOKENS.json, docs/design/DESIGN_SYSTEM.md).
 ///
 /// Raw colour, size and duration values live here and in

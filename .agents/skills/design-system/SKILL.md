@@ -1,13 +1,13 @@
 ---
 name: design-system
-description: Apply ARIA Studio (Afridi Studio) tokens, colour roles, typography, spacing, shape and iconography to any ARIA UI change. Use before adding or restyling a screen, component, colour, font size, radius or icon.
+description: Apply ZORA Studio tokens, colour roles, typography, spacing, shape and iconography to any ARIA UI change. Use before adding or restyling a screen, component, colour, font size, radius or icon.
 ---
 
-# ARIA Studio design system
+# ZORA Studio design system
 
 Read first: `docs/design/DESIGN_SYSTEM.md`, `docs/design/DESIGN_TOKENS.json`,
 `docs/design/DESIGN_DECISIONS.md`, and `docs/design/COMPONENT_CATALOG.md`.
-Canonical baseline: `/Users/afridi/Developer/StudioDesignSkill` (overrides are
+Canonical baseline: the `zora-studio` skill (`.agents/skills/zora-studio`; overrides are
 listed in DESIGN_DECISIONS.md and the tokens file).
 
 ## Rules
