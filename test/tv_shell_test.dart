@@ -445,6 +445,39 @@ void main() {
     expect(focusedInside(field), isTrue);
   });
 
+  testWidgets('the TV intro searches artists and songs to pick',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    await pumpTv(tester, settle: false);
+    Future<void> step() => tester.pump(const Duration(seconds: 1));
+    await tester.sendKeyEvent(LogicalKeyboardKey.select);
+    await step();
+    final search = find.byKey(const ValueKey('tv-intro-search'));
+    expect(search, findsOneWidget);
+
+    final song = const MockMusicRepository().tracks.first;
+    await tester.enterText(
+        find.descendant(
+            of: search,
+            matching: find.byKey(const ValueKey('tv-search-input'))),
+        song.artist);
+    await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 500)));
+    await step();
+    expect(s.intro.state.query, song.artist);
+    final row = find.byKey(ValueKey('tv-intro-song-${song.id}'));
+    expect(row, findsOneWidget);
+    expect(find.text('Artists'), findsOneWidget);
+    final artist = s.intro.state.artistResults.first;
+    expect(
+        find.byKey(ValueKey('tv-intro-artist-${artist.id}')), findsOneWidget);
+
+    await tester.tap(row);
+    await step();
+    expect(s.intro.state.pickedSongs.map((p) => p.id), contains(song.id));
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('send from phone: a backup restores, text searches',
       (tester) async {
     await pumpTv(tester);
