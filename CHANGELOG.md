@@ -2,6 +2,33 @@
 
 All notable changes to ARIA. Generated from commit messages by [git-cliff](https://git-cliff.org).
 
+## [1.8.1] - 2026-12-27
+
+### Features
+
+- **macos:** Send the notch player its state and settings ([ce55fc8](https://github.com/WorkWithAfridi/ARIA/commit/ce55fc886ad9a3e65a129aef4aed557b592530f8))
+- **macos:** Show a player in the MacBook notch ([c007c05](https://github.com/WorkWithAfridi/ARIA/commit/c007c0554d6f2da6bf9e4a57242811596f22d7d9))
+- **macos:** Ship the notch player as stable ([c7b5328](https://github.com/WorkWithAfridi/ARIA/commit/c7b53286d6637725dee9d02a5b92c6a728990240))
+- **tv:** Search artists and songs in onboarding ([0693382](https://github.com/WorkWithAfridi/ARIA/commit/069338217489a90290d32f4e8b8eb7c266c016e4))
+
+### Bug fixes
+
+- **tv:** Keep the search keyboard open until it closes ([682da8a](https://github.com/WorkWithAfridi/ARIA/commit/682da8a14ddc2697d18177d42306e91ba53b62b3))
+- **tv:** Enter a region at its start from a wide element ([c12eb12](https://github.com/WorkWithAfridi/ARIA/commit/c12eb12f1c0ba2d5a1d6caa6b8a3d559738f701c))
+
+### Documentation
+
+- **design:** Rename ARIA Studio to ZORA Studio ([5e1558c](https://github.com/WorkWithAfridi/ARIA/commit/5e1558ca5d498b3cd5acde1d6b3429163c1cb606))
+- **macos:** Document the notch player ([f6f7427](https://github.com/WorkWithAfridi/ARIA/commit/f6f7427653d4f2697a1758226f5341aa751e450c))
+- **tv:** Record the keyboard fix and onboarding search ([91079f6](https://github.com/WorkWithAfridi/ARIA/commit/91079f695deb9159bd720642b17281ce85cd465c))
+- **screenshots:** Add Google TV, Android phone and notch captures ([a38d6bc](https://github.com/WorkWithAfridi/ARIA/commit/a38d6bce0a5702102d21ca33d43319ed4dece3c2))
+- **readme:** Add TV, notch and mobile social posts ([70e3ece](https://github.com/WorkWithAfridi/ARIA/commit/70e3ece1dea9a2f67eb9215bd0b58d7766934709))
+
+### Maintenance
+
+- **design:** Install the zora-studio design skill ([b0cc9b2](https://github.com/WorkWithAfridi/ARIA/commit/b0cc9b28980a53c7fe67be0ab32f02a99f30202f))
+- **macos:** Let notch snapshots wait for a song under way ([35a562a](https://github.com/WorkWithAfridi/ARIA/commit/35a562a52d8a8545f1dec90e5cc843014217fac7))
+
 ## [1.8.0] - 2026-12-26
 
 ### Features
