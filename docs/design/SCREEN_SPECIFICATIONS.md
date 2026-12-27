@@ -1,6 +1,6 @@
 # Screen specifications
 
-Specs for the primary screens, in the Afridi Studio template. Behaviour and
+Specs for the primary screens, in the ZORA template. Behaviour and
 data contracts belong to the feature docs (linked); these specs govern layout,
 states, accessibility and motion. Secondary screens follow the rules in
 [DESIGN_SYSTEM.md](DESIGN_SYSTEM.md) and the inventory in

@@ -27,9 +27,9 @@
 
 ## Design
 
-- The UI follows ARIA Studio, the Afridi Studio design system adapted for ARIA. Read `docs/design/DESIGN_SYSTEM.md` before any UI change and keep `docs/design/` (catalog, inventory, decisions, migration status) current.
+- The UI follows ZORA Studio, the ZORA design system adapted for ARIA. Read `docs/design/DESIGN_SYSTEM.md` before any UI change and keep `docs/design/` (catalog, inventory, decisions, migration status) current.
 - Use theme roles (`context.studio`, `colorScheme`, `textTheme`) and tokens (`Space`, `Radii`, `StudioMotion`); no raw colours, font sizes or durations in screens. Artwork colour appears only on Now Playing, album/playlist/mix headers and Explore. ARIA is black and white: there is no brand hue.
-- Design skills: `.agents/skills/{design-system,flutter-ui,motion-design,accessibility,design-qa}`.
+- Design skills: `.agents/skills/{zora-studio,design-system,flutter-ui,motion-design,accessibility,design-qa}`.
 
 ## Useful commands
 

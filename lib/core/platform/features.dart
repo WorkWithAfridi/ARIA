@@ -133,6 +133,11 @@ enum Feature {
   /// keys (⌘Q, ⌘H, ⌘M, ⌘W, ⌘,) left to the system menu (docs/MACOS.md D6).
   commandKeyShortcuts,
 
+  /// The notch player (macOS): a native island around the MacBook notch
+  /// that shows what is playing and opens into a small player on click
+  /// (docs/MACOS_NOTCH.md).
+  notchPlayer,
+
   /// ARIA's own DSP in the Media3 sink (biquads, limiter, stereo) in
   /// place of DynamicsProcessing, which stays as the fallback (docs/AUDIO.md
   /// A2).
@@ -412,6 +417,10 @@ const _featureTable = <Feature, Map<TargetPlatform, FeatureStage>>{
   Feature.commandKeyShortcuts: {
     TargetPlatform.macOS: FeatureStage.stable,
   },
+  Feature.notchPlayer: {
+    // docs/MACOS_NOTCH.md: preview until checked on a notched MacBook.
+    TargetPlatform.macOS: FeatureStage.preview,
+  },
   // Audio rollout (docs/AUDIO.md).
   Feature.dspEngine: {
     TargetPlatform.android: FeatureStage.stable,
@@ -586,6 +595,9 @@ const featureGaps = <Feature, String>{
   Feature.desktopCompact: 'Desktop only.',
   Feature.nativeTitleBar: 'macOS only.',
   Feature.commandKeyShortcuts: 'macOS only; Windows keeps Ctrl.',
+  Feature.notchPlayer: 'The MacBook notch. Android and iOS show Now Playing '
+      'in the system; Windows has the media flyout (a top-centre flyout '
+      'could reuse the contract, docs/MACOS_NOTCH.md).',
   Feature.dspEngine: "ARIA DSP in Android's Media3 sink. libmpv platforms "
       'use AfChain.',
   Feature.desktopDsp: "Needs libmpv's fuller FFmpeg filters; the stock "

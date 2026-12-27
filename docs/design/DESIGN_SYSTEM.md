@@ -1,6 +1,6 @@
-# ARIA Studio — design system
+# ZORA Studio — design system
 
-ARIA's visual language is **ARIA Studio**: the [Afridi Studio](#afridi-studio-baseline)
+ARIA's visual language is **ZORA Studio**: the [ZORA](#zora-baseline)
 signature system adapted for a music product. It is the default for every
 current and future screen. If a rule here conflicts with a screen, fix the
 screen. If a screen needs something new, add it here and to the tokens first,
@@ -291,9 +291,9 @@ controls, 16 px icons, 32 px targets, icon-only rail, track tables) defined in
 `DesktopTokens` only under `Feature.desktopCompact`. Colours, families and
 motion are the same Studio tokens.
 
-## Afridi Studio baseline
-The upstream system lives in Afridi's `StudioDesignSkill` (skill
-`afridi-studio`, v1.0.0, `DESIGN_SYSTEM.md` + `tokens.json`). ARIA keeps
+## ZORA baseline
+The upstream system is the ZORA Design Skill (skill `zora-studio`, v2.1.0,
+installed at `.agents/skills/zora-studio`, source `WorkWithAfridi/ZORA-Studio`). ARIA keeps
 the Manrope/Inter pairing, type scale, spacing, radii and motion unchanged and
-overrides only the palette (Obsidian/Ivory) and focus colour; every override
+overrides only the palette values (Obsidian/Ivory); every override
 is logged in [DESIGN_DECISIONS.md](DESIGN_DECISIONS.md).

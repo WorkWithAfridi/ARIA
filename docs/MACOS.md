@@ -38,6 +38,7 @@ the table wins.
 | M7 Desktop UI | Implemented, build verified, Flutter captures checked: desktop flags at preview, title band (D7), ⌘ shortcuts and menu bar (D6). Menu clicks and full-screen switching not yet checked by hand |
 | M8 Features | Ported and released (2026-12-26) on the `develop` branch, not yet checked on a Mac: downloads (`downloads`, `desktopDownloads`, `originalDownloads`; ffmpeg from `Contents/Resources/ffmpeg` or Homebrew, Finder reveal through the host), backup panels (`desktopBackup`), `parametricEq`, `headphoneCorrection`, `audioQuality`, local folders (`localLibrary`, `localFolders`) |
 | M9–M11 | Not started |
+| Notch player | Implemented, rendering runtime verified: [MACOS_NOTCH.md](MACOS_NOTCH.md) (NI0–NI4; `notchPlayer` preview). Clicks, drags and VoiceOver not yet checked by hand |
 | M12 Packaging | In progress: `tool/build_macos.sh` bundles a jlink runtime and the sidecar jars in `Contents/Resources/core`, signs inside-out, builds the DMG/ZIP and notarizes when credentials exist. A packaged app run from outside the repository used its bundled runtime, searched and streamed (log 13). Still open: a check on a Mac with no Java, a Developer ID signed and notarized run |
 | M13 CI and updates | In progress: `macos.yml` (checks and the packaged DMG on every PR and `main` push) and a `macos` job in `release.yml`, so every release ships `ARIA-<version>-macos-arm64.dmg` and `.zip`. Ad-hoc signed until the Developer ID secrets exist; no in-app updater |
 
@@ -479,6 +480,16 @@ Pre-existing failing tests (baseline, not caused by macOS work):
    same day) in 5.1 s, and Settings showed the path
    with "Use default". The NSOpenPanel step itself is the local library's
    picker and was not clicked in this run. *Runtime verified* (preview).
+16. **Notch player** (2026-12-27, MacBook Pro, built-in Liquid Retina XDR,
+   notch 185×32 pt): `flutter build macos --debug` builds; a demo run
+   showed the panel at window layer 27, 277×42 pt, centred on the notch.
+   `ARIA_NOTCH_SNAPSHOT` renders of compact (artwork + resting bars), peek
+   (title · artist) and expanded (shortcuts, artwork, title, progress,
+   transport, volume) matched the spec in docs/MACOS_NOTCH.md §6. Mode
+   changes resized the panel as planned (compact 277×42, peek 388×70,
+   expanded 660×180). No clicks, drags, hover or VoiceOver were exercised:
+   the agent has no input or Screen Recording access. *Runtime verified*
+   (rendering, preview).
 
 ## 8. Developer setup
 

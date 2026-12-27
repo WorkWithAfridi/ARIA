@@ -210,7 +210,10 @@ void main() {
   // Ports that are built and wait for a device check (docs/PLATFORM_FEATURES.md,
   // "Keeping the platforms in sync"). Promote them to stable and remove them
   // here once checked on a Mac or an iPhone.
-  const awaitingDeviceCheck = <TargetPlatform, Set<Feature>>{};
+  const awaitingDeviceCheck = <TargetPlatform, Set<Feature>>{
+    // docs/MACOS_NOTCH.md: needs a check on a notched MacBook.
+    TargetPlatform.macOS: {Feature.notchPlayer},
+  };
 
   test('only listed ports wait in preview', () {
     for (final platform in TargetPlatform.values) {

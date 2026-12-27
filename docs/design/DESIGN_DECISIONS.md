@@ -1,11 +1,11 @@
 # Design decisions
 
-Product-level choices layered on the Afridi Studio baseline
-(`/Users/afridi/Developer/StudioDesignSkill`). Each records what, why and
+Product-level choices layered on the ZORA baseline
+(`.agents/skills/zora-studio`, the `zora-studio` skill). Each records what, why and
 the consequence. New overrides get the next number and a line in
 [DESIGN_TOKENS.json](DESIGN_TOKENS.json) `overrides`.
 
-## D1 — Adopt Afridi Studio as the design system (2026-12)
+## D1 — Adopt ZORA as the design system (2026-12)
 
 ARIA moves from the expressive "monochrome glass" style (artwork-seeded
 Material colour, neon green accent, blur, expressive silhouettes) to Studio:
@@ -25,8 +25,9 @@ neutral of the canonical light theme.
 
 ## D3 — Focus colour is foreground, not forest
 
-The canonical Studio focus is forest green. ARIA uses the theme's
-foreground with a 2 dp ring. **Why:** the shell is strictly monochrome and
+The Afridi Studio 1.0 baseline used a forest green focus. ARIA uses the
+theme's foreground with a 2 dp ring, which ZORA 2.x has since adopted as its
+baseline, so this is no longer an override. **Why:** the shell is strictly monochrome and
 artwork supplies colour; foreground reaches ≥14:1 everywhere.
 
 ## D4 — Artwork never reseeds the colour scheme; "Artwork ambience" preference
@@ -139,3 +140,16 @@ that names the action. **Why:** the owner asked for dialogs that follow the
 studio system instead of generic Material ones. ARIA has no brand hue, and
 a red filled button would be the loudest colour in the app; text buttons
 under a left-aligned title were small targets on phones.
+
+## D16 — The notch player is always black, in both themes (2026-12)
+
+The macOS notch player (docs/MACOS_NOTCH.md) is drawn natively, outside the
+Flutter theme. Its shape is pure `#000000` with the Obsidian roles inside,
+whichever theme the app uses. Controls follow the usual rules: one ink play
+circle, Phosphor light glyphs, a dot under shuffle, repeat and like when on,
+32 pt targets from the compact desktop scale. **Why:** the shape has to
+blend into the camera housing, which is black; an Ivory island would look
+like a hole cut around it. **Consequence:** `macos/Runner/Notch/StudioStyle.swift`
+copies the Obsidian, spacing, radius and motion tokens, and
+`test/notch_tokens_test.dart` fails if the copy drifts.
+

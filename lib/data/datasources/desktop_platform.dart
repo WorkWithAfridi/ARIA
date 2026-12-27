@@ -22,6 +22,7 @@ class DesktopPlatform implements WidgetBridge {
   final _buttons = StreamController<String>.broadcast();
   final _seeks = StreamController<Duration>.broadcast();
   final _tray = StreamController<String>.broadcast();
+  final _volumes = StreamController<double>.broadcast();
   final _commands = StreamController<WidgetCommand>.broadcast();
   final _webview = StreamController<Map<String, Object?>>.broadcast();
   List<WidgetCommand> _pending = const [];
@@ -35,6 +36,9 @@ class DesktopPlatform implements WidgetBridge {
 
   /// A seek from the media flyout's scrubber.
   Stream<Duration> get seeks => _seeks.stream;
+
+  /// An exact volume (0–1) from the notch player's slider (macOS).
+  Stream<double> get volumes => _volumes.stream;
 
   /// `toggle`, `next` or `previous` from the tray menu.
   Stream<String> get trayCommands => _tray.stream;
@@ -57,6 +61,8 @@ class DesktopPlatform implements WidgetBridge {
         _seeks.add(Duration(milliseconds: (call.arguments as num).toInt()));
       case 'tray':
         _tray.add(call.arguments as String);
+      case 'volume':
+        _volumes.add((call.arguments as num).toDouble().clamp(0.0, 1.0));
       case 'potoken':
         // Events from the hidden WebView2 (JSON text from the runner).
         try {
@@ -107,6 +113,11 @@ class DesktopPlatform implements WidgetBridge {
 
   Future<void> tray({required bool visible, required bool closeToTray}) =>
       _invoke('tray', {'visible': visible, 'closeToTray': closeToTray});
+
+  /// Shows or hides the notch player (macOS, docs/MACOS_NOTCH.md).
+  /// [anyScreen] also draws it on screens without a notch.
+  Future<void> notch({required bool enabled, required bool anyScreen}) =>
+      _invoke('notch', {'enabled': enabled, 'anyScreen': anyScreen});
 
   Future<void> toggleFullscreen() => _invoke('toggleFullscreen', const {});
 
