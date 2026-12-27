@@ -1,0 +1,152 @@
+/* ZORA Design Skill for Tailwind CSS v4 - v2.1.0. Generated; do not edit. */
+/* Usage: @import "tailwindcss"; @import "./studio.tailwind.css"; */
+@custom-variant dark (&:where([data-theme=dark], [data-theme=dark] *));
+
+@theme {
+  --font-display: "Manrope", "Noto Sans", "Noto Sans Bengali", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-sans: "Inter", "Noto Sans", "Noto Sans Bengali", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --color-canvas: #F4F4F4;
+  --color-surface: #FFFFFF;
+  --color-surface-raised: #FAFAFA;
+  --color-surface-subtle: #EBEBEB;
+  --color-surface-strong: #DEDEDE;
+  --color-text: #161616;
+  --color-text-secondary: #545454;
+  --color-text-muted: #5E5E5E;
+  --color-text-disabled: #9A9A9A;
+  --color-border-subtle: #D9D9D9;
+  --color-border-strong: #787878;
+  --color-primary: #161616;
+  --color-primary-hover: #303030;
+  --color-on-primary: #FFFFFF;
+  --color-focus: #161616;
+  --color-selection: #1616161F;
+  --color-scrim: #00000099;
+  --color-on-media: #FFFFFF;
+  --color-skeleton: #EBEBEB;
+  --color-positive-fill: #545454;
+  --color-positive-text: #161616;
+  --color-positive-soft: #16161614;
+  --color-negative-fill: #545454;
+  --color-negative-text: #161616;
+  --color-negative-soft: #16161614;
+  --color-warning-fill: #545454;
+  --color-warning-text: #161616;
+  --color-warning-soft: #16161614;
+  --color-info-fill: #545454;
+  --color-info-text: #161616;
+  --color-info-soft: #16161614;
+  --text-display: 3rem;
+  --text-display--line-height: 3.5rem;
+  --text-h1: 2.25rem;
+  --text-h1--line-height: 2.75rem;
+  --text-h2: 1.75rem;
+  --text-h2--line-height: 2.25rem;
+  --text-h3: 1.375rem;
+  --text-h3--line-height: 1.875rem;
+  --text-title: 1.125rem;
+  --text-title--line-height: 1.625rem;
+  --text-body: 1rem;
+  --text-body--line-height: 1.5rem;
+  --text-secondary: 0.875rem;
+  --text-secondary--line-height: 1.25rem;
+  --text-label: 0.75rem;
+  --text-label--line-height: 1rem;
+  --radius-none: 0px;
+  --radius-compact: 8px;
+  --radius-control: 12px;
+  --radius-card: 16px;
+  --radius-sheet: 24px;
+  --radius-hero: 32px;
+  --radius-pill: 999px;
+  --duration-press: 100ms;
+  --duration-state: 180ms;
+  --duration-navigation: 250ms;
+  --duration-large: 350ms;
+  --ease-standard: cubic-bezier(0.4, 0, 0.2, 1);
+  --ease-enter: cubic-bezier(0, 0, 0.2, 1);
+  --ease-exit: cubic-bezier(0.4, 0, 1, 1);
+  --spacing: 4px;
+}
+
+@layer base {
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --color-canvas: #080808;
+    --color-surface: #121212;
+    --color-surface-raised: #181818;
+    --color-surface-subtle: #242424;
+    --color-surface-strong: #2E2E2E;
+    --color-text: #F5F5F5;
+    --color-text-secondary: #B8B8B8;
+    --color-text-muted: #A3A3A3;
+    --color-text-disabled: #707070;
+    --color-border-subtle: #292929;
+    --color-border-strong: #7D7D7D;
+    --color-primary: #F5F5F5;
+    --color-primary-hover: #FFFFFF;
+    --color-on-primary: #080808;
+    --color-focus: #F5F5F5;
+    --color-selection: #F5F5F529;
+    --color-scrim: #0000009E;
+    --color-on-media: #FFFFFF;
+    --color-skeleton: #242424;
+    --color-positive-fill: #B8B8B8;
+    --color-positive-text: #F5F5F5;
+    --color-positive-soft: #F5F5F520;
+    --color-negative-fill: #B8B8B8;
+    --color-negative-text: #F5F5F5;
+    --color-negative-soft: #F5F5F520;
+    --color-warning-fill: #B8B8B8;
+    --color-warning-text: #F5F5F5;
+    --color-warning-soft: #F5F5F520;
+    --color-info-fill: #B8B8B8;
+    --color-info-text: #F5F5F5;
+    --color-info-soft: #F5F5F520;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      color-scheme: dark;
+      --color-canvas: #080808;
+      --color-surface: #121212;
+      --color-surface-raised: #181818;
+      --color-surface-subtle: #242424;
+      --color-surface-strong: #2E2E2E;
+      --color-text: #F5F5F5;
+      --color-text-secondary: #B8B8B8;
+      --color-text-muted: #A3A3A3;
+      --color-text-disabled: #707070;
+      --color-border-subtle: #292929;
+      --color-border-strong: #7D7D7D;
+      --color-primary: #F5F5F5;
+      --color-primary-hover: #FFFFFF;
+      --color-on-primary: #080808;
+      --color-focus: #F5F5F5;
+      --color-selection: #F5F5F529;
+      --color-scrim: #0000009E;
+      --color-on-media: #FFFFFF;
+      --color-skeleton: #242424;
+      --color-positive-fill: #B8B8B8;
+      --color-positive-text: #F5F5F5;
+      --color-positive-soft: #F5F5F520;
+      --color-negative-fill: #B8B8B8;
+      --color-negative-text: #F5F5F5;
+      --color-negative-soft: #F5F5F520;
+      --color-warning-fill: #B8B8B8;
+      --color-warning-text: #F5F5F5;
+      --color-warning-soft: #F5F5F520;
+      --color-info-fill: #B8B8B8;
+      --color-info-text: #F5F5F5;
+      --color-info-soft: #F5F5F520;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    :root {
+      --duration-press: 0ms;
+      --duration-state: 0ms;
+      --duration-navigation: 0ms;
+      --duration-large: 0ms;
+    }
+  }
+}
