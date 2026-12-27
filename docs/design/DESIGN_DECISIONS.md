@@ -140,3 +140,16 @@ that names the action. **Why:** the owner asked for dialogs that follow the
 studio system instead of generic Material ones. ARIA has no brand hue, and
 a red filled button would be the loudest colour in the app; text buttons
 under a left-aligned title were small targets on phones.
+
+## D16 — The notch player is always black, in both themes (2026-12)
+
+The macOS notch player (docs/MACOS_NOTCH.md) is drawn natively, outside the
+Flutter theme. Its shape is pure `#000000` with the Obsidian roles inside,
+whichever theme the app uses. Controls follow the usual rules: one ink play
+circle, Phosphor light glyphs, a dot under shuffle, repeat and like when on,
+32 pt targets from the compact desktop scale. **Why:** the shape has to
+blend into the camera housing, which is black; an Ivory island would look
+like a hole cut around it. **Consequence:** `macos/Runner/Notch/StudioStyle.swift`
+copies the Obsidian, spacing, radius and motion tokens, and
+`test/notch_tokens_test.dart` fails if the copy drifts.
+

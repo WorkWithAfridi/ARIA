@@ -122,6 +122,7 @@ display elapsed time subscribe to `SessionAspect.progress`.
 | `LyricsPanel`, `_SyncedLyricsList`, `_PlayerLyricsPreview` | Manrope 24/32 lines, focused 700 foreground, others 600 secondary | Migrated |
 | `_UpNextPreview` | Next tracks under the player | Inherits |
 | `showSleepTimerSheet` | Sleep timer sheet | Inherits (sheet theme) |
+| Notch player (`macos/Runner/Notch/NotchView.swift`, native SwiftUI) | Black notch shape (D16) morphing compact → peek → expanded; compact: 24 pt artwork + three level bars; expanded: shortcut band, 88 pt artwork, Manrope 17 title, Inter 13 subtitle, tabular times, 4 pt sliders, 40 pt ink play, 32 pt icon targets; tokens from `StudioStyle.swift` | New (docs/MACOS_NOTCH.md) |
 
 ## Feedback and overlays
 
