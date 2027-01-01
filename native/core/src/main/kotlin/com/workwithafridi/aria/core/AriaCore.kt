@@ -37,6 +37,7 @@ import com.metrolist.innertubex.pages.albumPage
 import com.metrolist.innertubex.pages.artistPage
 import com.metrolist.innertubex.pages.playlistPage
 import com.metrolist.innertubex.pages.moreItems
+import com.metrolist.innertubex.pages.moreQueue
 import com.metrolist.innertubex.pages.moreSearchResults
 import io.ktor.client.HttpClient
 import io.ktor.client.statement.bodyAsText
@@ -306,9 +307,11 @@ class AriaCore(private val platform: CorePlatform) : AutoCloseable {
                 launch(result) {
                     if (token != null) {
                         val cursors = collectionCursors[token] ?: error("Recommendation page expired")
-                        val pages = cursors.map { innerTube.moreItems(it) }
+                        // A radio is a watch queue: it continues through `next`, not `browse`.
+                        val playlistId = videoId.takeIf { it.isNotBlank() }?.let { "RDAMVM$it" }
+                        val pages = cursors.map { innerTube.moreQueue(it, playlistId) }
                         val output = collectionResult("", "", "", null,
-                            pages.flatMap { it.items.filterIsInstance<SongItem>() },
+                            pages.flatMap { it.items }.filter { it.id != videoId },
                             pages.mapNotNull { it.continuation })
                         collectionCursors.remove(token)
                         output
