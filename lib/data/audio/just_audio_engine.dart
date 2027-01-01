@@ -1,7 +1,8 @@
 part of '../../app/app.dart';
 
 /// just_audio adapter. All provider details stay outside this class.
-class JustAudioEngine implements PositionedAudioEngine, EqualizerAudioEngine {
+class JustAudioEngine
+    implements PositionedAudioEngine, EqualizerAudioEngine, VolumeAudioEngine {
   JustAudioEngine() {
     _player = ja.AudioPlayer(
       audioLoadConfiguration: const ja.AudioLoadConfiguration(
@@ -323,6 +324,20 @@ class JustAudioEngine implements PositionedAudioEngine, EqualizerAudioEngine {
   @override
   Future<void> seek(Duration position) => _player.seek(position);
 
+  final _volumes = StreamController<double>.broadcast();
+  double _volume = 1;
+  @override
+  double get volume => _volume;
+  @override
+  Stream<double> get volumes => _volumes.stream;
+  @override
+  Future<void> setVolume(double volume) async {
+    if (_closed) return;
+    _volume = volume.clamp(0, 1);
+    _volumes.add(_volume);
+    await _player.setVolume(_volume);
+  }
+
   @override
   Future<void> dispose() async {
     _closed = true;
@@ -332,6 +347,7 @@ class JustAudioEngine implements PositionedAudioEngine, EqualizerAudioEngine {
     await _durationSubscription?.cancel();
     await _errorSubscription?.cancel();
     await _snapshots.close();
+    await _volumes.close();
     await _player.dispose();
     await _eqStatuses.close();
   }
