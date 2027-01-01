@@ -8,6 +8,10 @@ import 'package:web/web.dart' as web;
 @JS('ariaCore')
 external _WebCore? get _core;
 
+/// The folder of this version's files, set in `web/index.html`.
+@JS('ariaBase')
+external String? get _base;
+
 extension type _WebCore(JSObject _) implements JSObject {
   external JSPromise<JSString> call(String method, String argumentsJson);
 }
@@ -22,7 +26,8 @@ Future<_WebCore>? _loading;
 /// Adds the core's script on first use, so it does not hold up first paint.
 Future<_WebCore> _load() {
   final ready = Completer<_WebCore>();
-  final script = web.HTMLScriptElement()..src = 'core/aria-core.js';
+  final script = web.HTMLScriptElement()
+    ..src = '${_base ?? ''}core/aria-core.js';
   void fail() {
     script.remove();
     _loading = null; // The next call tries again.

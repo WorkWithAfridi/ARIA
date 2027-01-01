@@ -1,0 +1,55 @@
+name: Web
+
+# Publishes the browser build (docs/WEB.md) to GitHub Pages:
+# https://workwithafridi.github.io/ARIA/
+# Needs Settings -> Pages -> Source set to "GitHub Actions".
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/android-setup
+      - name: Build the music core
+        run: ./android/gradlew -p native/web installWebCore
+      - name: Build the app
+        # The pages that may embed ARIA and talk to it (docs/WEB_EMBED.md).
+        run: |
+          flutter build web --release --base-href /ARIA/ \
+            --dart-define=ARIA_EMBED_ORIGINS=https://workwith-afridi.web.app,https://workwith-afridi.firebaseapp.com,http://localhost:5173,http://127.0.0.1:5173
+      - name: Check the music core is in the build
+        run: test -s build/web/core/aria-core.js
+      - name: Pack under versioned addresses
+        run: python3 tool/package_web.py build/web build/web-dist
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: build/web-dist
+
+  deploy:
+    name: Deploy
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5
