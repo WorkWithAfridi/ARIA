@@ -440,9 +440,11 @@ class _AnimatedTabStackState extends State<AnimatedTabStack>
   Widget build(BuildContext context) =>
       LayoutBuilder(builder: (context, constraints) {
         final vertical = widget.axis == Axis.vertical;
+        // Shared axis: pages travel part of the way and cross-fade, so the
+        // switch reads as one fluid move, not two screens shoved sideways.
         final travel = vertical
-            ? Offset(0, constraints.maxHeight)
-            : Offset(MediaQuery.sizeOf(context).width, 0);
+            ? Offset(0, constraints.maxHeight * .12)
+            : Offset(MediaQuery.sizeOf(context).width * .18, 0);
         return ClipRect(
           clipBehavior: vertical ? Clip.hardEdge : Clip.none,
           child: AnimatedBuilder(
@@ -452,24 +454,35 @@ class _AnimatedTabStackState extends State<AnimatedTabStack>
                     StudioMotion.standard.transform(_controller.value);
                 final transitioning =
                     _previousIndex != widget.index && progress < 1;
+                // The old page is gone by 40%; the new one fades in from 15%.
+                final fadeOut = 1 -
+                    StudioMotion.exit
+                        .transform((_controller.value / .4).clamp(0.0, 1.0));
+                final fadeIn = StudioMotion.enter.transform(
+                    ((_controller.value - .15) / .85).clamp(0.0, 1.0));
                 return Stack(clipBehavior: Clip.hardEdge, children: [
                   for (var i = 0; i < widget.children.length; i++)
                     if (i == widget.index)
                       Positioned.fill(
-                          child: Transform.translate(
-                              offset: transitioning
-                                  ? travel * (_direction * (1 - progress))
-                                  : Offset.zero,
-                              child: TickerMode(
-                                  enabled: true, child: widget.children[i])))
+                          child: Opacity(
+                              opacity: transitioning ? fadeIn : 1,
+                              child: Transform.translate(
+                                  offset: transitioning
+                                      ? travel * (_direction * (1 - progress))
+                                      : Offset.zero,
+                                  child: TickerMode(
+                                      enabled: true,
+                                      child: widget.children[i]))))
                     else if (transitioning && i == _previousIndex)
                       Positioned.fill(
                           child: IgnorePointer(
-                              child: Transform.translate(
-                                  offset: travel * (-_direction * progress),
-                                  child: TickerMode(
-                                      enabled: false,
-                                      child: widget.children[i]))))
+                              child: Opacity(
+                                  opacity: fadeOut,
+                                  child: Transform.translate(
+                                      offset: travel * (-_direction * progress),
+                                      child: TickerMode(
+                                          enabled: false,
+                                          child: widget.children[i])))))
                     else
                       Positioned.fill(
                           child: Offstage(

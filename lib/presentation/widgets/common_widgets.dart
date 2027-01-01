@@ -105,24 +105,73 @@ class _DetailRoute extends PageRouteBuilder<void> {
             transitionDuration: duration,
             reverseTransitionDuration: reverseDuration,
             transitionsBuilder: (context, animation, secondary, child) =>
-                FadeTransition(
-                    opacity: CurvedAnimation(
-                        parent: animation, curve: StudioMotion.enter),
-                    child: slide
-                        ? SlideTransition(
-                            position: Tween<Offset>(
-                                    begin: const Offset(.025, .01),
-                                    end: Offset.zero)
-                                .animate(CurvedAnimation(
-                                    parent: animation,
-                                    curve: StudioMotion.enter)),
-                            child: child)
-                        : child));
+                _recede(context, secondary,
+                    _arrive(context, animation, child, slide: slide)));
 
   final Widget screen;
   final bool slide;
   final Duration duration;
   final Duration reverseDuration;
+
+  /// A phone page slides in from the trailing edge; a desktop window keeps
+  /// its rail and bars still, so the page only eases in.
+  static bool _deep(BuildContext context) =>
+      MediaQuery.sizeOf(context).width < desktopRailWidth &&
+      !Features.current.has(Feature.desktopShell);
+
+  static Widget _arrive(
+      BuildContext context, Animation<double> animation, Widget child,
+      {required bool slide}) {
+    final deep = _deep(context);
+    final move =
+        CurvedAnimation(parent: animation, curve: StudioMotion.enter);
+    return FadeTransition(
+        opacity: CurvedAnimation(
+            parent: animation,
+            curve: const Interval(0, .7, curve: StudioMotion.enter)),
+        child: slide
+            ? SlideTransition(
+                position: Tween<Offset>(
+                        begin: deep
+                            ? const Offset(.08, 0)
+                            : const Offset(.025, .01),
+                        end: Offset.zero)
+                    .animate(move),
+                child: child)
+            : child);
+  }
+
+  /// The page underneath steps back while a page is pushed over it: it
+  /// drifts toward the leading edge and dims a little, which gives the push
+  /// depth. Phones only (see [_deep]).
+  static Widget _recede(
+      BuildContext context, Animation<double> secondary, Widget child) {
+    if (!_deep(context)) return child;
+    final t = CurvedAnimation(parent: secondary, curve: StudioMotion.standard);
+    return SlideTransition(
+        position: Tween<Offset>(begin: Offset.zero, end: const Offset(-.06, 0))
+            .animate(t),
+        child: FadeTransition(
+            opacity: Tween<double>(begin: 1, end: .6).animate(t),
+            child: child));
+  }
+
+  // Only another detail page moves this one aside; the player slides up
+  // over it and leaves it still.
+  @override
+  bool canTransitionTo(TransitionRoute<dynamic> nextRoute) =>
+      nextRoute is _DetailRoute;
+
+  // The tab shell is a Material route: it borrows [_recede] when a detail
+  // page opens over it.
+  @override
+  DelegatedTransitionBuilder? get delegatedTransition => _delegate;
+
+  // A static tear-off compares equal across detail routes, so a detail page
+  // under another uses its own transitions rather than this delegate.
+  static Widget? _delegate(BuildContext context, Animation<double> animation,
+          Animation<double> secondary, bool allowSnapshotting, Widget? child) =>
+      child == null ? null : _recede(context, secondary, child);
 
   _DetailRoute replay() => _DetailRoute(
       screen: screen,
