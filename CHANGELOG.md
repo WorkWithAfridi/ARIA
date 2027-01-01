@@ -2,6 +2,47 @@
 
 All notable changes to ARIA. Generated from commit messages by [git-cliff](https://git-cliff.org).
 
+## [1.9.0] - 2027-01-01
+
+### Features
+
+- **motion:** Add reveal cascade, scroll parallax and press scale ([79a1b87](https://github.com/WorkWithAfridi/ARIA/commit/79a1b87edcf1d9180c9f18a172af0b49e2eeeef3))
+- **core:** Compile the shared core for the browser ([aa4e120](https://github.com/WorkWithAfridi/ARIA/commit/aa4e120fb822e5dc4abbf89f877f308c9dab5fc1))
+- **web:** Reach YouTube from the page ([8c2e8ae](https://github.com/WorkWithAfridi/ARIA/commit/8c2e8ae4fe0ca83af93a983d70a339080167a3a7))
+- **audio:** Volume control on the just_audio engine ([d95f1ac](https://github.com/WorkWithAfridi/ARIA/commit/d95f1accf7feba8c2b05bd4b37e7ae588bb9106e))
+- **web:** Run the app on the page core ([a8d74cd](https://github.com/WorkWithAfridi/ARIA/commit/a8d74cd8816103a8816e869a8ec43791b3f25eba))
+- **web:** Hide the equalizer and downloads in the browser ([893e840](https://github.com/WorkWithAfridi/ARIA/commit/893e8400009caa1664886ce6310a41c815535ca7))
+- **recommend:** Add a shared recommendation engine with quality tests ([80a0fc6](https://github.com/WorkWithAfridi/ARIA/commit/80a0fc62ed6d98926bac1bee6b13f6a7d52f60d5))
+- **recommend:** Run the queue, Home and Explore on one engine ([76be69d](https://github.com/WorkWithAfridi/ARIA/commit/76be69d0197e41c4ff9ec7cb760be2b2271991a9))
+- **ui:** Steer recommendations from the queue and Your taste ([8d5f68e](https://github.com/WorkWithAfridi/ARIA/commit/8d5f68e2216a14631feff133c36547f504e4e319))
+- **web:** Offer the installable app in the browser ([dc30e61](https://github.com/WorkWithAfridi/ARIA/commit/dc30e6110863a7a5ffe05cdda12fd2e322a1cc55))
+- **web:** Embed mode with a mini player for the portfolio ([f82116f](https://github.com/WorkWithAfridi/ARIA/commit/f82116f657c19438b6c1e9044f691ca8e72d9f78))
+
+### Bug fixes
+
+- **web:** Let the libmpv engines compile for the browser ([c6cf09a](https://github.com/WorkWithAfridi/ARIA/commit/c6cf09a977e3eb6fd146cd20f5d7c513405d143a))
+- **catalog:** Continue a radio through the watch queue endpoint ([b9723d6](https://github.com/WorkWithAfridi/ARIA/commit/b9723d6a8f557a76c900a8d59dc8dc4e6acaf5dd))
+
+### Design
+
+- **nav:** Shared-axis tab switch and depth on page push ([773f4c4](https://github.com/WorkWithAfridi/ARIA/commit/773f4c421f23b0304889c9e2b505cabdc439ef8e))
+- **motion:** Cascade screens, recede collection headers, press rows ([d7d556d](https://github.com/WorkWithAfridi/ARIA/commit/d7d556dbca8dc255dd37d25b93094643041de0b7))
+
+### Documentation
+
+- **readme:** Stop the downloads badge caching an error for an hour ([f78088a](https://github.com/WorkWithAfridi/ARIA/commit/f78088a97c107df19efca3e1be4252fdab7f9bfa))
+- **design:** Document reveal, parallax and new transitions ([791514d](https://github.com/WorkWithAfridi/ARIA/commit/791514dd67e4086fc7f043ea83311963e9a8432e))
+- **web:** Describe the browser build ([66782b0](https://github.com/WorkWithAfridi/ARIA/commit/66782b00fce922ad8e57577277c0bc93a921c658))
+- **recommender:** Plan one engine for the queue, Home and Explore ([dbb473c](https://github.com/WorkWithAfridi/ARIA/commit/dbb473cd3df839086ef1f08ffc0c82e0ae72e5d4))
+- **recommender:** Record what was built and measured ([481d2e1](https://github.com/WorkWithAfridi/ARIA/commit/481d2e194b16db023aa0817c3ddd1a2de1e258ce))
+- **web:** Plan "Install app" and the portfolio mini player ([4bff128](https://github.com/WorkWithAfridi/ARIA/commit/4bff128e1e58d0f98a416f53ba5b48589615e87e))
+- **readme:** List the web version as ready ([8b64d31](https://github.com/WorkWithAfridi/ARIA/commit/8b64d31363c304ae054324e1ba8afb1bfffc8f41))
+- **web:** Describe hosting, embed mode and Install app ([4a45b9a](https://github.com/WorkWithAfridi/ARIA/commit/4a45b9a34672e8cbc043cb4bd4a4beb14529ecd2))
+
+### Build and CI
+
+- **web:** Publish the browser build to GitHub Pages ([e789f29](https://github.com/WorkWithAfridi/ARIA/commit/e789f297dde367018664e79e78ddd72f16def2ad))
+
 ## [1.8.1] - 2026-12-27
 
 ### Features
