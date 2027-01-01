@@ -90,6 +90,7 @@ part '../core/theme/studio_tokens.dart';
 part '../data/audio/just_audio_engine.dart';
 part '../data/audio/af_chain.dart';
 part '../data/audio/mpv_audio_engine.dart';
+part '../data/audio/mpv_web_stub.dart';
 part '../data/audio/native_media3_audio_engine.dart';
 part '../data/audio/preview_engines.dart';
 part '../data/datasources/desktop_downloads.dart';
