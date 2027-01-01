@@ -153,3 +153,11 @@ like a hole cut around it. **Consequence:** `macos/Runner/Notch/StudioStyle.swif
 copies the Obsidian, spacing, radius and motion tokens, and
 `test/notch_tokens_test.dart` fails if the copy drifts.
 
+## D17 — The embedded mini player has an orange progress line (2027-01)
+
+Inside the owner's portfolio (docs/WEB_EMBED.md) ARIA draws a 72 px strip:
+square edges, no shadow, black, white and grey, with a 2 px progress line in
+`StudioPalette.embedProgress` (`#FF4F00`). **Why:** the strip belongs to the
+page around it, whose accent is that orange; the page also adds the corners and
+shadow. **Consequence:** the colour is used in `EmbedMiniPlayer` and nowhere
+else. Artwork keeps its own colours.

@@ -12,6 +12,22 @@ flutter build web --release                      # output in build/web
 python -m http.server 8080 -d build/web          # http://localhost:8080
 ```
 
+To host it, pack it first:
+
+```sh
+flutter build web --release --base-href /ARIA/
+python tool/package_web.py                       # build/web-dist
+python tool/embed_host/serve.py                  # http://localhost:8080/ARIA/
+```
+
+In Git Bash, set `MSYS_NO_PATHCONV=1` or `/ARIA/` turns into a Windows path.
+
+`.github/workflows/pages.yml` does this on every push to `main` and publishes to
+https://workwithafridi.github.io/ARIA/. GitHub Pages lets browsers keep each file
+for ten minutes, so `package_web.py` puts everything in `v/<hash>/` and only
+`index.html` keeps its address. An old app can then never load a new core. A
+cached `index.html` whose version is gone fetches itself again, once.
+
 `web/core/` is build output and not in git. Without the first command the app
 opens, but every catalog call answers `engine_unavailable`.
 
@@ -80,8 +96,9 @@ Also missing: NewPipe and yt-dlp (need a JVM or a process), Spotify import
 3. Equalizer and downloads for sources whose bytes are readable (Audius,
    Internet Archive, the listener's server).
 4. PWA: offline app shell and install prompt.
-5. CI job and hosting, "Install app" and the portfolio mini player: planned in
-   `docs/WEB_EMBED.md`.
+5. Embedding in the portfolio and checks on real phones: `docs/WEB_EMBED.md`.
+6. The release job raises the version after the push that Pages builds, so the
+   live site reports the previous version number until the next push.
 
 ## Verification log
 
@@ -96,3 +113,6 @@ Also missing: NewPipe and yt-dlp (need a JVM or a process), Spotify import
 - First play about 1.2 s after the click. Home's catalog call finishes 1.4 s
   after it starts.
 - Not checked: other browsers, real phones, long sessions, HTTPS hosting.
+
+Blocked site storage no longer stops the app: `index.html` keeps settings in
+memory instead. Embed mode and packing: see the log in `docs/WEB_EMBED.md`.

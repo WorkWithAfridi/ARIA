@@ -1,7 +1,8 @@
 # Web: "Install app" and the portfolio mini player
 
-Research and plan, 2027-01-01. **Nothing here is built yet.** Read `docs/WEB.md`
-first for how the browser build works.
+Status, 2027-01-01: **E0 and E1 are built, and E2's workflow is ready but not yet
+deployed.** E3 is in the portfolio's repository. Read `docs/WEB.md` first for how
+the browser build works.
 
 Two goals:
 
@@ -121,29 +122,53 @@ safe area. The page gets the same bottom padding, so the footer stays reachable.
 
 ### Messages
 
-Every message carries `aria: 1` (the protocol version). Both sides check
-`event.origin` and `event.source`, and send to an exact origin.
+`?embed=1` inside another page's frame turns embed mode on; opened directly, the
+same address is the normal app. Every message is flat, with `aria: 1` (the
+protocol version) and a `type`. Both sides check `event.origin` and
+`event.source`, and send to an exact origin.
 
-| Direction | Message | Meaning |
+| Direction | `type` | Fields |
 | --- | --- | --- |
-| ARIA → page | `ready` | The app runs; the page answers with `mode` |
-| ARIA → page | `state {hasTrack, playing, title, artist}` | On change only, never for position |
-| ARIA → page | `open`, `close` | From the mini player's buttons |
-| page → ARIA | `mode {mini \| full}` | Which layout to draw |
-| page → ARIA | `pause` | For example, before a video in the portfolio plays |
+| ARIA → page | `ready` | `version` (the app's; empty if it could not be read) |
+| ARIA → page | `state` | `hasTrack`, `playing`, `title`, `artist`; on change only |
+| ARIA → page | `open`, `close` | From the mini player. `close` has already paused |
+| ARIA → page | `error` | `code`: `catalog_unavailable` or `playback_unavailable`, once per failure |
+| ARIA → page | `shortcut` | `key`: `search` (Ctrl/⌘+K), or `escape` when nothing is left to close |
+| page → ARIA | `mode` | `mode`: `mini` or `full` |
+| page → ARIA | `appearance` | `theme`: `light` or `dark`; `reducedMotion` |
+| page → ARIA | `pause` | Never starts music |
 
-Allowed pages come from `--dart-define=ARIA_EMBED_ORIGINS=…`. For any other page
-ARIA sends nothing and ignores messages. No library or listening history is sent.
+- The page sends `mode` and `appearance` after `ready`, and again on change.
+- **Order matters:** send `mode: mini` before shrinking the frame, and
+  `mode: full` once it has grown, so ARIA does not lay out on every frame.
+- `playing` stays true while the next song loads or buffers.
+- `appearance` wins over the saved theme and never changes it. `reducedMotion`
+  adds to the system setting; it cannot switch that off.
+- Allowed pages come from `--dart-define=ARIA_EMBED_ORIGINS=a,b`
+  (`.github/workflows/pages.yml`). Other pages get no messages, and theirs are
+  ignored. They can still show the app: GitHub Pages cannot forbid framing.
+- If the page hides its address (`Referrer-Policy: no-referrer`), `ready` is
+  tried on each allowed origin. The browser delivers only to the right one.
 
 ### In ARIA
 
-- An embed port in `web_core_bridge_web.dart` with a stub elsewhere, and an
-  `EmbedViewModel` with the mode. No platform checks outside `features.dart`.
-- Mini mode draws a `MiniPlayer` layout **over** the shell, which stays alive
-  behind it with its tickers off, so full view returns to the same page.
-- The layout follows `mode`, never the window size: a narrow window is not mini.
-- The frame animates with CSS, and ARIA changes layout at the end of it, so
-  Flutter does not lay out on every frame.
+| Piece | Where |
+| --- | --- |
+| Message parsing, `EmbedPort` | `lib/app/embed/embed_protocol.dart` |
+| Browser side | `openEmbedPort` in `web_core_bridge_web.dart`; the stub answers null |
+| State and reporting | `EmbedViewModel` |
+| Layout, keys, mini player | `EmbedFrame`, `EmbedMiniPlayer` in `views/embed/embed_frame.dart` |
+| No onboarding or What's new | `EmbedIntroStore`; nothing is marked as seen |
+| Try it | `python tool/embed_host/serve.py`, then http://localhost:5173/ |
+
+- The app stays alive behind the mini player at its last full size, with tickers,
+  focus and semantics off. Explore stops its clip (`AppCovered`).
+- Below 480 px the strip stacks close over open; above, they sit side by side
+  with 44 px targets. Text scales up to 1.3×, like the rest of the chrome.
+- The strip turns Flutter's semantics on, so screen readers get real buttons
+  without the "Enable accessibility" step. The full app still has that step.
+- Never compare a window with Dart's `==`: on another site's window it throws.
+  Use `strictEquals`.
 
 ### In the portfolio (separate repository)
 
@@ -164,9 +189,9 @@ remembers the song, and it loads again when the visitor opens ARIA.
 
 | Phase | Work | Where | Done when |
 | --- | --- | --- | --- |
-| E0 | Install app: three places, `openUrl`, tests | ARIA | Opens the release page while a song plays; absent on every other platform |
-| E1 | Embed mode, mini layout, messages, a test host page | ARIA | The checks above pass against the real mini layout, with 2× text, both themes and a screen reader |
-| E2 | Pages workflow: core, web build with `--base-href`, deploy | ARIA | The hosted build plays a song over HTTPS |
+| E0 ✓ | Install app: three places, `openUrl`, tests | ARIA | Opens the release page while a song plays; absent on every other platform |
+| E1 ✓ | Embed mode, mini layout, messages, a test host page | ARIA | The checks above pass against the real mini layout, with 2× text, both themes and a screen reader |
+| E2 (ready, not deployed) | Pages workflow: core, web build with `--base-href`, versioned addresses, deploy | ARIA | The hosted build plays a song over HTTPS |
 | E3 | `AriaFrame`, `/aria`, navigation | Portfolio | A song plays through every public route and Back/Forward |
 | E4 | iPhone Safari, Android Chrome, Firefox, desktop Safari; lock screen; a one-hour session | Both | Results in the log below |
 | E5 | Optional: per-system download sheet; pop-out window drawn by the portfolio | Both | |
@@ -181,13 +206,13 @@ unknown**: try E2 on one before finishing E3.
 | iPhone pauses framed audio when locked, or cannot resume it (WebKit bug 206525 reports this) | Test in E4. If it fails, the mini player still works while the page is open, and "Open in a new tab" covers the rest |
 | YouTube changes what it accepts from a browser | Affects all of web; same fix as in `docs/WEB.md` |
 | The music core or the app uses too much memory on old phones | Loads only on request; close removes the frame |
-| An old app file with a new core after a deploy | Version the file addresses in E2 |
+| An old app file with a new core after a deploy | Solved: everything sits in `v/<hash>/` (`docs/WEB.md`) |
 | Storage is blocked or cleared | The app must start without it; check in E4 |
 
 ## Needs the owner
 
-- Confirm the portfolio is the React one (`WorkWith-Afridi`).
-- Turn on GitHub Pages for this repository (E2). This makes the player public.
+- Set Settings → Pages → Source to "GitHub Actions" before the first push of the
+  workflow. This makes the player public.
 - The public link, for the README, after E3.
 
 ## Sources
@@ -203,3 +228,21 @@ unknown**: try E2 on one before finishing E3.
 ## Verification log
 
 2027-01-01: the table under "What was tested".
+
+2027-01-01, E0–E2 locally: the packed release build under `/ARIA/`, framed by
+`tool/embed_host` from another site, headless Chrome on Windows, real songs.
+
+- New profile: Home without onboarding, one tap plays. Also at 390×844.
+- Music continues from `/aria` to another page and into the mini player.
+  Previous, next, play, pause, open and close work. `close` and `pause` pause.
+- Next song starts with the frame hidden. A reload restores the song, paused.
+- Tab goes through the strip's buttons and back to the page.
+- Ctrl+K arrives as `search`; Escape closes Settings first, then arrives.
+- Site storage blocked: the app starts and plays, and forgets on reload.
+- A page that is not allowed: no messages either way.
+- A cached page naming a removed version: reloads itself once and runs.
+- Install app opens the release page in a new tab while the song plays.
+- Same results with Chrome's site isolation on (played, next song).
+- First load 2.71 MB compressed, without CanvasKit from Google's CDN.
+- Not checked: the live address, Safari, Firefox, real phones, lock screen, a
+  real screen reader, long sessions.
