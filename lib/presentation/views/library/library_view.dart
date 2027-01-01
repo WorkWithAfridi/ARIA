@@ -315,6 +315,7 @@ class _LibraryPageState extends State<LibraryPage> {
                   const Divider(height: 1),
                   const SizedBox(height: 12),
                   Wrap(spacing: 12, runSpacing: 8, children: [
+                    if (Features.current.showsDownloads) ...[
                     TextButton.icon(
                         onPressed: () => openScreen(
                             context,
@@ -337,6 +338,7 @@ class _LibraryPageState extends State<LibraryPage> {
                         icon: PhosphorAssetIcon.fromMaterialIcon(
                             Icons.offline_pin_outlined),
                         label: const Text('Offline library')),
+                    ],
                     if (LocalLibraryViewModel.available &&
                         s.repository.isOnline)
                       TextButton.icon(
@@ -1042,11 +1044,12 @@ class _CollectionPageState extends State<CollectionPage> {
   }
 
   bool get _showDownloads =>
-      kind == 'Album' ||
-      kind == 'Playlist' ||
-      kind == 'Artist' ||
-      kind == 'Downloads' ||
-      kind == 'Offline library';
+      Features.current.showsDownloads &&
+      (kind == 'Album' ||
+          kind == 'Playlist' ||
+          kind == 'Artist' ||
+          kind == 'Downloads' ||
+          kind == 'Offline library');
 
   /// A wide desktop window shows song lists as a table.
   bool _table(BuildContext context) =>
@@ -1725,7 +1728,7 @@ class _CollectionPageState extends State<CollectionPage> {
                 child: TrackRow(
                     song: entry.$2,
                     s: s,
-                    showDownload: true,
+                    showDownload: Features.current.showsDownloads,
                     onPlay: () => s.playFromCollection(entry.$2, songs,
                         source: _queueSource))),
           ]));
@@ -1784,7 +1787,7 @@ class _CollectionPageState extends State<CollectionPage> {
               child: TrackRow(
                   song: entry.$2,
                   s: s,
-                  showDownload: true,
+                  showDownload: Features.current.showsDownloads,
                   onPlay: () => s.playFromCollection(entry.$2, allTracks,
                       source: _queueSource))),
         ]));

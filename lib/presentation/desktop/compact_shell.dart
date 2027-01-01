@@ -398,7 +398,8 @@ class CompactRail extends StatelessWidget {
                       }),
                 if (showPins) _PinnedRail(s: s),
                 const Spacer(),
-                _NavRailButton(
+                if (Features.current.showsEqualizer)
+                  _NavRailButton(
                     key: const ValueKey('rail-equalizer'),
                     icon: 'equalizer',
                     tooltip: 'Equalizer',

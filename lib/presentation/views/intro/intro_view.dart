@@ -483,7 +483,9 @@ String _welcomeLastLine() {
   }
   if (import) return 'Bring your playlists from Spotify or YouTube';
   if (files) return 'Play your own music files too';
-  return 'Synced lyrics and an equalizer';
+  return features.showsEqualizer
+      ? 'Synced lyrics and an equalizer'
+      : 'Synced lyrics as you listen';
 }
 
 class _IntroTaste extends StatelessWidget {

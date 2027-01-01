@@ -272,7 +272,8 @@ extension LibraryFeedSession on MusicSession {
           hint: '${recent.length} recent tracks',
           familiar: true,
           tracks: recent),
-      CollectionPreview(
+      if (Features.current.showsDownloads)
+        CollectionPreview(
           id: 'downloads',
           kind: 'Downloads',
           title: 'Downloads',

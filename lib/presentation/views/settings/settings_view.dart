@@ -41,7 +41,8 @@ class SettingsPage extends StatelessWidget {
                     subtitle: const Text('Where songs play from, and backups when one fails'),
                     trailing: PhosphorAssetIcon.fromMaterialIcon(Icons.chevron_right),
                     onTap: () => openSetting(context, SourcesPage(s: s), 'Music sources')),
-              ListTile(
+              if (Features.current.showsEqualizer)
+                ListTile(
                   leading: PhosphorAssetIcon.fromMaterialIcon(Icons.tune),
                   title: const Text('Equalizer'),
                   subtitle: Text(s.eq ? s.preset : 'Off'),
@@ -54,9 +55,13 @@ class SettingsPage extends StatelessWidget {
                   trailing: PhosphorAssetIcon.fromMaterialIcon(Icons.chevron_right),
                   onTap: () => openSetting(context, DevicesPage(s: s), 'Audio output')),
             ]);
+            final showsDownloads = Features.current.showsDownloads;
+            final connectionTitle =
+                showsDownloads ? 'Downloads & connection' : 'Connection';
             final connection = _FlatSettingsSection(
-                title: 'Downloads & connection',
+                title: connectionTitle,
                 children: [
+                  if (showsDownloads) ...[
                   _SettingSwitch(
                       secondary: PhosphorAssetIcon.fromMaterialIcon(Icons.cloud_off_outlined),
                       contentPadding: EdgeInsets.zero,
@@ -123,6 +128,7 @@ class SettingsPage extends StatelessWidget {
                               title: 'Offline library',
                               items: const [],
                               kind: 'Offline library'))),
+                  ],
                   ListTile(
                       leading: PhosphorAssetIcon.fromMaterialIcon(Icons.info_outline),
                       title: const Text('System status'),
@@ -222,8 +228,8 @@ class SettingsPage extends StatelessWidget {
                       body: experience
                     ),
                     (
-                      title: 'Downloads & connection',
-                      icon: 'download-simple',
+                      title: connectionTitle,
+                      icon: showsDownloads ? 'download-simple' : 'cloud-check',
                       body: connection
                     ),
                     if (desktopSection != null)
@@ -1252,7 +1258,8 @@ class StatusPage extends StatelessWidget {
               s.failPlayback();
               openPlayer(context, s);
             }),
-        ListTile(
+        if (Features.current.showsEqualizer)
+          ListTile(
             leading: PhosphorAssetIcon.fromMaterialIcon(Icons.tune),
             title: const Text('Audio processing'),
             subtitle: const Text('View unsupported audio output'),
@@ -1287,7 +1294,7 @@ class SystemStatePage extends StatelessWidget {
               }
               Navigator.pop(context);
             }),
-        if (type == 'No internet')
+        if (type == 'No internet' && Features.current.showsDownloads)
           TextButton(
               onPressed: () => openScreen(
                   context,

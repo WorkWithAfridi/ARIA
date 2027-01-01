@@ -108,7 +108,8 @@ class _NowPlayingState extends State<NowPlaying> {
                   Navigator.pop(sheet);
                   s.startRadio(s.current);
                 }),
-            ListTile(
+            if (Features.current.showsEqualizer)
+              ListTile(
                 leading: PhosphorAssetIcon.fromMaterialIcon(Icons.tune),
                 title: const Text('Equalizer'),
                 onTap: () {

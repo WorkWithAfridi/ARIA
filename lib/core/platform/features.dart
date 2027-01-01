@@ -729,6 +729,15 @@ class Features {
   final FormFactor formFactor;
 
   bool has(Feature feature) => _enabled.contains(feature);
+
+  /// Whether the equalizer is offered at all. Hidden in a browser, which may
+  /// not read YouTube's audio (docs/WEB.md); elsewhere the page itself says
+  /// when an output cannot apply it.
+  bool get showsEqualizer => !has(Feature.webCore);
+
+  /// Whether Downloads, the offline library and their settings are offered.
+  /// Hidden in a browser for the same reason.
+  bool get showsDownloads => !has(Feature.webCore);
   Set<Feature> get enabled => _enabled;
 
   /// Short platform name for logs and diagnostics only. Do not branch on it.

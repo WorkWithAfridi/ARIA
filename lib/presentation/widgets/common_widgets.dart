@@ -574,7 +574,8 @@ class AppNavigation extends StatelessWidget {
                           padding: const EdgeInsets.only(bottom: 12),
                           child:
                               Column(mainAxisSize: MainAxisSize.min, children: [
-                            _RailAction(
+                            if (Features.current.showsEqualizer)
+                              _RailAction(
                                 key: const ValueKey('rail-equalizer'),
                                 icon: 'equalizer',
                                 label: 'Equalizer',

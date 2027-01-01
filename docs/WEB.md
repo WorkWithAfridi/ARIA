@@ -59,9 +59,13 @@ Image hosts answer 429 to a localhost `Referer`, so the page sends none.
 stream, but script may not read its bytes. That rules out, for YouTube audio:
 
 - the equalizer, normalization, mono and the analyzer (Web Audio outputs silence
-  for such a source). The Equalizer page says it is unavailable;
+  for such a source);
 - downloads and offline playback;
 - SABR, and gapless joins through Media Source.
+
+The equalizer, downloads and the offline library are therefore hidden on the web
+for now (2027-01-01), through `Features.showsEqualizer` and `showsDownloads`. To
+bring one back, change that getter.
 
 Also missing: NewPipe and yt-dlp (need a JVM or a process), Spotify import
 (CORS), self-hosted servers, local files, and the remote provider kill switch
