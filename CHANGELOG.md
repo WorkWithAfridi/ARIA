@@ -2,6 +2,16 @@
 
 All notable changes to ARIA. Generated from commit messages by [git-cliff](https://git-cliff.org).
 
+## [1.10.0] - 2027-01-01
+
+### Features
+
+- **web:** Tell the embedding page when the rail is in view ([af358c6](https://github.com/WorkWithAfridi/ARIA/commit/af358c6d8fff3cc7da1ab769bbf967221f75645e))
+
+### Bug fixes
+
+- **desktop:** Keep Install app at the right edge of the top bar ([cb96aad](https://github.com/WorkWithAfridi/ARIA/commit/cb96aad243cb102b65f74373fd01baa7697aab01))
+
 ## [1.9.1] - 2027-01-01
 
 ### Bug fixes
