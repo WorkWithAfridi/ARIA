@@ -70,6 +70,10 @@ abstract final class StudioPalette {
   /// Also the Android widget's fallback seed, so widgets stay neutral.
   static const brand = Color(0xFF080808);
 
+  /// The progress line of the embedded mini player, and nothing else
+  /// (DESIGN_DECISIONS D17). It belongs to the page that embeds ARIA.
+  static const embedProgress = Color(0xFFFF4F00);
+
   /// Artwork placeholder fills: a neutral tile with the wave mark on it.
   static const placeholderDark = Color(0xFF1E1E1E);
   static const placeholderLight = Color(0xFFDDE0DC);

@@ -14,7 +14,8 @@ import 'package:cryptography/cryptography.dart' as cryptography;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/gestures.dart';
-import 'package:flutter/semantics.dart' show CustomSemanticsAction;
+import 'package:flutter/semantics.dart'
+    show CustomSemanticsAction, SemanticsBinding, SemanticsHandle;
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_cache_manager/flutter_cache_manager.dart';
@@ -41,6 +42,7 @@ import '../presentation/tv/tv_layout.dart';
 import '../presentation/viewmodels/autoplay_view_model.dart';
 import '../presentation/viewmodels/catalog_view_model.dart';
 import '../presentation/viewmodels/downloads_view_model.dart';
+import '../presentation/viewmodels/embed_view_model.dart';
 import '../presentation/viewmodels/home_chip_view_model.dart';
 import '../presentation/viewmodels/install_view_model.dart';
 import '../presentation/viewmodels/intro_view_model.dart';
@@ -53,6 +55,7 @@ import '../presentation/viewmodels/search_view_model.dart';
 import '../presentation/viewmodels/sleep_timer_view_model.dart';
 import 'contracts/downloads_gateway.dart';
 import 'contracts/settings_store.dart';
+import 'embed/embed_protocol.dart';
 import 'playback/local_playback_resolver.dart';
 import 'playback/playback_engine_bindings.dart';
 import 'playback/provider_chain.dart';
@@ -70,6 +73,7 @@ export '../presentation/tv/tv_layout.dart';
 export '../presentation/viewmodels/autoplay_view_model.dart';
 export '../presentation/viewmodels/catalog_view_model.dart';
 export '../presentation/viewmodels/downloads_view_model.dart';
+export '../presentation/viewmodels/embed_view_model.dart';
 export '../presentation/viewmodels/home_chip_view_model.dart';
 export '../presentation/viewmodels/install_view_model.dart';
 export '../presentation/viewmodels/intro_view_model.dart';
@@ -82,6 +86,7 @@ export '../presentation/viewmodels/search_view_model.dart';
 export '../presentation/viewmodels/sleep_timer_view_model.dart';
 export 'contracts/downloads_gateway.dart';
 export 'contracts/settings_store.dart';
+export 'embed/embed_protocol.dart';
 export 'playback/local_playback_resolver.dart';
 export 'playback/provider_chain.dart';
 export 'playback/streaming_controller.dart';
@@ -156,6 +161,7 @@ part '../presentation/desktop/player_side_panel.dart';
 part '../presentation/views/audio/audio_view.dart';
 part '../presentation/views/audio/eq_editor.dart';
 part '../presentation/views/audio/eq_desktop.dart';
+part '../presentation/views/embed/embed_frame.dart';
 part '../presentation/views/explore/explore_view.dart';
 part '../presentation/views/home/home_view.dart';
 part '../presentation/views/intro/intro_view.dart';
@@ -245,7 +251,17 @@ Future<void> main([List<String> arguments = const []]) async {
     initializePlatformRuntime();
     DesktopPlatform.instance.setLaunchArguments(arguments);
   }
-  runApp(AriaApp(session: demo ? MusicSession() : MusicSession.live()));
+  // Null unless another page frames this one (docs/WEB_EMBED.md).
+  final embed = openEmbedPort(
+      parseEmbedOrigins(const String.fromEnvironment('ARIA_EMBED_ORIGINS')));
+  final introStore = embed == null
+      ? const SharedPreferencesIntroStore()
+      : const EmbedIntroStore();
+  runApp(AriaApp(
+      session: demo
+          ? MusicSession(introStore: introStore)
+          : MusicSession.live(introStore: introStore),
+      embed: embed));
 }
 
 /// The brand ink: the Android widget's seed when no artwork colour is known,
@@ -253,8 +269,11 @@ Future<void> main([List<String> arguments = const []]) async {
 const defaultThemeSeedColor = StudioPalette.brand;
 
 class AriaApp extends StatefulWidget {
-  const AriaApp({super.key, this.session});
+  const AriaApp({super.key, this.session, this.embed});
   final MusicSession? session;
+
+  /// The page ARIA is framed in, when it is (docs/WEB_EMBED.md).
+  final EmbedPort? embed;
   @override
   State<AriaApp> createState() => _AriaAppState();
 }
@@ -262,6 +281,18 @@ class AriaApp extends StatefulWidget {
 class _AriaAppState extends State<AriaApp> {
   late final state = widget.session ?? MusicSession();
   late final trackTheme = TrackThemeViewModel(state.playback, state.preferences);
+  late final EmbedViewModel? embed = widget.embed == null
+      ? null
+      : EmbedViewModel(
+          port: widget.embed!,
+          playback: state.playback,
+          catalog: state.catalog,
+          hasTrack: () => state.hasCurrent,
+          pausePreview: () {
+            if (state.explore.state.playing) {
+              unawaited(state.explore.togglePlay());
+            }
+          });
   final _navigatorKey = GlobalKey<NavigatorState>();
   final _desktopHistory = _DesktopHistory();
 
@@ -277,6 +308,12 @@ class _AriaAppState extends State<AriaApp> {
                 bindings: tvAppKeys(state, _navigatorKey), child: child)));
     return TvLayout.of(context) ? TvZoom(child: framed) : framed;
   }
+
+  /// The embedding page's mini player and keys; nothing without one.
+  Widget _embedFrame(Widget child) => embed == null
+      ? child
+      : EmbedFrame(
+          s: state, embed: embed!, navigatorKey: _navigatorKey, child: child);
 
   /// Desktop keyboard control, state and Windows shell integration around the
   /// app. Each layer exists only when its feature is on.
@@ -322,6 +359,27 @@ class _AriaAppState extends State<AriaApp> {
     state.setWidgetSeedColor(trackTheme.state.seedColor);
     _seedSubscription = trackTheme.stream.listen((palette) => state.setWidgetSeedColor(palette.seedColor));
     state.setWidgetOpenHandler((target) => unawaited(_openFromWidget(target)));
+    if (embed != null) {
+      // The side panel starts closed: a visitor sees songs, not an empty panel.
+      if (features.has(Feature.desktopShell)) {
+        unawaited(state.attachDesktop(dockable: false));
+      }
+      unawaited(_announceEmbed());
+    }
+  }
+
+  /// Tells the framing page that the app shows.
+  Future<void> _announceEmbed() async {
+    await state.ready;
+    var version = '';
+    try {
+      // Read over the network; the page should not wait on it.
+      version = (await PackageInfo.fromPlatform()
+              .timeout(const Duration(seconds: 2)))
+          .version;
+    } catch (_) {}
+    await WidgetsBinding.instance.endOfFrame;
+    embed?.ready(version);
   }
 
   /// Opens the place a home screen widget asked for. Waits for the first
@@ -364,6 +422,7 @@ class _AriaAppState extends State<AriaApp> {
   @override
   void dispose() {
     _exit?.dispose();
+    unawaited(embed?.close());
     state.setWidgetOpenHandler(null);
     unawaited(_seedSubscription?.cancel());
     unawaited(trackTheme.close());
@@ -381,7 +440,17 @@ class _AriaAppState extends State<AriaApp> {
           touch: touch);
 
   @override
-  Widget build(BuildContext context) => SessionScope(
+  Widget build(BuildContext context) => embed == null
+      ? _app(null)
+      : BlocBuilder<EmbedViewModel, EmbedState>(
+          bloc: embed,
+          buildWhen: (a, b) =>
+              a.dark != b.dark || a.reducedMotion != b.reducedMotion,
+          builder: (_, appearance) => _app(appearance));
+
+  /// [appearance] is the embedding page's, and wins over the saved theme
+  /// without changing it.
+  Widget _app(EmbedState? appearance) => SessionScope(
       session: state,
       child: BlocBuilder<PreferencesViewModel, PreferencesState>(
           bloc: state.preferences,
@@ -402,11 +471,15 @@ class _AriaAppState extends State<AriaApp> {
                     ],
                     debugShowCheckedModeBanner: false,
                     title: 'ARIA',
-                    themeMode: preferences.theme,
+                    themeMode: switch (appearance?.dark) {
+                      true => ThemeMode.dark,
+                      false => ThemeMode.light,
+                      null => preferences.theme,
+                    },
                     theme: _theme(Brightness.light, seed, ambience, touch),
                     darkTheme: _theme(Brightness.dark, seed, ambience, touch),
                     themeAnimationDuration:
-                        WidgetsBinding.instance.platformDispatcher.accessibilityFeatures.disableAnimations ? Duration.zero : const Duration(milliseconds: StudioMotion.player),
+                        appearance?.reducedMotion == true || WidgetsBinding.instance.platformDispatcher.accessibilityFeatures.disableAnimations ? Duration.zero : const Duration(milliseconds: StudioMotion.player),
                     themeAnimationCurve: StudioMotion.standard,
                     // docs/TV.md D1: which shell shows, for every screen.
                     builder: (context, child) => TvLayout.scope(
@@ -421,14 +494,14 @@ class _AriaAppState extends State<AriaApp> {
                             child: Shortcuts(
                                 shortcuts: const {SingleActivator(LogicalKeyboardKey.select): ActivateIntent()},
                                 child: Builder(
-                                    builder: (context) => _tvFrame(
+                                    builder: (context) => _embedFrame(_tvFrame(
                                         context,
                                         FocusTraversalGroup(
                                             // TV: rows, columns and focus memory (docs/TV.md §5.3).
                                             policy: Features.current.has(Feature.tvInput) || TvLayout.of(context)
                                                 ? TvTraversalPolicy()
                                                 : null,
-                                            child: _desktopFrame(DisplayFeatureSubScreen(child: child!)))))))),
+                                            child: _desktopFrame(DisplayFeatureSubScreen(child: child!))))))))),
                     home: EntryPage(s: state)));
               })));
 }

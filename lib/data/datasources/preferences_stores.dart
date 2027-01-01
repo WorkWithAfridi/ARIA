@@ -55,6 +55,16 @@ class SharedPreferencesIntroStore implements IntroStore {
   Future<void> writeChartCache(String value) => _chart.write(value);
 }
 
+/// Inside another page's frame there is no onboarding and no "What's new": a
+/// visitor came for a song (docs/WEB_EMBED.md). Nothing is marked as seen.
+class EmbedIntroStore extends SharedPreferencesIntroStore {
+  const EmbedIntroStore();
+
+  @override
+  Future<({bool complete, int lastWhatsNewVersion})> readProgress() async =>
+      (complete: true, lastWhatsNewVersion: 1 << 30);
+}
+
 class SharedPreferencesProviderSecretStore implements ProviderSecretStore {
   const SharedPreferencesProviderSecretStore();
 

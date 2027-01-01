@@ -39,7 +39,8 @@ class _ExplorePageState extends State<ExplorePage> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     // Another screen pushed over the tabs (player, artist page) covers us.
-    final current = ModalRoute.of(context)?.isCurrent ?? true;
+    final current = (ModalRoute.of(context)?.isCurrent ?? true) &&
+        !AppCovered.of(context);
     if (current != _routeCurrent) {
       _routeCurrent = current;
       _sync(autoplay: false);

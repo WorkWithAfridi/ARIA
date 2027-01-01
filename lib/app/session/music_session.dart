@@ -295,7 +295,9 @@ class MusicSession {
   AudioEngine? _engine;
   late final PlaybackEngineBindings _engineBindings;
 
-  factory MusicSession.live({bool persist = true}) {
+  factory MusicSession.live(
+      {bool persist = true,
+      IntroStore introStore = const SharedPreferencesIntroStore()}) {
     MusicSession? session;
     final features = Features.current;
     final installer = features.has(Feature.packageUpdates)
@@ -306,6 +308,7 @@ class MusicSession {
     return session = MusicSession(
       updateInstaller: installer,
       persist: persist,
+      introStore: introStore,
       repository: YoutubeMusicRepository(),
       discord: features.has(Feature.discordPresence) &&
               DiscordPresence.configuredClientId.isNotEmpty
