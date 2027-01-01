@@ -242,7 +242,9 @@ See [MOTION_SYSTEM.md](MOTION_SYSTEM.md). Durations come from
 `motionDuration(context, StudioMotion.x)`: `press` 100, `state` 180,
 `navigation` 250, `player` 350. Curves: `StudioMotion.enter`, `.exit`,
 `.standard`. Primitives: `Entrance`, `MotionSwitcher`, `TransportIcon`,
-`AnimatedTabStack`, `_PressMotion`, `ToggleGlyph`.
+`AnimatedTabStack`, `_PressMotion`, `PressScale`, `ToggleGlyph`, and for
+lists `RevealScope` + `Reveal`/`revealed` (opening cascade) and
+`ScrollParallax` (collection headers).
 
 ## 5. Interaction and accessibility
 See [ACCESSIBILITY.md](ACCESSIBILITY.md). Targets 48 dp (44 minimum in dense
