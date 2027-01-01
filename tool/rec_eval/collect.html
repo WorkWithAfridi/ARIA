@@ -1,0 +1,18 @@
+<body><script src="aria_fetch.js"></script><script src="aria-core.js"></script><script>
+const errs=[];const c=async(m,a)=>{for(let k=0;k<2;k++){try{const r=JSON.parse(await ariaCore.call(m,JSON.stringify(a)));if(!r.error)return r.result;errs.push(m+':'+JSON.stringify(r.error).slice(0,160))}catch(e){errs.push(m+'!'+e)}}return null};
+const Q=['indie rock','90s hip hop','bollywood romantic','techno workout','sad acoustic','jazz classics','metal gym','k-pop hits','latin reggaeton','lofi study','80s rock','country road trip','r&b late night','afrobeats','house party','bangla songs','classical piano','punk','french rap','ambient sleep','edm festival','folk','soul funk','japanese city pop','drill','pop 2024','progressive rock','disney','shoegaze','punjabi'];
+const slim=s=>({id:s.videoId||s.id,t:s.title,a:s.artist||(s.artists||[]).map(x=>x.name).join(', '),d:s.durationSeconds??s.duration,mv:s.musicVideoType,al:s.albumId||s.providerAlbumId});
+let seed=7;const rnd=()=>(seed=(seed*1103515245+12345)%2147483648)/2147483648;
+const res=[];let sample=null;
+const one=async q=>{const s=await c('searchTyped',{query:q+' mix playlist',category:'community playlists'});const its=(s?.items||[]);sample??=its[0];
+ for(const it of its.slice(0,4)){const p=await c('collection',{kind:'playlist',id:it.id||it.playlistId||it.browseId});const tr=(p?.tracks||p?.items||[]).map(slim).filter(x=>x.id);
+  if(new Set(tr.map(x=>x.a)).size<12||tr.length<25)continue;
+  const idx=[...tr.keys()].sort(()=>rnd()-.5).slice(0,5),seeds=idx.map(i=>tr[i]);
+  const got=await Promise.all(seeds.map(async x=>{const r=await c('radio',{videoId:x.id,id:x.id});const l=r?.tracks||r?.items||[];
+    const [n,g,r2]=await Promise.all([r?.nextPageToken?c('radio',{videoId:x.id,pageToken:r.nextPageToken}):null,c('relatedPage',{videoId:x.id}),x===seeds[0]?c('radio',{videoId:x.id}):null]);
+    return{seed:x,p1:l.map(slim),p2:(n?.tracks||[]).map(slim),again:r2&&(r2.tracks||[]).map(slim),rel:(g?.sections||[]).map(z=>({title:z.title,tracks:(z.tracks||[]).map(slim),artists:(z.artists||[]).map(h=>({id:h.id,t:h.title}))}))}}));
+  res.push({q,name:it.title,tracks:tr,got});return}};
+(async()=>{const q=[...Q];const send=()=>fetch('/report',{method:'POST',body:JSON.stringify({res,errs,sample})});let sent=0;
+ const t=setTimeout(()=>{sent=1;send()},150000);
+ await Promise.all([0,1,2,3].map(async()=>{while(q.length)await one(q.shift()).catch(e=>errs.push('T'+e))}));if(!sent){clearTimeout(t);send()}})();
+</script>
