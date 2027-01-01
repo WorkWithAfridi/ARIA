@@ -39,6 +39,9 @@ jobs:
           distribution: temurin
           java-version: 21
       - uses: gradle/actions/setup-gradle@v6
+        with:
+          # MIT-licensed; the default cache has its own terms of use.
+          cache-provider: basic
       - run: ./android/gradlew -p native/desktop test installDist
 
   windows:

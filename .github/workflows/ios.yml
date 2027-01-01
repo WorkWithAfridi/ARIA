@@ -37,6 +37,9 @@ jobs:
           distribution: temurin
           java-version: 21
       - uses: gradle/actions/setup-gradle@v6
+        with:
+          # MIT-licensed; the default cache has its own terms of use.
+          cache-provider: basic
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
