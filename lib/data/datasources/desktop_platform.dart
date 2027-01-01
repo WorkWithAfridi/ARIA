@@ -119,6 +119,9 @@ class DesktopPlatform implements WidgetBridge {
   Future<void> notch({required bool enabled, required bool anyScreen}) =>
       _invoke('notch', {'enabled': enabled, 'anyScreen': anyScreen});
 
+  /// Opens an `https:` page in a new tab. Only the browser's host has it.
+  Future<void> openUrl(String url) => _invoke('openUrl', {'url': url});
+
   Future<void> toggleFullscreen() => _invoke('toggleFullscreen', const {});
 
   Future<void> setDarkTitleBar(bool dark) => _invoke('dark', {'dark': dark});

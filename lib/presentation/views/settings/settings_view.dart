@@ -21,6 +21,14 @@ class SettingsPage extends StatelessWidget {
           child: LayoutBuilder(builder: (context, box) {
             final experience =
                 _FlatSettingsSection(title: 'Your experience', children: [
+              if (s.install case final install?)
+                ListTile(
+                    leading: const PhosphorAssetIcon(name: 'download-simple'),
+                    title: const Text('Install app'),
+                    subtitle: const Text(
+                        'Downloads and the equalizer, on your phone or computer'),
+                    trailing: PhosphorAssetIcon.fromMaterialIcon(Icons.chevron_right),
+                    onTap: install.install),
               ListTile(
                   leading: PhosphorAssetIcon.fromMaterialIcon(Icons.palette_outlined),
                   title: const Text('Appearance'),

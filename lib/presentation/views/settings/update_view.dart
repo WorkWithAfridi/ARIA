@@ -349,3 +349,40 @@ class UpdatesPage extends StatelessWidget {
         });
   }
 }
+
+/// Home's offer of the real app in a narrow browser window, until dismissed.
+/// Wide windows have the button in the top bar (docs/WEB_EMBED.md).
+class InstallHint extends StatelessWidget {
+  const InstallHint({super.key, required this.s});
+  final MusicSession s;
+
+  @override
+  Widget build(BuildContext context) {
+    final install = s.install;
+    if (install == null ||
+        MediaQuery.sizeOf(context).width >= desktopRailWidth) {
+      return const SizedBox.shrink();
+    }
+    return BlocBuilder<InstallViewModel, bool>(
+        bloc: install,
+        builder: (context, offered) => !offered
+            ? const SizedBox.shrink()
+            : Padding(
+                key: const ValueKey('install-hint'),
+                padding: const EdgeInsets.only(bottom: Space.s16),
+                child: Surface(
+                    child: Row(children: [
+                  const SizedBox(width: Space.s4),
+                  const PhosphorAssetIcon(name: 'download-simple'),
+                  const SizedBox(width: Space.s12),
+                  const Expanded(
+                      child: Text('Install ARIA · Downloads and equalizer')),
+                  TextButton(
+                      onPressed: install.install, child: const Text('Install')),
+                  IconButton(
+                      tooltip: 'Dismiss',
+                      onPressed: install.dismissHint,
+                      icon: const PhosphorAssetIcon(name: 'x', size: 20)),
+                ]))));
+  }
+}

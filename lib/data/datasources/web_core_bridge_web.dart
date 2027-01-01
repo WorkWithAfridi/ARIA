@@ -82,6 +82,11 @@ void installWebHost() {
     switch (call.method) {
       case 'media':
         _showMedia(session, call.arguments as Map);
+      case 'openUrl':
+        final url = (call.arguments as Map)['url'];
+        if (url is String && url.startsWith('https://')) {
+          web.window.open(url, '_blank', 'noopener');
+        }
       case 'toggleFullscreen':
         if (web.document.fullscreenElement == null) {
           await web.document.documentElement?.requestFullscreen().toDart;

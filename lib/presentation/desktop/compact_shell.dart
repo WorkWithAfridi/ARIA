@@ -164,6 +164,13 @@ class DesktopTopBar extends StatelessWidget {
                         child: GlobalSearchField(s: s))),
               ],
               const Spacer(),
+              if (s.install case final install?)
+                TextButton.icon(
+                    key: const ValueKey('install-app'),
+                    onPressed: install.install,
+                    icon: const PhosphorAssetIcon(
+                        name: 'download-simple', size: 20),
+                    label: const Text('Install app')),
               ...actions,
             ])));
   }

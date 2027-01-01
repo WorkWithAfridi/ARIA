@@ -738,6 +738,9 @@ class Features {
   /// Whether Downloads, the offline library and their settings are offered.
   /// Hidden in a browser for the same reason.
   bool get showsDownloads => !has(Feature.webCore);
+
+  /// Whether to offer the real app, which has what a browser cannot do.
+  bool get showsInstallApp => has(Feature.webCore);
   Set<Feature> get enabled => _enabled;
 
   /// Short platform name for logs and diagnostics only. Do not branch on it.

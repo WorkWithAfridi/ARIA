@@ -252,6 +252,7 @@ class HomePage extends StatelessWidget {
                                       child: const Text('Go online')),
                                 ]))),
                           if (s.updates != null) UpdateNotice(s: s),
+                          if (s.install != null) InstallHint(s: s),
                           if (s.showExploreHint && !s.offline)
                             ExploreHint(s: s),
                           if (showChips) _HomeChipRow(s: s),

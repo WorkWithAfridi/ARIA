@@ -155,6 +155,12 @@ class MusicSession {
           clock: _clock);
     }
     updates?.onManifest = _applyProviderSwitch;
+    if (Features.current.showsInstallApp) {
+      install = InstallViewModel(
+          store: const SharedPreferencesSettingsStore('aria.installHint'),
+          releasePage: releasePageUrl,
+          openUrl: DesktopPlatform.instance.openUrl);
+    }
     ready = _initialize();
     _widgets = widgets;
     if (widgets != null) {
@@ -318,6 +324,9 @@ class MusicSession {
   }
   /// In-app updates; null in demo mode and on platforms without them.
   UpdateViewModel? updates;
+
+  /// "Install app"; only in a browser.
+  InstallViewModel? install;
   Timer? _updateTimer;
 
   /// Looks for a release shortly after launch, once the first screens have
@@ -1371,6 +1380,7 @@ class MusicSession {
     await intro.close();
     await explore.close();
     await updates?.close();
+    await install?.close();
     await providers.close();
     await lyricsTiming.close();
     await homeChips.close();

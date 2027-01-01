@@ -14,6 +14,9 @@ const updateRepository = String.fromEnvironment('ARIA_UPDATE_REPO',
 /// server with `--dart-define=ARIA_UPDATE_URL=...`.
 const updateManifestUrl = String.fromEnvironment('ARIA_UPDATE_URL');
 
+/// The page with every package of the latest release.
+const releasePageUrl = 'https://github.com/$updateRepository/releases/latest';
+
 String get _manifestUrl => updateManifestUrl.isNotEmpty
     ? updateManifestUrl
     : 'https://github.com/$updateRepository/releases/latest/download/update.json';
@@ -191,7 +194,7 @@ class ReleaseInfo {
         tag: tag is String ? tag : 'v$version',
         notesUrl: notesUrl is String
             ? notesUrl
-            : 'https://github.com/$updateRepository/releases/latest',
+            : releasePageUrl,
         notes: decoded['notes'] is String ? decoded['notes'] as String : '',
         minSupported: AppVersion.tryParse(decoded['minSupported'] as String?),
         rollout: ((decoded['rollout'] as num?)?.toInt() ?? 100).clamp(0, 100),
