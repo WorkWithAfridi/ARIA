@@ -33,77 +33,8 @@ enum ExploreMode {
   final String label;
 }
 
-/// A Beta(α, β) estimate of how often an arm's cards land. Thompson sampling
-/// draws from it, so good arms get more slots and weak ones still get tried.
-class ExploreArmStats {
-  ExploreArmStats({this.alpha = 1, this.beta = 1, int? updatedAt})
-      : updatedAt = updatedAt ?? 0;
-  double alpha, beta;
-  int updatedAt;
-
-  static const halfLifeDays = 14.0;
-
-  double get mean => alpha / (alpha + beta);
-
-  /// Pulls old evidence back toward the uniform prior.
-  void decayTo(int nowMs) {
-    if (updatedAt <= 0) {
-      updatedAt = nowMs;
-      return;
-    }
-    final days = (nowMs - updatedAt) / Duration.millisecondsPerDay;
-    if (days <= 0) return;
-    final keep = pow(0.5, days / halfLifeDays).toDouble();
-    alpha = 1 + (alpha - 1) * keep;
-    beta = 1 + (beta - 1) * keep;
-    updatedAt = nowMs;
-  }
-
-  void reward(double value, int nowMs) {
-    decayTo(nowMs);
-    final r = value.clamp(0.0, 1.0);
-    alpha += r;
-    beta += 1 - r;
-  }
-
-  double sample(Random random) {
-    final x = _gamma(alpha, random), y = _gamma(beta, random);
-    return x + y == 0 ? .5 : x / (x + y);
-  }
-
-  // Marsaglia–Tsang; shape < 1 uses the boost trick.
-  static double _gamma(double shape, Random random) {
-    if (shape < 1) {
-      return _gamma(shape + 1, random) * pow(random.nextDouble(), 1 / shape);
-    }
-    final d = shape - 1 / 3, c = 1 / sqrt(9 * d);
-    while (true) {
-      double x, v;
-      do {
-        // Box–Muller normal.
-        final u1 = max(random.nextDouble(), 1e-12), u2 = random.nextDouble();
-        x = sqrt(-2 * log(u1)) * cos(2 * pi * u2);
-        v = 1 + c * x;
-      } while (v <= 0);
-      v = v * v * v;
-      final u = random.nextDouble();
-      if (u < 1 - .0331 * x * x * x * x) return d * v;
-      if (log(u) < .5 * x * x + d * (1 - v + log(v))) return d * v;
-    }
-  }
-
-  Map<String, Object?> toJson() => {'a': alpha, 'b': beta, 't': updatedAt};
-
-  static ExploreArmStats? tryParse(Object? raw) {
-    if (raw is! Map) return null;
-    final a = raw['a'], b = raw['b'];
-    if (a is! num || b is! num || a < 1 || b < 1) return null;
-    return ExploreArmStats(
-        alpha: a.toDouble(),
-        beta: b.toDouble(),
-        updatedAt: (raw['t'] as num?)?.toInt());
-  }
-}
+/// Explore's sources learn with the shared bandit.
+typedef ExploreArmStats = ArmStats;
 
 /// A song offered by a source, before filtering and ranking.
 class ExploreCandidate {
@@ -159,6 +90,8 @@ class ExploreContext {
     this.sessionSeeds = const {},
     this.sessionSkippedArtists = const {},
     this.armBonus = const {},
+    this.fit,
+    this.learned,
   });
   final ListeningProfile profile;
   final int nowMs;
@@ -182,6 +115,12 @@ class ExploreContext {
 
   /// Per-arm Thompson samples for this refill.
   final Map<ExploreArm, double> armBonus;
+
+  /// 0..1: closeness to this Explore session or the nearest taste.
+  final double Function(Song song)? fit;
+
+  /// What the shared ranker learned about a candidate, in its own units.
+  final double Function(ExploreCandidate candidate)? learned;
 }
 
 /// Pure ranking for Explore: filters, scores, spacing and learning signals.
@@ -193,16 +132,16 @@ abstract final class ExploreEngine {
   static const knownShareLimit = .3;
   static const defaultClip = Duration(seconds: 30);
 
+  /// One key per recording, shared with the queue and Home.
+  static String identity(Song song) => songIdentity(song);
+
   static final _variant = RegExp(
       r'\s*[\(\[][^\)\]]*(sped ?up|slowed|reverb|nightcore|8d|lyrics?|lyric video|official( music)? video|audio|visuali[sz]er|remaster(ed)?)[^\)\]]*[\)\]]',
       caseSensitive: false);
-  static final _notASong = RegExp(
-      r'(full album|podcast|episode|\blive stream\b|1 hour|10 hours|\bhour loop\b|mix 20\d\d|compilation|playlist)',
-      caseSensitive: false);
 
-  /// Title and artist without "sped up", "lyrics" and similar tails, so
-  /// variants of one song count as one.
-  static String identity(Song song) {
+  /// The key earlier versions saved in the "seen" list, still honoured so
+  /// cards do not come back after an update.
+  static String legacyIdentity(Song song) {
     final title = song.title
         .replaceAll(_variant, '')
         .replaceAll(RegExp(r'\s+'), ' ')
@@ -212,18 +151,10 @@ abstract final class ExploreEngine {
   }
 
   /// A playable song of normal length, not a podcast, mix or loop.
-  static bool isSongLike(Song song) {
-    if (!song.isStream && song.videoId == null && song.duration <= 0) {
-      return false;
-    }
-    if (song.title.trim().isEmpty) return false;
-    if (song.duration > 0 && (song.duration < 60 || song.duration > 600)) {
-      return false;
-    }
-    final type = song.musicVideoType?.toLowerCase() ?? '';
-    if (type.contains('podcast') || type.contains('episode')) return false;
-    return !_notASong.hasMatch(song.title);
-  }
+  static bool isPreviewable(Song song) =>
+      (song.isStream || song.videoId != null || song.duration > 0) &&
+      song.duration <= 600 &&
+      isSongLike(song);
 
   /// Drops hidden, recently seen, duplicate and non-song candidates and the
   /// ones the current mode excludes. Duplicates merge their strength.
@@ -235,12 +166,13 @@ abstract final class ExploreEngine {
     for (final candidate in candidates) {
       final song = candidate.song;
       final artist = homeArtistKey(song);
-      if (!isSongLike(song)) continue;
+      if (!isPreviewable(song)) continue;
       if (context.hiddenTracks.contains(song.id)) continue;
       if (artist.isNotEmpty && context.hiddenArtists.contains(artist)) continue;
       final key = identity(song);
       if (inFeed.contains(key)) continue;
-      final shown = context.seen[key];
+      final shown =
+          context.seen[key] ?? context.seen[legacyIdentity(song)];
       if (shown != null && context.nowMs - shown < cooldown) continue;
       switch (context.mode) {
         case ExploreMode.fresh:
@@ -289,7 +221,11 @@ abstract final class ExploreEngine {
         .toSet();
     final fatigue = recentArtists.contains(artist) ? 1.0 : 0.0;
     final known = context.known.contains(song.id) ? .4 : 0.0;
+    final fit =
+        context.mode == ExploreMode.fresh ? 0.0 : context.fit?.call(song) ?? 0;
     return 1.0 * candidate.strength +
+        .6 * fit +
+        .2 * (context.learned?.call(candidate) ?? 0) +
         .6 * taste +
         .8 * min(momentum, 1.5) +
         .3 * daypart +

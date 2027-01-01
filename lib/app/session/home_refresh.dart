@@ -27,11 +27,21 @@ extension _HomeRefresh on MusicSession {
     if (vibeIds.length >= HomeFeedSession.minVibeSongs) {
       playlistSeed = vibeIds[stableHash(homeDayKey(_clock())) % vibeIds.length];
     }
+    // Two songs of every taste, another pair each day, so Home and the mixes
+    // are not built around the loudest taste alone.
+    final day = stableHash(homeDayKey(_clock()));
+    final byTaste = <String>[
+      for (var turn = 0; turn < 2; turn++)
+        for (final taste in tastes.take(4))
+          if (!taste.muted && taste.songs.isNotEmpty)
+            taste.songs[(day + turn) % min(taste.songs.length, 6)]
+    ];
     final seedIds = <String>{
       if (tasteSeed != null) tasteSeed!.id,
       ..._extraSeeds.take(3).map((song) => song.id),
       if (playlistSeed != null) playlistSeed,
       ...recentlyPlayed.take(3),
+      ...byTaste,
       ...profile.rankedTrackIds().take(3),
       ...representative.take(2),
       ...likes.take(2),

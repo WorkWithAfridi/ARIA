@@ -471,83 +471,80 @@ extension HomeFeedSession on MusicSession {
       if (key.isEmpty || affinity.containsKey(key)) continue;
       affinity[key] = profile.artistAffinity(key);
     }
-    final relatedScores = <String, int>{};
-    final relatedArtists = <String>{};
-    for (final seed in familiarTracks.take(5)) {
-      final weight = 12 + max(0, familiarity(seed) / 4).round();
-      for (final song in _related.tracks[seed.id] ?? const <Song>[]) {
-        relatedScores.update(identity(song), (value) => value + weight,
-            ifAbsent: () => weight);
-        if (artist(song).isNotEmpty) relatedArtists.add(artist(song));
+    final model = _listenerModel;
+    final taste = model.taste;
+    // Songs to look around: the strongest few of each taste in turn, so the
+    // loudest taste does not fill Home on its own.
+    final relatedSeeds = <Song>[];
+    void relatedSeed(Song song) {
+      if (relatedSeeds.length < 8 &&
+          _related.tracks[song.id]?.isNotEmpty == true &&
+          !relatedSeeds.contains(song)) relatedSeeds.add(song);
+    }
+
+    familiarTracks.take(3).forEach(relatedSeed);
+    final muted = {
+      for (final taste in model.tastes)
+        if (taste.muted) ...taste.songs
+    };
+    for (var i = 0; i < 4; i++) {
+      for (final taste in model.tastes) {
+        if (taste.muted || i >= taste.songs.length) continue;
+        final song = catalog.lookup(taste.songs[i]);
+        if (song != null) relatedSeed(song);
       }
     }
+    familiarTracks.take(8).forEach(relatedSeed);
+    relatedSeeds.removeWhere((song) => muted.contains(song.id));
+    final strongest = familiarTracks.isEmpty
+        ? 1.0
+        : max(1.0, familiarity(familiarTracks.first));
+    final relatedArtists = <String>{
+      for (final seed in relatedSeeds)
+        for (final song in _related.tracks[seed.id]!)
+          if (artist(song).isNotEmpty) artist(song)
+    };
+    final blended = {
+      for (final entry in RankFusion.blend([
+        for (final seed in relatedSeeds)
+          CandidateList(seed.id, _related.tracks[seed.id]!,
+              seed: seed,
+              weight: .5 + .5 * (familiarity(seed) / strongest).clamp(0, 1))
+      ]))
+        songIdentity(entry.song): entry
+    };
     // Artists the provider names as similar to what the listener plays.
     final similarArtists = <String>{
       for (final seed in familiarTracks.take(5))
         for (final hit in _related.artists[seed.id] ?? const <SearchHit>[])
           hit.title.trim().toLowerCase()
     }..removeWhere((key) => key.isEmpty || hiddenArtistKeys.contains(key));
-    num relatedArtistBoost(Song song) => similarArtists.contains(artist(song))
-        ? 16
+    double similarArtist(Song song) => similarArtists.contains(artist(song))
+        ? 1
         : relatedArtists.contains(artist(song))
-            ? 12
+            ? .75
             : 0;
-    // Repeatedly skipped artists fade out of discovery for a while.
-    double skipPenalty(Song song) =>
-        min(40.0, 10 * max(0.0, profile.skipPressure(artist(song)) - 1));
-    // Learned closeness to the listener (docs/TASTE_ENGINE.md T1): mostly
-    // long-term taste, partly the latest session.
-    final taste = tasteModel;
-    final sessionVector = taste.isEmpty ? null : _sessionTaste(taste);
-    final tasteVector = taste.isEmpty
-        ? null
-        : TasteVector.blend(
-            taste.centroid({
-              for (final id in profile.rankedTrackIds().take(40))
-                id: profile.trackScore(id)
-            }),
-            sessionVector,
-            .7);
-    double tasteFit(Song song) => max(0, taste.fit(song.id, tasteVector));
-    // What the learned ranker sees (docs/TASTE_ENGINE.md T2), cached per song.
     final providerIds = {
       for (final section in homeSections)
         if (section.id != 'taste-seed')
           for (final song in section.tracks) identity(song)
     };
+    final view = model.view(_learning.ranker,
+        session: taste.isEmpty ? null : _sessionTaste(taste),
+        shown: (song) => min(3, shownPenalty(song)) / 3);
+    // What the shared ranker sees, cached per song for this feed.
     final featureCache = <String, List<double>>{};
-    List<double> features(Song song) =>
-        featureCache.putIfAbsent(song.id, () {
-          final x = List<double>.filled(RankFeature.count, 0);
-          x[RankFeature.bias] = 1;
-          x[RankFeature.tasteFit] = tasteFit(song);
-          x[RankFeature.sessionFit] =
-              max(0, taste.fit(song.id, sessionVector));
-          x[RankFeature.related] =
-              min(1, (relatedScores[identity(song)] ?? 0) / 60);
-          x[RankFeature.similarArtist] = relatedArtistBoost(song) / 16;
-          x[RankFeature.artistAffinity] =
-              min(affinity[artist(song)] ?? 0, 40) / 40;
-          x[RankFeature.skipPressure] =
-              min(3.0, profile.skipPressure(artist(song))) / 3;
-          x[RankFeature.daypart] = profile.daypartBoost(artist(song)) /
-              ListeningProfile.maxDaypartBoost;
-          x[RankFeature.shownBefore] = min(3, shownPenalty(song)) / 3;
-          x[RankFeature.provider] =
-              providerIds.contains(identity(song)) ? 1 : 0;
-          x[RankFeature.known] = taste.knows(song.id) ? 1 : 0;
-          return x;
+    List<double> features(Song song) => featureCache.putIfAbsent(song.id, () {
+          final entry = blended[songIdentity(song)];
+          return view.features(song,
+              blend: entry?.blend ?? 0,
+              lists: entry?.votes.length ?? 0,
+              similarArtist: similarArtist(song),
+              provider: providerIds.contains(identity(song)));
         });
-    final ranker = _homeLearning.ranker;
-    double learned(Song song) => ranker.adjustment(features(song));
+    // Scaled so [ranked]'s daily rotation treats close scores as ties.
     double discoveryScore(Song song) =>
-        (relatedScores[identity(song)] ?? 0) * 3 +
-        24 * tasteFit(song) +
-        relatedArtistBoost(song) +
-        min(affinity[artist(song)] ?? 0, 40) +
-        learned(song) -
-        4 * shownPenalty(song) -
-        skipPenalty(song);
+        10 * _learning.ranker.score(features(song), RecSurface.home);
     final rankedDiscoveries = ranked(
         available.where((song) => !familiar(song)), discoveryScore,
         rotate: true);
@@ -613,14 +610,9 @@ extension HomeFeedSession on MusicSession {
     shelf('Jump back in', 'Your recent listening, ready when you are.',
         recentTracks.where((song) => available.contains(song)),
         limit: 30);
+    // Shelves from the provider lead with artists the listener plays.
     double relevance(Song song) =>
-        min(affinity[artist(song)] ?? 0, 40) * 2 +
-        20 * tasteFit(song) +
-        learned(song) +
-        (relatedScores[identity(song)] ?? 0) +
-        relatedArtistBoost(song) -
-        2 * shownPenalty(song) -
-        skipPenalty(song);
+        discoveryScore(song) + min(affinity[artist(song)] ?? 0, 40);
     final playable =
         availableTracks.where((song) => !blocked(song)).map(identity).toSet();
     List<Song> providerTracks(DiscoverySection section) => ranked(
@@ -790,18 +782,22 @@ extension HomeFeedSession on MusicSession {
         discoveries: discoveries,
         shelves: shelves,
         artists: browse.$1,
-        collections: browse.$2,
+        collections: [..._tasteMixes(now, offline: offline).take(4), ...browse.$2],
         shown: {
           ...picks.map(identity),
           for (final shelf in shelves) ...shelf.tracks.take(8).map(identity),
         },
         // Suggestions on screen, for the learned ranker to hear back about.
         impressions: {
-          for (final song in [
-            ...picks,
-            for (final shelf in shelves) ...shelf.tracks.take(8),
-          ])
-            if (!familiar(song)) song.id: features(song)
+          for (final (row, songs) in [
+            picks,
+            for (final shelf in shelves) shelf.tracks.take(8).toList(),
+          ].indexed)
+            for (final (place, song) in songs.indexed)
+              if (!familiar(song))
+                song.id: [...features(song)]
+                  ..[RecFeature.position] =
+                      min(1, row / 8 * .7 + place / 8 * .3)
         });
   }
 

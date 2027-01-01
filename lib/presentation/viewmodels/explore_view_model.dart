@@ -92,6 +92,8 @@ class ExploreViewModel extends Cubit<ExploreState> {
       {required this.host,
       required this.sources,
       required PreviewEngine Function() engine,
+      this.listener,
+      this.learning,
       DateTime Function()? clock,
       Random? random})
       : _engineFactory = engine,
@@ -101,6 +103,13 @@ class ExploreViewModel extends Cubit<ExploreState> {
 
   final ExploreHost host;
   final ExploreSources sources;
+
+  /// The listener as the shared ranker sees them, steered by the songs that
+  /// landed in this Explore session.
+  final ListenerView Function(List<Song> landed)? listener;
+
+  /// Shared learning: reactions here also teach the queue and Home, quietly.
+  final RecLearning? learning;
   final PreviewEngine Function() _engineFactory;
   final DateTime Function() _clock;
   final Random _random;
@@ -119,6 +128,9 @@ class ExploreViewModel extends Cubit<ExploreState> {
   final _arms = <ExploreArm, ExploreArmStats>{};
   final _seen = <String, int>{};
   final _pool = <ExploreCandidate>[];
+
+  /// What the ranker saw for the cards in the feed, by song id.
+  final _features = <String, List<double>>{};
   final _reactions = <String, _CardReaction>{};
   final _sessionArtists = <String, double>{};
   final _sessionSeeds = <Song>[];
@@ -349,6 +361,14 @@ class ExploreViewModel extends Cubit<ExploreState> {
         rejected: reaction.rejected);
     final now = _clock().millisecondsSinceEpoch;
     _arms.putIfAbsent(card.arm, ExploreArmStats.new).reward(value, now);
+    final features = _features[card.song.id];
+    if (features != null &&
+        (reaction.listenedMs >= 500 || value == 1 || reaction.rejected)) {
+      // A 20-second clip says less than a song in the queue.
+      learning?.ranker.learn(features, 2 * value - 1, RecSurface.explore,
+          weight: .3);
+      _features.remove(card.song.id);
+    }
     final artist = homeArtistKey(card.song);
     if (artist.isNotEmpty) {
       if (value >= .75) {
@@ -447,6 +467,16 @@ class ExploreViewModel extends Cubit<ExploreState> {
     final followed = {
       for (final a in host.followedArtists) a.title.trim().toLowerCase()
     };
+    final view = listener?.call(List.unmodifiable(_sessionSeeds));
+    final ranker = learning?.ranker;
+    List<double> features(ExploreCandidate candidate) =>
+        view!.features(candidate.song,
+            blend: candidate.strength,
+            lists: 1,
+            provider: candidate.arm == ExploreArm.fresh ||
+                candidate.arm == ExploreArm.mood,
+            similarArtist: candidate.arm == ExploreArm.related ? 1 : 0);
+    final strength = {for (final c in _pool) c.song.id: c};
     final context = ExploreContext(
         profile: host.tasteProfile(),
         nowMs: now,
@@ -463,8 +493,24 @@ class ExploreViewModel extends Cubit<ExploreState> {
         armBonus: {
           for (final arm in ExploreArm.values)
             arm: (_arms[arm] ?? ExploreArmStats()).sample(_random)
-        });
+        },
+        fit: view == null
+            ? null
+            : (song) => max(view.sessionFit(song), view.tasteFit(song)),
+        learned: view == null || ranker == null || ranker.updates == 0
+            ? null
+            : (candidate) =>
+                ranker.learned(features(candidate), RecSurface.explore));
     final cards = ExploreEngine.rank(_pool, context, take: take);
+    if (view != null) {
+      for (final card in cards) {
+        final candidate = strength[card.song.id];
+        if (candidate != null) _features[card.song.id] = features(candidate);
+      }
+      while (_features.length > 60) {
+        _features.remove(_features.keys.first);
+      }
+    }
     final used = {for (final c in cards) c.song.id};
     _pool.removeWhere((c) => used.contains(c.song.id));
     // Keep the leftovers for the next refill, but not forever.

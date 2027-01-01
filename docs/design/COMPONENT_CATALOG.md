@@ -154,3 +154,9 @@ display elapsed time subscribe to `SessionAspect.progress`.
    large text.
 4. Add it to this catalog and, if it is a screen-level pattern, to
    DESIGN_SYSTEM.md §3.
+
+## Queue mix picker
+`QueueMixPicker(s:)`: Familiar, Balanced, Discover as single-selection
+`ChoiceChip`s in a `Wrap`, each with a tooltip. Used under the Autoplay heading
+(queue page and desktop panel) and on Your taste. TV uses a `TvSettingRow`
+choice instead.

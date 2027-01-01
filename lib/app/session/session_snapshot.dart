@@ -122,8 +122,6 @@ extension _SessionSnapshot on MusicSession {
         'homeChips': homeChips.toJson(),
         'libraryView': libraryBrowse.toJson(),
         'shownHistory': _shownByDay,
-        'homeLearning': _homeLearning.toJson(),
-        'radioLists': _radioBySeed,
         if (hasCurrent) 'playbackCurrent': current.toJson(),
         'playbackQueue': queue.map((song) => song.toJson()).toList(),
         'relatedTracks': _related.tracks.map((seed, tracks) =>
@@ -231,19 +229,6 @@ extension _SessionSnapshot on MusicSession {
         collections: restoredCollections,
       );
       homeChips.restore(data);
-      _homeLearning.restore(data['homeLearning']);
-      final radios = data['radioLists'];
-      if (radios is Map) {
-        for (final entry in radios.entries) {
-          if (entry.value is List) {
-            _radioBySeed[entry.key.toString()] = List<String>.from(
-                (entry.value as List)
-                    .whereType<String>()
-                    .take(MusicSession.maxRadioSongs));
-          }
-        }
-        _radioVersion++;
-      }
       final shown = data['shownHistory'];
       if (shown is Map) {
         for (final entry in shown.entries) {
@@ -263,6 +248,13 @@ extension _SessionSnapshot on MusicSession {
       _engineBindings.applyEqualizer(equalizer.state.settings);
       search.restore(data, lookup: catalog.lookup);
       playback.restore(data);
+      Map<String, dynamic>? learned;
+      try {
+        learned = await _learningPersistence.read();
+      } catch (_) {
+        // Learning data can be rebuilt; a damaged copy is ignored.
+      }
+      _restoreLearning(learned, data);
       explore.restore(data);
       final backedUp = data['lastBackupAt'];
       if (backedUp is int) {

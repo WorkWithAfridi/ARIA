@@ -1,5 +1,9 @@
 # Explore: a swipe feed for new music: research and plan
 
+> Since 2027-01-01: Taste fit, source learning and song matching in Explore run on the shared engine in
+> `lib/app/recommend/`. [RECOMMENDER.md](RECOMMENDER.md) → Status takes precedence
+> where this page differs.
+
 Explore is a new bottom-bar tab. It is a full-screen, vertically swiped feed of
 song previews picked for your listening, one song per screen, without end.
 - Swipe up for the next song, down for the previous one.

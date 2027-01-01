@@ -1,4 +1,8 @@
-part of '../app.dart';
+import 'dart:math';
+import 'dart:typed_data';
+
+import '../../domain/domain.dart';
+import 'signals.dart';
 
 /// ARIA's own on-device taste model (docs/TASTE_ENGINE.md, T1).
 ///
@@ -18,12 +22,21 @@ class TasteModel {
 
   static const dimensions = 24;
   static const maxPairs = 16000;
+
   /// Pair updates per training run: small graphs get many passes, large
   /// ones at least [minEpochs]. Bounds the work to about
   /// `max(updateBudget, minEpochs * maxPairs)` updates.
   static const updateBudget = 60000;
   static const minEpochs = 3, maxEpochs = 300;
   static const negatives = 3;
+  static const maxRejects = 200;
+
+  /// With fewer songs there is no meaningful average to remove.
+  static const minCentred = 12;
+
+  /// Average likeness above which the direction all songs share is removed.
+  /// Real libraries measure .98 and up before that.
+  static const maxAlike = .5;
   static const sessionGap = Duration(minutes: 30);
   static const sessionWindow = 3;
   static const playlistWindow = 4;
@@ -31,7 +44,6 @@ class TasteModel {
 
   /// Unit-length vectors by song id.
   final Map<String, Float32List> _vectors;
-
 
   int get size => _vectors.length;
   bool get isEmpty => _vectors.isEmpty;
@@ -66,6 +78,22 @@ class TasteModel {
     return vector == null || taste == null ? 0 : _dot(vector, taste.values);
   }
 
+  /// Mean direction of each artist's known songs, so a song the model has
+  /// never seen can borrow its artist's place instead of scoring nothing.
+  Map<String, TasteVector> artistVectors(String? Function(String id) artistOf) {
+    final sums = <String, Float32List>{};
+    _vectors.forEach((id, vector) {
+      final artist = artistOf(id);
+      if (artist == null || artist.isEmpty) return;
+      final sum = sums.putIfAbsent(artist, () => Float32List(dimensions));
+      for (var i = 0; i < dimensions; i++) {
+        sum[i] += vector[i];
+      }
+    });
+    return sums
+        .map((artist, sum) => MapEntry(artist, TasteVector._normalised(sum)));
+  }
+
   /// Plain-data training input, built on the main isolate so the expensive
   /// part can run in [compute] (sendable lists and maps only).
   static TasteTrainingInput input({
@@ -93,6 +121,7 @@ class TasteModel {
     }
     if (current.length > 1) sessions.add(current);
     return TasteTrainingInput(
+      rejects: _rejects(events),
       sessions: sessions,
       playlists: [
         for (final list in playlists)
@@ -103,6 +132,31 @@ class TasteModel {
           if (entry.value.isNotEmpty) entry.key: List<String>.of(entry.value)
       },
     );
+  }
+
+  /// A song that landed followed by one that was skipped: evidence that the
+  /// two do not go together. Runs of quick skips are browsing and say nothing.
+  static List<(String, String)> _rejects(Iterable<ListeningEvent> events) {
+    final out = <(String, String)>[];
+    ListeningEvent? landed;
+    for (final listen in Signals.grade(events)) {
+      final event = listen.event;
+      if (event.explore) continue;
+      if (landed != null &&
+          event.startedAt - landed.startedAt - landed.listenedMs >
+              sessionGap.inMilliseconds) {
+        landed = null;
+      }
+      if (listen.value >= Signals.accepted) {
+        landed = event;
+      } else if (landed != null &&
+          !listen.browsing &&
+          listen.value <= Signals.rejected &&
+          landed.songId != event.songId) {
+        out.add((landed.songId, event.songId));
+      }
+    }
+    return out.length > maxRejects ? out.sublist(out.length - maxRejects) : out;
   }
 
   /// Trains a model. Deterministic for the same input and [seed].
@@ -211,6 +265,10 @@ class TasteModel {
     for (var i = 0; i < input0.length; i++) {
       input0[i] = (random.nextDouble() - .5) / d;
     }
+    final rejects = [
+      for (final (a, b) in input.rejects)
+        if (index[a] != null && index[b] != null) (index[a]!, index[b]!)
+    ];
     final gradient = Float32List(d);
     final order = List<int>.generate(entries.length, (i) => i);
     final epochs =
@@ -257,25 +315,62 @@ class TasteModel {
         learn(right[p], left[p], strength, rate);
         step += 2;
       }
+      // Rejections push the pair apart; they never pull anything together.
+      for (final (a, b) in rejects) {
+        final x = a * d, y = b * d;
+        var dot = 0.0;
+        for (var i = 0; i < d; i++) {
+          dot += input0[x + i] * input0[y + i];
+        }
+        if (dot <= 0) continue;
+        for (var i = 0; i < d; i++) {
+          input0[y + i] -= endRate * 2 * dot.clamp(0, 2) * input0[x + i];
+        }
+      }
     }
 
     final vectors = <String, Float32List>{};
     for (final entry in index.entries) {
-      final vector = Float32List(d);
-      var norm = 0.0;
-      for (var i = 0; i < d; i++) {
-        final value = input0[entry.value * d + i];
-        vector[i] = value;
-        norm += value * value;
-      }
-      if (norm <= 1e-12) continue;
-      final scale = 1 / sqrt(norm);
-      for (var i = 0; i < d; i++) {
-        vector[i] *= scale;
-      }
-      vectors[entry.key] = vector;
+      final vector = Float32List.fromList(Float32List.sublistView(
+          input0, entry.value * d, entry.value * d + d));
+      if (_normalise(vector)) vectors[entry.key] = vector;
     }
+    if (vectors.length < minCentred) return vectors;
+    // Training pushes every song along one shared direction, which made any
+    // two songs look 96% alike or more. Removing the average leaves what
+    // tells them apart (docs/RECOMMENDER.md §3). Lengths go first: songs with
+    // more evidence have longer vectors and would bend the average.
+    final shared = Float64List(d);
+    for (final vector in vectors.values) {
+      for (var i = 0; i < d; i++) {
+        shared[i] += vector[i] / vectors.length;
+      }
+    }
+    // The squared length of the average is how alike two songs are on
+    // average. In a small library whose groups share nothing it stays low,
+    // and there is nothing to remove.
+    final alike = shared.fold<double>(0, (sum, v) => sum + v * v);
+    if (alike < maxAlike) return vectors;
+    vectors.removeWhere((_, vector) {
+      for (var i = 0; i < d; i++) {
+        vector[i] -= shared[i];
+      }
+      return !_normalise(vector);
+    });
     return vectors;
+  }
+
+  static bool _normalise(Float32List vector) {
+    var norm = 0.0;
+    for (final value in vector) {
+      norm += value * value;
+    }
+    if (norm <= 1e-12) return false;
+    final scale = 1 / sqrt(norm);
+    for (var i = 0; i < vector.length; i++) {
+      vector[i] *= scale;
+    }
+    return true;
   }
 
   static double _dot(Float32List a, Float32List b) {
@@ -290,7 +385,14 @@ class TasteModel {
 /// Sendable input for [TasteModel.trainVectors].
 class TasteTrainingInput {
   const TasteTrainingInput(
-      {required this.sessions, required this.playlists, required this.related});
+      {required this.sessions,
+      required this.playlists,
+      required this.related,
+      this.rejects = const []});
+
+  /// Pairs (a song that landed, a song skipped right after it).
+  final List<(String, String)> rejects;
+
   final List<List<String>> sessions, playlists;
   final Map<String, List<String>> related;
 }
@@ -316,6 +418,10 @@ class TasteVector {
 
   final Float32List values;
 
+  /// Closeness of two directions; 0 when either is missing.
+  static double cosine(TasteVector? a, TasteVector? b) =>
+      a == null || b == null ? 0 : TasteModel._dot(a.values, b.values);
+
   /// [a] weighted by [weight] (0..1) plus [b] for the rest; either may be
   /// null, in which case the other is returned.
   static TasteVector? blend(TasteVector? a, TasteVector? b, double weight) {
@@ -329,5 +435,6 @@ class TasteVector {
   }
 }
 
-Map<String, Float32List> _trainTasteVectors(TasteTrainingInput input) =>
+/// Isolate entry point for [TasteModel.trainVectors].
+Map<String, Float32List> trainTasteVectors(TasteTrainingInput input) =>
     TasteModel.trainVectors(input);

@@ -87,6 +87,7 @@ void main() {
           'settings': SettingsPage(s: s),
           'widgets': WidgetsPage(s: s),
           'hidden-music': HiddenRecommendationsPage(s: s),
+          'your-taste': TastePage(s: s),
           'backup': LibraryBackupPage(s: s),
           'no-internet': SystemStatePage(s: s, type: 'No internet'),
           'unsupported-audio':

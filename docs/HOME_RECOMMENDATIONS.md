@@ -1,5 +1,9 @@
 # Home and recommendations: current state and improvement plan
 
+> Since 2027-01-01: Home ranking runs on the shared engine in
+> `lib/app/recommend/`. [RECOMMENDER.md](RECOMMENDER.md) → Status takes precedence
+> where this page differs.
+
 Status: written 2026-12-19. **Phases 1, 2 and most of 3 are implemented** (see "Implemented" below). Sections 1 and 2 describe the code *before* those phases; Phases 3–5 are still a plan.
 
 ## Next: the learned taste engine

@@ -79,7 +79,8 @@ void main() {
     expect(session.recentTracks.first.id, _nora.id);
     expect(
         session.homeRecommendationTitle, 'Because you listened to Nora Vale');
-    expect(repository.queries.last, contains('Nora Vale Soft Light'));
+    // Autoplay may search for its own seeds in between.
+    expect(repository.queries, contains(contains('Nora Vale Soft Light')));
     expect(session.quickPicks.first.id, _nora.id);
     expect(
         session.homeRecommendations
