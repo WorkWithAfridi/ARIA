@@ -1,6 +1,7 @@
 part of '../../app/app.dart';
 
-/// Catalog bridge backed by the Android channel or Windows sidecar.
+/// Catalog bridge backed by the Android and iOS channel, the desktop sidecar
+/// or the core running in the page (web).
 class CatalogPlatform {
   static ProviderTransport _channel = MethodChannelTransport('aria/catalog');
 
@@ -10,7 +11,8 @@ class CatalogPlatform {
 
   static bool get available =>
       Features.current.has(Feature.nativeProvider) ||
-      Features.current.has(Feature.providerSidecar);
+      Features.current.has(Feature.providerSidecar) ||
+      Features.current.has(Feature.webCore);
 
   static Future<List<Song>> search(String query,
       {String category = 'Songs'}) async {

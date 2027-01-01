@@ -25,6 +25,43 @@ class MethodChannelTransport implements ProviderTransport {
       _channel.invokeMapMethod<K, V>(method, arguments);
 }
 
+/// Web: the same core compiled to JavaScript, called in the page with JSON
+/// text in both directions (docs/WEB.md). [_run] is `callWebCore`; tests pass
+/// a fake.
+class WebCoreTransport implements ProviderTransport {
+  WebCoreTransport(this._run, {this.timeout = const Duration(seconds: 30)});
+  final Future<String> Function(String method, String argumentsJson) _run;
+  final Duration timeout;
+
+  Future<Object?> _call(String method, Object? arguments) async {
+    final answer = jsonDecode(
+        await _run(method, jsonEncode(arguments)).timeout(timeout)) as Map;
+    if (answer['error'] case final Map error) {
+      throw PlatformException(
+          code: '${error['code']}', message: error['message'] as String?);
+    }
+    return answer['result'];
+  }
+
+  @override
+  Future<T?> invokeMethod<T>(String method, [Object? arguments]) async =>
+      await _call(method, arguments) as T?;
+
+  @override
+  Future<List<T>?> invokeListMethod<T>(String method,
+      [Object? arguments]) async {
+    final result = await _call(method, arguments);
+    return result == null ? null : List<T>.from(result as List);
+  }
+
+  @override
+  Future<Map<K, V>?> invokeMapMethod<K, V>(String method,
+      [Object? arguments]) async {
+    final result = await _call(method, arguments);
+    return result == null ? null : Map<K, V>.from(result as Map);
+  }
+}
+
 /// A running sidecar, as far as [CoreProcessTransport] needs to know. The real
 /// one wraps a `dart:io` process; tests use a fake.
 abstract interface class CoreProcessHandle {

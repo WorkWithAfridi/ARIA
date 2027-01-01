@@ -168,4 +168,45 @@ void main() {
     expect(songs.single.title, 'Title');
     expect(core.requests.single['method'], 'search');
   });
+
+  group('the page core', () {
+    test('sends JSON and keeps reply types', () async {
+      final calls = <(String, Object?)>[];
+      final transport = WebCoreTransport((method, arguments) async {
+        calls.add((method, jsonDecode(arguments)));
+        return jsonEncode({
+          'result': switch (method) {
+            'list' => [1, 'two'],
+            'map' => {'a': 1},
+            'nothing' => null,
+            _ => 7,
+          }
+        });
+      });
+      expect(await transport.invokeListMethod<Object?>('list', {'q': 'é'}),
+          [1, 'two']);
+      expect(
+          await transport.invokeMapMethod<Object?, Object?>('map'), {'a': 1});
+      expect(await transport.invokeMethod<int>('scalar'), 7);
+      expect(await transport.invokeListMethod<Object?>('nothing'), isNull);
+      expect(calls.first.$2, {'q': 'é'});
+    });
+
+    test('an error keeps its code and message', () async {
+      final transport = WebCoreTransport((_, __) async =>
+          jsonEncode({'error': {'code': 'invalid_track', 'message': 'No ID'}}));
+      await expectLater(
+          transport.invokeMethod<Object?>('resolve'),
+          throwsA(isA<PlatformException>()
+              .having((e) => e.code, 'code', 'invalid_track')
+              .having((e) => e.message, 'message', 'No ID')));
+    });
+
+    test('a call that never answers times out', () async {
+      final transport = WebCoreTransport((_, __) => Completer<String>().future,
+          timeout: const Duration(milliseconds: 10));
+      await expectLater(transport.invokeMethod<Object?>('home'),
+          throwsA(isA<TimeoutException>()));
+    });
+  });
 }

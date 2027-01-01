@@ -34,6 +34,7 @@ import '../core/platform/features.dart';
 import '../data/datasources/phone_relay.dart';
 import '../data/datasources/preferences_stores.dart';
 import '../data/datasources/tv_device.dart';
+import '../data/datasources/web_core_bridge.dart';
 import '../domain/domain.dart';
 import '../presentation/desktop/desktop_controller.dart';
 import '../presentation/tv/tv_layout.dart';
@@ -210,6 +211,10 @@ void initializePlatformRuntime() {
     JustAudioMediaKit.ensureInitialized(linux: true, windows: true);
   }
   installProviderSidecar();
+  if (features.has(Feature.webCore)) {
+    CatalogPlatform.useTransport(WebCoreTransport(callWebCore));
+    installWebHost();
+  }
   if (features.has(Feature.mediaKitRuntime) ||
       features.has(Feature.mpvEngine) ||
       features.has(Feature.pooledPreview)) {

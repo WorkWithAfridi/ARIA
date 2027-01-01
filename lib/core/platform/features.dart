@@ -19,6 +19,10 @@ enum Feature {
   /// that Flutter talks to with JSON lines (Windows).
   providerSidecar,
 
+  /// The same provider logic again, compiled to JavaScript and run in the
+  /// page (web only, docs/WEB.md).
+  webCore,
+
   /// The service-owned native player (Media3 on Android).
   nativePlayback,
 
@@ -538,6 +542,30 @@ const _providerPlatforms = <TargetPlatform, FeatureStage>{
   TargetPlatform.macOS: FeatureStage.stable,
 };
 
+/// What the browser gets, whatever OS it runs on (docs/WEB.md). The same
+/// rules as [_featureTable] apply.
+const _webTable = <Feature, FeatureStage>{
+  Feature.webmAudio: FeatureStage.stable,
+  Feature.webCore: FeatureStage.stable,
+  // The browser's Media Session: media keys, lock screen and headset buttons.
+  Feature.systemMediaControls: FeatureStage.stable,
+  Feature.audioQuality: FeatureStage.stable,
+  Feature.providerChain: FeatureStage.stable,
+  Feature.catalogSources: FeatureStage.stable,
+};
+
+/// Added to [_webTable] in a browser on a desktop OS: the desktop app's own
+/// mouse, keyboard and window layouts.
+const _webDesktopTable = <Feature, FeatureStage>{
+  Feature.desktopShell: FeatureStage.stable,
+  Feature.desktopInput: FeatureStage.stable,
+  Feature.desktopMenus: FeatureStage.stable,
+  Feature.desktopExplore: FeatureStage.stable,
+  Feature.desktopPlayer: FeatureStage.stable,
+  Feature.desktopLayouts: FeatureStage.stable,
+  Feature.desktopCompact: FeatureStage.stable,
+};
+
 /// Why a feature is missing from one or more of the four main platforms
 /// (Android, iOS, Windows, macOS). Every such gap needs a reason here, and a
 /// feature on all four must not have one: `test/platform_parity_test.dart`
@@ -550,6 +578,8 @@ const featureGaps = <Feature, String>{
       'on iOS. Desktop runs the same core as providerSidecar.',
   Feature.providerSidecar: 'Desktop form of nativeProvider: the core in a '
       'JVM process.',
+  Feature.webCore: 'Web form of nativeProvider: the core as JavaScript in '
+      'the page (docs/WEB.md).',
   Feature.nativePlayback: "Android's Media3 service. iOS and desktop play "
       'through mpvEngine.',
   Feature.nativePreview: "Android's Explore pool. iOS and desktop use "
@@ -644,10 +674,8 @@ class Features {
     final forced = parseFeatureOverrides(overrides);
     final enabled = <Feature>{};
     for (final feature in Feature.values) {
-      // The browser has no native bridges, whatever OS it reports.
-      final stage = isWeb && feature != Feature.webmAudio
-          ? FeatureStage.off
-          : stageOf(feature, platform, formFactor: formFactor);
+      final stage =
+          stageOf(feature, platform, formFactor: formFactor, isWeb: isWeb);
       final on = switch (stage) {
         FeatureStage.stable => true,
         FeatureStage.preview => allowPreview,
@@ -662,9 +690,22 @@ class Features {
 
   /// [feature]'s stage on [platform] in the table, before overrides. For
   /// the parity check and the generated matrix (docs/PLATFORM_FEATURES.md).
-  /// The TV form factor exists only on Android.
+  /// The TV form factor exists only on Android. In a browser ([isWeb]),
+  /// [platform] is the OS it reports; it has none of that OS's native bridges.
   static FeatureStage stageOf(Feature feature, TargetPlatform platform,
-      {FormFactor formFactor = FormFactor.handset}) {
+      {FormFactor formFactor = FormFactor.handset, bool isWeb = false}) {
+    if (isWeb) {
+      final desktop = switch (platform) {
+        TargetPlatform.windows ||
+        TargetPlatform.macOS ||
+        TargetPlatform.linux =>
+          true,
+        _ => false,
+      };
+      return (desktop ? _webDesktopTable[feature] : null) ??
+          _webTable[feature] ??
+          FeatureStage.off;
+    }
     if (formFactor == FormFactor.tv && platform == TargetPlatform.android) {
       final tv = _tvTable[feature];
       if (tv != null) return tv;

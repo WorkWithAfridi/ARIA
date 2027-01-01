@@ -29,6 +29,13 @@ String _cell(FeatureStage stage) => switch (stage) {
       FeatureStage.off => '—',
     };
 
+/// Browsers on a phone and on a desktop OS differ only in the desktop UI.
+String _webCell(Feature feature) {
+  final phone = Features.stageOf(feature, TargetPlatform.android, isWeb: true);
+  final desktop = Features.stageOf(feature, TargetPlatform.windows, isWeb: true);
+  return phone == desktop ? _cell(phone) : '${_cell(desktop)} (desktop)';
+}
+
 String featureMatrix() {
   final out = StringBuffer()
     ..writeln(_start)
@@ -36,15 +43,16 @@ String featureMatrix() {
         'Do not edit by hand. -->')
     ..writeln()
     ..writeln(
-        '| Flag | Android | Android TV | iOS | Windows | macOS | Linux | Why not everywhere |')
-    ..writeln('| --- | --- | --- | --- | --- | --- | --- | --- |');
+        '| Flag | Android | Android TV | iOS | Windows | macOS | Linux | Web | Why not everywhere |')
+    ..writeln('| --- | --- | --- | --- | --- | --- | --- | --- | --- |');
   for (final feature in Feature.values) {
     final cells = [
       for (final p in _all) _cell(Features.stageOf(feature, p)),
     ]..insert(
         1,
         _cell(Features.stageOf(feature, TargetPlatform.android,
-            formFactor: FormFactor.tv)));
+            formFactor: FormFactor.tv)))
+      ..add(_webCell(feature));
     out.writeln('| `${feature.name}` | ${cells.join(' | ')} | '
         '${featureGaps[feature] ?? ''} |');
   }

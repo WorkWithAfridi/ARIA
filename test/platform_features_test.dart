@@ -394,9 +394,42 @@ void main() {
   });
 
   test('the browser has no native features', () {
-    final web =
-        Features.resolve(TargetPlatform.android, isWeb: true, preview: false);
-    expect(web.enabled.difference({Feature.webmAudio}), isEmpty);
+    // A page has no runner, sidecar, libmpv, Media3 or file system, whatever
+    // OS it is on. Pinned, as the other platforms are.
+    const everywhere = {
+      Feature.webmAudio,
+      Feature.webCore,
+      Feature.systemMediaControls,
+      Feature.audioQuality,
+      Feature.providerChain,
+      Feature.catalogSources,
+    };
+    const desktop = {
+      Feature.desktopShell,
+      Feature.desktopInput,
+      Feature.desktopMenus,
+      Feature.desktopExplore,
+      Feature.desktopPlayer,
+      Feature.desktopLayouts,
+      Feature.desktopCompact,
+    };
+    for (final platform in TargetPlatform.values) {
+      final phone = platform == TargetPlatform.android ||
+          platform == TargetPlatform.iOS ||
+          platform == TargetPlatform.fuchsia;
+      expect(
+          Features.resolve(platform, isWeb: true, preview: false).enabled,
+          {...everywhere, if (!phone) ...desktop},
+          reason: '$platform');
+    }
+  });
+
+  test('the page core is only in the browser', () {
+    for (final platform in TargetPlatform.values) {
+      expect(Features.resolve(platform, preview: true).has(Feature.webCore),
+          isFalse,
+          reason: '$platform');
+    }
   });
 
   group('overrides', () {

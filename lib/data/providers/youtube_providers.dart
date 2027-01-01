@@ -61,8 +61,9 @@ class BuiltInYoutubeProvider implements StreamProvider {
   String get label => 'Built-in';
   @override
   ProviderKind get kind => ProviderKind.youtube;
+  /// It reads YouTube's own pages, which a browser may not.
   @override
-  bool get available => true;
+  bool get available => !Features.current.has(Feature.webCore);
   @override
   bool handles(Song song) => song.videoId != null;
   @override

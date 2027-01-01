@@ -28,6 +28,9 @@ dependencies:
   media_kit_libs_macos_audio: ^1.1.4
   media_kit_libs_ios_audio: ^1.1.4
   qr: ^4.0.1
+  web: ^1.1.1
+  flutter_web_plugins:
+    sdk: flutter
 dev_dependencies:
   integration_test:
     sdk: flutter
