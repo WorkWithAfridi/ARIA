@@ -30,6 +30,190 @@ class Entrance extends StatelessWidget {
   }
 }
 
+/// A cascade window for [Reveal]: the items a page builds while it opens
+/// (or within [window] of [epoch] changing) arrive one after another; items
+/// built later, such as rows scrolled into view, appear at once.
+///
+/// It reads reduced motion where it sits, so a page can place it above a
+/// `disableAnimations` override that silences the other primitives (Home
+/// does, to keep lazily built cards still while scrolling).
+class RevealScope extends StatefulWidget {
+  const RevealScope(
+      {super.key,
+      required this.child,
+      this.epoch,
+      this.window = const Duration(milliseconds: 420)});
+  final Widget child;
+
+  /// Change it to replay the cascade, e.g. when new results replace old ones.
+  final Object? epoch;
+  final Duration window;
+
+  @override
+  State<RevealScope> createState() => _RevealScopeState();
+}
+
+class _RevealScopeState extends State<RevealScope> {
+  final _clock = Stopwatch()..start();
+  int _generation = 0;
+
+  @override
+  void didUpdateWidget(covariant RevealScope old) {
+    super.didUpdateWidget(old);
+    if (old.epoch != widget.epoch) {
+      _clock.reset();
+      _generation++;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => _RevealData(
+      generation: _generation,
+      enabled: motionDuration(context) != Duration.zero,
+      open: () => _clock.elapsed < widget.window,
+      child: widget.child);
+}
+
+class _RevealData extends InheritedWidget {
+  const _RevealData(
+      {required this.generation,
+      required this.enabled,
+      required this.open,
+      required super.child});
+  final int generation;
+  final bool enabled;
+  final bool Function() open;
+
+  @override
+  bool updateShouldNotify(_RevealData old) =>
+      old.generation != generation || old.enabled != enabled;
+}
+
+/// One item of a cascade: fades in and rises [distance] after a delay of
+/// 28 ms per [index] (capped, so the whole cascade stays within
+/// [StudioMotion.player]). Under a [RevealScope] it only plays while the
+/// scope is open; without one it plays on first build, like [Entrance].
+class Reveal extends StatefulWidget {
+  const Reveal(
+      {super.key, required this.child, this.index = 0, this.distance = 14});
+  final Widget child;
+  final int index;
+  final double distance;
+
+  static const _step = 28;
+  static const _maxSteps = 6;
+
+  @override
+  State<Reveal> createState() => _RevealState();
+}
+
+class _RevealState extends State<Reveal> with SingleTickerProviderStateMixin {
+  late final AnimationController _controller =
+      AnimationController(vsync: this, value: 1);
+  late final Animation<double> _curve =
+      CurvedAnimation(parent: _controller, curve: StudioMotion.enter);
+  int? _generation;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final scope = context.dependOnInheritedWidgetOfExactType<_RevealData>();
+    final generation = scope?.generation ?? 0;
+    if (_generation == generation) return;
+    final first = _generation == null;
+    _generation = generation;
+    final enabled = scope?.enabled ?? motionDuration(context) != Duration.zero;
+    final play = enabled && (scope == null ? first : scope.open());
+    if (!play) {
+      _controller.value = 1;
+      return;
+    }
+    final delay = min(widget.index, Reveal._maxSteps) * Reveal._step.toDouble();
+    const run = StudioMotion.state;
+    _controller
+      ..duration = Duration(milliseconds: (delay + run).round())
+      ..value = 0;
+    final start = delay / (delay + run);
+    _controller.animateTo(1,
+        curve: start == 0 ? Curves.linear : Interval(start, 1));
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(
+      animation: _controller,
+      child: widget.child,
+      builder: (context, child) {
+        final t = _curve.value;
+        return Opacity(
+            opacity: t,
+            child: Transform.translate(
+                offset: Offset(0, widget.distance * (1 - t)), child: child));
+      });
+}
+
+/// Wraps each child in a [Reveal] by position. A child's key moves to its
+/// wrapper so list reconciliation still follows keyed children.
+List<Widget> revealed(Iterable<Widget> children) {
+  var index = 0;
+  return [
+    for (final child in children)
+      Reveal(
+          key: child.key == null ? null : ValueKey<Key>(child.key!),
+          index: index++,
+          child: child),
+  ];
+}
+
+/// Scroll-linked depth for a page header: as [controller] scrolls, the child
+/// drifts at [parallax] of the scroll speed, shrinks a little and fades, so
+/// the rows slide over it. Follows the scroll position, not a timer; off
+/// under reduced motion.
+class ScrollParallax extends StatelessWidget {
+  const ScrollParallax(
+      {super.key,
+      required this.controller,
+      required this.child,
+      this.extent = 320,
+      this.parallax = .35});
+  final ScrollController controller;
+  final Widget child;
+
+  /// Scroll distance over which the header fully recedes.
+  final double extent;
+  final double parallax;
+
+  @override
+  Widget build(BuildContext context) {
+    if (motionDuration(context) == Duration.zero) return child;
+    return AnimatedBuilder(
+        animation: controller,
+        child: child,
+        builder: (context, child) {
+          final offset = controller.hasClients &&
+                  controller.positions.length == 1 &&
+                  controller.position.hasPixels
+              ? max(0.0, controller.position.pixels)
+              : 0.0;
+          // One tree shape at every offset, so the header never remounts.
+          final t = (offset / extent).clamp(0.0, 1.0);
+          return Opacity(
+              opacity: 1 - t * .65,
+              child: Transform.translate(
+                  offset: Offset(0, offset * parallax),
+                  child: Transform.scale(
+                      scale: 1 - t * .06,
+                      alignment: Alignment.topCenter,
+                      child: child)));
+        });
+  }
+}
+
 class MotionSwitcher extends StatelessWidget {
   const MotionSwitcher(
       {super.key, required this.child, this.duration = 180, this.slide = 0});
@@ -173,6 +357,40 @@ class _PressMotionState extends State<_PressMotion> {
               context, _pressed ? StudioMotion.press : StudioMotion.state),
           curve: StudioMotion.enter,
           child: widget.child));
+}
+
+/// Press feedback for a surface that owns its own [InkWell]: [builder] gets
+/// the callback for `InkWell.onHighlightChanged`, and the surface settles to
+/// [scale] while held. Off under reduced motion and on the compact desktop,
+/// where a mouse click reads a shrink as lag.
+class PressScale extends StatefulWidget {
+  const PressScale({super.key, required this.builder, this.scale = .98});
+  final Widget Function(BuildContext context, ValueChanged<bool> onHighlight)
+      builder;
+  final double scale;
+
+  @override
+  State<PressScale> createState() => _PressScaleState();
+}
+
+class _PressScaleState extends State<PressScale> {
+  bool _pressed = false;
+
+  void _highlight(bool value) {
+    if (value != _pressed && mounted) setState(() => _pressed = value);
+  }
+
+  @override
+  Widget build(BuildContext context) => AnimatedScale(
+      scale: _pressed &&
+              !DesktopTokens.enabled &&
+              motionDuration(context) != Duration.zero
+          ? widget.scale
+          : 1,
+      duration: motionDuration(
+          context, _pressed ? StudioMotion.press : StudioMotion.state),
+      curve: StudioMotion.enter,
+      child: widget.builder(context, _highlight));
 }
 
 class AnimatedTabStack extends StatefulWidget {
