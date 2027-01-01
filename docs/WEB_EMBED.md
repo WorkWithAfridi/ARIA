@@ -1,7 +1,7 @@
 # Web: "Install app" and the portfolio mini player
 
-Status, 2027-01-01: **E0 and E1 are built, and E2's workflow is ready but not yet
-deployed.** E3 is in the portfolio's repository. Read `docs/WEB.md` first for how
+Status, 2027-01-01: **E0–E2 are built and live at
+https://workwithafridi.github.io/ARIA/.** E3 is in the portfolio's repository. Read `docs/WEB.md` first for how
 the browser build works.
 
 Two goals:
@@ -191,7 +191,7 @@ remembers the song, and it loads again when the visitor opens ARIA.
 | --- | --- | --- | --- |
 | E0 ✓ | Install app: three places, `openUrl`, tests | ARIA | Opens the release page while a song plays; absent on every other platform |
 | E1 ✓ | Embed mode, mini layout, messages, a test host page | ARIA | The checks above pass against the real mini layout, with 2× text, both themes and a screen reader |
-| E2 (ready, not deployed) | Pages workflow: core, web build with `--base-href`, versioned addresses, deploy | ARIA | The hosted build plays a song over HTTPS |
+| E2 (deployed) | Pages workflow: core, web build with `--base-href`, versioned addresses, deploy | ARIA | The hosted build plays a song over HTTPS |
 | E3 | `AriaFrame`, `/aria`, navigation | Portfolio | A song plays through every public route and Back/Forward |
 | E4 | iPhone Safari, Android Chrome, Firefox, desktop Safari; lock screen; a one-hour session | Both | Results in the log below |
 | E5 | Optional: per-system download sheet; pop-out window drawn by the portfolio | Both | |
@@ -211,8 +211,7 @@ unknown**: try E2 on one before finishing E3.
 
 ## Needs the owner
 
-- Set Settings → Pages → Source to "GitHub Actions" before the first push of the
-  workflow. This makes the player public.
+- Done 2027-01-01: Settings → Pages → Source is "GitHub Actions".
 - The public link, for the README, after E3.
 
 ## Sources
@@ -244,5 +243,16 @@ unknown**: try E2 on one before finishing E3.
 - Install app opens the release page in a new tab while the song plays.
 - Same results with Chrome's site isolation on (played, next song).
 - First load 2.71 MB compressed, without CanvasKit from Google's CDN.
-- Not checked: the live address, Safari, Firefox, real phones, lock screen, a
+- Not checked: Safari, Firefox, real phones, lock screen, a
   real screen reader, long sessions.
+
+2027-01-01, E2 live (`4a45b9a`): https://workwithafridi.github.io/ARIA/,
+headless Chrome on Windows, real songs.
+
+- Opened directly: onboarding, then a playlist song and the preloaded song play.
+- Framed by `tool/embed_host`: one tap plays, the song continues into the mini
+  player on another page, next works, `ready` and `state` arrive.
+- No missing files and no page errors. First load 2.95 MB from github.io.
+- `ready.version` is 1.8.1: the release bot raises the version after the push.
+- Still not checked: Safari, Firefox, real phones, lock screen, a real screen
+  reader, long sessions.
