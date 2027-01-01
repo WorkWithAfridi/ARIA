@@ -61,6 +61,10 @@ YouTube's HTML and player script stay unreadable. So:
 
 - InnerTubeX's visitor ID page (`sw.js_data`) is answered from InnerTube's
   `visitor_id` endpoint, in the same shape.
+- The player refuses some of those IDs for every song (400
+  `FAILED_PRECONDITION`, about one visit in four on 2027-01-01). `aria_fetch.js`
+  then asks for another ID, retries up to three times and keeps the one that
+  works for the rest of the visit.
 - `CorePlatform.configParser` lets the web skip the watch page
   (`WebConfigParser`). There is no signature timestamp, so only the clients that
   give out plain URLs play (VISIONOS in practice).
@@ -116,3 +120,7 @@ Also missing: NewPipe and yt-dlp (need a JVM or a process), Spotify import
 
 Blocked site storage no longer stops the app: `index.html` keeps settings in
 memory instead. Embed mode and packing: see the log in `docs/WEB_EMBED.md`.
+
+2027-01-01, refused visitor IDs: on the live site 5 of 21 fresh visits could not
+play. With the retry, 8 of 8 played against YouTube, one of them after a refusal
+(headless Chrome, packed build).

@@ -11,6 +11,8 @@
   const framed = /(^|\.)(youtube\.com|youtubei\.googleapis\.com)$/;
   const timeout = 20000;
 
+  const decode = (bytes) => new TextDecoder().decode(bytes);
+
   const run = async (url, init) => {
     const r = await fetch(url, init);
     return {
@@ -75,21 +77,59 @@
   // InnerTubeX reads its visitor ID from this page, which a browser may not
   // read. InnerTube hands out the same ID, answered here in the page's shape.
   const visitorPage = 'https://www.youtube.com/sw.js_data';
-  const visitor = async () => {
+  const freshVisitor = async () => {
     const answer = await runFramed('https://www.youtube.com/youtubei/v1/visitor_id?prettyPrint=false', {
       method: 'POST',
       body: JSON.stringify({context: {client: {clientName: 'WEB', clientVersion: '2.20260708.00.00'}}}),
     });
-    const id = JSON.parse(new TextDecoder().decode(answer.body)).responseContext?.visitorData;
+    return {answer, id: JSON.parse(decode(answer.body)).responseContext?.visitorData};
+  };
+  const visitor = async () => {
+    const {answer, id} = await freshVisitor();
     const page = ")]}'\n" + JSON.stringify([[null, null, [[[...Array(13).fill(null), id]]]]]);
     return {...answer, body: new TextEncoder().encode(page).buffer};
+  };
+
+  // The player refuses some of the visitor IDs YouTube hands out, for every
+  // song (400 FAILED_PRECONDITION). The core keeps one ID for the whole visit,
+  // so a refused one is swapped here, in this request and the ones after it.
+  const replaced = new Map();
+  const refused = ({status, body}) =>
+      status === 400 && decode(body).includes('FAILED_PRECONDITION');
+
+  const runPlayer = async (url, init) => {
+    let request;
+    try {
+      request = JSON.parse(typeof init.body === 'string' ? init.body : decode(init.body));
+    } catch {
+      return runFramed(url, init);
+    }
+    const client = request?.context?.client;
+    const original = client?.visitorData;
+    if (!original) return runFramed(url, init);
+    const current = () => replaced.get(original) ?? original;
+    for (let attempt = 0; ; attempt++) {
+      const id = client.visitorData = current();
+      const answer = await runFramed(url, {...init, body: JSON.stringify(request)});
+      if (attempt === 3 || !refused(answer)) return answer;
+      // Another request may have swapped it while this one was waiting.
+      if (current() !== id) continue;
+      const next = (await freshVisitor().catch(() => ({}))).id;
+      if (!next) return answer;
+      replaced.set(original, next);
+    }
   };
 
   const forbidden = /^(user-agent|origin|referer|cookie|accept-encoding|accept-charset|content-length|host|connection)$/i;
 
   window.ariaFetch = (url, init = {}) => {
     if (url === visitorPage) return visitor();
-    if (framed.test(new URL(url).hostname)) return runFramed(url, init);
+    const {hostname, pathname} = new URL(url);
+    if (framed.test(hostname)) {
+      return init.body && pathname.endsWith('/youtubei/v1/player')
+          ? runPlayer(url, init)
+          : runFramed(url, init);
+    }
     const headers = Object.fromEntries(
         Object.entries(init.headers ?? {}).filter(([name]) => !forbidden.test(name)));
     return run(url, {...init, headers, signal: AbortSignal.timeout(timeout)});
