@@ -80,7 +80,8 @@ Also missing: NewPipe and yt-dlp (need a JVM or a process), Spotify import
 3. Equalizer and downloads for sources whose bytes are readable (Audius,
    Internet Archive, the listener's server).
 4. PWA: offline app shell and install prompt.
-5. CI job and hosting.
+5. CI job and hosting, "Install app" and the portfolio mini player: planned in
+   `docs/WEB_EMBED.md`.
 
 ## Verification log
 
