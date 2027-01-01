@@ -70,16 +70,17 @@ void main() {
       s.playFromCollection(a, [a, b, c],
           source: const QueueSource('Search', '"alpha"'));
       await _settle();
-      // Two songs left after `a` is under the threshold: radio from `c`, the
-      // last song the listener chose.
+      // Two songs left after `a` is under the threshold: the radios of the
+      // songs the listener chose, the last one first, blended together.
       expect(repo.requests.first, ('yt:c', null));
-      expect(s.queue.length, 3 + 6);
-      expect(s.playback.state.autoplayIds.length, 6);
+      expect(repo.requests.map((r) => r.$1).toSet(), {a.id, b.id, c.id});
+      expect(s.queue.length, 3 + 18);
+      expect(s.playback.state.autoplayIds.length, 18);
       expect(s.queueSource?.label, 'Search · "alpha"');
       // Scrolling the queue asks for more: the continuation is used.
       await s.autoplay.loadMore();
-      expect(repo.requests.last, ('yt:c', '1'));
-      expect(s.queue.length, 3 + 12);
+      expect(repo.requests.where((r) => r.$2 == '1'), isNotEmpty);
+      expect(s.queue.length, greaterThan(3 + 18));
       await s.close();
     });
 
@@ -352,7 +353,9 @@ void main() {
       await tester.pumpWidget(MaterialApp(
           theme: ariaTheme(Brightness.dark), home: QueuePage(s: s)));
       await tester.pump();
-      expect(s.autoplay.seedFor(s.queue.last.id)?.id, b.id);
+      expect(
+          s.queue.map((song) => s.autoplay.seedFor(song.id)?.id),
+          contains(b.id));
       expect(find.textContaining('Because you liked Song b'), findsWidgets);
       await tester.pumpWidget(const SizedBox());
       s.dispose();

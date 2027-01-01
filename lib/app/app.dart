@@ -56,6 +56,7 @@ import 'playback/local_playback_resolver.dart';
 import 'playback/playback_engine_bindings.dart';
 import 'playback/provider_chain.dart';
 import 'playback/streaming_controller.dart';
+import 'recommend/recommend.dart';
 import 'session/library_backup_codec.dart';
 import 'session/listening_profile.dart';
 import 'session/related_track_cache.dart';
@@ -82,6 +83,7 @@ export 'contracts/settings_store.dart';
 export 'playback/local_playback_resolver.dart';
 export 'playback/provider_chain.dart';
 export 'playback/streaming_controller.dart';
+export 'recommend/recommend.dart';
 export 'session/listening_profile.dart';
 
 part '../core/motion/app_motion.dart';
@@ -180,8 +182,7 @@ part 'session/library_feed.dart';
 part 'session/music_session.dart';
 part 'session/search_feed.dart';
 part 'session/session_snapshot.dart';
-part 'session/taste_model.dart';
-part 'session/taste_ranker.dart';
+part 'session/recommender.dart';
 part 'session/widget_sync.dart';
 part 'session/windows_integration.dart';
 

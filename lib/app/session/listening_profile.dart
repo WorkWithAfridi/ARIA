@@ -1,6 +1,7 @@
 import 'dart:math';
 
 import '../../domain/entities/listening_event.dart';
+import '../recommend/signals.dart';
 
 /// Time-aware taste scores derived from the listening event log.
 ///
@@ -22,7 +23,8 @@ class ListeningProfile {
   }) {
     final nowMs = now.millisecondsSinceEpoch;
     final qualifiedEvents = <String, int>{};
-    for (final event in events) {
+    for (final listen in Signals.grade(events)) {
+      final event = listen.event;
       final age = max(0, nowMs - event.startedAt) / Duration.millisecondsPerDay;
       eventCount++;
       final base = switch (event.outcome) {
@@ -36,7 +38,16 @@ class ListeningProfile {
           : event.autoplay && base > 0
               ? base * autoplayWeight
               : base;
-      _observe(event.songId, event.artistKey, age, weight);
+      // Events that say how they ended get the finer grade: how much of the
+      // song played, how quick the skip was, and whether a run of skips was
+      // only browsing. Older events keep the weights above.
+      final graded = event.end == null
+          ? weight
+          : completedWeight *
+              Signals.value(event) *
+              (event.explore ? exploreWeight : 1) *
+              (listen.browsing ? 1 / 3 : 1);
+      _observe(event.songId, event.artistKey, age, graded);
       if (event.qualified) {
         qualifiedEvents.update(event.songId, (count) => count + 1,
             ifAbsent: () => 1);
@@ -157,8 +168,10 @@ class ListeningProfile {
       _lastAge.update(id, (value) => min(value, ageDays),
           ifAbsent: () => ageDays);
     } else if (artist.isNotEmpty && ageDays <= 30) {
-      _skipPressure.update(artist, (value) => value + decay(ageDays),
-          ifAbsent: () => decay(ageDays));
+      // One full skip counts as one; softer ones count for their share.
+      final pressure = min(1.0, weight / skippedWeight) * decay(ageDays);
+      _skipPressure.update(artist, (value) => value + pressure,
+          ifAbsent: () => pressure);
     }
   }
 

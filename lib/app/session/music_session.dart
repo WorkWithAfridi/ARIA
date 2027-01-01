@@ -16,8 +16,11 @@ class MusicSession {
       List<StreamProvider>? streamProviders,
       IntroStore introStore = const SharedPreferencesIntroStore(),
       SettingsStore settingsStore = const SharedPreferencesSettingsStore('aria'),
+      SettingsStore learningStore =
+          const SharedPreferencesSettingsStore('aria.learning'),
       DateTime Function()? clock})
       : _persistence = SessionPersistence(settingsStore),
+        _learningPersistence = SessionPersistence(learningStore),
         _clock = clock ?? DateTime.now {
     catalog = CatalogViewModel(repository);
     _related = RelatedTrackCache(
@@ -77,9 +80,17 @@ class MusicSession {
         offlinePool: _offlineAutoplayPool,
         relatedFor: relatedTracksFor,
         register: catalog.register,
-        avoidedArtists: _sessionSkippedArtists,
-        ranker: _autoplayScorer,
-        onPage: _rememberRadioPage);
+        listener: _queueListener,
+        seedDoubt: _resemblesSkips,
+        extraLists: _localCandidates,
+        fallbackSeeds: _fallbackSeeds,
+        likes: () => likes,
+        lookup: catalog.lookup,
+        cachedRadio: _cachedRadio,
+        onPage: _rememberRadioPage,
+        onPlan: _onPlanned,
+        clock: _clock);
+    playback.pickerOf = autoplay.sourceFor;
     sleepTimer = SleepTimerViewModel(playback, clock: _clock);
     playback.onQueueLow = () {
       if (!_closed && !_restoring) unawaited(autoplay.request());
@@ -103,6 +114,7 @@ class MusicSession {
     );
     _subscriptions.add(playback.stream.listen((state) {
       _learnFromEvents(state);
+      _watchSound(state);
       if (state.playing && state.current.id != _lastRelatedSeedId) {
         _lastRelatedSeedId = state.current.id;
         unawaited(_related.learn(state.current));
@@ -120,6 +132,9 @@ class MusicSession {
     explore = ExploreViewModel(
         host: _SessionExploreHost(this),
         sources: ExploreSources(repository, register: catalog.register),
+        listener: (landed) => _listenerModel.view(_learning.ranker,
+            session: tasteModel.centroid({for (final s in landed) s.id: 1})),
+        learning: _learning,
         clock: _clock,
         engine: previewEngine ??
             () => !repository.isOnline
@@ -152,6 +167,13 @@ class MusicSession {
         if (!_closed) sync.start();
       }));
     }
+    _subscriptions.add(library.stream
+        .map((state) =>
+            (state.likes, state.hiddenTracks.length, state.hiddenArtists.length))
+        .distinct()
+        .listen((_) {
+      if (!_restoring && !_closed) autoplay.refresh();
+    }));
     if (persist) {
       for (final stream in <Stream<Object?>>[
         playback.stream,
@@ -173,6 +195,7 @@ class MusicSession {
             .distinct(),
         catalog.stream,
         explore.stream,
+        autoplay.stream.map((state) => state.mix).distinct(),
         providers.stream,
         lyricsTiming.stream,
         if (updates != null)
@@ -187,12 +210,17 @@ class MusicSession {
             return;
           }
           _persistence.schedule(() => _sessionSnapshot);
+          _learningPersistence.schedule(() => _learningSnapshot);
         }));
       }
     }
   }
   final bool persist;
   final SessionPersistence _persistence;
+
+  /// What ranking learned, under its own key: it changes with every listen
+  /// and can always be rebuilt, unlike the library.
+  final SessionPersistence _learningPersistence;
   final DateTime Function() _clock;
   WidgetSync? _widgetSync;
   DiscordSync? _discordSync;
@@ -326,7 +354,7 @@ class MusicSession {
   }
 
   static const relatedRefreshAge = Duration(days: 3);
-  static const maxWarmedSeeds = 8;
+  static const maxWarmedSeeds = 10;
   static const maxRelatedSeeds = 30;
 
   ListeningProfile _listeningProfile(DateTime now) {
@@ -365,58 +393,32 @@ class MusicSession {
     return counts;
   }
 
-  /// Radio pages autoplay fetched, by seed: more "goes together" evidence for
-  /// the taste model. Bounded and saved.
-  final Map<String, List<String>> _radioBySeed = {};
+  /// Radios fetched lately, by seed: candidates for the next queue and
+  /// "goes together" evidence for the taste model. Bounded and saved.
+  final Map<String, ({int at, List<String> ids})> _radioLists = {};
   int _radioVersion = 0;
-  static const maxRadioSeeds = 24, maxRadioSongs = 50;
+  static const maxRadioSeeds = 48, maxRadioSongs = 50;
 
-  void _rememberRadioPage(Song seed, List<Song> page) {
-    final ids = [
-      ...?_radioBySeed.remove(seed.id),
-      for (final song in page)
-        if (song.id.isNotEmpty && song.id != seed.id) song.id
-    ];
-    if (ids.isEmpty) return;
-    _radioBySeed[seed.id] = ids.toSet().take(maxRadioSongs).toList();
-    while (_radioBySeed.length > maxRadioSeeds) {
-      _radioBySeed.remove(_radioBySeed.keys.first);
-    }
-    _radioVersion++;
-  }
+  /// The ranker every surface shares, and what it waits to hear back about
+  /// (docs/RECOMMENDER.md §5.5).
+  final RecLearning _learning = RecLearning();
+  RecLearning get learning => _learning;
+  List<ListeningEvent>? _learnedEvents;
+
+  /// The listener's tastes as last grouped; keeps names and ids stable.
+  List<Taste> _tastes = const [];
+  int _tasteEdits = 0;
+  final SoundLibrary _sounds = SoundLibrary();
+
+  /// Experiment: order autoplay by how songs sound (off by default).
+  final ValueNotifier<bool> soundOrder = ValueNotifier(false);
+  Timer? _soundTimer;
+  String? _soundKey;
+  _ListenerModel? _listenerCache;
+  List<Object?>? _listenerKey;
 
   /// A playlist's vibe that the current queue follows ([playVibe]).
-  ({String source, TasteVector vibe})? _vibe;
-
-  /// Scores autoplay candidates for one batch: closeness to the playlist
-  /// vibe when one is playing, otherwise to this session and long-term
-  /// taste, plus artist affinity, minus recent skips of the artist.
-  double Function(Song) _autoplayScorer() {
-    final taste = tasteModel;
-    final profile = _listeningProfile(_clock());
-    final vibe = _vibe;
-    final source = playback.state.source;
-    final followsVibe = vibe != null &&
-        source != null &&
-        source.kind == vibeSourceKind &&
-        source.title == vibe.source;
-    if (!followsVibe) _vibe = null;
-    final target = followsVibe
-        ? TasteVector.blend(vibe.vibe, _sessionTaste(taste), .6)
-        : TasteVector.blend(
-            _sessionTaste(taste),
-            taste.centroid({
-              for (final id in profile.rankedTrackIds().take(40))
-                id: profile.trackScore(id)
-            }),
-            .6);
-    return (song) {
-      final key = homeArtistKey(song);
-      return .6 * max(0, taste.fit(song.id, target)) +
-          .25 * min(profile.artistAffinity(key), 40) / 40 -
-          .5 * min(profile.skipPressure(key), 3) / 3;
-    };
-  }
+  ({String source, List<String> songs})? _vibe;
 
   static const vibeSourceKind = 'Vibe';
 
@@ -458,7 +460,7 @@ class MusicSession {
         if (i.isOdd && i ~/ 2 < neighbours.length) neighbours[i ~/ 2],
       ]
     ].take(60).toList();
-    _vibe = vibe == null ? null : (source: playlist, vibe: vibe);
+    _vibe = vibe == null ? null : (source: playlist, songs: [...inside]);
     catalog.register(queue);
     autoplay.reset();
     playback.startContext(queue,
@@ -468,23 +470,13 @@ class MusicSession {
     return true;
   }
 
-  /// The learned Home ranker and the suggestions it is waiting to hear back
-  /// about (docs/TASTE_ENGINE.md T2).
-  final HomeLearning _homeLearning = HomeLearning();
-  HomeLearning get homeLearning => _homeLearning;
-  List<ListeningEvent>? _learnedEvents;
-
-  /// Teaches the ranker from new listening events; runs when the event log
-  /// changes (a listen ended), never on progress ticks.
-  void _learnFromEvents(PlaybackState state) {
-    if (identical(state.events, _learnedEvents) || _restoring) return;
-    _learnedEvents = state.events;
-    _homeLearning.learn(state.events, _clock().millisecondsSinceEpoch);
-  }
-
   TasteModel _tasteModel = TasteModel.empty;
   List<Object?>? _tasteKey;
-  int _tasteVersion = 0, _tasteGeneration = 0;
+  int _tasteVersion = 0;
+
+  /// One training at a time: songs, radios and related lists often arrive
+  /// together, and the last state is the one that counts.
+  bool _tasteTraining = false;
 
   /// The on-device taste model (docs/TASTE_ENGINE.md). Retrained only when
   /// listening events, playlists or related music change. Live sessions train
@@ -503,12 +495,13 @@ class MusicSession {
         Iterable.generate(key.length).every((i) => previous[i] == key[i])) {
       return _tasteModel;
     }
+    if (_tasteTraining) return _tasteModel;
     _tasteKey = key;
     final input = TasteModel.input(
       events: playback.state.events,
       playlists: library.state.playlistTracks.values,
       related: {
-        for (final entry in _radioBySeed.entries) entry.key: entry.value,
+        for (final entry in _radioLists.entries) entry.key: entry.value.ids,
         for (final entry in _related.tracks.entries)
           entry.key: [for (final song in entry.value) song.id]
       },
@@ -517,16 +510,22 @@ class MusicSession {
       _tasteModel = TasteModel.train(input);
       _tasteVersion++;
     } else {
-      final generation = ++_tasteGeneration;
-      unawaited(compute(_trainTasteVectors, input).then((vectors) {
-        if (_closed || generation != _tasteGeneration) return;
+      _tasteTraining = true;
+      unawaited(compute(trainTasteVectors, input).then((vectors) {
+        _tasteTraining = false;
+        if (_closed) return;
         // Still no evidence: nothing for Home to re-rank.
         if (vectors.isEmpty && _tasteModel.isEmpty) return;
         _tasteModel = TasteModel.fromVectors(vectors);
         _tasteVersion++;
         // Re-emit the catalog so Home re-ranks with the new model.
         catalog.refreshProjections();
+        // The queue's direction is measured with the same model. This also
+        // trains again when something arrived in the meantime.
+        autoplay.refresh();
+        tasteModel;
       }).catchError((Object _) {
+        _tasteTraining = false;
         // Taste is an enhancement; the feed works without the model.
       }));
     }
@@ -545,7 +544,9 @@ class MusicSession {
     tasteModel; // Retrain first when its inputs changed (bumps the version).
     final key = <Object?>[
       _tasteVersion,
-      _homeLearning.ranker.updates,
+      _learning.ranker.updates,
+      _tasteEdits,
+      _radioVersion,
       catalog.state,
       playback.state.playCounts,
       playback.state.recentlyPlayed,
@@ -571,7 +572,7 @@ class MusicSession {
     _homeFeedKey = key;
     _homeFeedCache = feed;
     if (!_restoring) {
-      _homeLearning.show(feed.impressions, now.millisecondsSinceEpoch);
+      _learning.show(feed.impressions, now.millisecondsSinceEpoch);
     }
     // Today's list is overwritten on each recompute; only earlier days are
     // read for rotation, so the feed cannot penalise itself within a day.
@@ -843,24 +844,6 @@ class MusicSession {
     return pool;
   }
 
-  /// Artists skipped at least twice in the last three hours.
-  Set<String> _sessionSkippedArtists() {
-    final since = _clock()
-        .subtract(const Duration(hours: 3))
-        .millisecondsSinceEpoch;
-    final counts = <String, int>{};
-    for (final event in playback.state.events.reversed) {
-      if (event.startedAt < since) break;
-      if (event.outcome == ListeningOutcome.skipped &&
-          event.artistKey.isNotEmpty) {
-        counts.update(event.artistKey, (n) => n + 1, ifAbsent: () => 1);
-      }
-    }
-    return {
-      for (final entry in counts.entries)
-        if (entry.value >= 2) entry.key
-    };
-  }
   late final Future<void> ready;
   final List<StreamSubscription<Object?>> _subscriptions = [];
   bool _closed = false, _restoring = false;
@@ -1345,7 +1328,12 @@ class MusicSession {
   void removeRecent(String value) => search.removeRecent(value);
   static const maxPersistedCatalog = 600;
 
-  Future<void> save() => _persistence.save(_sessionSnapshot);
+  Future<void> save() async {
+    final learning =
+        _learningPersistence.save(_learningSnapshot).catchError((Object _) {});
+    await _persistence.save(_sessionSnapshot);
+    await learning;
+  }
 
   Future<void> restore() => _restoreSnapshot();
 
@@ -1353,6 +1341,8 @@ class MusicSession {
     if (_closed) return;
     _closed = true;
     _persistence.cancelScheduled();
+    _learningPersistence.cancelScheduled();
+    _soundTimer?.cancel();
     _updateTimer?.cancel();
     await _widgetSync?.close();
     // Stop periodic callbacks synchronously before awaiting stream teardown.
@@ -1400,6 +1390,8 @@ class MusicSession {
   Future<void> prepareExit(
       {Duration limit = const Duration(seconds: 2)}) async {
     _persistence.cancelScheduled();
+    _learningPersistence.cancelScheduled();
+    _soundTimer?.cancel();
     playback.stopClock();
     Future<void> quiet(Future<void> Function() step) async {
       try {
