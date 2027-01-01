@@ -19,6 +19,9 @@
   <meta charset="UTF-8">
   <meta content="IE=Edge" http-equiv="X-UA-Compatible">
   <meta name="description" content="ARIA music player">
+  <!-- Google's image hosts refuse some Referers (429 on localhost), and no
+       provider needs to know which page ARIA runs on. -->
+  <meta name="referrer" content="no-referrer">
 
   <!--
     Uncomment the tag below to lay the app out underneath the parts of the
@@ -53,6 +56,7 @@
     For more details:
     * https://docs.flutter.dev/platform-integration/web/initialization
   -->
+  <script src="aria_fetch.js"></script>
   <script src="flutter_bootstrap.js" async></script>
 </body>
 </html>
