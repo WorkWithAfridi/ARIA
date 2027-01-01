@@ -1,8 +1,57 @@
 # Recommender: queue, Home and Explore on one engine
 
-Research, measurements and plan (2027-01-01). **Nothing here is built yet.** It builds on `HOME_RECOMMENDATIONS.md`, `TASTE_ENGINE.md`, `PLAYER_QUEUE.md` and `EXPLORE.md`, and replaces their open ranking items (T2.5, T3.1, T3.3, T3.4, T4, E4).
+Research, measurements and plan (2027-01-01). **R0–R6 are built on `feat/recommender`; see Status.** Sections 1–8 are the plan as written, so “today” in them means before this work. It builds on `HOME_RECOMMENDATIONS.md`, `TASTE_ENGINE.md`, `PLAYER_QUEUE.md` and `EXPLORE.md`, and replaces their open ranking items (T2.5, T3.1, T3.3, T3.4, T4, E4).
 
 Fixed rules: everything runs on the device. No server, telemetry, account or paid API. Demo mode stays deterministic. Nothing runs on progress ticks. Saved fields stay backward compatible.
+
+## Status
+
+| Phase | State |
+| --- | --- |
+| R0 | Built. Radio paging fixed in `AriaCore.kt` and checked live: page 2 returned 49 new songs, none repeated. Corpus and collector in `test/recommend/` and `tool/rec_eval/` |
+| R1 | Built. Graded signals, `end`/`source`/`picker` on events, one song identity, learning saved under `aria.learning` |
+| R2 | Built. Live queue, settled songs fixed, smart shuffle |
+| R3 | Built. `RecRanker` is shared by the queue, Home and Explore; `taste_ranker.dart` is gone |
+| R4 | Built. Up to six tastes, memory curve, one mix per taste on Home, Explore on the shared arms, taste fit and learning |
+| R5 | Built. Familiar/Balanced/Discover, More like this, Not now, Why this song, Settings → Your taste |
+| R6 | Built as an **opt-in experiment, off by default**, where the engine can measure a spectrum (Android). Its gate was “kept only if checks improve”, and we have no audio data to run that check, so its benefit is unproven |
+
+Checked with automated tests on Windows only. Not yet listened to on any device, and the learned weights have not seen real use.
+
+### Measured with the app's own code
+
+`test/recommend/playlist_quality_test.dart`, 107 playlists, correct picks in the first 20:
+
+| Strategy | Correct |
+| --- | ---: |
+| One radio (before) | 18.8% |
+| Two / three radios blended | 23.5% / 26.8% |
+| Five radios blended | 31.1% |
+| The full queue plan (with spacing and mix rules) | 30.3% |
+
+The queue plan's gain over one radio is 9.6 to 13.4 points (95% interval). With one stray song among five, the blend keeps 28.6%; following the stray gives 0%. Separate tastes: 2.4 of 3 found, 89% pure. Planning about 300 candidates takes 4 ms on a desktop PC.
+
+`test/recommend/live_queue_test.dart` simulates a listener: 50 songs with no recording twice, the queue turning within two skips, a stray song, queued songs staying put. There is no replay test against real histories yet: no real history was available.
+
+### What building it taught us
+
+- **Every pair of songs looked alike to the taste model** (cosine .96 and up), because training pushes all songs along one shared direction. “Sounds like” filters let nearly everything through. The direction is now removed when songs are more alike than `maxAlike` on average. Small libraries with separate groups never reach that.
+- **Starting training from the last model was worse**, halving the distance between tastes, so each training starts fresh. Nothing may keep a taste vector across trainings; keep song ids.
+- **Letting songs play drifted the queue.** With every finished song counting in full, only 20 of 50 stayed in the mood the listener started. Songs that autoplay picked now weigh at most .8 of what was chosen or liked, and a leading radio that runs low is read further. In the simulation 32 to 42 stay, depending on when training finishes.
+- **Blaming a radio for a skip blamed the wrong one.** The skipped song often came from a good seed's list. Skips now count against music that sounds like what was skipped.
+
+### Where it differs from the plan
+
+- No feature flag: the engine is pure Dart and identical on all platforms. The branch is the way back.
+- A session is worked out from 30-minute gaps, not stored.
+- “Familiar” means a known song or an artist the listener plays. The shares aimed for are .85, .6 and .2.
+- Radios are cached for 7 days, 48 seeds.
+- Early skips are counted under 10 s, not 30 s, because longer skips are stored as plays.
+- In the browser, taste training runs on the page's own thread after a listen ends. It may cost a few frames; not measured.
+
+### Files
+
+`lib/app/recommend/` is standalone Dart without Flutter: `signals`, `identity`, `fusion`, `memory`, `ranker`, `bandit`, `sequencer`, `shuffle`, `taste_model`, `tastes`, `queue_planner`, `sound`. `lib/app/session/recommender.dart` connects it to the session. `autoplay_view_model.dart` runs the queue.
 
 ## 1. In short
 

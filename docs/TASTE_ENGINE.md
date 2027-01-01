@@ -1,5 +1,10 @@
 # Taste engine and playlist import: research and plan
 
+> **T2 was replaced on 2027-01-01.** `TasteRanker` and `HomeLearning` are now
+> `RecRanker` and `RecLearning` in `lib/app/recommend/ranker.dart`, shared with the
+> queue and Explore, and radios are saved under `aria.learning`. The T2 notes
+> below are history. See [RECOMMENDER.md](RECOMMENDER.md) → Status.
+
 Status: written 2026-12-24. **T1, most of T2, vibe radio (T3.2), autoplay
 ranking (T4), I0 (Spotify part), I1 and I2 are implemented** (see
 "Implemented"). Everything else is a plan.
@@ -22,7 +27,7 @@ a playlist as a taste signal.
 
 ## Implemented (T1: learned song embeddings)
 
-- `lib/app/session/taste_model.dart`: `TasteModel.train` builds weighted song
+- `lib/app/recommend/taste_model.dart`: `TasteModel.train` builds weighted song
   pairs from three kinds of co-occurrence and learns a 24-dimension vector per
   song with skip-gram and negative sampling (the word2vec method applied to
   songs, often called item2vec). Pure Dart, seeded, deterministic, bounded
@@ -104,7 +109,7 @@ Not built yet:
   candidates (T3.4);
 - T4 for Explore, search and chips.
 
-Tests: `test/taste_ranker_test.dart`.
+Tests: `test/recommend/engine_test.dart` and `test/taste_session_test.dart`.
 
 ## Implemented (I2: Spotify import and pasted lists)
 

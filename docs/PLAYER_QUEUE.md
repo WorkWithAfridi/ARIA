@@ -1,5 +1,9 @@
 # Player, queue and equalizer: current state and improvement plan
 
+> Since 2027-01-01: Autoplay and shuffle run on the shared engine in
+> `lib/app/recommend/`. [RECOMMENDER.md](RECOMMENDER.md) → Status takes precedence
+> where this page differs.
+
 Audit of the Now Playing screen, the queue, track transitions and the
 equalizer, followed by a phased plan. The goal: tap any song and keep hearing
 music in the same vibe for as long as you like, with no gaps, no dead ends and
