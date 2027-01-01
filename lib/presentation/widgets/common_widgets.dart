@@ -550,7 +550,8 @@ class AppNavigation extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (rail && _compact) {
-      return CompactRail(s: s, nested: nested, mark: mark);
+      return _ReportsRail(
+          child: CompactRail(s: s, nested: nested, mark: mark));
     }
     if (rail) {
       return NavigationRail(

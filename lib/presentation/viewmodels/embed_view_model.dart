@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/widgets.dart' show WidgetsBinding;
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:meta/meta.dart';
 
@@ -35,7 +36,11 @@ class EmbedViewModel extends Cubit<EmbedState> {
       port.messages.listen(_onMessage),
       playback.stream.listen((_) => _report()),
       catalog.stream.listen((_) => _report()),
+      // After the frame: one page's rail leaves as the next one's arrives.
+      RailPresence.instance.changes.listen((_) => scheduleMicrotask(
+          () => WidgetsBinding.instance.addPostFrameCallback((_) => _rail()))),
     ];
+    RailPresence.instance.embedded = true;
   }
 
   final EmbedPort port;
@@ -46,6 +51,7 @@ class EmbedViewModel extends Cubit<EmbedState> {
   late final List<StreamSubscription<void>> _subscriptions;
 
   bool _ready = false;
+  bool? _railSent;
 
   /// The loading song to pause as soon as it starts.
   String? _pauseWhenPlaying;
@@ -57,7 +63,15 @@ class EmbedViewModel extends Cubit<EmbedState> {
     if (isClosed || _ready) return;
     _ready = true;
     _send('ready', {'version': version});
+    _rail();
     _report();
+  }
+
+  void _rail() {
+    final shown = RailPresence.instance.shown;
+    if (!_ready || isClosed || shown == _railSent) return;
+    _railSent = shown;
+    _send('rail', {'shown': shown});
   }
 
   void open() => _send('open');
@@ -148,6 +162,7 @@ class EmbedViewModel extends Cubit<EmbedState> {
 
   @override
   Future<void> close() async {
+    RailPresence.instance.embedded = false;
     for (final subscription in _subscriptions) {
       await subscription.cancel();
     }

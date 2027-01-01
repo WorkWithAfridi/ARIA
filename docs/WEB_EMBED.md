@@ -134,6 +134,7 @@ protocol version) and a `type`. Both sides check `event.origin` and
 | ARIA → page | `open`, `close` | From the mini player. `close` has already paused |
 | ARIA → page | `error` | `code`: `catalog_unavailable` or `playback_unavailable`, once per failure |
 | ARIA → page | `shortcut` | `key`: `search` (Ctrl/⌘+K), or `escape` when nothing is left to close |
+| ARIA → page | `rail` | `shown`: the desktop icon rail is in view, with no full player, sheet or dialog over it. Its 48 px slot above Settings is left free for the page |
 | page → ARIA | `mode` | `mode`: `mini` or `full` |
 | page → ARIA | `appearance` | `theme`: `light` or `dark`; `reducedMotion` |
 | page → ARIA | `pause` | Never starts music |

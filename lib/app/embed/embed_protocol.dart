@@ -2,6 +2,8 @@
 /// is a flat map with `aria: 1` and a `type`.
 library;
 
+import 'dart:async';
+
 const embedProtocolVersion = 1;
 
 /// The origins in a comma-separated list, as `ARIA_EMBED_ORIGINS` has them.
@@ -55,6 +57,28 @@ class EmbedAppearanceCommand extends EmbedCommand {
 
 class EmbedPauseCommand extends EmbedCommand {
   const EmbedPauseCommand();
+}
+
+/// Whether the icon rail is in view: on screen, with no full player, sheet or
+/// dialog over it. The framing page puts a button of its own in the rail's
+/// free slot and takes it away with the rail.
+class RailPresence {
+  RailPresence._();
+  static final RailPresence instance = RailPresence._();
+
+  final _shown = <Object>{};
+  final _changes = StreamController<void>.broadcast();
+
+  /// The rail keeps a slot above Settings free for the page.
+  bool embedded = false;
+
+  bool get shown => _shown.isNotEmpty;
+  Stream<void> get changes => _changes.stream;
+
+  /// Every page draws its own rail, so each reports for itself.
+  void report(Object rail, {required bool shown}) {
+    if (shown ? _shown.add(rail) : _shown.remove(rail)) _changes.add(null);
+  }
 }
 
 /// The framing page. [messages] carries only data from that page and an

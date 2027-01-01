@@ -42,6 +42,12 @@ Future<(MusicSession, _Port)> _pump(WidgetTester tester,
   return (session, port);
 }
 
+Future<void> _settle(WidgetTester tester) async {
+  for (var i = 0; i < 4; i++) {
+    await tester.pump(const Duration(milliseconds: 300));
+  }
+}
+
 Future<void> _mini(WidgetTester tester, _Port port,
     {Size size = const Size(360, 72), double textScale = 1}) async {
   port.receive({'type': 'mode', 'mode': 'mini'});
@@ -81,6 +87,27 @@ void main() {
       expect(EmbedCommand.tryParse({'aria': 1.0, 'type': 'pause'}),
           isA<EmbedPauseCommand>());
     });
+  });
+
+  testWidgets('tells the page when the rail is in view', (tester) async {
+    final (_, port) = await _pump(tester);
+    List<Object?> shown() => [for (final m in port.of('rail')) m['shown']];
+    expect(shown(), [true]);
+    // Another page has its own rail, so nothing changes for the page.
+    await tester.tap(find.byKey(const ValueKey('rail-settings')));
+    await _settle(tester);
+    expect(shown(), [true]);
+    final navigator = tester.state<NavigatorState>(find.byType(Navigator).first);
+    navigator.pop();
+    await _settle(tester);
+    expect(shown(), [true]);
+    await tester.tap(find.byKey(const ValueKey('rail-player')));
+    await _settle(tester);
+    expect(shown(), [true, false]);
+    navigator.pop();
+    await _settle(tester);
+    expect(shown(), [true, false, true]);
+    await _end(tester);
   });
 
   testWidgets('opens without onboarding and reports state on change only',

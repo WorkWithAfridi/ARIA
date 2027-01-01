@@ -412,6 +412,7 @@ class CompactRail extends StatelessWidget {
                     tooltip: 'Equalizer',
                     selected: mark == 'equalizer',
                     onTap: () => openScreen(context, EqualizerPage(s: s))),
+                if (RailPresence.instance.embedded) const SizedBox(height: 48),
                 _NavRailButton(
                     key: const ValueKey('rail-settings'),
                     icon: 'gear-six',
@@ -422,6 +423,32 @@ class CompactRail extends StatelessWidget {
               ]);
             })));
   }
+}
+
+/// Tells an embedding page whether this rail is in view ([RailPresence]).
+class _ReportsRail extends StatefulWidget {
+  const _ReportsRail({required this.child});
+  final Widget child;
+  @override
+  State<_ReportsRail> createState() => _ReportsRailState();
+}
+
+class _ReportsRailState extends State<_ReportsRail> {
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    RailPresence.instance
+        .report(this, shown: ModalRoute.of(context)?.isCurrent ?? true);
+  }
+
+  @override
+  void dispose() {
+    RailPresence.instance.report(this, shown: false);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }
 
 /// Pinned collections under the tabs: 40 px cover art, one click to open.
