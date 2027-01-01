@@ -69,6 +69,39 @@ void main() {
     await end(tester);
   });
 
+  testWidgets('the button keeps to the right edge as the side panel moves',
+      (tester) async {
+    await pump(tester, isWeb: true, size: const Size(1440, 900));
+    addTearDown(() => desktopController.panelOpen = true);
+    final button = find.byKey(const ValueKey('install-app'));
+    final bar = find.byType(DesktopTopBar);
+    double gap() => tester.getRect(bar).right - tester.getRect(button).right;
+    Future<double> settle(bool open) async {
+      if (desktopController.panelOpen != open) {
+        desktopController.togglePanel(desktopController.panel);
+      }
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 600));
+      return tester.getRect(button).right;
+    }
+
+    final closed = await settle(false);
+    expect(gap(), lessThanOrEqualTo(24));
+    expect(closed, greaterThan(1400));
+    final open = await settle(true);
+    expect(gap(), lessThanOrEqualTo(24));
+    expect(open, lessThan(closed - 200));
+    // Closing slides it: on the way it is between the two places.
+    desktopController.closePanel();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 125));
+    expect(tester.getRect(button).right, greaterThan(open));
+    expect(tester.getRect(button).right, lessThan(closed));
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(tester.getRect(button).right, closed);
+    await end(tester);
+  });
+
   testWidgets('phone browser: Home row, and dismissing it is remembered',
       (tester) async {
     await pump(tester,

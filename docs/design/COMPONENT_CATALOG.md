@@ -84,7 +84,7 @@ colour/type, layout governed by DESKTOP_COMPACT.md.
 | `CompactRail`, `_NavRailButton`, `_PinnedRail` | Desktop icon rail | Compact |
 | `Page` | Tab page header (H2 title, action, gear/wordmark) | Migrated (theme) |
 | `DetailFrame` | Pushed page frame; canvas unless `backdropSong` (album/playlist) | Migrated |
-| `DesktopTopBar`, `_TopBarCircle` | Desktop top bar | Compact |
+| `DesktopTopBar`, `_TopBarCircle` | Desktop top bar; Install app and page actions stay at its right edge and slide with the docked side panel | Compact |
 | `AnimatedTabStack` | Tab transitions (250 ms) | Migrated |
 | `PageGutter`, `FrameGutter`, `GutterScope`, `Gutter`, `guttered`, `EdgeToEdge`, `Bleed` | Page gutter that ordinary blocks take as padding and sideways rows take inside their scroll view (D14); frames opt in with `edgeToEdge` and hand over 16 (phone) or 24 (compact desktop); `pageListInsets` / `pageListPadding` pad only top and bottom | New |
 | `EmbedMiniPlayer` | Strip that fills another page's frame (web only, D17): square cover, title, artist, previous, ink play, next, close, open, 2 px orange progress; 72 px, no corners or shadow, labels instead of tooltips | New |

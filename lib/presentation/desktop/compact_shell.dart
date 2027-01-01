@@ -156,24 +156,81 @@ class DesktopTopBar extends StatelessWidget {
                       onPressed: history?.canGoForward == true
                           ? history!.forward
                           : null)),
-              if (search) ...[
-                const SizedBox(width: 16),
-                Flexible(
-                    child: ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 400),
-                        child: GlobalSearchField(s: s))),
-              ],
-              const Spacer(),
-              if (s.install case final install?)
-                TextButton.icon(
-                    key: const ValueKey('install-app'),
-                    onPressed: install.install,
-                    icon: const PhosphorAssetIcon(
-                        name: 'download-simple', size: 20),
-                    label: const Text('Install app')),
-              ...actions,
+              const SizedBox(width: 16),
+              // Takes all the free width, so what follows stays at the right
+              // edge of the page and moves with the side panel.
+              Expanded(
+                  child: search
+                      ? Align(
+                          alignment: Alignment.centerLeft,
+                          child: ConstrainedBox(
+                              constraints: const BoxConstraints(maxWidth: 400),
+                              child: GlobalSearchField(s: s)))
+                      : const SizedBox()),
+              const SizedBox(width: 8),
+              _PanelSlide(
+                  child: Row(mainAxisSize: MainAxisSize.min, children: [
+                    if (s.install case final install?)
+                      TextButton.icon(
+                          key: const ValueKey('install-app'),
+                          onPressed: install.install,
+                          icon: const PhosphorAssetIcon(
+                              name: 'download-simple', size: 20),
+                          label: const Text('Install app')),
+                    ...actions,
+                  ])),
             ])));
   }
+}
+
+/// Slides the right end of the top bar to its new place when the docked side
+/// panel opens or closes. The page itself changes width at once.
+class _PanelSlide extends StatefulWidget {
+  const _PanelSlide({required this.child});
+  final Widget child;
+  @override
+  State<_PanelSlide> createState() => _PanelSlideState();
+}
+
+class _PanelSlideState extends State<_PanelSlide>
+    with SingleTickerProviderStateMixin {
+  late final _slide = AnimationController(vsync: this, value: 1);
+  bool _open = desktopController.panelOpen;
+
+  @override
+  void initState() {
+    super.initState();
+    desktopController.addListener(_panelChanged);
+  }
+
+  void _panelChanged() {
+    if (!mounted || desktopController.panelOpen == _open) return;
+    _open = desktopController.panelOpen;
+    // Narrower windows float the panel over the page, which stays put.
+    if (MediaQuery.sizeOf(context).width < desktopDockWidth) return;
+    _slide
+      ..duration = motionDuration(context, StudioMotion.navigation)
+      ..forward(from: 0);
+  }
+
+  @override
+  void dispose() {
+    desktopController.removeListener(_panelChanged);
+    _slide.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(
+      animation: _slide,
+      builder: (context, child) => Transform.translate(
+          offset: Offset(
+              (_open ? 1 : -1) *
+                  PlayerSidePanel.width *
+                  (1 - StudioMotion.standard.transform(_slide.value)),
+              0),
+          child: child),
+      child: widget.child);
 }
 
 /// The search box in the top bar. It drives the same [SearchViewModel] as
