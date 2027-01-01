@@ -41,13 +41,8 @@ jobs:
   core:
     runs-on: ubuntu-latest
     steps:
-<<<<<<< HEAD
       - uses: actions/checkout@v7
-      - uses: actions/setup-java@v4
-=======
-      - uses: actions/checkout@v4
       - uses: actions/setup-java@v6
->>>>>>> refs/tmp/pr7
         with:
           distribution: temurin
           java-version: 21
@@ -64,13 +59,8 @@ jobs:
     needs: [dart, core]
     timeout-minutes: 60
     steps:
-<<<<<<< HEAD
       - uses: actions/checkout@v7
-      - uses: actions/setup-java@v4
-=======
-      - uses: actions/checkout@v4
       - uses: actions/setup-java@v6
->>>>>>> refs/tmp/pr7
         with:
           distribution: temurin
           java-version: 21
