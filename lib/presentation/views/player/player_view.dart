@@ -1974,6 +1974,8 @@ class _QueuePageState extends State<QueuePage> with _QueueSelection<QueuePage> {
                     s.addToQueue(song, next: true);
                   case 'remove':
                     _remove(song);
+                  case 'not-now':
+                    s.notNow(song);
                   case 'artist':
                     final key = homeArtistKey(song);
                     s.hideArtist(song);
@@ -1983,6 +1985,8 @@ class _QueuePageState extends State<QueuePage> with _QueueSelection<QueuePage> {
               itemBuilder: (_) => [
                     const PopupMenuItem(value: 'next', child: Text('Play next')),
                     const PopupMenuItem(value: 'remove', child: Text('Remove from queue')),
+                    if (autoplay)
+                      const PopupMenuItem(value: 'not-now', child: Text('Not now')),
                     if (autoplay && homeArtistKey(song).isNotEmpty)
                       const PopupMenuItem(value: 'artist', child: Text('Don’t play this artist')),
                   ]),
@@ -2040,7 +2044,7 @@ class _QueuePageState extends State<QueuePage> with _QueueSelection<QueuePage> {
           ]));
 
   List<Widget> _section(String title, List<Song> songs,
-      {required bool autoplay, Widget? action}) {
+      {required bool autoplay, Widget? action, Widget? below}) {
     if (songs.isEmpty) return const [];
     return [
       SliverToBoxAdapter(
@@ -2050,6 +2054,11 @@ class _QueuePageState extends State<QueuePage> with _QueueSelection<QueuePage> {
                 Expanded(child: SectionTitle(title)),
                 if (action != null) action,
               ]))),
+      if (below != null)
+        SliverToBoxAdapter(
+            child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: Space.s8),
+                child: below)),
       SliverReorderableList(
           itemCount: songs.length,
           onReorder: (from, to) {
@@ -2132,7 +2141,8 @@ class _QueuePageState extends State<QueuePage> with _QueueSelection<QueuePage> {
                       ..._section(
                           seed == null ? 'Autoplay' : 'Autoplay · similar to ${seed.title}',
                           sections.autoplay,
-                          autoplay: true),
+                          autoplay: true,
+                          below: QueueMixPicker(s: s)),
                     SliverToBoxAdapter(
                         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                       if (state.autoplay && autoplay.loading)

@@ -115,6 +115,20 @@ class _TvSettingsPaneState extends State<TvSettingsPane> {
               toggle: s.playback.state.autoplay,
               onSelect: () => s.setAutoplay(!s.playback.state.autoplay)),
           TvSettingRow(
+              title: 'Autoplay mix',
+              value: s.autoplay.state.mix.label,
+              onSelect: () => _choose(
+                  context,
+                  'Autoplay mix',
+                  QueueMix.values,
+                  s.autoplay.state.mix,
+                  (mix) => mix.label,
+                  s.autoplay.setMix)),
+          TvSettingRow(
+              title: 'Your taste',
+              subtitle: 'What ARIA learned, and how to steer it',
+              onSelect: () => openScreen(context, TastePage(s: s))),
+          TvSettingRow(
               title: 'Sleep timer',
               value: sleepTimerLabel(s.sleepTimer.state) ?? 'Off',
               onSelect: () => showSleepTimerSheet(context, s)),

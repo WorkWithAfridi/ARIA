@@ -149,6 +149,15 @@ class SettingsPage extends StatelessWidget {
                                   .popUntil((route) => route.isFirst);
                             }),
                         ListTile(
+                            leading: const PhosphorAssetIcon(name: 'sparkle'),
+                            title: const Text('Your taste'),
+                            subtitle: const Text(
+                                'What ARIA learned, and how to steer it'),
+                            trailing: PhosphorAssetIcon.fromMaterialIcon(
+                                Icons.chevron_right),
+                            onTap: () => openSetting(
+                                context, TastePage(s: s), 'Your taste')),
+                        ListTile(
                             leading: const PhosphorAssetIcon(name: 'eye-slash'),
                             title: const Text('Hidden music'),
                             subtitle: Text(() {

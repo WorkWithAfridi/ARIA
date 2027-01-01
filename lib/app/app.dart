@@ -164,6 +164,7 @@ part '../presentation/views/player/player_view.dart';
 part '../presentation/views/search/search_view.dart';
 part '../presentation/views/settings/settings_view.dart';
 part '../presentation/views/settings/sources_view.dart';
+part '../presentation/views/settings/taste_view.dart';
 part '../presentation/views/settings/update_view.dart';
 part '../presentation/widgets/app_dialog.dart';
 part '../presentation/widgets/artist_picker.dart';

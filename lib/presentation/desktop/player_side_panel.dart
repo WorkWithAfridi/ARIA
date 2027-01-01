@@ -62,6 +62,11 @@ class _PanelQueueState extends State<_PanelQueue>
       Padding(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
           child: Text(title, style: panelMetaStyle(context))),
+      if (autoplay)
+        Padding(
+            padding: const EdgeInsets.fromLTRB(
+                Space.s16, Space.s4, Space.s16, Space.s8),
+            child: QueueMixPicker(s: s)),
       ReorderableListView.builder(
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),
@@ -176,6 +181,7 @@ class _PanelQueueState extends State<_PanelQueue>
                   sections.context,
                   autoplay: false),
               _section(context, 'Autoplay', sections.autoplay, autoplay: true),
+
               if (sections.all.isEmpty)
                 Padding(
                     padding: const EdgeInsets.all(24),

@@ -1779,6 +1779,20 @@ List<TrackAction> trackActions(
     action('Play now', () => s.play(song)),
     if (song.isStream || !s.repository.isOnline)
       action('Start radio', () => s.startRadio(song)),
+    // Steering the queue needs a provider to draw from.
+    if (s.repository.isOnline && song.isStream)
+      action('More like this', () {
+        unawaited(s.autoplay.moreLike(song));
+        ScaffoldMessenger.maybeOf(context)
+          ?..hideCurrentSnackBar()
+          ..showSnackBar(SnackBar(
+              content: Text('Autoplay leans toward ${song.title}')));
+      }),
+    if (s.playback.state.autoplayIds.contains(song.id)) ...[
+      action('Not now', () => s.notNow(song)),
+      if (s.autoplay.reasonFor(song.id) != null)
+        action('Why this song', () => showWhyThisSong(context, s, song)),
+    ],
     action('Play next', () => s.addToQueue(song, next: true)),
     action('Add to queue', () => s.addToQueue(song)),
     action('Add to playlist', () => showPlaylistPicker(context, s, song)),
@@ -1967,6 +1981,9 @@ class _TrackMenuAnchor extends StatefulWidget {
       'Favorite' => (group: 1, icon: 'heart'),
       'Unfavorite' => (group: 1, icon: 'heart-fill'),
       'Start radio' => (group: 2, icon: 'radio'),
+      'More like this' => (group: 2, icon: 'sparkle'),
+      'Not now' => (group: 2, icon: 'minus-circle'),
+      'Why this song' => (group: 2, icon: 'info'),
       'Go to artist' => (group: 2, icon: 'user'),
       'Go to album' => (group: 2, icon: 'vinyl-record'),
       'Copy link' => (group: 2, icon: 'copy'),
