@@ -1,8 +1,11 @@
 package com.workwithafridi.aria.core
 
+import com.metrolist.innertubex.InnerTube
 import com.metrolist.innertubex.cipher.PlayerConfigRepository
 import com.metrolist.innertubex.extraction.TokenProvider
+import com.metrolist.innertubex.extraction.YtConfigParser
 import com.metrolist.innertubex.sabr.SabrBootstrap
+import io.ktor.client.HttpClient
 import kotlinx.coroutines.CoroutineDispatcher
 
 /**
@@ -46,6 +49,12 @@ interface CorePlatform {
      * a loopback server, to keep requests bounded). The default plays [url] as is.
      */
     fun wrapDirectStream(url: String, headers: Map<String, String>, mimeType: String): String = url
+
+    /**
+     * Replaces reading the watch page for the visitor and player details, where
+     * that page cannot be read (a browser). Null keeps InnerTubeX's own parser.
+     */
+    fun configParser(httpClient: HttpClient, innerTube: InnerTube): YtConfigParser? = null
 }
 
 /**

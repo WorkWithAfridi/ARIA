@@ -89,7 +89,7 @@ class AriaCore(private val platform: CorePlatform) : AutoCloseable {
     private val extractor =
         InnerTubeExtractor(
             configParser =
-                YtConfigParserImpl(
+                platform.configParser(httpClient, innerTube) ?: YtConfigParserImpl(
                     httpClient = httpClient,
                     innerTube = innerTube,
                     remotePlayerConfigStore = playerConfigStore,
