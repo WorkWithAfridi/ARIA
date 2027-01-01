@@ -2,6 +2,32 @@
 
 All notable changes to ARIA. Generated from commit messages by [git-cliff](https://git-cliff.org).
 
+## [1.9.1] - 2027-01-01
+
+### Bug fixes
+
+- **web:** Replace visitor IDs the player refuses ([588c526](https://github.com/WorkWithAfridi/ARIA/commit/588c526777b4c79b6e637736a0613cade5e91bae))
+
+### Documentation
+
+- **web:** Record the live GitHub Pages deployment ([2b80e07](https://github.com/WorkWithAfridi/ARIA/commit/2b80e072966c5230732689aff20f7107bc8a011c))
+- **readme:** Link the web version ([67969cf](https://github.com/WorkWithAfridi/ARIA/commit/67969cf7b72f2411a18d53eea5738676cbb8706d))
+
+### Maintenance
+
+- **ci:** Bump actions/download-artifact from 4 to 8 ([74635c1](https://github.com/WorkWithAfridi/ARIA/commit/74635c1bfb524bd3805a7fdfb11d711c092b1d3c))
+- **ci:** Merge #4, bump actions/download-artifact from 4 to 8 ([89cbf6a](https://github.com/WorkWithAfridi/ARIA/commit/89cbf6a0d38d971c9acc7ee8a85a32e154a3b671))
+- **ci:** Bump actions/checkout from 4 to 7 ([851ac31](https://github.com/WorkWithAfridi/ARIA/commit/851ac31b29038ce62da30757fb33d1842a00957b))
+- **ci:** Merge #5, bump actions/checkout from 4 to 7 ([13dc549](https://github.com/WorkWithAfridi/ARIA/commit/13dc54905b0eb2b89b80ee082111d2ae161f3c76))
+- **ci:** Bump softprops/action-gh-release from 2 to 3 ([7665910](https://github.com/WorkWithAfridi/ARIA/commit/7665910487230f0a15e09cc5cea78e30b0a5a4c1))
+- **ci:** Merge #6, bump softprops/action-gh-release from 2 to 3 ([cd0240c](https://github.com/WorkWithAfridi/ARIA/commit/cd0240cd1a720edb0b7a836af90339e95eac8d99))
+- **ci:** Bump actions/setup-java from 4 to 6 ([43089e1](https://github.com/WorkWithAfridi/ARIA/commit/43089e10ebbe6cfe11a7a08387ce8e5fc3dcf970))
+- **ci:** Use the open-source Gradle cache ([a47fc58](https://github.com/WorkWithAfridi/ARIA/commit/a47fc58da29d26d25f0f3a5f8d683e8e7eed3bf4))
+- **ci:** Resolve the setup-java 6 merge in the workflows ([50dceaa](https://github.com/WorkWithAfridi/ARIA/commit/50dceaaf756c7a221725627312da8ddd98cf61a6))
+- **ci:** Bump gradle/actions from 4 to 6 ([41e621f](https://github.com/WorkWithAfridi/ARIA/commit/41e621fc53f83db6115bceab587a36aedf6e8c2a))
+- **ci:** Merge #8, bump gradle/actions from 4 to 6 ([49b481a](https://github.com/WorkWithAfridi/ARIA/commit/49b481a450e8b72e163672cea702a7007bd67d0a))
+- **ci:** Use the open-source Gradle cache ([ad8ca84](https://github.com/WorkWithAfridi/ARIA/commit/ad8ca846487788a8659a44285f55c0fdd8c94ace))
+
 ## [1.9.0] - 2027-01-01
 
 ### Features
