@@ -786,15 +786,19 @@ class _CoverPlayerContent extends StatelessWidget {
                     : Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
+                            // The cover flies in as a Hero; the rest rises
+                            // in behind it as the player slides up.
                             art,
-                            const SizedBox(height: 22),
-                            ...titles,
-                            const SizedBox(height: 12),
-                            lyricsPreview,
-                            const SizedBox(height: 12),
-                            controls,
-                            const SizedBox(height: 24),
-                            _UpNextPreview(s: s),
+                            ...revealed([
+                              const SizedBox(height: 22),
+                              ...titles,
+                              const SizedBox(height: 12),
+                              lyricsPreview,
+                              const SizedBox(height: 12),
+                              controls,
+                              const SizedBox(height: 24),
+                              _UpNextPreview(s: s),
+                            ]),
                           ]))));
   }
 }

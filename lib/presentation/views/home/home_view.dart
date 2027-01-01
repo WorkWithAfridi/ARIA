@@ -206,7 +206,10 @@ class HomePage extends StatelessWidget {
                     icon: const PhosphorAssetIcon(name: 'arrow-clockwise'))
                 : null,
             animateEntrance: false,
-            child: MediaQuery(
+            // The opening cascade reads reduced motion above the override
+            // below, and stops once Home has opened.
+            child: RevealScope(
+                child: MediaQuery(
                 // Suppress shared motion primitives in lazily built Home items,
                 // including artwork and cards first built during scrolling.
                 data: MediaQuery.of(context).copyWith(disableAnimations: true),
@@ -216,7 +219,7 @@ class HomePage extends StatelessWidget {
                         key: const PageStorageKey('home-scroll'),
                         physics: const AlwaysScrollableScrollPhysics(),
                         padding: pageListInsets(context),
-                        children: guttered([
+                        children: revealed(guttered([
                           if (!s.offline && s.catalog.state.loading)
                             const Padding(
                                 padding: EdgeInsets.only(bottom: 12),
@@ -297,7 +300,7 @@ class HomePage extends StatelessWidget {
                                 slideNavigation: false),
                           ],
                           const SizedBox(height: 24),
-                        ]))))));
+                        ]))))))));
       });
 }
 

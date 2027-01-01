@@ -233,10 +233,11 @@ class SettingsPage extends StatelessWidget {
             }
             return ListTileTheme(
                 data: tileTheme,
-                child: ListView(
+                child: RevealScope(
+                    child: ListView(
                     key: const PageStorageKey('settings-scroll'),
                     padding: pagePadding,
-                    children: [
+                    children: revealed([
                       if (box.maxWidth >= 900)
                         Row(
                             crossAxisAlignment: CrossAxisAlignment.start,
@@ -257,7 +258,7 @@ class SettingsPage extends StatelessWidget {
                       const SizedBox(height: 28),
                       makeItYours,
                       const SizedBox(height: 16),
-                    ]));
+                    ]))));
           })));
 }
 

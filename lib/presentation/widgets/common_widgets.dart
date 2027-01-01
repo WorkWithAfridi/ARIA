@@ -1474,7 +1474,9 @@ class TrackRow extends StatelessWidget {
         final radius = BorderRadius.circular(_compact ? 6 : Radii.control);
         return DraggableSong(
             song: song,
-            child: AnimatedContainer(
+            // The row gives a little under the finger.
+            child: PressScale(
+                builder: (context, onHighlight) => AnimatedContainer(
                 duration: motionDuration(context, StudioMotion.state),
                 curve: StudioMotion.standard,
                 decoration: BoxDecoration(
@@ -1501,6 +1503,7 @@ class TrackRow extends StatelessWidget {
                                 },
                                 child: InkWell(
                                     borderRadius: radius,
+                                    onHighlightChanged: onHighlight,
                                     onTap: () {
                                       final keys = HardwareKeyboard.instance;
                                       if (onSelect != null &&
@@ -1527,7 +1530,7 @@ class TrackRow extends StatelessWidget {
                                             hovered: hovered,
                                             active: active,
                                             current: current,
-                                            progress: progress))))))));
+                                            progress: progress)))))))));
       });
 }
 

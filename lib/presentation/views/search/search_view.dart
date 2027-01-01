@@ -243,13 +243,25 @@ class _SearchPageState extends State<SearchPage> {
                 onPressed: () => search(suggestion),
                 icon: PhosphorAssetIcon.fromMaterialIcon(Icons.north_west)),
             onTap: () => submitSearch(suggestion));
+        // A new answer cascades in; typing and paging do not replay it.
+        final revealEpoch = submittedResults
+            ? ('results', q, category)
+            : q.isEmpty
+                ? ('idle', category)
+                : 'typing';
         return Page(
             title: 'Search',
             edgeToEdge: true,
-            child: GutterScope(child: ListView(
+            // The tab cross-fade brings the header; results cascade below.
+            animateEntrance: false,
+            child: RevealScope(
+                epoch: revealEpoch,
+                child: GutterScope(child: ListView(
                 controller: scrollController,
                 padding: pageListInsets(context),
-                children: guttered([
+                children: [
+                  // The field and chips stay put; what they find cascades.
+                  ...guttered([
                   if (_compact)
                     const SizedBox.shrink()
                   else if (desktop)
@@ -287,6 +299,8 @@ class _SearchPageState extends State<SearchPage> {
                               setState(() => _moreCategories = true)),
                   ]),
                   const SizedBox(height: 20),
+                  ]),
+                  ...revealed(guttered([
                   if (s.offline)
                     Padding(
                         padding: const EdgeInsets.only(bottom: 16),
@@ -553,6 +567,7 @@ class _SearchPageState extends State<SearchPage> {
                         label: Text(s.search.state.error.isEmpty
                             ? 'Load more results'
                             : 'Retry more results')),
+                  ])),
                 ]))));
       });
 

@@ -152,10 +152,16 @@ class _LibraryPageState extends State<LibraryPage> {
                 state.listLayout
                     ? _CollectionRows(s: s, items: list)
                     : CollectionPreviewGrid(s: s, items: list);
-            final content = GutterScope(child: ListView(
+            // Changing the filter, layout or sort cascades the collections
+            // in again; typing a query does not.
+            final content = RevealScope(
+                epoch: (state.filter, state.listLayout, state.sort),
+                child: GutterScope(child: ListView(
                 key: const PageStorageKey('library-scroll'),
                 padding: pageListInsets(context),
-                children: guttered([
+                children: [
+                  // The toolbar, search field and filters stay put.
+                  ...guttered([
                   if (_compact)
                     _compactToolbar(context, state, feed)
                   else ...[
@@ -218,6 +224,8 @@ class _LibraryPageState extends State<LibraryPage> {
                     ]),
                   ],
                   const SizedBox(height: 20),
+                  ]),
+                  ...revealed(guttered([
                   if (home) ...[
                     CollectionPreviewGrid(s: s, items: feed.shortcuts),
                     const SizedBox(height: 20),
@@ -339,11 +347,14 @@ class _LibraryPageState extends State<LibraryPage> {
                           label: const Text('On this device')),
                   ]),
                   const SizedBox(height: 16),
+                  ])),
                 ])));
             return Page(
                 title: 'Library',
                 edgeToEdge: true,
                 s: s,
+                // The tab cross-fade brings the header; collections cascade.
+                animateEntrance: false,
                 child: Features.current.has(Feature.desktopInput)
                     ? _TypeToFilter(
                         field: _searchFocus,
@@ -1351,14 +1362,20 @@ class _CollectionPageState extends State<CollectionPage> {
             : Builder(
                 // Built under the frame so it sees the mini player's
                 // clearance.
-                builder: (context) => ListView(
+                // Tracks cascade in when they arrive from the provider.
+                builder: (context) => RevealScope(
+                epoch: list.isEmpty,
+                child: ListView(
                 controller: _scrollController,
                 padding: pageInsets(context),
                 children: [
                     if (!downloads &&
                         (kind != 'Favorites' || _compact) &&
                         kind != 'Recently played')
-                      CollectionHeader(
+                      // The rows slide up over the receding cover.
+                      ScrollParallax(
+                      controller: _scrollController,
+                      child: CollectionHeader(
                           s: s,
                           title: title,
                           kind: kind,
@@ -1411,7 +1428,8 @@ class _CollectionPageState extends State<CollectionPage> {
                           downloadLoading:
                               _downloadingCollection || _providerLoading,
                           isSaved: saveId != null &&
-                              s.library.hasSavedCollection(kind, saveId)),
+                              s.library.hasSavedCollection(kind, saveId))),
+                    ...revealed([
                     if (_providerLoading && list.isEmpty)
                       const Padding(
                           padding: EdgeInsets.all(24),
@@ -1587,7 +1605,8 @@ class _CollectionPageState extends State<CollectionPage> {
                       const Padding(
                           padding: EdgeInsets.all(20),
                           child: Center(child: CircularProgressIndicator())),
-                  ]));
+                    ]),
+                  ])));
         // Albums and playlists wash their own cover behind the header;
         // artists and lists stay on the canvas.
         final backdrop = kind == 'Album' || kind == 'Playlist' || kind == 'Mix'
