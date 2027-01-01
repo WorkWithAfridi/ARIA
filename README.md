@@ -16,11 +16,12 @@
   <img alt="Windows" src="https://img.shields.io/badge/Windows-0078D4?style=for-the-badge">
   <img alt="macOS" src="https://img.shields.io/badge/macOS-333333?style=for-the-badge&logo=apple&logoColor=white">
   <img alt="iOS" src="https://img.shields.io/badge/iOS-000000?style=for-the-badge&logo=apple&logoColor=white">
-  <img alt="Web" src="https://img.shields.io/badge/Web-525252?style=for-the-badge">
+  <a href="https://workwithafridi.github.io/ARIA/"><img alt="Web" src="https://img.shields.io/badge/Web-525252?style=for-the-badge"></a>
 </p>
 
 <p align="center">
   <b><a href="https://github.com/WorkWithAfridi/ARIA/releases/latest">Downloads</a></b>
+  &nbsp;·&nbsp; <b><a href="https://workwithafridi.github.io/ARIA/">Play in your browser</a></b>
   &nbsp;·&nbsp; <a href="#screenshots">Screenshots</a>
   &nbsp;·&nbsp; <a href="#-features">Features</a>
   &nbsp;·&nbsp; <a href="#%EF%B8%8F-getting-started">Build it</a>
@@ -43,7 +44,7 @@ It looks like a modern streaming app, with big artwork, colours that follow the 
 | Windows (x64) | **Ready** · [Installer and portable ZIP](https://github.com/WorkWithAfridi/ARIA/releases/latest) |
 | macOS (Apple Silicon) | **Ready** · [DMG and ZIP](https://github.com/WorkWithAfridi/ARIA/releases/latest) |
 | iOS | **Ready** · [IPA for sideloading](https://github.com/WorkWithAfridi/ARIA/releases/latest) |
-| Web | **Ready** · [Build it yourself](#build-for-the-web); no downloads or equalizer in the browser |
+| Web | **Ready** · [Open it in your browser](https://workwithafridi.github.io/ARIA/) or [build it yourself](#build-for-the-web); no downloads or equalizer in the browser |
 | Linux | 🍳 Cooking |
 
 ## Screenshots

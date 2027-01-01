@@ -212,7 +212,7 @@ unknown**: try E2 on one before finishing E3.
 ## Needs the owner
 
 - Done 2027-01-01: Settings → Pages → Source is "GitHub Actions".
-- The public link, for the README, after E3.
+- Done 2027-01-01: the public link is in the README.
 
 ## Sources
 
